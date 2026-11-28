@@ -212,7 +212,10 @@ def parse_date_value(value: object) -> str:
             raise ParseError("fecha no valida") from None
     m = ISO_DATE_RE.fullmatch(s)
     if m:
-        return s
+        try:
+            return date(*(int(g) for g in m.groups())).isoformat()
+        except ValueError:
+            raise ParseError("fecha no valida") from None
     raise ParseError("fecha con formato no reconocido")
 
 

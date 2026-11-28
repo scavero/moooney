@@ -18,6 +18,9 @@ import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
+
+from moooney.db.lock import Busy, pipeline_lock
 
 Logger = Callable[[str], None]
 
@@ -103,7 +106,8 @@ class Job:
 
 
 class JobRegistry:
-    def __init__(self) -> None:
+    def __init__(self, lock_db: Path | None = None) -> None:
+        self._lock_db = lock_db  # con base: cada trabajo espera a que la vigilancia suelte el cerrojo
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
         self._current: Job | None = None
@@ -132,9 +136,21 @@ class JobRegistry:
             self._jobs[job.id] = job
             self._current = job
 
+        def locked() -> None:
+            if self._lock_db is None:
+                return fn(job)
+            try:
+                with pipeline_lock(self._lock_db, wait=0):
+                    return fn(job)
+            except Busy:
+                pass
+            job.log("esperando a que la vigilancia de la carpeta termine con la base…")
+            with pipeline_lock(self._lock_db):
+                return fn(job)
+
         def run() -> None:
             try:
-                fn(job)
+                locked()
                 job.finish("done")
             except Exception as exc:  # el error se muestra en la página, no se pierde
                 job.error = f"{exc.__class__.__name__}: {exc}"

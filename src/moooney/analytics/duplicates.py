@@ -165,6 +165,8 @@ def review(conn: sqlite3.Connection, decider: Decider, *, now: str, max_workers:
             if v is None:
                 failed += 1
                 continue
+            if conn.execute("SELECT 1 FROM duplicate_reviews WHERE ids = ? AND source = 'user'", (g.gid,)).fetchone():
+                continue  # el usuario lo decidió mientras se preguntaba al modelo: manda lo suyo
             _save(conn, g.gid, v, a.confidence, "clef", now)
             dup += v == "duplicado"
             if on_progress:

@@ -73,12 +73,18 @@ def save_env_value(path: Path, name: str, value: str) -> None:
             hecho = True
     if not hecho:
         lines.append(nueva)
+    _write_atomic(path, lines)
+
+
+def _write_atomic(path: Path, lines: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
     try:
-        os.chmod(path, 0o600)  # en Windows no hace nada; en Linux solo lo lee el usuario
+        os.chmod(tmp, 0o600)  # en Windows no hace nada; en Linux solo lo lee el usuario
     except OSError:
         pass
+    os.replace(tmp, path)
 
 
 def remove_env_value(path: Path, name: str) -> bool:
@@ -89,7 +95,7 @@ def remove_env_value(path: Path, name: str) -> bool:
     nuevas = [line for line in lines if not line.strip().startswith(f"{name}=")]
     if len(nuevas) == len(lines):
         return False
-    path.write_text("\n".join(nuevas) + "\n", encoding="utf-8")
+    _write_atomic(path, nuevas)
     return True
 
 

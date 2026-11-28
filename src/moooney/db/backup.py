@@ -63,7 +63,8 @@ def make_backup(db_path: Path, dest_dir: Path, *, reason: str = "", keep: int = 
     finally:
         src.close()
     tmp.replace(target)
-    for old in list_backups(dest_dir)[keep:]:
+    # solo se podan las diarias: las de antes de borrar o restaurar se quedan hasta que las quite el usuario
+    for old in [b for b in list_backups(dest_dir) if not b.reason][keep:]:
         old.path.unlink(missing_ok=True)
     return target
 
@@ -90,7 +91,7 @@ def restore_backup(backup: Path, db_path: Path, dest_dir: Path) -> Path:
         check.execute("PRAGMA schema_version").fetchone()  # falla si no es una base SQLite
     finally:
         check.close()
-    previa = make_backup(db_path, dest_dir, reason="antes-de-restaurar", keep=10**6) if db_path.exists() else None
+    previa = make_backup(db_path, dest_dir, reason="antes-de-restaurar") if db_path.exists() else None
     src = sqlite3.connect(backup)
     try:
         dst = sqlite3.connect(db_path)

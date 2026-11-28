@@ -145,7 +145,10 @@ def reset(
             console.print(f"Se borrarían {s['movimientos']} movimientos de {s['importaciones']} importaciones "
                           f"y {s['excel']} Excel de la carpeta de entrada. Con --yes se borran.")
             return
-        r = reset_data(conn, settings)
+        from moooney.db.lock import pipeline_lock
+
+        with pipeline_lock(settings.paths.db_path):
+            r = reset_data(conn, settings)
         console.print(f"Borrados {r.movimientos} movimientos, {r.importaciones} importaciones, {r.excel} Excel, "
                       f"{r.csv} CSV limpios y {r.informes} informes. La memoria de comercios se conserva.")
     finally:

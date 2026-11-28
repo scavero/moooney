@@ -1,5 +1,23 @@
 # Cambios
 
+## 1.28.0 · 2026-11-28
+
+Auditoría de noviembre, bloque A: integridad de los datos.
+
+- **Una importación cortada a medias ya no se pierde.** El extracto, sus movimientos y su recuento entran en
+  una sola transacción; si algo falla, no queda marcado como importado y se reintenta.
+- **La web y la vigilancia de la carpeta ya no chocan.** La base pasa a modo WAL con 30 s de espera, y un
+  cerrojo en `data/moooney.db.lock` evita que importen o categoricen a la vez: la web espera; la vigilancia
+  lo deja para la vuelta siguiente. «Empezar de cero» desde la CLI también lo respeta.
+- **Un Excel dañado no bloquea los demás**, y se ignora el `~$…xlsx` que deja Excel con el libro abierto.
+- **La vigilancia ya no aparta los extractos que llegan mientras trabaja**: solo los que fallaron.
+- **Las copias de antes de borrar o restaurar ya no se podan** con las diarias.
+- **«Revisar extractos solapados» ya no falla** si un movimiento repetido tenía una alerta.
+- **Rellenar subcategorías guarda cada comercio según llega** y no bloquea la base minutos.
+- **El modelo ya no pisa un «no es duplicado» que marcaste mientras revisaba.**
+- **`data/.env` se escribe en un temporal y se renombra**: un corte no lo deja vacío.
+- **Se rechazan fechas imposibles** como 2025-02-30 al leer un extracto.
+
 ## 1.27.1 · 2026-11-22
 
 - **Arreglo: el usuario y la contraseña puestos en `data/.env` no se leían.** El cargador solo acepta una lista

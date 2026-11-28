@@ -13,6 +13,7 @@ from pathlib import Path
 from moooney.config import Settings
 from moooney.db import repo
 from moooney.db.backup import backup_if_due
+from moooney.db.lock import Busy, pipeline_lock
 from moooney.ingest.detect import list_excel_files, sha256_file
 
 Logger = Callable[[str], None]
@@ -63,19 +64,25 @@ def watch(settings: Settings, config_dir: Path, log: Logger, *, interval: float 
         except Exception as e:
             log(f"no se ha podido hacer la copia de seguridad ({type(e).__name__}: {e})")
         try:
-            nuevos = [p for p in pending_files(settings) if sha256_file(p) not in ignorados]
+            nuevos = {sha256_file(p): p for p in pending_files(settings)}
+            nuevos = {h: p for h, p in nuevos.items() if h not in ignorados}
             if nuevos:
-                log(f"{len(nuevos)} fichero(s) nuevo(s): " + ", ".join(p.name for p in nuevos))
-                run_pipeline_once(settings, config_dir, log)
+                log(f"{len(nuevos)} fichero(s) nuevo(s): " + ", ".join(p.name for p in nuevos.values()))
+                with pipeline_lock(settings.paths.db_path, wait=0):
+                    run_pipeline_once(settings, config_dir, log)
                 runs += 1
                 log("pipeline completada")
-                for p in pending_files(settings):  # tras la ingesta, solo quedan los ilegibles
+                # solo se apartan los que estaban al empezar y siguen sin importar: los que han llegado
+                # mientras tanto se importan en la vuelta siguiente
+                for p in pending_files(settings):
                     h = sha256_file(p)
-                    if h not in ignorados:
+                    if h in nuevos:
                         ignorados.add(h)
                         log(f"{p.name}: no se ha podido importar; se ignora hasta que cambie el fichero")
             elif once:
                 log("nada nuevo")
+        except Busy:
+            log("la web está trabajando con la base; se reintenta en la próxima vuelta")
         except Exception as e:  # la vigilancia sigue viva pase lo que pase en una vuelta
             log(f"error en la vigilancia ({type(e).__name__}: {e}); se reintenta en la próxima vuelta")
         if once:

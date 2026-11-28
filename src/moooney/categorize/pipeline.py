@@ -234,8 +234,8 @@ def fill_subcategories(conn: sqlite3.Connection, decider: Decider, taxonomy: Tax
             conn.execute("UPDATE merchants SET subcategory = ? WHERE key = ?", (sub.choice, job.key))
             conn.execute("UPDATE transactions SET subcategory = ? WHERE concept_clean = ? AND category = ?",
                          (sub.choice, job.key, pend[job.key]))
+            conn.commit()
             hechas += 1
-    conn.commit()
     return len(jobs), hechas, fallidas
 
 

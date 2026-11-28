@@ -53,7 +53,7 @@ moooney/
   src/moooney/
     cli.py
     config.py
-    db/          schema.sql  repo.py  backup.py
+    db/          schema.sql  repo.py  backup.py  lock.py
     ingest/      detect.py  parse_santander.py  banks.py  load.py  upload.py  reset.py  watch.py
     categorize/  normalize.py  keys.py  rules.py  embed.py  pipeline.py  evaluate.py  taxonomy.py  reask.py  second_opinion.py  web_rules.py
     enrich/      settings.py  query.py  providers.py  runner.py

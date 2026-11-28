@@ -133,6 +133,15 @@ def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
     csv_path = _write_clean_csv(df, settings.paths.clean_dir, sha256)
 
     now = datetime.now(UTC).isoformat(timespec="seconds")
+    try:  # todo o nada: si algo falla a mitad, el extracto no queda marcado como importado
+        return _insert(conn, path, sha256, df, now, rows_total, date_min, date_max, csv_path)
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+def _insert(conn, path: Path, sha256: str, df: pd.DataFrame, now: str, rows_total: int,
+            date_min: str | None, date_max: str | None, csv_path: Path) -> IngestOutcome:
     import_id = repo.insert_import(
         conn,
         sha256=sha256,
@@ -156,9 +165,13 @@ def ingest_directory(directory: Path, conn, settings: Settings) -> list[IngestOu
     for path in list_excel_files(directory):
         try:
             outcomes.append(ingest_file(path, conn, settings))
-        except ParseError as e:
-            # Un fichero ilegible no bloquea a los demás: se informa y se sigue.
-            outcomes.append(IngestOutcome(path.name, sha256_file(path), 0, 0, None, None, error=str(e)))
+        except Exception as e:  # noqa: BLE001 — un fichero ilegible o dañado no bloquea a los demás
+            msg = str(e) if isinstance(e, ParseError) else f"{type(e).__name__}: {e}"
+            try:
+                h = sha256_file(path)
+            except OSError:
+                h = ""
+            outcomes.append(IngestOutcome(path.name, h, 0, 0, None, None, error=msg))
     repo.mark_card_settlements(conn)
     return outcomes
 
@@ -200,7 +213,7 @@ def recover_missing(conn, settings: Settings) -> int:
     for path in list_excel_files(settings.paths.excel_dir):
         try:
             df = inspect_file(path, settings.profiles).df
-        except ParseError:
+        except Exception:  # noqa: BLE001 — ilegible o dañado: lo informa la ingesta normal
             continue
         sha256 = sha256_file(path)
         imp = repo.get_import_by_hash(conn, sha256)
@@ -217,5 +230,6 @@ def recover_missing(conn, settings: Settings) -> int:
 
 def remove_overlap_duplicates(conn, ids: list[int]) -> int:
     with conn:
+        conn.executemany("DELETE FROM alerts WHERE transaction_id = ?", [(i,) for i in ids])
         conn.executemany("DELETE FROM transactions WHERE id = ?", [(i,) for i in ids])
     return len(ids)

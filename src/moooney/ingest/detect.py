@@ -20,5 +20,7 @@ def list_excel_files(directory: Path) -> list[Path]:
     if not directory.is_dir():
         raise FileNotFoundError(f"no existe el directorio: {directory}")
     return sorted(
-        p for p in directory.iterdir() if p.is_file() and p.suffix.lower() in EXCEL_SUFFIXES
+        p for p in directory.iterdir()
+        # «~$extracto.xlsx» es el fichero de bloqueo que deja Excel con el libro abierto, no un extracto
+        if p.is_file() and p.suffix.lower() in EXCEL_SUFFIXES and not p.name.startswith("~$")
     )

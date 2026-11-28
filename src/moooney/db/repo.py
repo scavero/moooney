@@ -11,9 +11,11 @@ def connect(db_path: Path, *, check_same_thread: bool = True) -> sqlite3.Connect
     """Abre (o crea) la base de datos y aplica el esquema si no existe."""
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path, check_same_thread=check_same_thread)
+    conn = sqlite3.connect(db_path, check_same_thread=check_same_thread, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    # WAL: quien lee no bloquea a quien escribe (web y vigilancia a la vez); timeout=30 espera al otro
+    conn.execute("PRAGMA journal_mode = WAL")
     # El esquema es todo CREATE ... IF NOT EXISTS: aplicarlo siempre añade
     # tablas nuevas (p. ej. merchant_embeddings) a bases de datos ya creadas.
     # La caché de embeddings cambió de definición (se quito la FK); es datos
@@ -67,8 +69,7 @@ def insert_import(
         """,
         (sha256, filename, imported_at, rows_total, rows_new, date_min, date_max),
     )
-    conn.commit()
-    return int(cur.lastrowid)
+    return int(cur.lastrowid)  # sin commit: la importación entera es una transacción (ver ingest_file)
 
 
 # ---------- transactions ----------
@@ -91,7 +92,6 @@ def insert_transactions(
             {**r, "import_id": import_id},
         )
         inserted += cur.rowcount
-    conn.commit()
     return inserted
 
 
