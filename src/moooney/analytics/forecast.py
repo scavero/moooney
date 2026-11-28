@@ -8,7 +8,6 @@
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import date
 from itertools import accumulate
 
 from moooney.analytics import periods
@@ -172,10 +171,6 @@ def savings_track(conn: sqlite3.Connection, as_of: str, *, first: str | None = N
         "media_inversion": round(_avg([r.investment for r in full]), 2),
         "meses_media": len(full),
     }
-
-def today_or_as_of(as_of: str) -> date:
-    return date.fromisoformat(as_of)
-
 
 def savings_summary(conn: sqlite3.Connection, as_of: str, *, first: str | None = None, years: int = 10,
                     rate: float | None = None) -> dict:

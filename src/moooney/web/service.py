@@ -234,7 +234,7 @@ def job_ingest(settings: Settings, log: Logger) -> None:
 
 def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: bool = False,
                    refresh: bool = False, rebuild: bool = False, retry: bool = False,
-                   second_opinion: bool = False, fill_subs: bool = False) -> None:
+                   second_opinion: bool = False, fill_subs: bool = False, limit: int | None = None) -> None:
     taxonomy = taxonomy_for(paths)
     rules = load_rules(paths.rules, taxonomy=taxonomy)
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
@@ -248,7 +248,7 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
             n_upd, n_exam = refresh_rules(conn, rules)
             log(f"reglas reaplicadas: {n_upd} claves cambiadas de {n_exam}")
         report(log, "Buscando los comercios sin categoría")
-        jobs = pending_jobs(conn)
+        jobs = pending_jobs(conn)[:limit]
         log(f"{len(jobs)} claves pendientes")
         report(log, "Aplicando tus reglas")
         n_rules, restantes = apply_rules(conn, jobs, rules)

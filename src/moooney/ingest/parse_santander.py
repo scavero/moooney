@@ -56,19 +56,6 @@ def normalize_name(value: object) -> str:
     return re.sub(r"\s+", " ", s)
 
 
-def find_header_row(rows: list[tuple], keyword: str) -> int | None:
-    """Indice 0-based de la fila cuya primera celda no vacia contiene la palabra clave."""
-    kw = normalize_name(keyword)
-    for i, row in enumerate(rows):
-        for cell in row:
-            if cell is None or (isinstance(cell, str) and not cell.strip()):
-                continue
-            if kw in normalize_name(cell):
-                return i
-            break  # la primera celda no vacia de esta fila no es la cabecera
-    return None
-
-
 def _match_header(header: tuple, parser: ParserSettings) -> tuple[dict[str, int], dict[int, str]]:
     """Columnas destino que casan en esta fila (sin exigir las obligatorias)."""
     found_by_index: dict[int, str] = {}

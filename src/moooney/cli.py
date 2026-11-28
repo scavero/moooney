@@ -14,14 +14,11 @@ from moooney.analytics import periods
 from moooney.analytics.metrics import build_report
 from moooney.analytics.recurring import detect_recurring, load_recurring, store_recurring
 from moooney.categorize.evaluate import CALIBRATION_BINS, evaluate, load_labels
-from moooney.categorize.keys import backfill_clean_keys, key_stats, rebuild_clean_keys
+from moooney.categorize.keys import backfill_clean_keys, key_stats
 from moooney.categorize.pipeline import (
-    apply_decider,
-    apply_embeddings,
     apply_rules,
     build_questions,
     pending_jobs,
-    refresh_rules,
 )
 from moooney.categorize.rules import load_rules
 from moooney.categorize.taxonomy import load_taxonomy
@@ -35,7 +32,6 @@ from moooney.ingest.parse_santander import ParseError, inspect_file
 from moooney.llm.client import (
     CallRecorder,
     LLMClient,
-    LLMError,
     load_llm_settings,
     offline_enabled,
 )
@@ -309,145 +305,45 @@ def categorize(
     ),
     config: Path = CONFIG_OPTION,
 ) -> None:
-    """Categoriza las claves nuevas en cascada: reglas -> embeddings -> Clef."""
+    """Categoriza las claves nuevas en cascada: reglas -> embeddings -> Clef.
+
+    Es el mismo trabajo que la web y la vigilancia (`service.job_categorize`); aquí solo se añade el ensayo
+    sin escribir (`--dry-run`)."""
+    from moooney.web import service
+
     settings = _settings(config)
+    paths = _paths(config)
     try:
-        taxonomy = load_taxonomy()
-        rules = load_rules(taxonomy=taxonomy)
+        taxonomy = load_taxonomy(paths.categories)
+        rules = load_rules(paths.rules, taxonomy=taxonomy)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=1) from None
-
-    conn = repo.connect(settings.paths.db_path, check_same_thread=False)
-    try:
-        if rebuild and not dry_run:
-            n_rows, n_mig = rebuild_clean_keys(conn)
-            console.print(
-                f"claves reconstruidas: [green]{n_rows}[/green] transacciones cambiaron de clave, "
-                f"{n_mig} entradas de memoria migradas"
-            )
-        backfill_clean_keys(conn)
-        if refresh:
-            n_upd, n_exam = refresh_rules(conn, rules, dry_run=dry_run)
-            console.print(
-                f"reglas reaplicadas: [green]{n_upd}[/green] claves cambiadas de {n_exam} examinadas"
-            )
-        jobs = pending_jobs(conn)
-        if limit:
-            jobs = jobs[:limit]
-        console.print(f"[bold]{len(jobs)}[/bold] claves pendientes de categorizar")
-
-        n_rules, restantes = apply_rules(conn, jobs, rules, dry_run=dry_run)
-        console.print(f"reglas: [green]{n_rules}[/green] claves, {len(restantes)} restantes")
-
-        n_embed = 0
-        cliente: LLMClient | None = None
-        recorder: CallRecorder | None = None
-        llm = None
+    if dry_run:
+        conn = repo.connect(settings.paths.db_path)
         try:
-            llm = load_llm_settings(_llm_config_path(config))
-        except FileNotFoundError:
-            console.print("[dim]sin config/llm.yaml: se omiten embeddings y decider[/dim]")
-        if llm is not None and not dry_run and not offline_enabled():
-            recorder = CallRecorder(conn)
-            cliente = LLMClient(llm, recorder=recorder)
-
-        if cliente is not None and restantes:
-            try:
-                n_embed, restantes = apply_embeddings(
-                    conn, restantes, cliente, llm.models["embeddings"], dry_run=dry_run
-                )
-            except LLMError as e:
-                console.print(f"[yellow]embeddings no disponibles ({e}); sigo con el decider[/yellow]")
-            console.print(f"embeddings: [green]{n_embed}[/green] claves, {len(restantes)} restantes")
-        elif restantes and dry_run:
-            console.print(f"[dim]dry-run: {len(restantes)} claves irían a embeddings y decider[/dim]")
-
-        n_clef = n_fallos = 0
-        if restantes and cliente is not None and not no_llm:
-            decider = build_decider(llm, cliente)
-            questions = build_questions(taxonomy)
-            n_clef, n_fallos = apply_decider(
-                conn,
-                restantes,
-                decider,
-                taxonomy,
-                questions,
-                max_workers=llm.max_concurrency,
-                dry_run=dry_run,
-            )
-            console.print(
-                f"decider: [green]{n_clef}[/green] claves, [red]{n_fallos} fallidas[/red]"
-            )
-        elif restantes and not dry_run and (no_llm or cliente is None):
-            console.print(f"[yellow]{len(restantes)} claves quedan pendientes (sin decider)[/yellow]")
-
-        if dry_run:
-            console.print("[dim]dry-run: no se ha escrito nada[/dim]")
-            return
-
-        if enrich:
-            try:
-                enr = load_enrichment_settings(_enrichment_config_path(config))
-            except (FileNotFoundError, ValueError) as e:
-                console.print(f"[red]{e}[/red]")
-                raise typer.Exit(code=1) from None
-            if not enr.enabled:
-                console.print(
-                    "[yellow]enriquecimiento desactivado[/yellow] (enabled: false en "
-                    "config/enrichment.yaml); usa 'moooney enrich --dry-run' para ver que saldria"
-                )
-            elif cliente is None or no_llm:
-                console.print("[yellow]enriquecimiento omitido: no hay decider disponible[/yellow]")
-            else:
-                if recorder is not None:
-                    recorder.flush()
-                _run_enrich(conn, enr, llm, cliente, taxonomy, limit=None, force=False, key=None)
-
-        if fill_subs:
-            if cliente is None or no_llm:
-                console.print("[yellow]subcategorías omitidas: no hay modelo disponible[/yellow]")
-            else:
-                from moooney.categorize.pipeline import fill_subcategories
-
-                n_exam, n_ok, n_ko = fill_subcategories(
-                    conn, build_decider(llm, cliente), taxonomy, max_workers=llm.max_concurrency, limit=limit)
-                console.print(f"subcategorías: {n_exam} comercios sin ella, [green]{n_ok}[/green] rellenados, "
-                              f"{n_ko} sin respuesta válida")
-
-        if retry_dudosas or second_opinion:
-            if cliente is None or no_llm:
-                console.print("[yellow]reintento/segunda opinión omitidos: no hay modelo disponible[/yellow]")
-            else:
-                from moooney.categorize.reask import reask_dudosas
-                from moooney.categorize.second_opinion import run_second_opinion
-
-                questions = build_questions(taxonomy)
-                if retry_dudosas:
-                    rs = reask_dudosas(
-                        conn, build_decider(llm, cliente), taxonomy, questions,
-                        max_workers=llm.max_concurrency,
-                        on_progress=lambda k, m: console.print(f"  [dim]{k}[/dim]: {m}"),
-                    )
-                    console.print(
-                        f"reintento: {rs.examined} dudosas, [green]{rs.improved}[/green] mejoran "
-                        f"({rs.changed} cambian de categoría), {rs.failed} fallidas"
-                    )
-                if second_opinion:
-                    recorder.flush()
-                    ss = run_second_opinion(
-                        conn, cliente, llm, taxonomy,
-                        on_progress=lambda k, m: console.print(f"  [dim]{k}[/dim]: {m}"),
-                    )
-                    console.print(
-                        f"segunda opinión: {ss.examined} dudosas, [green]{ss.changed}[/green] cambian, "
-                        f"{ss.confirmed} confirmadas con más confianza, {ss.kept} se quedan, {ss.failed} fallidas"
-                    )
-
+            jobs = pending_jobs(conn)[: limit or None]
+            n_rules, restantes = apply_rules(conn, jobs, rules, dry_run=True)
+        finally:
+            conn.close()
+        console.print(f"[bold]{len(jobs)}[/bold] claves pendientes; reglas: [green]{n_rules}[/green], "
+                      f"{len(restantes)} irían a embeddings y decider")
+        console.print("[dim]dry-run: no se ha escrito nada[/dim]")
+        return
+    service.job_categorize(settings, paths, console.print, no_llm=no_llm, refresh=refresh, rebuild=rebuild,
+                           retry=retry_dudosas, second_opinion=second_opinion, fill_subs=fill_subs,
+                           limit=limit or None)
+    if enrich:
+        enr = service.enrichment_settings_or_none(paths)
+        if enr is None or not enr.enabled:
+            console.print("[yellow]enriquecimiento desactivado[/yellow]; usa 'moooney enrich --dry-run' para ver "
+                          "qué saldría")
+        elif not no_llm:
+            service.job_enrich(settings, paths, console.print)
+    conn = repo.connect(settings.paths.db_path)
+    try:
         _print_categorizacion(conn)
     finally:
-        if recorder is not None:
-            recorder.flush()  # los workers solo encolan; aqui se graban los llm_calls
         conn.close()
 
 
@@ -502,7 +398,7 @@ def enrich(
     """Fase 2.5: busca en Nominatim/buscadores qué es un comercio dudoso y repregunta a Clef."""
     settings = _settings(config)
     try:
-        taxonomy = load_taxonomy()
+        taxonomy = load_taxonomy(_paths(config).categories)
         enr = load_enrichment_settings(_enrichment_config_path(config))
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{e}[/red]")
@@ -628,7 +524,7 @@ def review(
     """Revisa claves con confianza baja o en Otros y las corrige a mano."""
     settings = _settings(config)
     try:
-        taxonomy = load_taxonomy()
+        taxonomy = load_taxonomy(_paths(config).categories)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=1) from None
@@ -737,7 +633,7 @@ def eval_clef(
     """Mide al decider contra claves etiquetadas a mano. No escribe en merchants."""
     settings = _settings(config)
     try:
-        taxonomy = load_taxonomy()
+        taxonomy = load_taxonomy(_paths(config).categories)
         llm = load_llm_settings(_llm_config_path(config))
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{e}[/red]")
@@ -826,6 +722,13 @@ def _delta(v: float | None) -> str:
         return "—"
     color = "red" if v > 0 else "green"
     return f"[{color}]{v:+,.0f} €[/{color}]"
+
+
+def _paths(config: Path | None):
+    """Rutas de config junto a settings.yaml, como en la web (respeta --config)."""
+    from moooney.web.service import Paths
+
+    return Paths(config.parent if config else Path("config"))
 
 
 def _budgets_path(config: Path | None) -> Path:
@@ -981,26 +884,23 @@ def budget_set(
     """Fija el límite de una categoría (para el mes actual y los siguientes)."""
     settings = _settings(config)
     try:
-        taxonomy = load_taxonomy()
+        taxonomy = load_taxonomy(_paths(config).categories)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=1) from None
     if categoria not in taxonomy.categories:
         console.print(f"[red]categoría desconocida: {categoria!r}[/red]")
         raise typer.Exit(code=1)
-    path = _budgets_path(config)
-    limits = budgets_mod.load_budgets_config(path)
-    limits[categoria] = importe
-    budgets_mod.save_budgets_config(path, limits, meta={"source": "user"})
+    from moooney.web import service
+
     conn = repo.connect(settings.paths.db_path)
     try:
-        as_of = periods.as_of_date(conn)
-        if as_of:
-            budgets_mod.materialize_month(
-                conn, periods.month_of(as_of), {categoria: importe}, source="user"
-            )
+        service.set_budget(conn, _paths(config), categoria, importe)  # 0 o negativo lo quita, como en la web
     finally:
         conn.close()
+    if importe <= 0:
+        console.print(f"[green]{categoria}: sin presupuesto[/green]")
+        return
     console.print(f"[green]{categoria}: {importe:,.0f} €/mes[/green]")
 
 

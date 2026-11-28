@@ -1,6 +1,6 @@
 [project]
 name = "moooney"
-version = "1.31.0"
+version = "1.32.0"
 description = "Pipeline local de finanzas personales sobre extractos del Santander"
 readme = "README.md"
 authors = [

@@ -9,7 +9,6 @@ anonimización que todo lo demás y queda registrado en llm_calls.
 
 import json
 import sqlite3
-from dataclasses import asdict
 from datetime import datetime
 
 from moooney.analytics import alerts as alerts_mod
@@ -208,6 +207,3 @@ def latest_report(conn: sqlite3.Connection, month: str, *, trends: bool = False)
         " ORDER BY created_at DESC, id DESC LIMIT 1", (month, TRENDS_KIND)
     ).fetchone()
 
-
-def insight_dicts(items: list[Insight]) -> list[dict]:
-    return [asdict(i) for i in items]

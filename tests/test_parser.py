@@ -10,7 +10,6 @@ from moooney.ingest.parse_santander import (
     ParseError,
     clean_concept,
     extract_account,
-    find_header_row,
     inspect_file,
     map_columns,
     normalize_name,
@@ -139,17 +138,6 @@ def test_error_sin_fila_de_cabecera(tmp_path: Path, settings: Settings) -> None:
 
 def test_normaliza_nombre() -> None:
     assert normalize_name("  Fecha  Operación: ") == "fecha operacion"
-
-
-def test_find_header_row() -> None:
-    rows = [
-        (None, None, "Cuenta", "Fecha"),  # la primera no vacia es "Cuenta": no es cabecera
-        ("", "", "Movimientos", None),
-        (None,),
-        ("fecha operacion", "fecha valor", "concepto"),
-    ]
-    assert find_header_row(rows, "fecha") == 3
-    assert find_header_row([("a",), ("b",)], "fecha") is None
 
 
 def test_map_columns_requiere_config_valida() -> None:

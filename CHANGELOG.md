@@ -1,5 +1,16 @@
 # Cambios
 
+## 1.32.0 · 2026-11-28
+
+Auditoría de noviembre, bloque E: código y tests.
+
+- **`moooney categorize` hace lo mismo que la web y la vigilancia**: llama a `service.job_categorize` en vez
+  de repetir la cascada (≈120 líneas menos). Solo añade `--dry-run`. La CLI respeta `--config` también para
+  la taxonomía y las reglas (antes leía siempre `config/`).
+- **`moooney budget set` con 0 o negativo quita el presupuesto**, como la web, en vez de guardarlo.
+- **Fuera tres funciones sin uso** (`today_or_as_of`, `insight_dicts`, `find_header_row`) y el test de una.
+- **El test del acceso comprueba rutas que existen** (reset, subida y exportación).
+
 ## 1.31.0 · 2026-11-28
 
 Auditoría de noviembre, bloque D: cifras que salían mal.

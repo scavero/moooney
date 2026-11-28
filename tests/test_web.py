@@ -428,7 +428,10 @@ def test_con_usuario_y_clave_nada_se_ve_sin_entrar(tmp_path, monkeypatch):
     with TestClient(create_app(settings_path), follow_redirects=False) as c:
         r = c.get("/transactions?q=x")
         assert r.status_code == 303 and r.headers["location"] == "/login?next=%2Ftransactions%3Fq%3Dx"
-        assert c.post("/pipeline/run").status_code == 303 and c.get("/export.csv").status_code == 303
+        # rutas reales que cambian datos o los sacan: ninguna responde sin sesión
+        assert c.post("/pipeline/jobs/reset").status_code == 303
+        assert c.post("/pipeline/upload").status_code == 303
+        assert c.get("/transactions/export.csv").status_code == 303
         r = c.get("/trends", headers={"HX-Request": "true"})
         assert r.status_code == 401 and r.headers["HX-Redirect"] == "/login" and not r.content
         # lo único abierto: la entrada, los estáticos y la ruta de salud
