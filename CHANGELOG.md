@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.36.1 · 2026-11-28
+
+- **Iconos PNG de 192 y 512 px** para que Chrome y Android den moooney por instalable (el SVG solo no basta en
+  todos), y la página guarda el aviso de instalación del navegador para un botón futuro.
+
 ## 1.36.0 · 2026-11-28
 
 - **Exportación para Actual Budget y Firefly III** (idea I14 de la auditoría): QIF y OFX del filtro de
