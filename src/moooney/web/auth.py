@@ -2,7 +2,8 @@
 
 Se activa solo si están `MOOONEY_USER` y `MOOONEY_PASSWORD` (entorno o `data/.env`); sin ellas la web
 queda abierta, que es lo razonable en 127.0.0.1. La sesión es una cookie firmada con HMAC cuya clave sale
-de las credenciales: no hay tabla de sesiones y cambiar la contraseña cierra todas.
+de las credenciales y de un secreto del servidor (`MOOONEY_SESSION_SECRET`, creado solo en `data/.env`): no hay
+tabla de sesiones y cambiar la contraseña, o borrar el secreto, cierra todas.
 """
 
 import hashlib
@@ -21,7 +22,9 @@ def credentials() -> Creds | None:
 
 
 def _sign(creds: Creds, exp: str) -> str:
-    key = hashlib.sha256("\0".join(("moooney-session", *creds)).encode()).digest()
+    # con el secreto del servidor (data/.env), una cookie robada no sirve para probar contraseñas sin conexión
+    secret = os.environ.get("MOOONEY_SESSION_SECRET", "")
+    key = hashlib.sha256("\0".join(("moooney-session", *creds, secret)).encode()).digest()
     return hmac.new(key, exp.encode(), "sha256").hexdigest()
 
 

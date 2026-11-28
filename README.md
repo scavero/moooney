@@ -179,6 +179,8 @@ Diagramas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); diseño y decisiones 
   pon `MOOONEY_USER` y `MOOONEY_PASSWORD` en el entorno o en `data/.env` y reinicia: toda la web pedirá usuario
   y contraseña (sesión de 30 días; cambiar la contraseña las cierra todas). Sin esas dos variables no pide nada.
   `/health` responde sin sesión, para vigilar que está viva. Es un único usuario, no un sistema de cuentas.
+  Tras 5 intentos fallidos en 15 minutos desde una IP hay que esperar. Para cerrar todas las sesiones, borra la
+  línea `MOOONEY_SESSION_SECRET` de `data/.env` y reinicia.
 - `MOOONEY_OFFLINE=1` bloquea toda llamada a modelos y a Internet; todo lo demás sigue funcionando.
 - Las librerías y las fuentes de la web (htmx, Chart.js, Fraunces, Work Sans) se sirven desde el propio repo:
   la web no hace ninguna petición externa.

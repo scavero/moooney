@@ -12,8 +12,9 @@ import secrets
 from pathlib import Path
 
 MANAGED = ("LITELLM_API_KEY", "LITELLM_BASE_URL", "GOOGLE_PLACES_API_KEY", "MOOONEY_OFFLINE", "MOOONEY_USER",
-           "MOOONEY_PASSWORD", "MOOONEY_PARTY_SALT")
+           "MOOONEY_PASSWORD", "MOOONEY_PARTY_SALT", "MOOONEY_SESSION_SECRET")
 PARTY_SALT = "MOOONEY_PARTY_SALT"
+SESSION_SECRET = "MOOONEY_SESSION_SECRET"
 # Las que se pueden guardar desde la web. MOOONEY_OFFLINE tiene su propio interruptor.
 SECRET_NAMES = ("LITELLM_API_KEY", "GOOGLE_PLACES_API_KEY")
 SOURCE_ENV = "entorno"
@@ -61,27 +62,31 @@ def load_env_files(data_dir: Path) -> dict[str, str]:
             if name in MANAGED and value and name not in sources:
                 os.environ[name] = value
                 sources[name] = str(path.resolve())
-    if not os.environ.get(PARTY_SALT):
-        os.environ[PARTY_SALT] = _ensure_salt(data_env_path(data_dir))
+    for name in (PARTY_SALT, SESSION_SECRET):
+        if not os.environ.get(name):
+            os.environ[name] = _ensure_secret(data_env_path(data_dir), name)
     return sources
 
 
-def _ensure_salt(path: Path) -> str:
-    """Sal de los códigos de destinatario: se crea la primera vez y no cambia. Con cerrojo, porque
-    la web y la vigilancia arrancan a la vez y cada una inventaría la suya."""
+def _ensure_secret(path: Path, name: str) -> str:
+    """Secreto local (sal de los códigos de destinatario, clave de las sesiones): se crea la primera vez
+    y no cambia. Con cerrojo, porque la web y la vigilancia arrancan a la vez y cada una inventaría el suyo.
+    Para cerrar todas las sesiones basta con borrar la línea de `MOOONEY_SESSION_SECRET` y reiniciar."""
     from moooney.db.lock import pipeline_lock
 
     with pipeline_lock(path):
-        actual = parse_env(path.read_text(encoding="utf-8")).get(PARTY_SALT) if path.is_file() else None
+        actual = parse_env(path.read_text(encoding="utf-8")).get(name) if path.is_file() else None
         if actual:
             return actual
-        salt = secrets.token_hex(16)
-        save_env_value(path, PARTY_SALT, salt)
-        return salt
+        value = secrets.token_hex(32)
+        save_env_value(path, name, value)
+        return value
 
 
 def save_env_value(path: Path, name: str, value: str) -> None:
     """Escribe o sustituye `name=value` en el fichero, conservando el resto de líneas."""
+    if any(c in value for c in "\r\n\0") or any(c in name for c in "\r\n\0="):
+        raise ValueError("el valor no puede llevar saltos de línea")  # colaría otra variable en el fichero
     lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else [CABECERA]
     nueva = f"{name}={value}"
     hecho = False

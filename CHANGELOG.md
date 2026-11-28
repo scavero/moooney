@@ -1,5 +1,24 @@
 # Cambios
 
+## 1.30.0 · 2026-11-28
+
+Auditoría de noviembre, bloque C: seguridad web y despliegue.
+
+- **Límite de intentos en la entrada**: tras 5 fallos en 15 minutos desde la misma IP, hay que esperar.
+  Ya no hay espera de un segundo que dejaba la web sin respuesta mientras alguien probaba contraseñas.
+- **La cookie de sesión lleva un secreto del servidor** (`MOOONEY_SESSION_SECRET`, creado solo en
+  `data/.env`): con una cookie robada ya no se puede averiguar la contraseña sin conexión, y borrar esa línea
+  cierra todas las sesiones.
+- **Protección CSRF**: lo que cambia algo solo se acepta si viene de la propia web (cabeceras Origin o
+  Sec-Fetch-Site del navegador).
+- **Cabeceras de seguridad** en todas las respuestas: X-Frame-Options, nosniff y Referrer-Policy.
+- **Ajustes ya no admite saltos de línea en una clave** (colaban otras variables en `data/.env`).
+- **El texto del modelo en Informe y Tendencias se pinta como Markdown, nunca como HTML suyo.**
+- **El CSV exportado neutraliza las fórmulas** (= + - @ al principio de un texto).
+- **El contenedor corre sin root** (uid 1000). Si vienes de una versión anterior, las carpetas montadas tienen
+  que ser de ese usuario: `sudo chown -R 1000:1000 data config reports`.
+- **Imágenes base de Docker fijadas por digest, CI con permisos de solo lectura y acciones fijadas por SHA.**
+
 ## 1.29.0 · 2026-11-28
 
 Auditoría de noviembre, bloque B: privacidad.

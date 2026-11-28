@@ -10,13 +10,14 @@ import html
 import os
 import re
 import sqlite3
+import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import jinja2
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -327,6 +328,33 @@ def para_mirar(pending, insights, dudosas: int) -> list[dict]:
     return sorted(items, key=lambda x: ("crit", "warn", "info").index(x["tone"]))
 
 
+def _escape_md(text: str) -> str:
+    """Lo que escribe un modelo se pinta como Markdown, nunca como HTML suyo."""
+    return text.replace("&", "&amp;").replace("<", "&lt;")
+
+
+LOGIN_MAX_FAILS = 5  # intentos fallidos por IP ...
+LOGIN_WINDOW = 15 * 60  # ... en esta ventana (segundos); después, a esperar
+
+
+def _client_ip(request: Request) -> str:
+    # shortcut: tras un proxy se confía en X-Forwarded-For; si el puerto de la web queda abierto sin proxy,
+    # quien lo use puede falsearla y saltarse el límite (cerrar el puerto directo lo evita)
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
+
+
+def _same_origin(request: Request) -> bool:
+    host = request.headers.get("host", "")
+    origin = request.headers.get("origin")
+    if origin and origin != "null":
+        return urlsplit(origin).netloc == host
+    if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return False
+    referer = request.headers.get("referer")
+    return not referer or urlsplit(referer).netloc == host
+
+
 def create_app(config_path: Path | None = None, *, force_demo: bool = False, snapshot: bool = False) -> FastAPI:
     """App web. `snapshot` marca las páginas para la copia estática de la demo (ver web/snapshot.py)."""
     settings = load_settings(config_path)
@@ -365,7 +393,28 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         """Para vigilar que la web responde sin sesión; no toca los datos."""
         return Response("ok", media_type="text/plain")
 
+    @app.middleware("http")
+    async def same_origin_and_headers(request: Request, call_next):
+        # CSRF: lo que cambia algo solo se acepta desde la propia web. El navegador manda Origin (o al
+        # menos Sec-Fetch-Site) en los POST; sin ninguno es un cliente que no es un navegador.
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
+            return Response("Petición de otro sitio rechazada", status_code=403, media_type="text/plain")
+        resp = await call_next(request)
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        return resp
+
     if creds:
+        fallos: dict[str, list[float]] = {}
+        fallos_lock = threading.Lock()
+
+        def bloqueado(ip: str, now: float) -> bool:
+            with fallos_lock:
+                recientes = [t for t in fallos.get(ip, []) if now - t < LOGIN_WINDOW]
+                fallos[ip] = recientes
+                return len(recientes) >= LOGIN_MAX_FAILS
+
         @app.middleware("http")
         async def require_login(request: Request, call_next):
             path = request.url.path
@@ -388,12 +437,18 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         @app.post("/login")
         def login(request: Request, user: Annotated[str, Form()], password: Annotated[str, Form()],
                   next: Annotated[str, Form()] = "/") -> Response:
+            ip, now = _client_ip(request), time.monotonic()
+            if bloqueado(ip, now):
+                return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next),
+                                                  "error": "Demasiados intentos. Espera 15 minutos."},
+                                                  status_code=429)
             if not auth.check(creds, user, password):
-                # shortcut: un segundo de espera por intento fallido, sin bloqueo por IP; si la web sale de la
-                # red local hace falta un límite de intentos de verdad
-                time.sleep(1)
+                with fallos_lock:
+                    fallos.setdefault(ip, []).append(now)
                 return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next), "error": True},
                                                   status_code=401)
+            with fallos_lock:
+                fallos.pop(ip, None)
             resp = RedirectResponse(auth.safe_next(next), status_code=303)
             resp.set_cookie(auth.COOKIE, auth.make_token(creds), max_age=auth.DAYS * 86400, httponly=True,
                             samesite="lax",
@@ -589,7 +644,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         return render(
             request, conn, "trends.html", as_of=as_of, category=category, categories=categories,
             tr=tr, cat_trend=next((t for t in tr["trends"] if t.name == category), None), describe=trends_mod.describe,
-            reading=reading, reading_html=md.markdown(reading["content"]) if reading else "",
+            reading=reading, reading_html=md.markdown(_escape_md(reading["content"])) if reading else "",
             has_llm=service.llm_settings_or_none(active().paths) is not None,
             months12=months12, cat_values=values, cat_avg=avg, table=table, max_cell=max_cell,
             share=insights_mod.spend_share_12m(conn, as_of),
@@ -1052,7 +1107,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             return render(request, conn, "empty.html")
         service.refresh_recurring(conn)
         row = advice.latest_report(conn, m)
-        html = md.markdown(row["content"], extensions=["tables"]) if row else ""
+        html = md.markdown(_escape_md(row["content"]), extensions=["tables"]) if row else ""
         llm = service.llm_settings_or_none(active().paths)
         limits = budgets_mod.load_budgets_config(active().paths.budgets)
         payload = advice.build_payload(conn, m, budgets_limits=limits or None)
@@ -1264,7 +1319,11 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         value = value.strip()
         if not value:
             return RedirectResponse("/settings?notice=La+clave+estaba+vacía&kind=warn", status_code=303)
-        envfile.save_env_value(env_path, name, value)
+        try:
+            envfile.save_env_value(env_path, name, value)
+        except ValueError:
+            return RedirectResponse("/settings?notice=La+clave+no+puede+llevar+saltos+de+línea&kind=warn",
+                                    status_code=303)
         if (state.env_sources or {}).get(name) == envfile.SOURCE_ENV:
             # La variable del sistema seguirá mandando en el próximo arranque; se avisa.
             return RedirectResponse(

@@ -34,11 +34,18 @@ def transactions_csv(
     w.writerow(COLUMNAS)
     for t in rows:
         w.writerow([
-            t["date"], t["concept"], t["concept_clean"] or "", t["category"] or "",
-            t["subcategory"] or "", t["flow_type"] or "", _num(t["amount"]), _num(t["balance"]),
-            t["account"] or "", t["source"] or "", _num(t["confidence"]),
+            t["date"], _texto(t["concept"]), _texto(t["concept_clean"]), _texto(t["category"]),
+            _texto(t["subcategory"]), t["flow_type"] or "", _num(t["amount"]), _num(t["balance"]),
+            _texto(t["account"]), t["source"] or "", _num(t["confidence"]),
         ])
     return buf.getvalue(), len(rows)
+
+
+def _texto(v: str | None) -> str:
+    """Un texto que empieza por = + - @ se ejecutaría como fórmula al abrir el CSV en Excel: se le antepone
+    una comilla (el concepto de una transferencia lo escribe quien la envía)."""
+    v = v or ""
+    return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
 
 
 def export_filename(*, month: str | None = None, category: str | None = None) -> str:
