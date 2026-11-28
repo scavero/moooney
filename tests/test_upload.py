@@ -70,3 +70,14 @@ def test_web_sube_e_importa(tmp_path, monkeypatch):
         assert "terminado" in r.text, r.text
         assert "mi extracto.xlsx: 3 filas, 3 nuevas" in r.text
         assert "importado" in c.get("/pipeline").text
+
+
+def test_excel_con_datos_comprimidos_rotos_se_rechaza(tmp_path):
+    contenido = _xlsx(tmp_path)
+    rechazados = 0
+    for i in range(30, len(contenido) - 30, max(1, len(contenido) // 60)):  # un byte roto en muchos sitios
+        roto = bytearray(contenido)
+        roto[i] ^= 0xFF
+        r = save_upload(tmp_path / "excel", f"roto{i}.xlsx", bytes(roto))  # nunca una excepción (antes: zlib.error)
+        rechazados += not r.ok
+    assert rechazados  # los que caen en datos comprimidos se rechazan; una fecha de cabecera rota no importa

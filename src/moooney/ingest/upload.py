@@ -51,7 +51,7 @@ def _xlsx_sano(content: bytes) -> bool:
             if sum(i.file_size for i in z.infolist()) > MAX_UNZIPPED:
                 return False
             return "xl/workbook.xml" in z.namelist() and z.testzip() is None
-    except (zipfile.BadZipFile, OSError, ValueError):
+    except Exception:  # un zip roto falla de muchas formas (BadZipFile, zlib.error, NotImplementedError…): todas son «dañado»
         return False
 
 

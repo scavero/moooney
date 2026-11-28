@@ -489,7 +489,7 @@ th.sticky, td.sticky { position: sticky; left: 0; background: var(--paper); }
   .layout { grid-template-columns: minmax(0, 1fr); }
   /* cabecera compacta: marca, fecha de los datos y tema. La navegación va en la barra inferior (.tabbar)
      y el menú completo (#side-nav) se abre desde «Más» como hoja sobre ella. */
-  .sidebar { position: static; height: auto; min-width: 0; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--s2); padding: 8px var(--s2); }
+  .sidebar { position: static; height: auto; min-width: 0; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--s2); padding: calc(8px + env(safe-area-inset-top, 0px)) var(--s2) 8px; }
   .brand { font-size: 22px; flex: 0 0 auto; }
   .sidebar-foot { margin: 0 0 0 auto; flex: 0 1 auto; min-width: 0; flex-direction: row; align-items: center; gap: var(--s2); }
   .sidebar-foot > div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -525,11 +525,11 @@ th.sticky, td.sticky { position: sticky; left: 0; background: var(--paper); }
   .tabbar .dot { position: absolute; top: 8px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
   .sidebar nav { display: none; }
-  .nav-open .sidebar nav { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s2); position: fixed; left: 0; right: 0; bottom: var(--tabbar); z-index: 29;
+  .nav-open .sidebar nav { display: grid; grid-template-columns: 1fr; gap: 0 var(--s2); position: fixed; left: 0; right: 0; bottom: var(--tabbar); z-index: 29;
     max-height: calc(100dvh - var(--tabbar) - var(--s6)); overflow-y: auto; padding: var(--s1) var(--s3) var(--s3); background: var(--side-bg);
     border-radius: 16px 16px 0 0; box-shadow: 0 0 0 100vmax var(--shadow); }
   .sidebar nav .group { grid-column: 1 / -1; margin: var(--s2) 0 4px; }
-  .sidebar nav a { margin-left: 0; min-height: 48px; padding: 0 12px; font-size: 16px; border-left: 3px solid transparent; }
+  .sidebar nav a { margin-left: 0; min-height: 48px; padding: 0 12px; font-size: 16px; border-left: 3px solid transparent; justify-content: flex-start; gap: var(--s1); }
 
   .content > .page { padding: var(--s3) var(--s2) calc(var(--tabbar) + var(--s5)); }
   .demo-bar { padding: var(--s1) var(--s2); font-size: 13px; gap: 4px var(--s2); }
@@ -674,7 +674,7 @@ main code { font-size: max(.9em, 12px); }
   h1 { font-size: 26px; }
   .topbar { margin-bottom: var(--s2); }
 }
-.sidebar nav a.apart { margin-top: var(--s3); }  /* «Datos», separado de las cinco secciones */
+@media (min-width: 1001px) { .sidebar nav a.apart { margin-top: var(--s3); } }  /* «Datos», separado de las cinco secciones (en el menú del móvil no: lo descuadraba) */
 
 /* ---------- móvil: «Qué está cambiando» apilado (nombre y previsión arriba, la frase debajo a todo el ancho) ---------- */
 @media (max-width: 1000px) {

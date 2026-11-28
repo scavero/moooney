@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" id="theme-color" content="#0e3b2e">
   <title>{% block title %}moooney{% endblock %} · moooney</title>
   <script>
     // Tema antes de pintar, para que no parpadee: preferencia guardada (auto, claro, oscuro) o la del sistema.
@@ -16,6 +17,9 @@
         if (b) { var t = { auto: ['◐', 'Tema automático'], dark: ['☾', 'Tema oscuro'], light: ['☀', 'Tema claro'] }[p];
                  b.innerHTML = '<span aria-hidden="true">' + t[0] + '</span> <span class="tt-label">' + t[1] + '</span>';
                  b.setAttribute('aria-label', t[1] + '. Cambiar tema'); b.title = 'Cambiar tema (automático sigue al sistema)'; }
+        // barras del sistema (estado y navegación) del color de la cabecera y la barra inferior
+        var bg = getComputedStyle(document.documentElement).getPropertyValue('--side-bg').trim(), m = document.getElementById('theme-color');
+        if (bg && m) m.content = bg;
         if (window.renderCharts) window.renderCharts();
       };
       window.cycleTheme = function () {
@@ -30,7 +34,7 @@
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/app.css?v=60">
+  <link rel="stylesheet" href="/static/app.css?v=61">
   <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(function () {}); window.addEventListener('beforeinstallprompt', function (e) { window.moooneyInstall = e; });</script>
   <script src="/static/vendor/htmx.min.js" defer></script>
   <script src="/static/vendor/chart.umd.min.js"></script>

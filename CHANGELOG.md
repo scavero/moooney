@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.36.4 · 2026-11-28
+
+- **App en el móvil**: las barras del sistema (estado arriba, navegación abajo) toman el color de la cabecera y de
+  la barra inferior en vez de quedar blancas, siguiendo el tema claro u oscuro; la cabecera respeta la zona de la
+  cámara. El menú «Más» ya no sale descuadrado («Datos» bajaba por un margen de escritorio) y va en una columna.
+- **Arreglo: un Excel subido con un byte corrupto daba error 500** en vez de «dañado» (`zlib.error` y otros fallos
+  del zip no se capturaban). Hacía fallar a ratos un test.
+
 ## 1.36.3 · 2026-11-28
 
 - **Arreglo: moooney no aparecía al «Compartir» en el móvil** cuando la app de origen manda el Excel como
