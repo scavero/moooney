@@ -7,6 +7,7 @@ vista) responden con fragmentos HTML que HTMX intercambia en la página.
 """
 
 import html
+import ipaddress
 import os
 import re
 import sqlite3
@@ -24,6 +25,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from moooney import envfile
 from moooney.analytics import alerts as alerts_mod
@@ -344,6 +346,20 @@ def _client_ip(request: Request) -> str:
     return fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
 
 
+def _host_allowed(host: str) -> bool:
+    """Sin contraseña solo se sirve por IP o localhost, o por los nombres de MOOONEY_ALLOWED_HOSTS."""
+    name = host.lower()
+    name = name[1:].split("]")[0] if name.startswith("[") else name.split(":")[0]
+    extra = {h.strip().lower() for h in os.environ.get("MOOONEY_ALLOWED_HOSTS", "").split(",") if h.strip()}
+    if name in extra or name == "localhost" or name.endswith(".localhost"):
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
 def _same_origin(request: Request) -> bool:
     host = request.headers.get("host", "")
     origin = request.headers.get("origin")
@@ -399,7 +415,12 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         # menos Sec-Fetch-Site) en los POST; sin ninguno es un cliente que no es un navegador.
         if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
             return Response("Petición de otro sitio rechazada", status_code=403, media_type="text/plain")
+        if not creds and not snapshot and not _host_allowed(request.headers.get("host", "")):
+            # sin contraseña, un nombre de dominio ajeno apuntando a 127.0.0.1 (DNS rebinding) leería todo
+            return Response("Host no permitido: pon MOOONEY_ALLOWED_HOSTS o usuario y contraseña",
+                            status_code=400, media_type="text/plain")
         resp = await call_next(request)
+        resp.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "same-origin")
@@ -823,10 +844,13 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         return RedirectResponse(f"/merchants?regla_ok={quote(msg)}#tus-reglas", status_code=303)
 
     @app.post("/merchants/rules/delete")
-    def rule_delete(pattern: Annotated[str, Form()]):
+    def rule_delete(conn: DB, pattern: Annotated[str, Form()]):
         ok = web_rules.remove(web_rules.path_for(active().paths.rules), pattern)
         how, txt = web_rules.describe(pattern)
         msg = f"Regla quitada: {how} {txt}." if ok else "Esa regla ya no estaba."
+        n = service.unrule(conn, active().paths, pattern) if ok else 0
+        if n:
+            msg += f" {n} comercio(s) que solo categorizaba ella vuelven a pendientes: pulsa Categorizar."
         return RedirectResponse(f"/merchants?regla_ok={quote(msg)}#tus-reglas", status_code=303)
 
     @app.post("/merchants/{key:path}/category", response_class=HTMLResponse)
@@ -1222,7 +1246,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         results = []
         for f in files or []:
             content = await f.read(MAX_BYTES + 1)
-            results.append(save_upload(real.paths.excel_dir, f.filename or "", content, real.profiles))
+            # leer y validar el Excel es trabajo de CPU: en un hilo, para no parar el resto de la web
+            results.append(await run_in_threadpool(save_upload, real.paths.excel_dir, f.filename or "", content,
+                                                   real.profiles))
         if not results:
             return HTMLResponse('<div class="notice warn">No ha llegado ningún fichero.</div>')
         lines = [f"{r.filename}: {r.message}" for r in results]
@@ -1352,8 +1378,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         return RedirectResponse("/settings", status_code=303)
 
     @app.post("/settings/test", response_class=HTMLResponse)
-    def settings_test(request: Request):
-        result = service.test_llm_connection(state.paths)
+    def settings_test(request: Request, conn: DB):
+        result = service.test_llm_connection(state.paths, conn=conn)
         return templates.TemplateResponse(request, "partials/llm_test.html", {"request": request, "result": result})
 
     return app

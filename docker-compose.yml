@@ -14,6 +14,10 @@ services:
     container_name: moooney-web
     ports:
       - "127.0.0.1:8765:8765"
+    mem_limit: 1g
+    logging: &logs
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     env_file:
       - path: .env
         required: false
@@ -30,6 +34,8 @@ services:
     image: moooney:local
     container_name: moooney-watch
     command: ["uv", "run", "--no-sync", "moooney", "watch", "--interval", "120"]
+    mem_limit: 1g
+    logging: *logs
     env_file:
       - path: .env
         required: false

@@ -239,6 +239,24 @@ def fill_subcategories(conn: sqlite3.Connection, decider: Decider, taxonomy: Tax
     return len(jobs), hechas, fallidas
 
 
+def apply_refunds(conn: sqlite3.Connection) -> int:
+    """«DEVOLUCION X» de un comercio X que es gasto: hereda su categoría con flujo `expense`, así el importe
+    (positivo) resta del gasto en vez de contar como ingreso. Las correcciones del usuario mandan."""
+    rows = conn.execute(
+        "SELECT r.key, b.category, b.subcategory FROM (SELECT DISTINCT concept_clean AS key FROM transactions"
+        " WHERE concept_clean LIKE 'DEVOLUCION %') r JOIN merchants b ON b.key = substr(r.key, 12)"
+        " LEFT JOIN merchants m ON m.key = r.key"
+        " WHERE b.flow_type = 'expense' AND (m.key IS NULL OR (m.source != 'user' AND"
+        " (m.category != b.category OR m.flow_type != 'expense')))").fetchall()
+    for r in rows:
+        if repo.upsert_merchant(conn, key=r["key"], category=r["category"], subcategory=r["subcategory"],
+                                flow_type="expense", source="rule", confidence=1.0, updated_at=_now(), force=True):
+            repo.propagate_to_transactions(conn, key=r["key"], category=r["category"], subcategory=r["subcategory"],
+                                           flow_type="expense", confidence=1.0)
+    conn.commit()
+    return len(rows)
+
+
 def subcategory_of(answers: dict[str, Answer], spec) -> str | None:
     """La subcategoría elegida si es válida; si no, la única posible, «otros» o ninguna."""
     sub = answers.get("subcategory")

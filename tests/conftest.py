@@ -122,3 +122,9 @@ def _sin_sal_compartida():
     os.environ.pop("MOOONEY_PARTY_SALT", None)
     yield
     os.environ.pop("MOOONEY_PARTY_SALT", None)
+
+
+@pytest.fixture(autouse=True)
+def _host_de_los_tests(monkeypatch):
+    """TestClient llama a la web como «testserver»: sin contraseña, la web solo acepta IP, localhost y esta lista."""
+    monkeypatch.setenv("MOOONEY_ALLOWED_HOSTS", "testserver")

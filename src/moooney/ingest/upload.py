@@ -41,9 +41,15 @@ def safe_name(filename: str) -> str:
     return stem[:100] + suffix
 
 
+MAX_UNZIPPED = 200 * 1024 * 1024  # un extracto real descomprimido no llega ni a unos pocos MB
+
+
 def _xlsx_sano(content: bytes) -> bool:
     try:
         with zipfile.ZipFile(io.BytesIO(content)) as z:
+            # un zip diseñado para ocupar muchísimo al abrirse (zip bomb) se rechaza antes de leerlo
+            if sum(i.file_size for i in z.infolist()) > MAX_UNZIPPED:
+                return False
             return "xl/workbook.xml" in z.namelist() and z.testzip() is None
     except (zipfile.BadZipFile, OSError, ValueError):
         return False

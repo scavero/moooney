@@ -18,6 +18,7 @@ from moooney.categorize.keys import backfill_clean_keys, rebuild_clean_keys
 from moooney.categorize.pipeline import (
     apply_decider,
     apply_embeddings,
+    apply_refunds,
     apply_rules,
     build_questions,
     pending_jobs,
@@ -78,17 +79,23 @@ def enrichment_settings_or_none(paths: Paths) -> EnrichmentSettings | None:
         return None
 
 
-def test_llm_connection(paths: Paths, *, transport=None) -> dict:
+def test_llm_connection(paths: Paths, *, transport=None, conn: sqlite3.Connection | None = None) -> dict:
     """Comprueba clave y proxy con GET /models. Nunca registra ni devuelve la clave."""
     if offline_enabled():
         return {"ok": False, "message": "Modo offline: desactívalo en esta página para probar."}
     llm = llm_settings_or_none(paths)
     if llm is None:
         return {"ok": False, "message": "Falta config/llm.yaml."}
+    recorder = CallRecorder(conn) if conn is not None else None
+    client = LLMClient(llm, transport=transport, recorder=recorder)
     try:
-        modelos = LLMClient(llm, transport=transport).list_models()
+        modelos = client.list_models()
     except LLMError as e:
         return {"ok": False, "message": f"No funciona: {e}"}
+    finally:
+        client.close()
+        if recorder is not None:
+            recorder.flush()
     usados = set(llm.models.values())
     faltan = sorted(usados - set(modelos))
     if faltan:
@@ -247,6 +254,9 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
         if refresh:
             n_upd, n_exam = refresh_rules(conn, rules)
             log(f"reglas reaplicadas: {n_upd} claves cambiadas de {n_exam}")
+        n_dev = apply_refunds(conn)
+        if n_dev:
+            log(f"devoluciones de compras: {n_dev} restan ya del gasto de su comercio")
         report(log, "Buscando los comercios sin categoría")
         jobs = pending_jobs(conn)[:limit]
         log(f"{len(jobs)} claves pendientes")
@@ -583,6 +593,29 @@ def chat_ask(conn: sqlite3.Connection, paths: Paths, question: str):
     return answer
 
 
+def unrule(conn: sqlite3.Connection, paths: Paths, pattern: str) -> int:
+    """Tras quitar una regla: los comercios que categorizó (source rule) y que ya no casan con ninguna
+    vuelven a no tener categoría, para que la cascada los vuelva a decidir."""
+    import re
+
+    from moooney.categorize.rules import match_rules
+
+    rules = load_rules(paths.rules, taxonomy=taxonomy_for(paths))
+    keys = [k for (k,) in conn.execute("SELECT key FROM merchants WHERE source = 'rule'")
+            if re.search(pattern, k) and match_rules(k, rules) is None]
+    with conn:
+        for k in keys:
+            conn.execute("DELETE FROM merchants WHERE key = ?", (k,))
+            conn.execute("UPDATE transactions SET category = NULL, subcategory = NULL, flow_type = NULL,"
+                         " confidence = NULL WHERE concept_clean = ?", (k,))
+    return len(keys)
+
+
+def _quick(llm: LLMSettings) -> LLMSettings:
+    """Para lo que se pinta mientras escribes: si el proxy tarda, mejor nada que esperar."""
+    return llm.model_copy(update={"timeout_s": min(llm.timeout_s, 8.0), "max_retries": 0})
+
+
 def chat_suggest(conn: sqlite3.Connection, paths: Paths) -> list[str]:
     """Con qué seguir la conversación, según el modelo ligero. [] si no hay modelo o no responde."""
     from moooney.chat import agent, followups
@@ -591,7 +624,7 @@ def chat_suggest(conn: sqlite3.Connection, paths: Paths) -> list[str]:
     if llm is None or offline_enabled():
         return []
     recorder = CallRecorder(conn)
-    client = LLMClient(llm, recorder=recorder)
+    client = LLMClient(_quick(llm), recorder=recorder)
     try:
         return followups.model_followups(client, llm, agent.history_for_model(conn))
     finally:
@@ -607,7 +640,7 @@ def chat_complete(conn: sqlite3.Connection, paths: Paths, typed: str) -> list[st
     if llm is None or offline_enabled() or len(typed.strip()) < followups.MIN_TYPED:
         return []
     recorder = CallRecorder(conn)
-    client = LLMClient(llm, recorder=recorder)
+    client = LLMClient(_quick(llm), recorder=recorder)
     try:
         return followups.model_completions(client, llm, agent.history_for_model(conn), typed)
     finally:

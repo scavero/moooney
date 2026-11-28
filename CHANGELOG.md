@@ -1,5 +1,24 @@
 # Cambios
 
+## 1.33.0 · 2026-11-28
+
+Auditoría de noviembre, bloque F (hallazgos que confirmó un solo revisor).
+
+- **Compose con límite de memoria (1 GB) y registros rotados** (3 × 10 MB) en la web y la vigilancia.
+- **Sin contraseña, la web solo responde por IP o localhost** (o por los nombres de `MOOONEY_ALLOWED_HOSTS`):
+  cierra el DNS rebinding. Con usuario y contraseña no cambia nada.
+- **`Content-Security-Policy: frame-ancestors 'none'`** junto a las cabeceras del bloque C.
+- **Subir un Excel ya no para la web** mientras se valida, y se rechaza un zip que descomprimido pase de 200 MB.
+- **La devolución de una compra resta del gasto de su comercio** en vez de contar como ingreso (se recalcula
+  sola al categorizar; tus correcciones mandan).
+- **El autocompletado y las sugerencias del asistente no esperan minutos** si el proxy no responde: 8 s y sin
+  reintentos.
+- **La barrera de anonimización para también** IBAN y tarjetas con guiones o puntos, NIE, teléfonos y correos.
+- **La prueba de conexión con el proxy queda en `llm_calls`.**
+- **Quitar una regla desde la web devuelve a pendientes** los comercios que solo ella categorizaba.
+- **La proyección del ahorro**: la de Python y la de Tendencias usan la misma fórmula; un test la fija con un
+  valor conocido.
+
 ## 1.32.0 · 2026-11-28
 
 Auditoría de noviembre, bloque E: código y tests.

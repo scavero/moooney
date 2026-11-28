@@ -5,7 +5,7 @@
 categories:
   Ingresos:
     flow_type: income
-    description: "Dinero que entra: nomina, prestaciones, devoluciones de Hacienda o reembolsos de compras. Un abono de la administracion (AEAT, Hacienda) es una devolucion, no una transferencia. Un apunte que empieza por DEVOLUCION es dinero que entra: Ingresos, aunque mencione un comercio"
+    description: "Dinero que entra: nomina, prestaciones, devoluciones de Hacienda. Un abono de la administracion (AEAT, Hacienda) es una devolucion, no una transferencia. La devolucion de una compra en un comercio no es un ingreso: va a la categoria de ese comercio"
     subcategories: [nomina, prestaciones, otros ingresos]
   Vivienda:
     flow_type: expense

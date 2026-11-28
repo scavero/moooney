@@ -208,6 +208,8 @@ class LLMClient:
             resp = self._http().get("/models", headers=headers)
         except httpx.HTTPError as exc:
             raise LLMError(f"sin conexión con el proxy: {exc}") from exc
+        if self.recorder is not None:  # también la prueba de conexión queda registrada (sin datos)
+            self.recorder.record(model="-", purpose="connection_test", payload_hash=None)
         if resp.status_code in (401, 403):
             raise LLMError(f"el proxy rechaza la clave ({resp.status_code})")
         if resp.status_code >= 400:
