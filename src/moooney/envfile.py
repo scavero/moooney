@@ -8,10 +8,12 @@ Los valores no se registran ni se devuelven enteros a la interfaz; ver `hint`.
 """
 
 import os
+import secrets
 from pathlib import Path
 
 MANAGED = ("LITELLM_API_KEY", "LITELLM_BASE_URL", "GOOGLE_PLACES_API_KEY", "MOOONEY_OFFLINE", "MOOONEY_USER",
-           "MOOONEY_PASSWORD")
+           "MOOONEY_PASSWORD", "MOOONEY_PARTY_SALT")
+PARTY_SALT = "MOOONEY_PARTY_SALT"
 # Las que se pueden guardar desde la web. MOOONEY_OFFLINE tiene su propio interruptor.
 SECRET_NAMES = ("LITELLM_API_KEY", "GOOGLE_PLACES_API_KEY")
 SOURCE_ENV = "entorno"
@@ -59,7 +61,23 @@ def load_env_files(data_dir: Path) -> dict[str, str]:
             if name in MANAGED and value and name not in sources:
                 os.environ[name] = value
                 sources[name] = str(path.resolve())
+    if not os.environ.get(PARTY_SALT):
+        os.environ[PARTY_SALT] = _ensure_salt(data_env_path(data_dir))
     return sources
+
+
+def _ensure_salt(path: Path) -> str:
+    """Sal de los códigos de destinatario: se crea la primera vez y no cambia. Con cerrojo, porque
+    la web y la vigilancia arrancan a la vez y cada una inventaría la suya."""
+    from moooney.db.lock import pipeline_lock
+
+    with pipeline_lock(path):
+        actual = parse_env(path.read_text(encoding="utf-8")).get(PARTY_SALT) if path.is_file() else None
+        if actual:
+            return actual
+        salt = secrets.token_hex(16)
+        save_env_value(path, PARTY_SALT, salt)
+        return salt
 
 
 def save_env_value(path: Path, name: str, value: str) -> None:

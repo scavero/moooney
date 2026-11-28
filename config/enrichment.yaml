@@ -8,7 +8,7 @@
 #   - `moooney enrich --dry-run` lista las consultas exactas antes de enviar nada
 #   - cada consulta real queda registrada en la tabla web_calls
 
-enabled: true   # activado por el usuario el 2026-10-11 tras revisar el dry-run
+enabled: false  # tu elección va en enrichment.local.yaml (fuera de git), que es lo que escribe la web
 
 trigger:
   max_confidence: 0.6          # se enriquece si la confianza queda por debajo

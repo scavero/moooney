@@ -1,5 +1,26 @@
 # Cambios
 
+## 1.29.0 · 2026-11-28
+
+Auditoría de noviembre, bloque B: privacidad.
+
+- **Los nombres de personas ya no entran en las claves de comercio** (y por tanto no llegan a ningún modelo):
+  «PAGO A …», «ORDEN DE PAGO A FAVOR DE …», «ABONO DE …», el «Ingreso …» del BBVA y los recibos o ingresos
+  cuya clave parece un nombre pasan a «PAGO A PARTICULAR XXXX», «ABONO DE PARTICULAR XXXX» o «PARTICULAR XXXX».
+  Las entidades (SL, SA, intereses, ayuntamientos…) y las compras con tarjeta se quedan como estaban.
+- **El código de cuatro letras de cada persona lleva una sal local** (`MOOONEY_PARTY_SALT`, creada sola en
+  `data/.env`): con la clave ya no se pueden probar nombres candidatos.
+- **Las claves guardadas se recalculan solas** cuando cambia la normalización o la sal, conservando las
+  categorías y tus correcciones (tabla `meta`).
+- **Fuera solo se buscan compras con tarjeta**: nunca recibos, transferencias, pagos ni ingresos.
+- **El enriquecimiento web viene apagado en el repo.** Tu elección en la web se guarda en
+  `config/enrichment.local.yaml`, fuera de git y de la imagen.
+- **El saldo ya no llega al modelo del informe**: el aviso de saldo negativo va sin cifras y el colchón por
+  tramos.
+- **Un falso positivo de la barrera en un texto de Internet descarta solo ese texto**, no toda la segunda
+  opinión, y **las claves con texto de Internet se preguntan de una en una**, para que ese texto no pueda
+  cambiar la categoría de otras (prompt injection).
+
 ## 1.28.0 · 2026-11-28
 
 Auditoría de noviembre, bloque A: integridad de los datos.

@@ -247,7 +247,7 @@ Todo lo de la web, desde la terminal. `uv run moooney --help` lista los comandos
 | `config/rules.yaml` | Reglas regex → categoría, la primera que casa gana |
 | `config/rules.local.yaml` | Reglas propias (comercios de tu zona, servicios que usas); ignorado por git y con prioridad sobre `rules.yaml` |
 | `config/llm.yaml` | Proxy, clave (nombre de la variable de entorno) y qué modelo hace cada cosa |
-| `config/enrichment.yaml` | Enriquecimiento: activado, disparador, vetos, proveedores, tope de consultas |
+| `config/enrichment.yaml` | Enriquecimiento: disparador, vetos, proveedores, tope de consultas. Viene apagado; el interruptor de la web guarda tu elección en `enrichment.local.yaml` (fuera de git). Solo se buscan compras con tarjeta |
 | `config/budgets.yaml` | Tus límites mensuales (ignorado por git; `budget init` lo crea) |
 | `data/.env` | Claves guardadas desde *Ajustes* (ignorado; manda sobre `./.env`, no sobre el entorno) |
 

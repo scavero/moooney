@@ -9,6 +9,7 @@ cosa de cada proveedor (Nominatim acota por país con ``countrycodes``).
 
 import re
 
+from moooney.categorize.normalize import looks_like_person
 from moooney.llm.anonymize import assert_safe_state
 
 # Palabras de la operación bancaria o del procesador de pago que no identifican al comercio.
@@ -17,22 +18,6 @@ _GENERIC_TOKENS = {
     "LA", "EL", "LOS", "LAS", "A", "Y", "POR", "CON", "SL", "SLU", "SA", "SAU", "SCOOP",
     "ESPANA", "ESPAÑA", "ES", "EUR", "WWW", "COM", "HTTP", "HTTPS",
     "TRANSACCION", "CONTACTLESS", "CONTACTLES", "TPV", "SUMUP", "ZETTLE", "STRIPE", "PAY",
-}
-
-# Nombres de pila frecuentes: si la clave empieza por uno, probablemente es una
-# persona (autónomo, bizum a un comercio pequeño) y no se consulta fuera.
-_FIRST_NAMES = {
-    "ADRIAN", "ALBA", "ALBERTO", "ALEJANDRO", "ALFONSO", "ALICIA", "ALVARO", "ANA", "ANDREA",
-    "ANDRES", "ANGEL", "ANGELA", "ANTONIO", "ANXO", "BEATRIZ", "BELEN", "BRAIS", "CARLA",
-    "CARLOS", "CARMEN", "CELIA", "CESAR", "CLARA", "CRISTINA", "DANIEL", "DAVID", "DIEGO",
-    "ELENA", "EMILIO", "ENRIQUE", "EVA", "FERNANDO", "FRANCISCO", "GABRIEL", "GERARDO",
-    "GONZALO", "GUILLERMO", "HECTOR", "HUGO", "IAGO", "IGNACIO", "INES", "IRENE", "ISABEL",
-    "IVAN", "JAIME", "JAVIER", "JESUS", "JOAQUIN", "JORGE", "JOSE", "JUAN", "JULIA", "JULIO",
-    "LAURA", "LORENA", "LUCIA", "LUIS", "MANUEL", "MANUELA", "MARCOS", "MARIA", "MARTA",
-    "MARTIN", "MIGUEL", "MONICA", "NATALIA", "NEREA", "NOELIA", "NOA", "NURIA", "OSCAR",
-    "PABLO", "PATRICIA", "PAULA", "PEDRO", "PILAR", "RAFAEL", "RAMON", "RAQUEL", "RAUL",
-    "ROBERTO", "ROCIO", "ROSA", "RUBEN", "SANDRA", "SARA", "SERGIO", "SILVIA", "SOFIA",
-    "SUSANA", "TERESA", "UXIA", "VICTOR", "VICENTE", "XABIER", "XOAN", "XOSE", "YOLANDA",
 }
 
 # Dígitos sueltos o pegados a letras, y todo lo que no sea letra/espacio.
@@ -48,11 +33,6 @@ MAX_TRAILING_FRAGMENT = 2
 def is_skipped(key: str, skip_patterns: list[str]) -> bool:
     """La clave casa con alguno de los patrones vetados (no se consulta)."""
     return any(re.search(p, key) for p in skip_patterns)
-
-
-def looks_like_person(tokens: list[str]) -> bool:
-    """Empieza por un nombre de pila y tiene pinta de nombre y apellidos."""
-    return len(tokens) >= 2 and tokens[0] in _FIRST_NAMES
 
 
 def build_query(key: str, *, skip_patterns: list[str] | None = None) -> str | None:

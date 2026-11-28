@@ -189,3 +189,9 @@ CREATE TABLE IF NOT EXISTS duplicate_reviews (
     source     TEXT NOT NULL,           -- clef | user
     created_at TEXT NOT NULL
 );
+
+-- Valores sueltos de la propia base (p. ej. la versión de las claves de comercio).
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT
+);

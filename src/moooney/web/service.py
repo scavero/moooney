@@ -197,13 +197,13 @@ def refresh_alerts(conn: sqlite3.Connection, paths: Paths) -> tuple[int, int]:
 
 
 def set_enrichment_enabled(paths: Paths, enabled: bool) -> None:
-    data = yaml.safe_load(paths.enrichment.read_text(encoding="utf-8")) or {}
+    """La elección va a `enrichment.local.yaml` (fuera de git): el repo público lo trae apagado."""
+    from moooney.enrich.settings import local_path
+
+    local = local_path(paths.enrichment)
+    data = (yaml.safe_load(local.read_text(encoding="utf-8")) or {}) if local.is_file() else {}
     data["enabled"] = bool(enabled)
-    # Se reescribe el YAML entero: los comentarios del fichero original se pierden,
-    # por eso el README documenta cada clave.
-    paths.enrichment.write_text(
-        yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8"
-    )
+    local.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 
 # ---------- trabajos en segundo plano ----------

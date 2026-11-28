@@ -1,6 +1,7 @@
 """Helpers compartidos: Excel sintético con estructura del Santander y settings de test."""
 
 import datetime as dt
+import os
 from pathlib import Path
 
 import pytest
@@ -113,3 +114,11 @@ def settings(tmp_path: Path) -> Settings:
     excel_dir = tmp_path / "excel"
     excel_dir.mkdir(parents=True, exist_ok=True)
     return make_settings(tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def _sin_sal_compartida():
+    """load_env_files crea la sal de los códigos de destinatario en os.environ: que no pase de un test a otro."""
+    os.environ.pop("MOOONEY_PARTY_SALT", None)
+    yield
+    os.environ.pop("MOOONEY_PARTY_SALT", None)

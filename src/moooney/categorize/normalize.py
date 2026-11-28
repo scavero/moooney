@@ -2,15 +2,23 @@
 
 clean_concept convierte el concepto libre del banco en una clave estable:
 la misma tienda, con distinto terminal o ciudad, debe dar la misma clave.
-Los nombres de personas en Bizum y transferencias se eliminan; la clave se
-queda en "BIZUM ENVIADO" o "TRANSFERENCIA A PARTICULAR XXXX", donde XXXX es un
-código de cuatro letras derivado del nombre: cada destinatario tiene su clave
-(el casero, tu otra cuenta) sin que el nombre aparezca en ella.
+Los nombres de personas se eliminan: en Bizum, transferencias, pagos y abonos a o de
+particulares, y en cualquier recibo o ingreso cuya clave parezca un nombre. La clave se queda en
+"BIZUM ENVIADO" o "TRANSFERENCIA A PARTICULAR XXXX", donde XXXX es un código de cuatro letras
+derivado del nombre: cada destinatario tiene su clave (el casero, tu otra cuenta) sin que el
+nombre aparezca en ella. El código es un HMAC con una sal local (`MOOONEY_PARTY_SALT`, en
+`data/.env`): sin ella, quien vea la clave no puede probar nombres candidatos.
 """
 
 import hashlib
+import hmac
+import os
 import re
 import unicodedata
+
+# Sube cuando cambia la forma de las claves: las bases ya cargadas se recalculan solas (keys.py).
+KEYS_VERSION = 2
+SALT_ENV = "MOOONEY_PARTY_SALT"
 
 # Prefijos de operación que no identifican al comercio. Se prueban en orden
 # (los más largos primero) y se eliminan repetidamente.
@@ -121,19 +129,76 @@ def _primera_clave_de(resto: str) -> str:
 _PARTY = re.compile(r"^TRANSFERENCIA(?: INMEDIATA| PERIODICA)? (?:A FAVOR DE|DE) (.+?)(?=,| CONCEPTO\b|$)")
 
 
-def _party_code(texto: str) -> str:
-    """' XXXX': código estable de la otra parte de una transferencia, o '' si no se reconoce.
-    Sale de un hash del nombre: distingue destinatarios sin que el nombre esté en la clave."""
-    m = _PARTY.match(texto)
-    nombre = _tokeniza(m.group(1)) if m else ""
+# Nombres de pila frecuentes: si la clave empieza por uno, probablemente es una
+# persona: no entra en la clave (ni en los modelos) ni se consulta fuera.
+_FIRST_NAMES = {
+    "ADRIAN", "ALBA", "ALBERTO", "ALEJANDRO", "ALFONSO", "ALICIA", "ALVARO", "ANA", "ANDREA",
+    "ANDRES", "ANGEL", "ANGELA", "ANTONIO", "ANXO", "BEATRIZ", "BELEN", "BRAIS", "CARLA",
+    "CARLOS", "CARMEN", "CELIA", "CESAR", "CLARA", "CRISTINA", "DANIEL", "DAVID", "DIEGO",
+    "ELENA", "EMILIO", "ENRIQUE", "EVA", "FERNANDO", "FRANCISCO", "GABRIEL", "GERARDO",
+    "GONZALO", "GUILLERMO", "HECTOR", "HUGO", "IAGO", "IGNACIO", "INES", "IRENE", "ISABEL",
+    "IVAN", "JAIME", "JAVIER", "JESUS", "JOAQUIN", "JORGE", "JOSE", "JUAN", "JULIA", "JULIO",
+    "LAURA", "LORENA", "LUCIA", "LUIS", "MANUEL", "MANUELA", "MARCOS", "MARIA", "MARTA",
+    "MARTIN", "MIGUEL", "MONICA", "NATALIA", "NEREA", "NOELIA", "NOA", "NURIA", "OSCAR",
+    "PABLO", "PATRICIA", "PAULA", "PEDRO", "PILAR", "RAFAEL", "RAMON", "RAQUEL", "RAUL",
+    "ROBERTO", "ROCIO", "ROSA", "RUBEN", "SANDRA", "SARA", "SERGIO", "SILVIA", "SOFIA",
+    "SUSANA", "TERESA", "UXIA", "VICTOR", "VICENTE", "XABIER", "XOAN", "XOSE", "YOLANDA",
+}
+
+def looks_like_person(tokens: list[str]) -> bool:
+    """Empieza por un nombre de pila y tiene pinta de nombre y apellidos."""
+    return len(tokens) >= 2 and tokens[0] in _FIRST_NAMES
+
+
+
+def keys_version() -> str:
+    """Versión de las claves: la de la normalización más la huella de la sal (no la sal)."""
+    salt = os.environ.get(SALT_ENV, "")
+    return f"{KEYS_VERSION}:" + (hashlib.sha256(salt.encode()).hexdigest()[:8] if salt else "-")
+
+
+def _code_for(texto: str) -> str:
+    """' XXXX': código estable de un nombre, o '' si no queda nada. HMAC con la sal local."""
+    nombre = _tokeniza(texto)
     if not nombre:
         return ""
-    n = int.from_bytes(hashlib.sha256(nombre.encode("utf-8")).digest()[:4], "big")
+    salt = os.environ.get(SALT_ENV, "")
+    digest = (hmac.new(salt.encode(), nombre.encode("utf-8"), "sha256").digest() if salt
+              else hashlib.sha256(nombre.encode("utf-8")).digest())
+    n = int.from_bytes(digest[:4], "big")
     letras = ""
     for _ in range(4):
         n, r = divmod(n, 26)
         letras += chr(65 + r)
     return " " + letras
+
+
+def _party_code(texto: str) -> str:
+    """Código de la otra parte de una transferencia del Santander, o '' si no se reconoce."""
+    m = _PARTY.match(texto)
+    return _code_for(m.group(1)) if m else ""
+
+
+# Pagos y abonos a o de una persona que no son transferencia ni Bizum («PAGO A …», «ORDEN DE PAGO A
+# FAVOR DE …», «ABONO DE …», el «Ingreso …» del BBVA): el nombre se cambia por su código.
+_PERSON_OUT = re.compile(r"^(?:ORDEN DE PAGO(?: A FAVOR DE| A)?|PAGO(?: A FAVOR DE| A)) (.+)")
+_PERSON_IN = re.compile(r"^(?:ABONO|INGRESO) DE (.+)")
+_PERSON_BBVA = re.compile(r"^INGRESO (.+)")  # sin «DE»: solo si el resto parece un nombre
+# Si el resto lleva alguna de estas palabras es una entidad, no una persona: se deja como está.
+_ENTITY = re.compile(
+    r"\b(SL|SLU|SA|SAU|SC|CB|SCOOP|COOP|INTERESES|INTERES|SEGURO|SEGUROS|BANCO|CAJA|AYUNTAMIENTO|CONCELLO|"
+    r"XUNTA|AGENCIA|TESORERIA|SEGURIDAD SOCIAL|HACIENDA|AEAT|ASOCIACION|FUNDACION|CUENTA|PLAZOS|CAJERO)\b")
+
+
+def _person_key(texto: str) -> str | None:
+    for regex, base in ((_PERSON_OUT, "PAGO A PARTICULAR"), (_PERSON_IN, "ABONO DE PARTICULAR")):
+        m = regex.match(texto)
+        if m and not _ENTITY.search(m.group(1)):
+            return base + _code_for(m.group(1).split(",")[0])
+    m = _PERSON_BBVA.match(texto)
+    if m and looks_like_person(_tokeniza(m.group(1)).split()):
+        return "ABONO DE PARTICULAR" + _code_for(m.group(1).split(",")[0])
+    return None
 
 
 def _family_key(texto: str, original: str) -> str | None:
@@ -186,6 +251,11 @@ def clean_concept(concept: str) -> str:
     if re.search(r"\bNOMINA\b", original) and not devolucion:
         return "NOMINA"
 
+    persona = _person_key(texto)
+    if persona:
+        return _con_devolucion(persona, devolucion)
+
+    op = operation_type(original)
     texto = _strip_prefixes(texto)
     if not texto:
         return _con_devolucion("SIN CLAVE", devolucion)
@@ -193,6 +263,10 @@ def clean_concept(concept: str) -> str:
     clave = _family_key(texto, original)
     if clave is None:
         clave = _tokeniza(_primera_clave_de(texto)) or FALLBACK_KEY
+        # un recibo o ingreso a nombre de una persona (el casero, una clase particular): fuera el nombre.
+        # Las compras con tarjeta son comercios; si parecen persona, solo se evita buscarlas fuera.
+        if op != "compra con tarjeta" and looks_like_person(clave.split()):
+            clave = "PARTICULAR" + _code_for(clave)
     return _con_devolucion(clave, devolucion)
 
 

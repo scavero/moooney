@@ -18,7 +18,7 @@ from moooney.categorize.pipeline import KeyJob, dudosa_jobs
 from moooney.categorize.taxonomy import Taxonomy
 from moooney.db import repo
 from moooney.enrich.query import sanitize_summary
-from moooney.llm.anonymize import assert_safe_text
+from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
 
 SOURCE = "llm"
@@ -67,7 +67,14 @@ def _web_summaries(conn: sqlite3.Connection, keys: list[str], max_chars: int = 1
         f"SELECT key, summary FROM merchant_enrichment WHERE key IN ({ph}) AND summary IS NOT NULL",
         keys,
     ).fetchall()
-    return {r["key"]: sanitize_summary(r["summary"], max_chars) for r in rows if r["summary"]}
+    out = {}
+    for r in rows:
+        text = sanitize_summary(r["summary"] or "", max_chars)
+        try:  # un falso positivo de la barrera descarta ese texto, no toda la segunda opinión
+            out[r["key"]] = assert_safe_text(text, max_chars=max_chars) if text else None
+        except AnonymizeError:
+            continue
+    return {k: v for k, v in out.items() if v}
 
 
 def build_batch_prompt(jobs: list[KeyJob], taxonomy: Taxonomy, web: dict[str, str]) -> str:
@@ -170,12 +177,15 @@ def run_second_opinion(
         jobs = jobs[:limit]
     summary = SecondOpinionSummary(examined=len(jobs))
     web = _web_summaries(conn, [j.key for j in jobs])
-    by_key = {j.key: j for j in jobs}
-    for i in range(0, len(jobs), batch):
-        lote = jobs[i:i + batch]
+    # Una clave con texto de Internet va sola: ese texto no puede dar instrucciones sobre otras claves
+    # (prompt injection). Las demás, por lotes.
+    plain = [j for j in jobs if j.key not in web]
+    lotes = [[j] for j in jobs if j.key in web] + [plain[i:i + batch] for i in range(0, len(plain), batch)]
+    for lote in lotes:
+        by_key = {j.key: j for j in lote}  # solo se aceptan opiniones sobre claves de este lote
         try:
             opinions = ask_batch(client, llm, lote, taxonomy, web)
-        except LLMError as e:
+        except (LLMError, ValueError) as e:
             summary.failed += len(lote)
             if on_progress:
                 on_progress("lote", f"falló ({e})")

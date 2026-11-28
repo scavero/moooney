@@ -46,7 +46,7 @@ moooney/
   AGENTS.md  README.md  CHANGELOG.md  LICENSE (MIT)
   .github/workflows/ci.yml   (ruff + pytest + build Docker en cada push)
   pyproject.toml
-  config/      settings.yaml  categories.yaml  rules.yaml  llm.yaml  enrichment.yaml  budgets.yaml (ignorado)  budgets.example.yaml
+  config/      settings.yaml  categories.yaml  rules.yaml  llm.yaml  enrichment.yaml  enrichment.local.yaml (ignorado)  budgets.yaml (ignorado)  budgets.example.yaml
   data/        (ignorado) excel/  clean/  moooney.db
   reports/     (ignorado)
   docs/        DESIGN.md  ARQUITECTURA.md  clef_test.json  clef_test.ps1  historico/ (prompts de OpenCode de las fases 1-2.5, ya no describen el proceso)

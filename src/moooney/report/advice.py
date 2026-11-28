@@ -88,7 +88,10 @@ def build_payload(conn: sqlite3.Connection, month: str | None = None, *,
             for r in load_recurring(conn, active_only=True)[:15]
         ],
         "alertas_pendientes": [
-            {"nivel": a["severity"], "tipo": a["type"], "mensaje": a["message"]}
+            {"nivel": a["severity"], "tipo": a["type"],
+             # el texto del saldo negativo lleva el saldo proyectado: al modelo solo le llega el aviso
+             "mensaje": "saldo previsto negativo antes del próximo ingreso" if a["type"] == "negative_balance"
+             else a["message"]}
             for a in alerts_mod.pending_alerts(conn)[:10]
         ],
     }
@@ -107,8 +110,16 @@ def build_payload(conn: sqlite3.Connection, month: str | None = None, *,
         }
     payload["gasto_proximos_meses"] = gasto_proximos_meses(conn, as_of, first)
     runway = forecast_mod.runway_months(conn, as_of, first=first)
-    payload["colchon_meses"] = round(runway, 1) if runway is not None else None
+    # por tramos: con meses exactos y el gasto mensual se deduciría el saldo
+    payload["colchon_meses"] = colchon_tramo(runway)
     return payload
+
+
+def colchon_tramo(runway: float | None) -> str | None:
+    if runway is None:
+        return None
+    return next(label for top, label in ((1, "menos de 1"), (3, "1 a 3"), (6, "3 a 6"), (12, "6 a 12"),
+                                         (float("inf"), "más de 12")) if runway < top)
 
 
 def payload_text(payload: dict) -> str:

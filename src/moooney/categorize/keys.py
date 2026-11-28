@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from moooney.categorize.normalize import clean_concept
+from moooney.categorize.normalize import clean_concept, keys_version
 
 
 def backfill_clean_keys(conn: sqlite3.Connection) -> int:
@@ -16,8 +16,22 @@ def backfill_clean_keys(conn: sqlite3.Connection) -> int:
             "UPDATE transactions SET concept_clean = ? WHERE id = ?",
             [(clean_concept(c), i) for i, c in rows],
         )
+    _rebuild_if_stale(conn)
     apply_merchant_memory(conn)
     return len(rows)
+
+
+def _rebuild_if_stale(conn: sqlite3.Connection) -> None:
+    """Tras cambiar la normalización o la sal, las claves guardadas ya no casan con las nuevas:
+    se recalculan una vez (migrando la memoria de comercios) y se apunta la versión."""
+    v = keys_version()
+    row = conn.execute("SELECT value FROM meta WHERE key = 'keys_version'").fetchone()
+    if row is not None and row[0] == v:
+        return
+    if conn.execute("SELECT 1 FROM transactions WHERE concept_clean IS NOT NULL LIMIT 1").fetchone():
+        rebuild_clean_keys(conn)
+    with conn:
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('keys_version', ?)", (v,))
 
 
 def apply_merchant_memory(conn: sqlite3.Connection) -> int:

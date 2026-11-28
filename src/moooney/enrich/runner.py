@@ -15,6 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from moooney.categorize.normalize import operation_type
 from moooney.categorize.pipeline import (
     KeyJob,
     build_state,
@@ -75,7 +76,7 @@ def select_candidates(
     placeholders_cat = ",".join("?" for _ in trig.also_if_category) or "''"
     placeholders_flow = ",".join("?" for _ in trig.skip_flow_types) or "''"
     sql = f"""
-        SELECT m.key, m.category, m.confidence, m.source,
+        SELECT m.key, m.category, m.confidence, m.source, MIN(t.concept) AS concept,
                COUNT(t.id) AS n, COALESCE(SUM(t.amount), 0) AS total
         FROM merchants m
         LEFT JOIN transactions t ON t.concept_clean = m.key
@@ -96,7 +97,10 @@ def select_candidates(
     out: list[Candidate] = []
     for r in rows:
         try:
-            query = build_query(r["key"], skip_patterns=trig.skip_patterns)
+            # Solo compras con tarjeta: recibos, transferencias, pagos e ingresos pueden llevar el
+            # nombre de una persona y no se buscan nunca fuera.
+            card = operation_type(r["concept"] or "") == "compra con tarjeta"
+            query = build_query(r["key"], skip_patterns=trig.skip_patterns) if card else None
         except AnonymizeError:
             query = None
         out.append(

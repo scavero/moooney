@@ -53,4 +53,11 @@ def load_enrichment_settings(path: Path | None = None) -> EnrichmentSettings:
     if not path.exists():
         raise FileNotFoundError(f"no se encuentra la configuracion de enriquecimiento: {path}")
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    local = local_path(path)
+    if local.is_file():  # la elección del usuario (interruptor de la web), fuera de git y de la imagen
+        data |= yaml.safe_load(local.read_text(encoding="utf-8")) or {}
     return EnrichmentSettings.model_validate(data)
+
+
+def local_path(path: Path) -> Path:
+    return path.with_name("enrichment.local.yaml")

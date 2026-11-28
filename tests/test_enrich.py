@@ -87,8 +87,8 @@ def _db(tmp_path, rows) -> sqlite3.Connection:
             conn.execute(
                 "INSERT INTO transactions (fingerprint, date, concept, concept_clean, amount,"
                 " account, created_at, category, flow_type, confidence)"
-                " VALUES (?, '2025-01-01', 'X', ?, ?, 'principal', '2025-01-01T00:00:00', ?, ?, ?)",
-                (f"f{i}", key, amount, category, flow, conf),
+                " VALUES (?, '2025-01-01', ?, ?, ?, 'principal', '2025-01-01T00:00:00', ?, ?, ?)",
+                (f"f{i}", f"COMPRA EN {key}", key, amount, category, flow, conf),
             )
             conn.execute(
                 "INSERT OR IGNORE INTO merchants (key, category, subcategory, flow_type, source,"
@@ -458,7 +458,7 @@ def _cli_project(tmp_path, monkeypatch, *, enabled: bool) -> sqlite3.Connection:
     with conn:
         conn.execute(
             "INSERT INTO transactions (fingerprint, date, concept, concept_clean, amount, account,"
-            " created_at, category, flow_type, confidence) VALUES ('f1', '2025-01-01', 'X',"
+            " created_at, category, flow_type, confidence) VALUES ('f1', '2025-01-01', 'COMPRA EN CAFETERIA GATO AZUL',"
             " 'CAFETERIA GATO AZUL', -4.0, 'principal', 't', 'Otros', 'expense', 0.4)"
         )
         conn.execute(
