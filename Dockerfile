@@ -30,6 +30,8 @@ RUN mkdir -p data/excel data/clean reports config \
     && useradd --uid 1000 --no-create-home --shell /usr/sbin/nologin moooney \
     && chown -R moooney:moooney /app/data /app/reports /app/config
 USER moooney
+# sin HOME escribible: la caché de uv (uv run --no-sync) va a /tmp
+ENV UV_CACHE_DIR=/tmp/uv-cache
 
 EXPOSE 8765
 VOLUME ["/app/data", "/app/config", "/app/reports"]

@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.30.1 · 2026-11-28
+
+- **Arreglo: el contenedor sin root no arrancaba**: `uv` no podía crear su caché en el HOME. Ahora va a
+  `/tmp/uv-cache`.
+
 ## 1.30.0 · 2026-11-28
 
 Auditoría de noviembre, bloque C: seguridad web y despliegue.
