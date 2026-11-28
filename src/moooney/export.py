@@ -7,6 +7,7 @@ UTF-8 con BOM. Misma selección de filtros que la página de movimientos.
 import csv
 import io
 import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
 
 from moooney.web.queries import transactions_all
@@ -97,14 +98,18 @@ def transactions_ofx(conn: sqlite3.Connection, **filtro) -> tuple[str, int]:
             f"<MEMO>{escape(_una_linea(t['concept'])[:255])}</MEMO></STMTTRN>" for t in mias)
         desde = mias[0]["date"].replace("-", "") if mias else ""
         hasta = mias[-1]["date"].replace("-", "") if mias else ""
+        # el OFX exige un saldo final: el último conocido de la cuenta (las tarjetas no tienen: 0)
+        saldo = next((t["balance"] for t in reversed(mias) if t["balance"] is not None), 0.0)
         bloques.append(
             f"<STMTTRNRS><TRNUID>{escape(cuenta)}</TRNUID><STATUS><CODE>0</CODE><SEVERITY>INFO</SEVERITY></STATUS>"
             f"<STMTRS><CURDEF>EUR</CURDEF><BANKACCTFROM><BANKID>moooney</BANKID><ACCTID>{escape(cuenta)}</ACCTID>"
             f"<ACCTTYPE>CHECKING</ACCTTYPE></BANKACCTFROM><BANKTRANLIST><DTSTART>{desde}</DTSTART>"
-            f"<DTEND>{hasta}</DTEND>{movs}</BANKTRANLIST></STMTRS></STMTTRNRS>")
+            f"<DTEND>{hasta}</DTEND>{movs}</BANKTRANLIST>"
+            f"<LEDGERBAL><BALAMT>{saldo:.2f}</BALAMT><DTASOF>{hasta}</DTASOF></LEDGERBAL></STMTRS></STMTTRNRS>")
     texto = ('<?xml version="1.0" encoding="UTF-8"?>\n<?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE" '
              'OLDFILEUID="NONE" NEWFILEUID="NONE"?>\n<OFX><SIGNONMSGSRSV1><SONRS><STATUS><CODE>0</CODE>'
-             '<SEVERITY>INFO</SEVERITY></STATUS><LANGUAGE>SPA</LANGUAGE></SONRS></SIGNONMSGSRSV1>'
+             f'<SEVERITY>INFO</SEVERITY></STATUS><DTSERVER>{datetime.now(UTC):%Y%m%d%H%M%S}</DTSERVER>'
+             '<LANGUAGE>SPA</LANGUAGE></SONRS></SIGNONMSGSRSV1>'
              f"<BANKMSGSRSV1>{''.join(bloques)}</BANKMSGSRSV1></OFX>\n")
     return texto, len(rows)
 

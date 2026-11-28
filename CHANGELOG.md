@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.36.2 · 2026-11-28
+
+- **Arreglo: el OFX exportado no cumplía la especificación**: faltaban la fecha del servidor (`DTSERVER`) y el
+  saldo final (`LEDGERBAL`). Validado ahora con `ofxtools`, y el QIF con `quiffen`.
+
 ## 1.36.1 · 2026-11-28
 
 - **Iconos PNG de 192 y 512 px** para que Chrome y Android den moooney por instalable (el SVG solo no basta en
