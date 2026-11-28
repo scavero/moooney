@@ -1065,6 +1065,7 @@ def alerts(
             limits = budgets_mod.limits_for_month(conn, month, limits_cfg)
             budget_rows = budgets_mod.budget_status(conn, month, limits, as_of=as_of)
         found = alerts_mod.run_alerts(conn, as_of, budget_rows, month)
+        found += alerts_mod.previous_month_budget_alerts(conn, as_of, limits_cfg)
         nuevas = alerts_mod.store_alerts(conn, found)
         pendientes = alerts_mod.pending_alerts(conn)
     finally:

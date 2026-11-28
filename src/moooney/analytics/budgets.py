@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 from moooney.analytics import periods
-from moooney.analytics.forecast import HISTORY_MONTHS, full_months_before
+from moooney.analytics.forecast import HISTORY_MONTHS, TIMES_SQL, full_months_before
 from moooney.analytics.metrics import EXPENSE_FLOWS, _spend_by_category
 from moooney.analytics.recurring import active_keys
 
@@ -177,9 +177,10 @@ def budget_status(conn: sqlite3.Connection, month: str, limits: dict[str, float]
         rest_days = periods.days_in_month(month) - int(as_of[8:10])
         ph = ",".join("?" for _ in EXPENSE_FLOWS)
         pending = {r["c"]: float(r["s"]) for r in conn.execute(
-            f"SELECT COALESCE(category, '(sin categoría)') AS c, SUM(ABS(amount_avg)) AS s FROM recurring"
-            f" WHERE active = 1 AND flow_type IN ({ph}) AND next_expected > ? AND next_expected <= ? GROUP BY category",
-            (*EXPENSE_FLOWS, as_of, periods.month_bounds(month)[1]))}
+            f"SELECT COALESCE(category, '(sin categoría)') AS c, SUM(ABS(amount_avg) * {TIMES_SQL}) AS s"
+            f" FROM recurring WHERE active = 1 AND flow_type IN ({ph}) AND next_expected > ? AND next_expected <= ?"
+            f" GROUP BY category",
+            (periods.month_bounds(month)[1], *EXPENSE_FLOWS, as_of, periods.month_bounds(month)[1]))}
         history = [h.month for h in full_months_before(conn, month, HISTORY_MONTHS, as_of=as_of,
                                                        first=periods.first_date(conn))]
         for m in history:

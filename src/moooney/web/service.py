@@ -193,6 +193,7 @@ def refresh_alerts(conn: sqlite3.Connection, paths: Paths) -> tuple[int, int]:
         limits = budgets_mod.limits_for_month(conn, month, limits_cfg)
         rows = budgets_mod.budget_status(conn, month, limits, as_of=as_of)
     found = alerts_mod.run_alerts(conn, as_of, rows, month)
+    found += alerts_mod.previous_month_budget_alerts(conn, as_of, limits_cfg)
     return len(found), alerts_mod.store_alerts(conn, found)
 
 

@@ -235,27 +235,37 @@ COVERED_FLOW = "card_settlement_covered"
 def mark_card_settlements(conn: sqlite3.Connection) -> int:
     """Las liquidaciones de tarjeta cuyas compras ya están importadas dejan de ser gasto.
 
-    Una liquidación del día D paga, más o menos, el mes anterior. Está cubierta si algún
-    extracto de tarjeta abarca desde D-30 hasta D-3: entonces su flujo pasa a
+    Una liquidación del día D paga, más o menos, el mes anterior. Está cubierta si el extracto de
+    SU tarjeta abarca desde D-30 hasta D-3: entonces su flujo pasa a
     `card_settlement_covered` (fuera de los gastos) y cuentan las compras una a una. Sin
     extracto de tarjeta para ese periodo sigue siendo `card_settlement` y cuenta como gasto,
     así que no se pierde nada. Se recalcula entera cada vez: es idempotente.
+
+    Su tarjeta: la cuenta «tarjeta ****NNNN» cuyos últimos dígitos aparecen en el concepto. Si el concepto
+    lleva un número que no es de ninguna tarjeta importada, es de otra tarjeta sin extracto y sigue
+    siendo gasto. Sin números en el concepto (o sin dígitos en las cuentas), vale cualquier extracto.
     """
+    import re
     from datetime import date, timedelta
 
     rangos = conn.execute(
-        "SELECT MIN(date) AS lo, MAX(date) AS hi FROM transactions WHERE account LIKE ? GROUP BY account",
+        "SELECT account, MIN(date) AS lo, MAX(date) AS hi FROM transactions WHERE account LIKE ? GROUP BY account",
         (CARD_ACCOUNT_PREFIX + "%",),
     ).fetchall()
     filas = conn.execute(
-        "SELECT id, date, flow_type FROM transactions WHERE flow_type IN ('card_settlement', ?)",
+        "SELECT id, date, concept, flow_type FROM transactions WHERE flow_type IN ('card_settlement', ?)",
         (COVERED_FLOW,),
     ).fetchall()
+    digitos = {r["account"]: re.sub(r"\D", "", r["account"])[-4:] for r in rangos}
     cambios = []
     for f in filas:
         d = date.fromisoformat(f["date"])
         desde, hasta = (d - timedelta(days=30)).isoformat(), (d - timedelta(days=3)).isoformat()
-        cubierta = any(r["lo"] <= desde and r["hi"] >= hasta for r in rangos)
+        numeros = re.findall(r"\d{4,}", f["concept"] or "")
+        suyas = [r for r in rangos if digitos[r["account"]] and any(n.endswith(digitos[r["account"]]) for n in numeros)]
+        if not suyas and not (numeros and any(digitos.values())):
+            suyas = rangos  # el concepto no dice de qué tarjeta es
+        cubierta = any(r["lo"] <= desde and r["hi"] >= hasta for r in suyas)
         quiero = COVERED_FLOW if cubierta else "card_settlement"
         if quiero != f["flow_type"]:
             cambios.append((quiero, f["id"]))

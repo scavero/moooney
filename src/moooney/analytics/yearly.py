@@ -8,6 +8,7 @@ no tienen datos en un año no cuentan como cero: se marcan y se dejan fuera de l
 
 from __future__ import annotations
 
+import calendar
 import sqlite3
 from dataclasses import dataclass, field
 
@@ -114,9 +115,10 @@ def _has_data(conn: sqlite3.Connection, first: str, last: str) -> bool:
 
 
 def _shift_year(iso: str, years: int) -> str:
+    """La misma fecha otro año. El último día de febrero va al último día de febrero de ese año."""
     y, rest = int(iso[:4]) + years, iso[4:]
-    if rest == "-02-29":
-        rest = "-02-28"
+    if rest == "-02-29" or (rest == "-02-28" and not calendar.isleap(int(iso[:4]))):
+        rest = "-02-29" if calendar.isleap(y) else "-02-28"
     return f"{y}{rest}"
 
 
@@ -134,7 +136,7 @@ def year_summary(conn: sqlite3.Connection, year: int) -> YearSummary | None:
     # el año anterior solo se compara si tiene datos desde su primer mes; si empieza a mitad,
     # comparar totales engaña (medio año contra uno entero)
     first_date = periods.first_date(conn) or first
-    prev_complete = has_prev and first_date <= f"{year - 1}-01-31"
+    prev_complete = has_prev and first_date <= f"{year - 1}-01-03"
 
     current = _by_category(conn, first, cutoff)
     prev = _by_category(conn, prev_first, prev_cut) if prev_complete else {}

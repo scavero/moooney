@@ -83,6 +83,8 @@ def classify(dates: list[str], amounts: list[float]) -> tuple[str, int, float] |
     if med == 0:
         return None
     mad = statistics.median(abs(a - med) for a in abs_amounts)
+    if label == "anual" and len(dates) < MIN_OCCURRENCES and mad / med > STABLE_AMOUNT_CV:
+        return None  # dos compras sueltas con un año entre medias no son una cuota anual
     return label, period, mad / med
 
 

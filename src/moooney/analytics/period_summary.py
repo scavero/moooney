@@ -91,7 +91,7 @@ def period_summary(conn: sqlite3.Connection, p: Period, *, merchants: int = 8) -
     prev = periods.shift_period(p, -1)
     prev_cut = _prev_cutoff(p, prev, cutoff)
     # el anterior solo se compara si hay datos desde su primer mes: medio periodo contra uno entero engaña
-    comparable = periods.month_of(first_date) <= periods.month_of(prev.start) and _has_data(conn, prev.start, prev_cut)
+    comparable = first_date <= periods.add_days(prev.start, 2) and _has_data(conn, prev.start, prev_cut)
 
     current = _by_category(conn, start, cutoff)
     before = _by_category(conn, prev.start, prev_cut) if comparable else {}

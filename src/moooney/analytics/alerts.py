@@ -66,6 +66,20 @@ def _window(as_of: str, days: int = WINDOW_DAYS) -> str:
 # ---------- detectores ----------
 
 
+def previous_month_budget_alerts(conn: sqlite3.Connection, as_of: str, limits_cfg) -> list[Alert]:
+    """Avisos de presupuesto del mes anterior a as_of: si se cargan dos meses de golpe, el exceso del primero
+    no se vería nunca. La dedup_key lleva el mes, así que repetirlo no duplica nada."""
+    from moooney.analytics import budgets as budgets_mod
+
+    prev = periods.prev_month(periods.month_of(as_of))
+    lo, hi = periods.month_bounds(prev)
+    if not limits_cfg or not conn.execute("SELECT 1 FROM transactions WHERE date BETWEEN ? AND ? LIMIT 1",
+                                          (lo, hi)).fetchone():
+        return []
+    limits = budgets_mod.limits_for_month(conn, prev, limits_cfg)
+    return budget_alerts(budgets_mod.budget_status(conn, prev, limits, as_of=as_of), prev)
+
+
 def budget_alerts(status: list[BudgetRow], month: str) -> list[Alert]:
     out: list[Alert] = []
     for row in status:
@@ -129,15 +143,16 @@ def duplicate_charge_alerts(conn: sqlite3.Connection, as_of: str) -> list[Alert]
         " FROM transactions a JOIN transactions b"
         "   ON a.concept_clean = b.concept_clean AND a.amount = b.amount AND a.id < b.id"
         " WHERE a.amount < 0 AND b.date > ? AND a.flow_type IN ('expense', 'card_settlement')"
-        "   AND julianday(b.date) - julianday(a.date) BETWEEN 0 AND ?",
+        "   AND ABS(julianday(b.date) - julianday(a.date)) <= ?",
         (since, DUPLICATE_HOURS / 24.0),
     ).fetchall()
     out: list[Alert] = []
     for r in rows:
         out.append(Alert(
-            type="duplicate_charge", severity="warning", date=r["d_b"],
+            type="duplicate_charge", severity="warning", date=max(r["d_a"], r["d_b"]),
             message=f"{r['k']}: {_eur(abs(float(r['amount'])))} cobrado dos veces "
-                    + (f"el {_dia(r['d_a'])}" if r["d_a"] == r["d_b"] else f"el {_dia(r['d_a'])} y el {_dia(r['d_b'])}"),
+                    + (f"el {_dia(r['d_a'])}" if r["d_a"] == r["d_b"]
+                       else f"el {_dia(min(r['d_a'], r['d_b']))} y el {_dia(max(r['d_a'], r['d_b']))}"),
             dedup_key=f"duplicate_charge|{r['id_a']}|{r['id_b']}", transaction_id=int(r["id_b"]),
         ))
     return out
@@ -197,12 +212,11 @@ def price_change_alerts(conn: sqlite3.Connection) -> list[Alert]:
 
 
 def negative_balance_alert(conn: sqlite3.Connection, as_of: str) -> list[Alert]:
-    last = conn.execute(
-        "SELECT balance FROM transactions WHERE balance IS NOT NULL ORDER BY date DESC, id DESC LIMIT 1"
-    ).fetchone()
-    if last is None:
+    from moooney.analytics.forecast import last_balance
+
+    balance = last_balance(conn)
+    if balance is None:
         return []
-    balance = float(last["balance"])
     incomes = conn.execute(
         "SELECT MIN(next_expected) AS d FROM recurring WHERE active = 1 AND flow_type = 'income'"
     ).fetchone()
@@ -210,10 +224,12 @@ def negative_balance_alert(conn: sqlite3.Connection, as_of: str) -> list[Alert]:
         date.fromisoformat(as_of) + timedelta(days=30)
     ).isoformat()
     ph = ",".join("?" for _ in EXPENSE_FLOWS)
+    from moooney.analytics.forecast import TIMES_SQL
+
     due = conn.execute(
-        f"SELECT COALESCE(SUM(amount_avg), 0) AS s FROM recurring WHERE active = 1"
+        f"SELECT COALESCE(SUM(amount_avg * {TIMES_SQL}), 0) AS s FROM recurring WHERE active = 1"
         f" AND flow_type IN ({ph}) AND next_expected > ? AND next_expected <= ?",
-        (*EXPENSE_FLOWS, as_of, horizon),
+        (horizon, *EXPENSE_FLOWS, as_of, horizon),
     ).fetchone()
     projected = balance + float(due["s"])  # amount_avg de gastos es negativo
     if projected >= 0:

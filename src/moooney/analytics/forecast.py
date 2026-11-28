@@ -55,13 +55,30 @@ def full_months_before(conn: sqlite3.Connection, month: str, n: int, *, as_of: s
         cur = periods.prev_month(cur)
         if first is not None and cur < periods.month_of(first):
             break
-        if periods.is_full_month(cur, as_of, first):
+        if periods.is_full_month(cur, as_of, first) and not _has_gap(conn, cur):
             out.append(monthly_summary(conn, cur, as_of=as_of, first=first, recurring=keys))
     return list(reversed(out))
 
 
+def _has_gap(conn: sqlite3.Connection, month: str) -> bool:
+    """El mes no tiene datos, o una cuenta con saldo que tiene datos antes y después no tiene ninguno en él
+    (un extracto sin exportar): contarlo como completo metería ceros en las medias."""
+    lo, hi = periods.month_bounds(month)
+    rows = conn.execute(
+        "SELECT MIN(date) AS a, MAX(date) AS b, SUM(date BETWEEN ? AND ?) AS n FROM transactions"
+        " WHERE account NOT LIKE 'tarjeta%' GROUP BY account", (lo, hi)).fetchall()
+    if not any(r["n"] for r in rows):
+        return True
+    return any(r["a"] < lo and r["b"] > hi and not r["n"] for r in rows)
+
+
 def _avg(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
+
+
+# Veces que cae un recurrente desde next_expected hasta la fecha del parámetro (incluida): un semanal
+# que vence el 16 cae el 16, el 23 y el 30.
+TIMES_SQL = "(1 + CAST((julianday(?) - julianday(next_expected)) / MAX(period_days, 1) AS INTEGER))"
 
 
 def _pending_recurring(conn: sqlite3.Connection, start_excl: str, end_incl: str,
@@ -69,9 +86,9 @@ def _pending_recurring(conn: sqlite3.Connection, start_excl: str, end_incl: str,
     """Suma (en positivo) de recurrentes activos con vencimiento en (start, end]."""
     ph = ",".join("?" for _ in flows)
     row = conn.execute(
-        f"SELECT COALESCE(SUM(ABS(amount_avg)), 0) AS s FROM recurring WHERE active = 1"
+        f"SELECT COALESCE(SUM(ABS(amount_avg) * {TIMES_SQL}), 0) AS s FROM recurring WHERE active = 1"
         f" AND flow_type IN ({ph}) AND next_expected > ? AND next_expected <= ?",
-        (*flows, start_excl, end_incl),
+        (end_incl, *flows, start_excl, end_incl),
     ).fetchone()
     return float(row["s"])
 
@@ -105,15 +122,24 @@ def usual_income(conn: sqlite3.Connection, as_of: str, *, first: str | None = No
 
 def last_balance(conn: sqlite3.Connection) -> float | None:
     """Saldo actual: suma del último saldo conocido de cada cuenta (varios bancos)."""
-    rows = conn.execute(
-        """
-        SELECT (SELECT balance FROM transactions b WHERE b.account = t.account AND b.balance IS NOT NULL
-                ORDER BY b.date DESC, b.id DESC LIMIT 1) AS balance
-        FROM transactions t GROUP BY t.account
-        """
-    ).fetchall()
-    saldos = [float(r["balance"]) for r in rows if r["balance"] is not None]
+    cuentas = [a for (a,) in conn.execute("SELECT DISTINCT account FROM transactions")]
+    saldos = [b for a in cuentas if (b := account_balance(conn, a)) is not None]
     return sum(saldos) if saldos else None
+
+
+def account_balance(conn: sqlite3.Connection, account: str) -> float | None:
+    """Último saldo de una cuenta. El Santander exporta del más reciente al más antiguo y otros bancos al
+    revés, así que el orden de carga no sirve dentro del día: el último movimiento es aquel cuyo saldo
+    no es el saldo de partida (saldo - importe) de ningún otro movimiento del mismo día."""
+    rows = conn.execute(
+        "SELECT id, amount, balance FROM transactions WHERE account = ? AND balance IS NOT NULL AND date ="
+        " (SELECT MAX(date) FROM transactions WHERE account = ? AND balance IS NOT NULL) ORDER BY id DESC",
+        (account, account)).fetchall()
+    if not rows:
+        return None
+    previos = {round(float(r["balance"]) - float(r["amount"]), 2) for r in rows}
+    finales = [r for r in rows if round(float(r["balance"]), 2) not in previos]
+    return float((finales[0] if len(finales) == 1 else rows[0])["balance"])
 
 
 def runway_months(conn: sqlite3.Connection, as_of: str, *, first: str | None = None) -> float | None:

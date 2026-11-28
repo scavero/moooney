@@ -1,5 +1,24 @@
 # Cambios
 
+## 1.31.0 · 2026-11-28
+
+Auditoría de noviembre, bloque D: cifras que salían mal.
+
+- **La liquidación de una tarjeta sin extracto vuelve a contar como gasto.** Antes, importar el extracto de
+  una tarjeta daba por cubiertas las liquidaciones de todas; ahora cada una se empareja con su tarjeta por los
+  últimos dígitos del concepto.
+- **Un mes sin exportar ya no cuenta como completo con 0 €** en las medias, la previsión y el colchón (tampoco
+  si falta una sola cuenta).
+- **La previsión de fin de mes cuenta cada cargo semanal o quincenal** que queda (80 € a la semana son 240 €,
+  no 80 €); igual en los presupuestos y en la alerta de saldo negativo.
+- **El saldo actual sale del último movimiento del día** sea cual sea el orden del extracto, y la alerta de
+  saldo negativo suma todas las cuentas.
+- **Se detectan los cargos duplicados** también con el extracto ordenado del más reciente al más antiguo.
+- **Dos compras sueltas con un año entre medias ya no son un gasto fijo anual**: hace falta un importe estable.
+- **Las alertas de presupuesto del mes anterior salen** aunque cargues dos meses de golpe.
+- **El trimestre o el año anterior solo se comparan si hay datos desde su primer día**, y el 29 de febrero
+  ya no se pierde al comparar con un año bisiesto.
+
 ## 1.30.1 · 2026-11-28
 
 - **Arreglo: el contenedor sin root no arrancaba**: `uv` no podía crear su caché en el HOME. Ahora va a
