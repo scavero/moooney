@@ -1,0 +1,95 @@
+"""Tareas automáticas de la vigilancia, todas desactivadas salvo que se configuren (ideas de la auditoría).
+
+- Avisos al móvil (ntfy o Gotify con `MOOONEY_NTFY_URL`): solo textos genéricos, sin cifras ni comercios
+  ("moooney: 3 avisos nuevos"). Es lo único que sale, y solo a la dirección que pongas.
+- Recordatorio de exportar el extracto cuando los datos tienen más de `MOOONEY_REMIND_DAYS` días (35).
+- Una vez al día, si `MOOONEY_AUTO_RETRY=1`, vuelve a categorizar los comercios pendientes; si
+  `MOOONEY_AUTO_REPORT=1`, escribe el informe del mes anterior cuando falte (agregados al modelo de texto,
+  como el botón de Informe).
+- Copia cifrada de la copia diaria en `MOOONEY_OFFSITE_DIR` (un disco o carpeta de red montada) con la clave
+  `MOOONEY_BACKUP_KEY`; se comprueba descifrándola antes de darla por buena (ver db/backup.py).
+"""
+
+import os
+from collections.abc import Callable
+from datetime import date
+from pathlib import Path
+
+import httpx
+
+Logger = Callable[[str], None]
+REMIND_DAYS = 35
+
+
+def notify(message: str, *, transport: httpx.BaseTransport | None = None) -> bool:
+    """Manda `message` a MOOONEY_NTFY_URL (tema de ntfy, o URL de Gotify con ?token=). False si no hay o falla."""
+    url = os.environ.get("MOOONEY_NTFY_URL", "").strip()
+    if not url:
+        return False
+    try:
+        with httpx.Client(timeout=10, transport=transport) as c:
+            data = {"message": message, "title": "moooney"} if "/message" in url else None
+            r = c.post(url, data=data) if data else c.post(url, content=message.encode("utf-8"),
+                                                           headers={"Title": "moooney"})
+        return r.status_code < 400
+    except httpx.HTTPError:
+        return False
+
+
+def stale_days(as_of: str | None, today: date | None = None) -> int | None:
+    """Días desde el último movimiento cargado, o None sin datos."""
+    if not as_of:
+        return None
+    return ((today or date.today()) - date.fromisoformat(as_of)).days
+
+
+def remind_days() -> int:
+    try:
+        return int(os.environ.get("MOOONEY_REMIND_DAYS", REMIND_DAYS))
+    except ValueError:
+        return REMIND_DAYS
+
+
+def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None) -> list[str]:
+    """Lo que la vigilancia hace una vez al día. Devuelve qué ha hecho (para el registro y los tests)."""
+    from moooney.analytics import periods
+    from moooney.categorize.pipeline import pending_jobs
+    from moooney.db import repo
+    from moooney.report import advice
+    from moooney.web import service
+
+    hecho: list[str] = []
+    conn = repo.connect(settings.paths.db_path)
+    try:
+        as_of = periods.as_of_date(conn)
+        pendientes = len(pending_jobs(conn))
+        prev = periods.prev_month(periods.month_of((today or date.today()).isoformat()))
+        falta_informe = as_of is not None and as_of >= periods.month_bounds(prev)[1] and \
+            advice.latest_report(conn, prev) is None
+    finally:
+        conn.close()
+    dias = stale_days(as_of, today)
+    if dias is not None and dias > remind_days() and notify(
+            f"moooney: hace {dias} días que no cargas un extracto. Exporta el último del banco."):
+        hecho.append("recordatorio")
+    paths = service.Paths(config_dir)
+    if os.environ.get("MOOONEY_AUTO_RETRY") == "1" and pendientes:
+        service.job_categorize(settings, paths, log)
+        hecho.append("reintento")
+    if os.environ.get("MOOONEY_AUTO_REPORT") == "1" and falta_informe:
+        service.job_report(settings, paths, log, month=prev, use_model=True)
+        hecho.append("informe")
+        notify(f"moooney: el informe de {prev} está listo.")
+    return hecho
+
+
+def offsite(copia: Path, log: Logger) -> Path | None:
+    """Copia cifrada de `copia` en MOOONEY_OFFSITE_DIR, si está configurado."""
+    from moooney.db.backup import encrypt_backup
+
+    dest, key = os.environ.get("MOOONEY_OFFSITE_DIR", "").strip(), os.environ.get("MOOONEY_BACKUP_KEY", "").strip()
+    if not dest or not key:
+        return None
+    out = encrypt_backup(copia, Path(dest), key)
+    log(f"copia cifrada fuera del servidor: {out.name} (comprobada)")
+    return out

@@ -18,7 +18,7 @@ Pipeline local de finanzas personales. El usuario exporta a mano extractos de su
 ## Stack y convenciones
 
 - Python 3.12, gestionado con `uv`. Layout `src/moooney/`. Entrada por CLI con `typer`: `uv run moooney <comando>`.
-- Dependencias: `pandas`, `openpyxl`, `xlrd` (.xls antiguos), `pydantic`, `pyyaml`, `typer`, `rich`, `httpx`. Dev: `pytest`, `ruff`, `xlwt` (para generar .xls en los tests). Sin LangChain ni frameworks de agentes.
+- Dependencias: `pandas`, `openpyxl`, `xlrd` (.xls antiguos), `pydantic`, `pyyaml`, `typer`, `rich`, `httpx`, `cryptography` (solo para la copia cifrada fuera del servidor). Dev: `pytest`, `ruff`, `xlwt` (para generar .xls en los tests). Sin LangChain ni frameworks de agentes.
 - SQLite en `data/moooney.db`, esquema en `src/moooney/db/schema.sql`, acceso con `sqlite3` de la biblioteca estándar. Sin ORM.
 - Configuración en `config/*.yaml`. Rutas en `config/settings.yaml`.
 - Código, nombres de variables, commits y docstrings en español salvo identificadores técnicos habituales en inglés (`date`, `amount`, `flow_type`).
@@ -64,7 +64,7 @@ moooney/
                  y sugerencias para seguir, sin modelo)
     web/         app.py  auth.py  queries.py  service.py  jobs.py  snapshot.py  templates/  static/
     demo.py
-    export.py  envfile.py
+    export.py  envfile.py  automation.py   (tareas opcionales de la vigilancia: avisos, informe, copia cifrada)
     report/      advice.py
   tests/
 ```

@@ -8,8 +8,10 @@ Sirve igual en el portátil, como tarea programada o dentro del contenedor.
 
 import time
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
+from moooney import automation
 from moooney.config import Settings
 from moooney.db import repo
 from moooney.db.backup import backup_if_due
@@ -31,7 +33,7 @@ def pending_files(settings: Settings) -> list[Path]:
         conn.close()
 
 
-def run_pipeline_once(settings: Settings, config_dir: Path, log: Logger, *, enrich: bool = True) -> None:
+def run_pipeline_once(settings: Settings, config_dir: Path, log: Logger, *, enrich: bool = True) -> int:
     """Ingesta + categorización + enriquecimiento (si procede) + alertas, con el mismo código que la web."""
     from moooney.web import service
 
@@ -41,7 +43,7 @@ def run_pipeline_once(settings: Settings, config_dir: Path, log: Logger, *, enri
     enr = service.enrichment_settings_or_none(paths)
     if enrich and enr is not None and enr.enabled:
         service.job_enrich(settings, paths, log)
-    service.job_alerts(settings, paths, log)
+    return service.job_alerts(settings, paths, log) or 0  # alertas nuevas
 
 
 def watch(settings: Settings, config_dir: Path, log: Logger, *, interval: float = 60.0,
@@ -56,22 +58,39 @@ def watch(settings: Settings, config_dir: Path, log: Logger, *, interval: float 
     runs = 0
     iterations = 0
     ignorados: set[str] = set()  # hashes de Excel que no se han podido importar
+    ultimo_dia = None  # tareas de una vez al día (ver automation.daily)
     while True:
         try:  # copia diaria de la base: la vigilancia es lo único que está siempre en marcha
             copia = backup_if_due(settings.paths.db_path, settings.paths.backups_dir)
             if copia is not None:
                 log(f"copia de seguridad: {copia.name}")
+                automation.offsite(copia, log)
         except Exception as e:
             log(f"no se ha podido hacer la copia de seguridad ({type(e).__name__}: {e})")
+            automation.notify("moooney: no se ha podido hacer la copia de seguridad.")
+        if ultimo_dia != date.today():
+            ultimo_dia = date.today()
+            try:
+                with pipeline_lock(settings.paths.db_path, wait=0):
+                    hecho = automation.daily(settings, config_dir, log)
+                if hecho:
+                    log("tareas del día: " + ", ".join(hecho))
+            except Busy:
+                ultimo_dia = None  # la web estaba trabajando: se intenta en la vuelta siguiente
+            except Exception as e:  # noqa: BLE001
+                log(f"tareas del día fallidas ({type(e).__name__}: {e})")
         try:
             nuevos = {sha256_file(p): p for p in pending_files(settings)}
             nuevos = {h: p for h, p in nuevos.items() if h not in ignorados}
             if nuevos:
                 log(f"{len(nuevos)} fichero(s) nuevo(s): " + ", ".join(p.name for p in nuevos.values()))
                 with pipeline_lock(settings.paths.db_path, wait=0):
-                    run_pipeline_once(settings, config_dir, log)
+                    nuevas = run_pipeline_once(settings, config_dir, log)
                 runs += 1
                 log("pipeline completada")
+                if nuevas:
+                    automation.notify(f"moooney: {nuevas} aviso{'s' if nuevas != 1 else ''} nuevo"
+                                      f"{'s' if nuevas != 1 else ''}. Míralos en Avisos.")
                 # solo se apartan los que estaban al empezar y siguen sin importar: los que han llegado
                 # mientras tanto se importan en la vuelta siguiente
                 for p in pending_files(settings):
@@ -85,6 +104,7 @@ def watch(settings: Settings, config_dir: Path, log: Logger, *, interval: float 
             log("la web está trabajando con la base; se reintenta en la próxima vuelta")
         except Exception as e:  # la vigilancia sigue viva pase lo que pase en una vuelta
             log(f"error en la vigilancia ({type(e).__name__}: {e}); se reintenta en la próxima vuelta")
+            automation.notify("moooney: la vigilancia de la carpeta ha fallado; se reintenta sola.")
         if once:
             return runs
         iterations += 1

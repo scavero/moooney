@@ -500,7 +500,7 @@ def job_repair(real: Settings, settings: Settings, paths: Paths, log: Logger) ->
     job_alerts(settings, paths, log)
 
 
-def job_alerts(settings: Settings, paths: Paths, log: Logger) -> None:
+def job_alerts(settings: Settings, paths: Paths, log: Logger) -> int:
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
     try:
         report(log, "Buscando pagos recurrentes")
@@ -511,6 +511,7 @@ def job_alerts(settings: Settings, paths: Paths, log: Logger) -> None:
         log(f"alertas detectadas: {found}, nuevas: {nuevas}")
     finally:
         conn.close()
+    return nuevas
 
 
 def job_duplicates(settings: Settings, paths: Paths, log: Logger) -> None:

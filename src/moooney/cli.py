@@ -122,6 +122,16 @@ def ingest(
     console.print(table)
 
 
+@app.command("totp-secret")
+def totp_secret() -> None:
+    """Genera un secreto para el segundo factor: ponlo en MOOONEY_TOTP_SECRET y añádelo a tu app."""
+    from moooney.web.auth import new_totp_secret
+
+    s = new_totp_secret()
+    console.print(f"MOOONEY_TOTP_SECRET={s}")
+    console.print(f"En la app (Aegis, Google Authenticator…): otpauth://totp/moooney?secret={s}&issuer=moooney")
+
+
 @app.command()
 def reset(
     yes: bool = typer.Option(False, "--yes", help="Borrar de verdad; sin esto solo cuenta."),
@@ -155,6 +165,7 @@ def reset(
 def backup(
     list_: bool = typer.Option(False, "--list", help="Lista las copias guardadas."),
     restore: Path | None = typer.Option(None, "--restore", help="Vuelve a esta copia (antes guarda la actual)."),
+    decrypt: Path | None = typer.Option(None, "--decrypt", help="Descifra una copia .enc (MOOONEY_BACKUP_KEY)."),
     config: Path = CONFIG_OPTION,
 ) -> None:
     """Copia de seguridad de la base: memoria de comercios, correcciones, presupuestos y movimientos.
@@ -166,6 +177,15 @@ def backup(
 
     settings = _settings(config)
     db, dest = settings.paths.db_path, settings.paths.backups_dir
+    if decrypt is not None:
+        import os
+
+        from moooney.db.backup import decrypt_backup
+
+        out = dest / decrypt.name.removesuffix(".enc")
+        decrypt_backup(decrypt, out, os.environ.get("MOOONEY_BACKUP_KEY", ""))
+        console.print(f"Descifrada en {out}. Para volver a ella: moooney backup --restore {out.name}")
+        return
     if list_:
         copias = list_backups(dest)
         if not copias:

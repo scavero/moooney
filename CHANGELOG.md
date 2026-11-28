@@ -1,5 +1,22 @@
 # Cambios
 
+## 1.35.0 · 2026-11-28
+
+El resto de ideas de la auditoría de noviembre. Todo opcional y apagado por defecto (ver «Automatización y
+conexiones» en el README).
+
+- **Avisos al móvil con ntfy o Gotify** (`MOOONEY_NTFY_URL`): alertas nuevas, fallos y recordatorios, sin cifras.
+- **Recordatorio de exportar el extracto** en el Resumen y por aviso cuando los datos tienen más de 35 días.
+- **Tareas diarias de la vigilancia**: reintento de pendientes (`MOOONEY_AUTO_RETRY`) e informe del mes anterior
+  (`MOOONEY_AUTO_REPORT`).
+- **Copia cifrada fuera del servidor**, comprobada (`MOOONEY_OFFSITE_DIR`, `MOOONEY_BACKUP_KEY`;
+  `moooney backup --decrypt`). Dependencia nueva: `cryptography`.
+- **Segundo factor (TOTP)** en la entrada (`MOOONEY_TOTP_SECRET`, `moooney totp-secret`).
+- **Inicio de sesión con Authelia o Authentik** por cabecera de un proxy de confianza.
+- **moooney instalable en el móvil**, con «Compartir» un Excel para importarlo.
+- **API de totales para Home Assistant** (`/api/summary` con token).
+- **Carpeta sincronizada** (Syncthing o SMB) documentada.
+
 ## 1.34.0 · 2026-11-28
 
 Ideas de la auditoría de noviembre que no necesitan servicios nuevos ni sacan datos fuera.

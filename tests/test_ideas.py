@@ -1,0 +1,114 @@
+"""Ideas de la auditoría 2026-11 (I1, I2, I3, I5, I6, I7, I8, I12). Todo sintético y sin red real."""
+
+from datetime import date
+
+import httpx
+from fastapi.testclient import TestClient
+
+from moooney import automation
+from moooney.config import load_settings
+from moooney.db import repo
+from moooney.db.backup import decrypt_backup, encrypt_backup, make_backup
+from moooney.demo import build_demo
+from moooney.web import auth
+from moooney.web.app import create_app, recordatorio
+from tests.test_phase5 import REPO_CONFIG
+
+
+def test_aviso_generico_a_ntfy(monkeypatch):
+    enviados = []
+
+    def h(req):
+        enviados.append((str(req.url), req.content.decode()))
+        return httpx.Response(200)
+
+    assert automation.notify("hola") is False  # sin URL no sale nada
+    monkeypatch.setenv("MOOONEY_NTFY_URL", "https://ntfy.example/tema")
+    assert automation.notify("moooney: 2 avisos nuevos", transport=httpx.MockTransport(h))
+    assert enviados == [("https://ntfy.example/tema", "moooney: 2 avisos nuevos")]
+
+
+def test_recordatorio_de_exportar():
+    assert recordatorio("2020-01-01")[0]["link"] == "/pipeline"
+    assert recordatorio(date.today().isoformat()) == [] and recordatorio(None) == []
+    assert recordatorio("2020-01-01", demo=True) == []
+
+
+def test_tareas_del_dia(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    sp = build_demo(tmp_path / "d", source_config=REPO_CONFIG, months=3)
+    settings = load_settings(sp)
+    llamadas = []
+    monkeypatch.setattr("moooney.web.service.job_report", lambda *a, **k: llamadas.append(k["month"]))
+    monkeypatch.setattr(automation, "notify", lambda m: True)
+    hoy = date(2099, 1, 15)
+    assert automation.daily(settings, sp.parent, print, today=hoy) == ["recordatorio"]  # informe desactivado
+    monkeypatch.setenv("MOOONEY_AUTO_REPORT", "1")
+    conn = repo.connect(settings.paths.db_path)
+    as_of = conn.execute("SELECT MAX(date) FROM transactions").fetchone()[0]
+    conn.close()
+    from moooney.analytics.periods import prev_month
+
+    with repo.connect(settings.paths.db_path) as conn:
+        conn.execute("DELETE FROM reports")  # que falte el informe del mes anterior
+    assert "informe" in automation.daily(settings, sp.parent, print, today=date.fromisoformat(as_of))
+    assert llamadas == [prev_month(as_of[:7])]
+
+
+def test_copia_cifrada_comprobada(tmp_path):
+    db = tmp_path / "x.db"
+    conn = repo.connect(db)
+    conn.close()
+    copia = make_backup(db, tmp_path / "copias")
+    enc = encrypt_backup(copia, tmp_path / "nas", "clave larga de prueba")
+    assert enc.read_bytes()[:8] == b"MOOOENC1" and b"SQLite" not in enc.read_bytes()
+    out = decrypt_backup(enc, tmp_path / "vuelta.db", "clave larga de prueba")
+    assert out.read_bytes() == copia.read_bytes()
+    try:
+        decrypt_backup(enc, tmp_path / "mal.db", "otra")
+        raise AssertionError("debía fallar")
+    except ValueError:
+        pass
+
+
+def test_segundo_factor(tmp_path, monkeypatch):
+    secreto = auth.new_totp_secret()
+    assert auth.totp_ok(secreto, auth.totp_code(secreto, 1_000_000), now=1_000_010)
+    assert not auth.totp_ok(secreto, "000000", now=1_000_010) or auth.totp_code(secreto, 1_000_000) == "000000"
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    monkeypatch.setenv("MOOONEY_USER", "ana")
+    monkeypatch.setenv("MOOONEY_PASSWORD", "clave")
+    monkeypatch.setenv("MOOONEY_TOTP_SECRET", secreto)
+    with TestClient(create_app(build_demo(tmp_path / "d", source_config=REPO_CONFIG, months=3)),
+                    follow_redirects=False) as c:
+        assert "Código de la app" in c.get("/login").text
+        assert c.post("/login", data={"user": "ana", "password": "clave", "code": "12"}).status_code == 401
+        r = c.post("/login", data={"user": "ana", "password": "clave", "code": auth.totp_code(secreto)})
+        assert r.status_code == 303
+
+
+def test_inicio_de_sesion_por_proxy(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    monkeypatch.setenv("MOOONEY_AUTH_HEADER", "Remote-User")
+    monkeypatch.setenv("MOOONEY_TRUSTED_PROXIES", "testclient")  # no es una IP: nunca confía
+    app = create_app(build_demo(tmp_path / "d", source_config=REPO_CONFIG, months=3))
+    with TestClient(app, follow_redirects=False) as c:
+        assert c.get("/", headers={"Remote-User": "ana"}).status_code == 401
+    assert auth.forwarded_user({"Remote-User": "ana"}, "10.0.0.5") is None
+    monkeypatch.setenv("MOOONEY_TRUSTED_PROXIES", "10.0.0.0/24")
+    assert auth.forwarded_user({"Remote-User": "ana"}, "10.0.0.5") == "ana"
+    assert auth.forwarded_user({"Remote-User": "ana"}, "192.168.1.9") is None
+
+
+def test_api_para_home_assistant_y_pwa(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    app = create_app(build_demo(tmp_path / "d", source_config=REPO_CONFIG, months=3))
+    with TestClient(app) as c:
+        assert c.get("/api/summary").status_code == 404  # sin token configurado no existe
+        monkeypatch.setenv("MOOONEY_API_TOKEN", "token-de-prueba")
+        assert c.get("/api/summary").status_code == 401
+        d = c.get("/api/summary", headers={"Authorization": "Bearer token-de-prueba"}).json()
+        assert d["datos"] and set(d) >= {"ingresos", "gastos", "ahorro", "avisos_pendientes"}
+        assert "saldo" not in d
+        assert c.get("/static/manifest.webmanifest").json()["share_target"]["action"] == "/share"
+        assert "serviceWorker" in c.get("/").text and c.get("/sw.js").status_code == 200

@@ -37,7 +37,7 @@ from moooney.analytics import insights as insights_mod
 from moooney.analytics import period_summary as period_mod
 from moooney.analytics import periods
 from moooney.analytics import trends as trends_mod
-from moooney.analytics.metrics import monthly_series
+from moooney.analytics.metrics import monthly_series, monthly_summary
 from moooney.analytics.periods import Period
 from moooney.analytics.price_changes import detect_price_changes
 from moooney.analytics.recurring import load_recurring
@@ -307,6 +307,18 @@ class _ConTildes(jinja2.Template):
         return html_con_tildes(super().render(*args, **kwargs))
 
 
+def recordatorio(as_of: str | None, *, demo: bool = False) -> list[dict]:
+    """«Exporta el extracto» cuando los datos se han quedado viejos (MOOONEY_REMIND_DAYS, 35 por defecto)."""
+    from moooney import automation
+
+    dias = automation.stale_days(as_of)
+    if demo or dias is None or dias <= automation.remind_days():
+        return []
+    return [{"tone": "warn", "title": f"Hace {dias} días que no cargas un extracto",
+             "detail": "Exporta el último del banco y súbelo, o déjalo en la carpeta de entrada.",
+             "link": "/pipeline", "go": "Subir extracto"}]
+
+
 def para_mirar(pending, insights, dudosas: int) -> list[dict]:
     """Lo pendiente del Resumen en una sola lista, lo más serio primero: alertas sin ver, comercios por
     revisar y los hallazgos serios del diagnóstico que no repiten una alerta ni la cifra de cabecera."""
@@ -402,6 +414,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     # Acceso con usuario y contraseña, solo si están configurados (ver web/auth.py). La copia estática no lo lleva.
     creds = None if snapshot else auth.credentials()
+    proxy_auth = not snapshot and auth.proxy_auth_on()  # Authelia/Authentik delante (ver web/auth.py)
     templates.env.globals["auth_on"] = creds is not None
 
     @app.get("/health", include_in_schema=False)
@@ -434,7 +447,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         resp.headers.setdefault("Referrer-Policy", "same-origin")
         return resp
 
-    if creds:
+    if creds or proxy_auth:
         fallos: dict[str, list[float]] = {}
         fallos_lock = threading.Lock()
 
@@ -447,9 +460,13 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         @app.middleware("http")
         async def require_login(request: Request, call_next):
             path = request.url.path
-            if (path in ("/login", "/health") or path.startswith("/static/")
-                    or auth.valid_token(creds, request.cookies.get(auth.COOKIE))):
-                return await call_next(request)
+            if (path in ("/login", "/health", "/sw.js") or path.startswith(("/static/", "/api/"))
+                    or (creds and auth.valid_token(creds, request.cookies.get(auth.COOKIE)))
+                    or (proxy_auth and auth.forwarded_user(request.headers,
+                                                           request.client.host if request.client else ""))):
+                return await call_next(request)  # /api/ exige su propio token en la ruta
+            if not creds:
+                return Response("Entra por el proxy de inicio de sesión", status_code=401, media_type="text/plain")
             target = "/login"
             if request.method == "GET" and not request.headers.get("hx-request") and path != "/":
                 target += "?next=" + quote(path + ("?" + request.url.query if request.url.query else ""), safe="")
@@ -461,21 +478,23 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         def login_page(request: Request, next: str = "/") -> Response:
             if auth.valid_token(creds, request.cookies.get(auth.COOKIE)):
                 return RedirectResponse(auth.safe_next(next), status_code=303)
-            return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next), "error": False})
+            return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next), "error": False,
+                                                                      "totp": auth.totp_secret() is not None})
 
         @app.post("/login")
         def login(request: Request, user: Annotated[str, Form()], password: Annotated[str, Form()],
-                  next: Annotated[str, Form()] = "/") -> Response:
+                  next: Annotated[str, Form()] = "/", code: Annotated[str, Form()] = "") -> Response:
+            totp = auth.totp_secret()
             ip, now = _client_ip(request), time.monotonic()
             if bloqueado(ip, now):
                 return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next),
-                                                  "error": "Demasiados intentos. Espera 15 minutos."},
-                                                  status_code=429)
-            if not auth.check(creds, user, password):
+                                                  "error": "Demasiados intentos. Espera 15 minutos.",
+                                                  "totp": totp is not None}, status_code=429)
+            if not creds or not auth.check(creds, user, password) or (totp and not auth.totp_ok(totp, code)):
                 with fallos_lock:
                     fallos.setdefault(ip, []).append(now)
-                return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next), "error": True},
-                                                  status_code=401)
+                return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next), "error": True,
+                                                                          "totp": totp is not None}, status_code=401)
             with fallos_lock:
                 fallos.pop(ip, None)
             resp = RedirectResponse(auth.safe_next(next), status_code=303)
@@ -630,7 +649,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             cat_merchants=queries.merchants_by_category(conn, start, min(end, report.as_of)),
             cat_subs=queries.subcategories_by_category(conn, start, min(end, report.as_of)),
             income_sources=queries.income_sources(conn, start, end),
-            mirar=para_mirar(alerts_mod.pending_alerts(conn), insights, queries.merchants_summary(conn)["dudosas"]),
+            mirar=recordatorio(report.as_of, demo=active().demo)
+            + para_mirar(alerts_mod.pending_alerts(conn), insights, queries.merchants_summary(conn)["dudosas"]),
             fme=fme, balance=forecast_mod.last_balance(conn), accounts=repo.accounts(conn),
             verdict=build_verdict(report.summary, insights, day=int(report.as_of[8:10]), forecast=fme),
             day=int(report.as_of[8:10]), days_in_month=periods.days_in_month(m),
@@ -1005,6 +1025,36 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         return RedirectResponse("/budgets#metas", status_code=303)
 
     # ---------- recurrentes ----------
+
+    @app.get("/api/summary")
+    def api_summary(request: Request, conn: DB):
+        """Agregados del mes para Home Assistant u otro panel, con `Authorization: Bearer MOOONEY_API_TOKEN`.
+        Sin token configurado no existe. Solo totales: nada de movimientos, comercios ni saldo."""
+        if not os.environ.get("MOOONEY_API_TOKEN"):
+            raise HTTPException(status_code=404)
+        if not auth.api_token_ok(request.headers.get("authorization")):
+            return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+        as_of = periods.as_of_date(conn)
+        if as_of is None:
+            return {"datos": False}
+        m, first = periods.month_of(as_of), periods.first_date(conn)
+        s = monthly_summary(conn, m, as_of=as_of, first=first)
+        f = forecast_mod.forecast_month_end(conn, as_of, first=first)
+        return {"datos": True, "mes": m, "datos_hasta": as_of, "ingresos": round(s.income, 2),
+                "gastos": round(s.expenses, 2), "ahorro": round(s.net, 2),
+                "prevision_gastos_fin_de_mes": round(f.expenses, 2),
+                "avisos_pendientes": len(alerts_mod.pending_alerts(conn))}
+
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker():
+        # en la raíz para que su alcance sea toda la web (instalable en el móvil); no guarda nada en caché
+        return Response((HERE / "static" / "sw.js").read_text(encoding="utf-8"), media_type="text/javascript")
+
+    @app.post("/share")
+    async def share_target(request: Request, files: Annotated[list[UploadFile] | None, File()] = None):
+        """«Compartir» desde el móvil con moooney instalado: el Excel va a la carpeta y se importa."""
+        await pipeline_upload(request, files)
+        return RedirectResponse("/pipeline", status_code=303)
 
     @app.get("/recurring.ics")
     def recurring_ics(conn: DB):

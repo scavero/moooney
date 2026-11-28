@@ -218,6 +218,42 @@ schtasks /Create /TN "moooney" /SC DAILY /ST 09:00 /F /TR "`"$uv`" run --directo
 `schtasks /Run /TN moooney` la lanza a mano y `schtasks /Delete /TN moooney /F` la quita. En Linux o macOS,
 la misma línea en `cron`: `0 9 * * * cd /ruta/moooney && uv run moooney watch --once`.
 
+## Automatización y conexiones (opcionales)
+
+Todo viene apagado. Se activa con variables en el entorno o en `data/.env` y reiniciando la web y la vigilancia.
+
+| Variable | Qué hace |
+|---|---|
+| `MOOONEY_NTFY_URL` | Avisos al móvil con [ntfy](https://ntfy.sh) (`https://ntfy.tu-dominio/tema`) o Gotify (`https://gotify…/message?token=…`): alertas nuevas, fallos de la vigilancia o de la copia, recordatorio de exportar. Solo textos genéricos, sin cifras ni comercios. |
+| `MOOONEY_REMIND_DAYS` | Días sin datos nuevos antes de recordarte que exportes el extracto (35). También sale en el Resumen. |
+| `MOOONEY_AUTO_RETRY=1` | Una vez al día, la vigilancia vuelve a categorizar los comercios pendientes. |
+| `MOOONEY_AUTO_REPORT=1` | Una vez al día, si falta el informe del mes anterior (y ya hay datos del mes siguiente), lo escribe con el modelo de texto a partir de agregados. |
+| `MOOONEY_OFFSITE_DIR` + `MOOONEY_BACKUP_KEY` | La copia diaria se guarda también cifrada (AES, clave derivada de tu frase) en esa carpeta: un disco USB o una carpeta de red montada. Se comprueba descifrándola. Para volver: `moooney backup --decrypt fichero.enc` y después `--restore`. |
+| `MOOONEY_TOTP_SECRET` | Segundo factor en la entrada. Genera el secreto con `moooney totp-secret` y añádelo a Aegis o Google Authenticator. |
+| `MOOONEY_AUTH_HEADER` + `MOOONEY_TRUSTED_PROXIES` | Inicio de sesión delegado en Authelia o Authentik: la web acepta el usuario de esa cabecera (p. ej. `Remote-User`) solo si la petición viene de esas IP o redes (la del proxy). |
+| `MOOONEY_API_TOKEN` | `GET /api/summary` con `Authorization: Bearer …` da los totales del mes (sin movimientos, comercios ni saldo), para Home Assistant u otro panel. |
+
+Sensor de Home Assistant (`configuration.yaml`):
+
+```yaml
+rest:
+  - resource: https://moooney.tu-dominio/api/summary
+    headers: {Authorization: !secret moooney_token}
+    scan_interval: 3600
+    sensor:
+      - {name: "Gasto del mes", value_template: "{{ value_json.gastos }}", unit_of_measurement: "€"}
+      - {name: "Avisos de moooney", value_template: "{{ value_json.avisos_pendientes }}"}
+```
+
+**En el móvil:** abre la web en Chrome o Edge y elige «Instalar» o «Añadir a pantalla de inicio». Desde la app del
+banco, «Compartir» el Excel con moooney lo sube y lo importa.
+
+**Carpeta sincronizada:** la vigilancia importa todo lo que aparece en `data/excel`. Si la sincronizas con
+Syncthing (o la compartes por SMB) con la carpeta de descargas del portátil o del móvil, basta con exportar el
+extracto: en unos minutos está importado. Con Docker, monta esa carpeta sincronizada en `./data/excel`.
+
+**Calendario:** en Avisos, «Calendario (.ics)» descarga los cargos e ingresos previstos de los próximos tres meses.
+
 ## CLI
 
 Todo lo de la web, desde la terminal. `uv run moooney --help` lista los comandos:
