@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.36.5 · 2026-11-29
+
+- **PWA: el manifiesto solo ofrece los iconos PNG.** Chrome en Android cogía el SVG y nunca descargaba los PNG,
+  así que podía instalar moooney como simple acceso directo, que no aparece en «Compartir».
+
 ## 1.36.4 · 2026-11-28
 
 - **App en el móvil**: las barras del sistema (estado arriba, navegación abajo) toman el color de la cabecera y de
