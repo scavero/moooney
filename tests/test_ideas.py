@@ -133,3 +133,12 @@ def test_exportar_para_actual_y_firefly(tmp_path, monkeypatch):
         assert len(cfg["roles"]) == len(csv_cab.split(";")) and cfg["delimiter"] == "semicolon"
         assert "QIF" in c.get("/transactions?month=2026-10").text
         json.dumps(cfg)
+
+
+def test_compartir_acepta_excel_sin_extension():
+    from moooney.ingest.upload import excel_name
+
+    assert excel_name("documento", b"PK\x03\x04rest") == "documento.xlsx"
+    assert excel_name("", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") == "compartido.xls"
+    assert excel_name("extracto.XLSX", b"PK\x03\x04") == "extracto.XLSX"
+    assert excel_name("foto.jpg", b"\xff\xd8\xff") == "foto.jpg"  # lo rechaza save_upload

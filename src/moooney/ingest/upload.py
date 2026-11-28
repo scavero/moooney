@@ -55,6 +55,17 @@ def _xlsx_sano(content: bytes) -> bool:
         return False
 
 
+def excel_name(filename: str, head: bytes) -> str:
+    """Nombre con extensión de Excel para lo que llega por «Compartir»: algunas apps lo mandan sin extensión
+    (p. ej. «documento»); se deduce de los primeros bytes y save_upload lo valida igual."""
+    if Path(filename).suffix.lower() in EXCEL_SUFFIXES:
+        return filename
+    for suffix in (".xls", ".xlsx"):  # .xls primero: su firma OLE es exclusiva; PK es .xlsx
+        if head.startswith(MAGIC[suffix][0]):
+            return (Path(filename).stem or "compartido") + suffix
+    return filename
+
+
 def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list | None = None) -> UploadResult:
     """Guarda un Excel subido en `excel_dir`. No pisa nada: si ya hay un fichero idéntico no lo
     duplica, y si el nombre está ocupado por otro contenido añade (2), (3)…"""

@@ -51,7 +51,7 @@ from moooney.db import repo
 from moooney.db.backup import list_backups
 from moooney.export import export_filename, transactions_csv
 from moooney.ingest.reset import CONFIRM_WORD
-from moooney.ingest.upload import MAX_BYTES, save_upload
+from moooney.ingest.upload import MAX_BYTES, excel_name, save_upload
 from moooney.llm.client import offline_enabled
 from moooney.report import advice
 from moooney.web import auth, queries, service
@@ -1070,6 +1070,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     @app.post("/share")
     async def share_target(request: Request, files: Annotated[list[UploadFile] | None, File()] = None):
         """«Compartir» desde el móvil con moooney instalado: el Excel va a la carpeta y se importa."""
+        for f in files or []:
+            f.filename = excel_name(f.filename or "", await f.read(8))
+            await f.seek(0)
         await pipeline_upload(request, files)
         return RedirectResponse("/pipeline", status_code=303)
 

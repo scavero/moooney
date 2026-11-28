@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.36.3 · 2026-11-28
+
+- **Arreglo: moooney no aparecía al «Compartir» en el móvil** cuando la app de origen manda el Excel como
+  fichero genérico (`application/octet-stream`) o sin extensión. Ahora se ofrece también para esos, deduce
+  `.xlsx`/`.xls` por los primeros bytes y la validación de siempre descarta lo que no sea un Excel.
+
 ## 1.36.2 · 2026-11-28
 
 - **Arreglo: el OFX exportado no cumplía la especificación**: faltaban la fecha del servidor (`DTSERVER`) y el
