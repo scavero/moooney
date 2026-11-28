@@ -1,5 +1,16 @@
 # Cambios
 
+## 1.34.0 · 2026-11-28
+
+Ideas de la auditoría de noviembre que no necesitan servicios nuevos ni sacan datos fuera.
+
+- **`/health` comprueba la base** (503 si no se puede abrir) y el compose la usa como healthcheck de la web.
+- **Contenedores endurecidos**: sistema de ficheros de solo lectura (salvo volúmenes y `/tmp`), sin
+  capacidades y sin escalada de privilegios.
+- **Dependabot** avisa cada semana de versiones nuevas de las dependencias, las acciones de CI y la imagen base.
+- **Calendario de recurrentes**: en Avisos, «Calendario (.ics)» descarga los cargos e ingresos previstos de los
+  próximos tres meses para importarlos en cualquier agenda.
+
 ## 1.33.0 · 2026-11-28
 
 Auditoría de noviembre, bloque F (hallazgos que confirmó un solo revisor).

@@ -1,0 +1,14 @@
+# Avisos de versiones nuevas (dependencias de Python con uv, acciones de CI e imagen base de Docker).
+# Abre pull requests semanales; nada se fusiona solo.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule: {interval: weekly}
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: weekly}

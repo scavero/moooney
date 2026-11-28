@@ -593,6 +593,26 @@ def chat_ask(conn: sqlite3.Connection, paths: Paths, question: str):
     return answer
 
 
+def recurring_calendar(rows, as_of: str | None, *, months: int = 3) -> str:
+    """iCalendar con las próximas apariciones (hasta `months` meses) de cada recurrente activo."""
+    from datetime import date, timedelta
+
+    if not as_of:
+        return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//moooney//ES\r\nEND:VCALENDAR\r\n"
+    hasta = date.fromisoformat(as_of) + timedelta(days=31 * months)
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//moooney//ES", "X-WR-CALNAME:moooney recurrentes"]
+    for r in rows:
+        d = date.fromisoformat(r["next_expected"])
+        while d <= hasta:
+            signo = "Ingreso" if r["flow_type"] == "income" else "Cargo"
+            texto = f"{signo} {r['key']} ({abs(float(r['amount_avg'])):.2f} €)".replace(",", "\\,").replace(";", "\\;")
+            lines += ["BEGIN:VEVENT", f"UID:{r['key'].replace(' ', '-')}-{d:%Y%m%d}@moooney",
+                      f"DTSTAMP:{d:%Y%m%d}T000000Z", f"DTSTART;VALUE=DATE:{d:%Y%m%d}",
+                      f"DTEND;VALUE=DATE:{d + timedelta(days=1):%Y%m%d}", f"SUMMARY:{texto}", "END:VEVENT"]
+            d += timedelta(days=max(int(r["period_days"]), 1))
+    return "\r\n".join([*lines, "END:VCALENDAR"]) + "\r\n"
+
+
 def unrule(conn: sqlite3.Connection, paths: Paths, pattern: str) -> int:
     """Tras quitar una regla: los comercios que categorizó (source rule) y que ya no casan con ninguna
     vuelven a no tener categoría, para que la cascada los vuelva a decidir."""

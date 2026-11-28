@@ -406,7 +406,15 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     @app.get("/health", include_in_schema=False)
     def health() -> Response:
-        """Para vigilar que la web responde sin sesión; no toca los datos."""
+        """Para vigilar que la web responde sin sesión: abre la base y hace SELECT 1, sin leer datos."""
+        try:
+            c = repo.connect(state.settings.paths.db_path)
+            try:
+                c.execute("SELECT 1").fetchone()
+            finally:
+                c.close()
+        except sqlite3.Error:
+            return Response("base de datos no disponible", status_code=503, media_type="text/plain")
         return Response("ok", media_type="text/plain")
 
     @app.middleware("http")
@@ -997,6 +1005,14 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         return RedirectResponse("/budgets#metas", status_code=303)
 
     # ---------- recurrentes ----------
+
+    @app.get("/recurring.ics")
+    def recurring_ics(conn: DB):
+        """Próximos cargos e ingresos recurrentes como calendario: solo clave, importe y fecha prevista."""
+        service.refresh_recurring(conn)
+        body = service.recurring_calendar(load_recurring(conn, active_only=True), periods.as_of_date(conn))
+        return Response(body, media_type="text/calendar; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="moooney-recurrentes.ics"'})
 
     @app.get("/recurring")
     def recurring(all: int = 0):

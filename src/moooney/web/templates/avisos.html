@@ -55,6 +55,7 @@
     <div class="segmented" aria-label="Qué recurrentes ver">
       <a class="{{ '' if inactive else 'on' }}" href="/alerts?all={{ all }}&severity={{ severity }}#recurrentes">Activos</a>
       <a class="{{ 'on' if inactive else '' }}" href="/alerts?all={{ all }}&severity={{ severity }}&inactive=1#recurrentes">Con inactivos</a>
+      <a href="/recurring.ics" title="Próximos tres meses, para importar en tu agenda">Calendario (.ics)</a>
     </div>
   </div>
 </div>

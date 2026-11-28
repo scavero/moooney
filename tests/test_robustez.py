@@ -77,3 +77,13 @@ def test_proyeccion_con_interes_valor_conocido(tmp_path, monkeypatch):
         "media_inversion": 100.0, "meses_media": 1})
     p = savings_summary(None, "2026-01-31", years=1, rate=0.04)["proyeccion_si_sigue_igual"]
     assert p["inversion_con_intereses"] == 2262  # 1000·1,04 + 12 aportaciones capitalizadas
+
+
+def test_calendario_de_recurrentes(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    with TestClient(create_app(build_demo(tmp_path / "d", source_config=REPO_CONFIG, months=8))) as c:
+        r = c.get("/recurring.ics")
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/calendar")
+        assert r.text.startswith("BEGIN:VCALENDAR") and r.text.count("BEGIN:VEVENT") > 0
+        assert "\r\n" in r.text and "Calendario (.ics)" in c.get("/alerts").text
+        assert c.get("/health").text == "ok"
