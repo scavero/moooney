@@ -6,6 +6,8 @@
   <div><h1>Movimientos</h1><div class="subtitle">{{ totals.n }} movimientos · ingresos <strong class="pos">{{ totals.income|eur }}</strong> · gastos <strong class="neg">{{ totals.expenses|eur }}</strong> · neto <strong class="{{ 'pos' if totals.net >= 0 else 'neg' }}">{{ ('+' if totals.net > 0 else '') ~ (totals.net|eur) }}</strong></div></div>
   {% set base = '/transactions?month=' ~ month ~ '&start=' ~ start ~ '&end=' ~ end ~ '&category=' ~ (category|urlencode) ~ '&flow=' ~ flow ~ '&q=' ~ (q|urlencode) ~ '&key=' ~ (key|urlencode) ~ '&account=' ~ (account|urlencode) %}
   <a class="btn ghost" href="{{ base|replace('/transactions?', '/transactions/export.csv?') }}" hx-boost="false" title="los {{ totals.n }} movimientos del filtro, para Excel">Exportar CSV</a>
+  <a class="btn ghost" href="{{ base|replace('/transactions?', '/transactions/export.qif?') }}" hx-boost="false" title="para Actual Budget u otra app de presupuestos">QIF</a>
+  <a class="btn ghost" href="{{ base|replace('/transactions?', '/transactions/export.ofx?') }}" hx-boost="false" title="para Actual Budget: reimportar no duplica">OFX</a>
 </div>
 {% if dup_groups %}
 <div class="notice"><strong>{{ dup_groups }} {{ 'grupo de movimientos iguales y cercanos podría' if dup_groups == 1 else 'grupos de movimientos iguales y cercanos podrían' }}</strong> ser un cobro duplicado. <a href="/transactions/duplicates">Revisar →</a></div>

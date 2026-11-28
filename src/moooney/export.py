@@ -1,4 +1,4 @@
-"""Exportación de movimientos categorizados a CSV.
+"""Exportación de movimientos categorizados: CSV (Excel, Firefly III), QIF y OFX (Actual Budget y otras apps).
 
 Formato pensado para abrirse en Excel en español: separador `;`, decimales con coma,
 UTF-8 con BOM. Misma selección de filtros que la página de movimientos.
@@ -62,3 +62,63 @@ def write_csv(conn: sqlite3.Connection, path: Path, **filters) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(texto, encoding="utf-8-sig")
     return n
+
+
+def _filtrados(conn, **filtro) -> list:
+    return transactions_all(conn, **filtro)
+
+
+def transactions_qif(conn: sqlite3.Connection, **filtro) -> tuple[str, int]:
+    """QIF de cuenta bancaria (Actual Budget lo importa; al importar se elige el formato de fecha AAAA-MM-DD).
+    Comercio como beneficiario, categoría y concepto original como nota."""
+    rows = _filtrados(conn, **filtro)
+    out = ["!Type:Bank"]
+    for t in rows:
+        out += [f"D{t['date']}", f"T{t['amount']:.2f}", f"P{_una_linea(t['concept_clean'] or t['concept'])}"]
+        if t["category"]:
+            out.append(f"L{_una_linea(t['category'])}")
+        out += [f"M{_una_linea(t['concept'])}", "^"]
+    return "\n".join(out) + "\n", len(rows)
+
+
+def transactions_ofx(conn: sqlite3.Connection, **filtro) -> tuple[str, int]:
+    """OFX 2 (XML) con un identificador estable por movimiento (FITID): reimportarlo en Actual no duplica."""
+    from xml.sax.saxutils import escape
+
+    rows = _filtrados(conn, **filtro)
+    cuentas = sorted({t["account"] or "moooney" for t in rows}) or ["moooney"]
+    bloques = []
+    for cuenta in cuentas:
+        mias = [t for t in rows if (t["account"] or "moooney") == cuenta]
+        movs = "".join(
+            f"<STMTTRN><TRNTYPE>{'CREDIT' if t['amount'] > 0 else 'DEBIT'}</TRNTYPE>"
+            f"<DTPOSTED>{t['date'].replace('-', '')}</DTPOSTED><TRNAMT>{t['amount']:.2f}</TRNAMT>"
+            f"<FITID>moooney-{t['id']}</FITID><NAME>{escape((t['concept_clean'] or t['concept'] or '')[:32])}</NAME>"
+            f"<MEMO>{escape(_una_linea(t['concept'])[:255])}</MEMO></STMTTRN>" for t in mias)
+        desde = mias[0]["date"].replace("-", "") if mias else ""
+        hasta = mias[-1]["date"].replace("-", "") if mias else ""
+        bloques.append(
+            f"<STMTTRNRS><TRNUID>{escape(cuenta)}</TRNUID><STATUS><CODE>0</CODE><SEVERITY>INFO</SEVERITY></STATUS>"
+            f"<STMTRS><CURDEF>EUR</CURDEF><BANKACCTFROM><BANKID>moooney</BANKID><ACCTID>{escape(cuenta)}</ACCTID>"
+            f"<ACCTTYPE>CHECKING</ACCTTYPE></BANKACCTFROM><BANKTRANLIST><DTSTART>{desde}</DTSTART>"
+            f"<DTEND>{hasta}</DTEND>{movs}</BANKTRANLIST></STMTRS></STMTTRNRS>")
+    texto = ('<?xml version="1.0" encoding="UTF-8"?>\n<?OFX OFXHEADER="200" VERSION="220" SECURITY="NONE" '
+             'OLDFILEUID="NONE" NEWFILEUID="NONE"?>\n<OFX><SIGNONMSGSRSV1><SONRS><STATUS><CODE>0</CODE>'
+             '<SEVERITY>INFO</SEVERITY></STATUS><LANGUAGE>SPA</LANGUAGE></SONRS></SIGNONMSGSRSV1>'
+             f"<BANKMSGSRSV1>{''.join(bloques)}</BANKMSGSRSV1></OFX>\n")
+    return texto, len(rows)
+
+
+def _una_linea(v: str | None) -> str:
+    return " ".join((v or "").split())
+
+
+# Configuración del Firefly III Data Importer para el CSV de moooney (columnas en el orden de COLUMNAS).
+FIREFLY_IMPORTER = {
+    "version": 3, "source": "moooney", "content_type": "csv", "flow": "file",
+    "date": "Y-m-d", "delimiter": "semicolon", "headers": True, "rules": True, "add_import_tag": True,
+    "duplicate_detection_method": "classic", "ignore_duplicate_lines": True,
+    "roles": ["date_transaction", "description", "opposing-name", "category-name", "tags-space", "_ignore",
+              "amount", "_ignore", "_ignore", "_ignore", "_ignore"],
+    "do_mapping": [False] * len(COLUMNAS), "mapping": [],
+}

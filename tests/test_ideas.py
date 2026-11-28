@@ -112,3 +112,24 @@ def test_api_para_home_assistant_y_pwa(tmp_path, monkeypatch):
         assert "saldo" not in d
         assert c.get("/static/manifest.webmanifest").json()["share_target"]["action"] == "/share"
         assert "serviceWorker" in c.get("/").text and c.get("/sw.js").status_code == 200
+
+
+def test_exportar_para_actual_y_firefly(tmp_path, monkeypatch):
+    import json
+    import xml.etree.ElementTree as ET
+
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    with TestClient(create_app(build_demo(tmp_path / "d", source_config=REPO_CONFIG, months=3))) as c:
+        qif = c.get("/transactions/export.qif?month=2026-10")
+        assert qif.status_code == 200 and qif.text.startswith("!Type:Bank\nD2026-10-")
+        assert qif.text.count("\n^") == qif.text.count("\nT")
+        ofx = c.get("/transactions/export.ofx?month=2026-10")
+        raiz = ET.fromstring(ofx.text.split("?>", 2)[-1])  # tras las dos cabeceras XML, el OFX es XML válido
+        fitids = [e.text for e in raiz.iter("FITID")]
+        assert fitids and len(fitids) == len(set(fitids))
+        assert c.get("/transactions/export.pdf").status_code == 404
+        cfg = c.get("/transactions/firefly-importer.json").json()
+        csv_cab = c.get("/transactions/export.csv?month=2026-10").text.lstrip("﻿").splitlines()[0]
+        assert len(cfg["roles"]) == len(csv_cab.split(";")) and cfg["delimiter"] == "semicolon"
+        assert "QIF" in c.get("/transactions?month=2026-10").text
+        json.dumps(cfg)

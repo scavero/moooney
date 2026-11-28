@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.36.0 · 2026-11-28
+
+- **Exportación para Actual Budget y Firefly III** (idea I14 de la auditoría): QIF y OFX del filtro de
+  Movimientos (el OFX con un identificador estable por movimiento, así reimportar no duplica) y la
+  configuración del Firefly III Data Importer para el CSV (`/transactions/firefly-importer.json`).
+
 ## 1.35.0 · 2026-11-28
 
 El resto de ideas de la auditoría de noviembre. Todo opcional y apagado por defecto (ver «Automatización y

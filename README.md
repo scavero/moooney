@@ -252,6 +252,10 @@ banco, «Compartir» el Excel con moooney lo sube y lo importa.
 Syncthing (o la compartes por SMB) con la carpeta de descargas del portátil o del móvil, basta con exportar el
 extracto: en unos minutos está importado. Con Docker, monta esa carpeta sincronizada en `./data/excel`.
 
+**Actual Budget y Firefly III:** en Movimientos, «QIF» y «OFX» exportan el filtro actual para Actual (el OFX lleva
+un identificador por movimiento: reimportarlo no duplica). Para Firefly III, exporta el CSV y carga en su Data
+Importer la configuración de `/transactions/firefly-importer.json`, que asigna cada columna.
+
 **Calendario:** en Avisos, «Calendario (.ics)» descarga los cargos e ingresos previstos de los próximos tres meses.
 
 ## CLI

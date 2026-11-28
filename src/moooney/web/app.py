@@ -789,22 +789,39 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             raise HTTPException(status_code=404, detail="movimiento no encontrado")
         return tx_back(next)
 
-    @app.get("/transactions/export.csv")
-    def transactions_export(conn: DB, month: str | None = None, category: str | None = None,
+    @app.get("/transactions/firefly-importer.json")
+    def firefly_importer():
+        """Configuraci\u00f3n del Firefly III Data Importer para el CSV exportado (ver export.py)."""
+        import json
+
+        from moooney.export import FIREFLY_IMPORTER
+
+        return Response(json.dumps(FIREFLY_IMPORTER, indent=1), media_type="application/json",
+                        headers={"Content-Disposition": 'attachment; filename="moooney-firefly-importer.json"'})
+
+    @app.get("/transactions/export.{fmt}")
+    def transactions_export(conn: DB, fmt: str, month: str | None = None, category: str | None = None,
                             flow: str | None = None, key: str | None = None, q: str | None = None,
                             account: str | None = None, period: str | None = None,
                             start: str | None = None, end: str | None = None):
-        """CSV de los movimientos del filtro actual (separador ;, UTF-8 con BOM para Excel)."""
+        """Movimientos del filtro actual: CSV (separador ;, UTF-8 con BOM para Excel), QIF u OFX."""
+        from moooney.export import transactions_ofx, transactions_qif
+
+        formatos = {"csv": (transactions_csv, "text/csv", "\ufeff"), "qif": (transactions_qif, "application/qif", ""),
+                    "ofx": (transactions_ofx, "application/x-ofx", "")}
+        if fmt not in formatos:
+            raise HTTPException(status_code=404)
+        fn, media, bom = formatos[fmt]
         p = tx_period(period, month, start, end)
-        texto, _n = transactions_csv(
+        texto, _n = fn(
             conn, month=p.key if p and p.kind == "month" else None, dates=tx_dates(p),
             category=category or None, flow=flow or None,
             key=key or None, q=q or None, account=account or None,
         )
         nombre = export_filename(month=p.key.replace("..", "-a-") if p else None, category=category or None)
         return Response(
-            content="\ufeff" + texto, media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+            content=bom + texto, media_type=f"{media}; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{nombre.removesuffix(".csv")}.{fmt}"'},
         )
 
     # ---------- comercios ----------
