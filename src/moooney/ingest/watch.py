@@ -67,7 +67,8 @@ def watch(settings: Settings, config_dir: Path, log: Logger, *, interval: float 
                 automation.offsite(copia, log)
         except Exception as e:
             log(f"no se ha podido hacer la copia de seguridad ({type(e).__name__}: {e})")
-            automation.notify("moooney: no se ha podido hacer la copia de seguridad.")
+            automation.notify("falló la copia de seguridad", "La vigilancia no ha podido copiar la base; mira su registro.",
+                              prioridad="alta")
         if ultimo_dia != date.today():
             ultimo_dia = date.today()
             try:
@@ -89,8 +90,8 @@ def watch(settings: Settings, config_dir: Path, log: Logger, *, interval: float 
                 runs += 1
                 log("pipeline completada")
                 if nuevas:
-                    automation.notify(f"moooney: {nuevas} aviso{'s' if nuevas != 1 else ''} nuevo"
-                                      f"{'s' if nuevas != 1 else ''}. Míralos en Avisos.")
+                    automation.notify(f"{nuevas} aviso{'s' if nuevas != 1 else ''} nuevo{'s' if nuevas != 1 else ''}",
+                                      "Míralos en Avisos.")
                 # solo se apartan los que estaban al empezar y siguen sin importar: los que han llegado
                 # mientras tanto se importan en la vuelta siguiente
                 for p in pending_files(settings):
@@ -104,7 +105,8 @@ def watch(settings: Settings, config_dir: Path, log: Logger, *, interval: float 
             log("la web está trabajando con la base; se reintenta en la próxima vuelta")
         except Exception as e:  # la vigilancia sigue viva pase lo que pase en una vuelta
             log(f"error en la vigilancia ({type(e).__name__}: {e}); se reintenta en la próxima vuelta")
-            automation.notify("moooney: la vigilancia de la carpeta ha fallado; se reintenta sola.")
+            automation.notify("falló la vigilancia de la carpeta", "Se reintenta sola; si se repite, mira su registro.",
+                              prioridad="alta")
         if once:
             return runs
         iterations += 1

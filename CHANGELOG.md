@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.37.1 · 2026-11-29
+
+- **Avisos al móvil con el formato común del homelab**: título «Equipo · Finanzas: qué pasa» (con tildes, en
+  RFC 2047), prioridad de ntfy (alta si falla la copia o la vigilancia, normal para avisos nuevos y el recordatorio,
+  baja para el informe listo) y etiquetas con emoji y `finanzas`. El equipo sale de `MOOONEY_EQUIPO`.
+
 ## 1.37.0 · 2026-11-29
 
 - **Más rápida**: Resumen, Avisos y Tendencias recalculaban y reescribían los recurrentes en cada visita

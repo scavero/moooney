@@ -224,7 +224,8 @@ Todo viene apagado. Se activa con variables en el entorno o en `data/.env` y rei
 
 | Variable | Qué hace |
 |---|---|
-| `MOOONEY_NTFY_URL` | Avisos al móvil con [ntfy](https://ntfy.sh) (`https://ntfy.tu-dominio/tema`) o Gotify (`https://gotify…/message?token=…`): alertas nuevas, fallos de la vigilancia o de la copia, recordatorio de exportar. Solo textos genéricos, sin cifras ni comercios. |
+| `MOOONEY_NTFY_URL` | Avisos al móvil con [ntfy](https://ntfy.sh) (`https://ntfy.tu-dominio/tema`) o Gotify (`https://gotify…/message?token=…`): alertas nuevas, fallos de la vigilancia o de la copia, recordatorio de exportar. Solo textos genéricos, sin cifras ni comercios. Título «Equipo · Finanzas: qué pasa» con prioridad y etiqueta `finanzas` de ntfy. |
+| `MOOONEY_EQUIPO` | Nombre del equipo en el título de los avisos (por defecto `moooney`). |
 | `MOOONEY_REMIND_DAYS` | Días sin datos nuevos antes de recordarte que exportes el extracto (35). También sale en el Resumen. |
 | `MOOONEY_AUTO_RETRY=1` | Una vez al día, la vigilancia vuelve a categorizar los comercios pendientes. |
 | `MOOONEY_AUTO_REPORT=1` | Una vez al día, si falta el informe del mes anterior (y ya hay datos del mes siguiente), lo escribe con el modelo de texto a partir de agregados. |

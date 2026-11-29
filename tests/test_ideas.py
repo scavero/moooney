@@ -20,13 +20,22 @@ def test_aviso_generico_a_ntfy(monkeypatch):
     enviados = []
 
     def h(req):
-        enviados.append((str(req.url), req.content.decode()))
+        enviados.append((str(req.url), req.content.decode(), dict(req.headers)))
         return httpx.Response(200)
+
+    import email.header
 
     assert automation.notify("hola") is False  # sin URL no sale nada
     monkeypatch.setenv("MOOONEY_NTFY_URL", "https://ntfy.example/tema")
-    assert automation.notify("moooney: 2 avisos nuevos", transport=httpx.MockTransport(h))
-    assert enviados == [("https://ntfy.example/tema", "moooney: 2 avisos nuevos")]
+    monkeypatch.setenv("MOOONEY_EQUIPO", "patoshome")
+    assert automation.notify("2 avisos nuevos", "Míralos en Avisos.", transport=httpx.MockTransport(h))
+    url, cuerpo, cab = enviados[0]
+    assert (url, cuerpo) == ("https://ntfy.example/tema", "Míralos en Avisos.")
+    titulo = email.header.decode_header(cab["title"])[0]
+    assert titulo[0].decode(titulo[1]) == "patoshome · Finanzas: 2 avisos nuevos"
+    assert (cab["priority"], cab["tags"]) == ("3", "eyes,finanzas")
+    assert automation.notify("falló la copia", prioridad="alta", transport=httpx.MockTransport(h))
+    assert (enviados[1][2]["priority"], enviados[1][2]["tags"]) == ("4", "warning,finanzas")
 
 
 def test_recordatorio_de_exportar():
@@ -41,7 +50,7 @@ def test_tareas_del_dia(tmp_path, monkeypatch):
     settings = load_settings(sp)
     llamadas = []
     monkeypatch.setattr("moooney.web.service.job_report", lambda *a, **k: llamadas.append(k["month"]))
-    monkeypatch.setattr(automation, "notify", lambda m: True)
+    monkeypatch.setattr(automation, "notify", lambda *a, **k: True)
     hoy = date(2099, 1, 15)
     assert automation.daily(settings, sp.parent, print, today=hoy) == ["recordatorio"]  # informe desactivado
     monkeypatch.setenv("MOOONEY_AUTO_REPORT", "1")

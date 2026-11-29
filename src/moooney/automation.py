@@ -1,7 +1,7 @@
 """Tareas automáticas de la vigilancia, todas desactivadas salvo que se configuren (ideas de la auditoría).
 
 - Avisos al móvil (ntfy o Gotify con `MOOONEY_NTFY_URL`): solo textos genéricos, sin cifras ni comercios
-  ("moooney: 3 avisos nuevos"). Es lo único que sale, y solo a la dirección que pongas.
+  ("Finanzas: 3 avisos nuevos"). Es lo único que sale, y solo a la dirección que pongas.
 - Recordatorio de exportar el extracto cuando los datos tienen más de `MOOONEY_REMIND_DAYS` días (35).
 - Una vez al día, si `MOOONEY_AUTO_RETRY=1`, vuelve a categorizar los comercios pendientes; si
   `MOOONEY_AUTO_REPORT=1`, escribe el informe del mes anterior cuando falte (agregados al modelo de texto,
@@ -10,6 +10,7 @@
   `MOOONEY_BACKUP_KEY`; se comprueba descifrándola antes de darla por buena (ver db/backup.py).
 """
 
+import base64
 import os
 from collections.abc import Callable
 from datetime import date
@@ -21,16 +22,28 @@ Logger = Callable[[str], None]
 REMIND_DAYS = 35
 
 
-def notify(message: str, *, transport: httpx.BaseTransport | None = None) -> bool:
-    """Manda `message` a MOOONEY_NTFY_URL (tema de ntfy, o URL de Gotify con ?token=). False si no hay o falla."""
+# Formato común de los avisos del homelab: título «Equipo · Finanzas: qué pasa», prioridad y emoji de ntfy.
+PRIORIDADES = {"urgente": (5, "rotating_light"), "alta": (4, "warning"), "normal": (3, "eyes"),
+               "baja": (2, "white_check_mark")}
+
+
+def notify(que_pasa: str, texto: str = "", *, prioridad: str = "normal",
+           transport: httpx.BaseTransport | None = None) -> bool:
+    """Aviso a MOOONEY_NTFY_URL (tema de ntfy, o URL de Gotify con ?token=). False si no hay o falla.
+    Título «MOOONEY_EQUIPO · Finanzas: que_pasa» (equipo por defecto «moooney»)."""
     url = os.environ.get("MOOONEY_NTFY_URL", "").strip()
     if not url:
         return False
+    titulo = f"{os.environ.get('MOOONEY_EQUIPO', '').strip() or 'moooney'} · Finanzas: {que_pasa}"
+    nivel, emoji = PRIORIDADES[prioridad]
     try:
         with httpx.Client(timeout=10, transport=transport) as c:
-            data = {"message": message, "title": "moooney"} if "/message" in url else None
-            r = c.post(url, data=data) if data else c.post(url, content=message.encode("utf-8"),
-                                                           headers={"Title": "moooney"})
+            if "/message" in url:  # Gotify
+                r = c.post(url, data={"title": titulo, "message": texto or que_pasa, "priority": str(nivel)})
+            else:  # ntfy: las cabeceras HTTP no admiten tildes, el título va en RFC 2047
+                r = c.post(url, content=(texto or que_pasa).encode("utf-8"), headers={
+                    "Title": "=?UTF-8?B?" + base64.b64encode(titulo.encode("utf-8")).decode("ascii") + "?=",
+                    "Priority": str(nivel), "Tags": f"{emoji},finanzas"})
         return r.status_code < 400
     except httpx.HTTPError:
         return False
@@ -70,7 +83,7 @@ def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None)
         conn.close()
     dias = stale_days(as_of, today)
     if dias is not None and dias > remind_days() and notify(
-            f"moooney: hace {dias} días que no cargas un extracto. Exporta el último del banco."):
+            f"hace {dias} días sin extracto nuevo", "Exporta el último extracto del banco y súbelo a moooney."):
         hecho.append("recordatorio")
     paths = service.Paths(config_dir)
     if os.environ.get("MOOONEY_AUTO_RETRY") == "1" and pendientes:
@@ -79,7 +92,7 @@ def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None)
     if os.environ.get("MOOONEY_AUTO_REPORT") == "1" and falta_informe:
         service.job_report(settings, paths, log, month=prev, use_model=True)
         hecho.append("informe")
-        notify(f"moooney: el informe de {prev} está listo.")
+        notify(f"informe de {prev} listo", "Está en la página Informe.", prioridad="baja")
     return hecho
 
 
