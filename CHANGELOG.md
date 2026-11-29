@@ -1,5 +1,16 @@
 # Cambios
 
+## 1.37.0 · 2026-11-29
+
+- **Más rápida**: Resumen, Avisos y Tendencias recalculaban y reescribían los recurrentes en cada visita
+  (~200 ms de escritura en disco); ahora solo escriben si la detección ha cambiado. El esquema de la base se
+  comprueba una vez por proceso, no en cada petición.
+- **Se actualiza sola**: cada respuesta lleva la versión del servidor (`X-Moooney-Version`). Tras un despliegue, la
+  siguiente navegación carga CSS y JS nuevos, y al volver a la app desde segundo plano se recarga. Ya no hace falta
+  reinstalarla (los cambios de icono o color del manifiesto los recoge Android por su cuenta en uno o dos días).
+- **Vibración al tocar** botones, enlaces y controles en el móvil (Android). No vibra si el sistema tiene «reducir
+  movimiento».
+
 ## 1.36.5 · 2026-11-29
 
 - **PWA: el manifiesto solo ofrece los iconos PNG.** Chrome en Android cogía el SVG y nunca descargaba los PNG,

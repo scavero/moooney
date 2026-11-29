@@ -1,5 +1,6 @@
 """Ideas de la auditoría 2026-11 (I1, I2, I3, I5, I6, I7, I8, I12). Todo sintético y sin red real."""
 
+import json
 from datetime import date
 
 import httpx
@@ -142,3 +143,27 @@ def test_compartir_acepta_excel_sin_extension():
     assert excel_name("", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") == "compartido.xls"
     assert excel_name("extracto.XLSX", b"PK\x03\x04") == "extracto.XLSX"
     assert excel_name("foto.jpg", b"\xff\xd8\xff") == "foto.jpg"  # lo rechaza save_upload
+
+
+def test_version_en_cabecera_y_recurrentes_sin_reescribir(tmp_path, monkeypatch):
+    from moooney.analytics.recurring import detect_recurring, store_recurring
+    from moooney.db import repo
+    from moooney.web.app import APP_VERSION
+
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    settings = build_demo(tmp_path / "d", source_config=REPO_CONFIG, months=6)
+    with TestClient(create_app(settings)) as c:
+        assert c.get("/health").headers["X-Moooney-Version"] == APP_VERSION
+        assert f"window.APP_VERSION = {json.dumps(APP_VERSION)}" in c.get("/").text
+    from moooney.config import load_settings
+
+    conn = repo.connect(load_settings(settings).paths.db_path)
+    items = detect_recurring(conn, conn.execute("SELECT max(date) FROM transactions").fetchone()[0])
+    assert items
+    store_recurring(conn, items[1:], "t0")  # la web ya la guardó al pintar: se parte de una distinta
+    store_recurring(conn, items, "t1")
+    store_recurring(conn, items, "t2")  # misma detección: no reescribe
+    assert {r[0] for r in conn.execute("SELECT updated_at FROM recurring")} == {"t1"}
+    store_recurring(conn, items[1:], "t3")  # cambia: sí
+    assert {r[0] for r in conn.execute("SELECT updated_at FROM recurring")} == {"t3"}
+    assert conn.execute("SELECT count(*) FROM recurring").fetchone()[0] == len(items) - 1

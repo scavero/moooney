@@ -7,6 +7,9 @@ from pathlib import Path
 SCHEMA_VERSION = 1
 
 
+_SCHEMA_OK: set[str] = set()
+
+
 def connect(db_path: Path, *, check_same_thread: bool = True) -> sqlite3.Connection:
     """Abre (o crea) la base de datos y aplica el esquema si no existe."""
     db_path = Path(db_path)
@@ -16,6 +19,11 @@ def connect(db_path: Path, *, check_same_thread: bool = True) -> sqlite3.Connect
     conn.execute("PRAGMA foreign_keys = ON")
     # WAL: quien lee no bloquea a quien escribe (web y vigilancia a la vez); timeout=30 espera al otro
     conn.execute("PRAGMA journal_mode = WAL")
+    key = str(db_path.resolve())
+    # el esquema se aplica una vez por proceso y base (la web abre una conexión por petición); si la base se
+    # ha borrado y recreado (reset) falta la tabla meta y se vuelve a aplicar
+    if key in _SCHEMA_OK and conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").fetchone():
+        return conn
     # El esquema es todo CREATE ... IF NOT EXISTS: aplicarlo siempre añade
     # tablas nuevas (p. ej. merchant_embeddings) a bases de datos ya creadas.
     # La caché de embeddings cambió de definición (se quito la FK); es datos
@@ -29,6 +37,7 @@ def connect(db_path: Path, *, check_same_thread: bool = True) -> sqlite3.Connect
     conn.executescript(schema)
     _migrate(conn)
     conn.commit()
+    _SCHEMA_OK.add(key)
     return conn
 
 

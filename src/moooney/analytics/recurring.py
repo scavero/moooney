@@ -9,6 +9,7 @@ las de importe estable. Nada de esto usa modelos.
 
 import sqlite3
 import statistics
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -137,25 +138,25 @@ def detect_recurring(conn: sqlite3.Connection, as_of: str) -> list[RecurringItem
     return items
 
 
+_COLS = ("key, category, flow_type, period_days, period_label, n, amount_avg, amount_last, amount_cv, "
+         "first_seen, last_seen, next_expected, active")
+
+
 def store_recurring(conn: sqlite3.Connection, items: list[RecurringItem], updated_at: str) -> int:
-    """Sustituye la tabla recurring por la detección actual. Devuelve cuántas filas."""
+    """Sustituye la tabla recurring por la detección actual. Devuelve cuántas filas.
+    Si no ha cambiado nada no escribe: cada página la recalcula y la escritura era lo más lento (~200 ms)."""
+    filas = [
+        (i.key, i.category, i.flow_type, i.period_days, i.period_label, i.n, i.amount_avg, i.amount_last,
+         i.amount_cv, i.first_seen, i.last_seen, i.next_expected, int(i.active))
+        for i in items
+    ]
+    if Counter(filas) == Counter(tuple(r) for r in conn.execute(f"SELECT {_COLS} FROM recurring")):
+        return len(items)
     with conn:
         conn.execute("DELETE FROM recurring")
         conn.executemany(
-            """
-            INSERT INTO recurring (key, category, flow_type, period_days, period_label, n,
-                amount_avg, amount_last, amount_cv, first_seen, last_seen, next_expected,
-                active, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            [
-                (
-                    i.key, i.category, i.flow_type, i.period_days, i.period_label, i.n,
-                    i.amount_avg, i.amount_last, i.amount_cv, i.first_seen, i.last_seen,
-                    i.next_expected, int(i.active), updated_at,
-                )
-                for i in items
-            ],
+            f"INSERT INTO recurring ({_COLS}, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [f + (updated_at,) for f in filas],
         )
     return len(items)
 

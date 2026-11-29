@@ -7,6 +7,7 @@ vista) responden con fragmentos HTML que HTMX intercambia en la página.
 """
 
 import html
+import importlib.metadata
 import ipaddress
 import os
 import re
@@ -372,6 +373,11 @@ def _host_allowed(host: str) -> bool:
         return False
 
 
+try:
+    APP_VERSION = importlib.metadata.version("moooney")
+except importlib.metadata.PackageNotFoundError:
+    APP_VERSION = "dev"
+
 def _same_origin(request: Request) -> bool:
     host = request.headers.get("host", "")
     origin = request.headers.get("origin")
@@ -400,6 +406,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     templates.env.template_class = _ConTildes  # toda página y parcial sale con las tildes de las categorías
     templates.env.filters["tildes"] = con_tildes  # para lo que pinta el JavaScript (rótulos de los gráficos)
     templates.env.globals["TILDES"] = TILDES
+    templates.env.globals["APP_VERSION"] = APP_VERSION
     templates.env.filters["eur"] = eur
     templates.env.filters["pct"] = pct
     templates.env.filters["fecha"] = fecha
@@ -445,6 +452,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "same-origin")
+        resp.headers["X-Moooney-Version"] = APP_VERSION  # la app abierta en el móvil se recarga sola tras un despliegue
         return resp
 
     if creds or proxy_auth:

@@ -146,6 +146,24 @@
   };
   window.addEventListener('DOMContentLoaded', window.clampLists);
   document.body.addEventListener('htmx:afterSettle', window.clampLists);
+  // Actualización sin reinstalar: cada respuesta lleva la versión del servidor. Si cambia tras un despliegue,
+  // la siguiente navegación es completa (CSS y JS nuevos) y al volver a la app desde segundo plano se recarga.
+  window.APP_VERSION = {{ APP_VERSION|tojson }};
+  const nueva = (x) => { const v = x && x.getResponseHeader && x.getResponseHeader('X-Moooney-Version'); return v && v !== window.APP_VERSION; };
+  document.body.addEventListener('htmx:beforeSwap', (e) => {
+    if (e.detail.boosted && nueva(e.detail.xhr)) { e.detail.shouldSwap = false; window.location.href = e.detail.pathInfo.finalRequestPath || e.detail.pathInfo.requestPath; }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    fetch('/health', { cache: 'no-store' }).then((r) => { const v = r.headers.get('X-Moooney-Version'); if (v && v !== window.APP_VERSION) window.location.reload(); }).catch(() => {});
+  });
+  // Vibración breve al tocar botones, enlaces y controles en el móvil (Android; iOS no la ofrece a la web).
+  // No vibra con «reducir movimiento» activado en el sistema.
+  const tactil = window.matchMedia('(pointer: coarse)'), quieto = window.matchMedia('(prefers-reduced-motion: reduce)');
+  document.addEventListener('click', (e) => {
+    if (!navigator.vibrate || !tactil.matches || quieto.matches) return;
+    if (e.target.closest('button, a[href], summary, select, label, input[type=checkbox], input[type=radio], [role=button], [role=tab]')) navigator.vibrate(10);
+  }, true);
   // Toast de confirmación: cualquier respuesta HTMX con cabecera X-Toast la muestra (2,6 s o X-Toast-Ms).
   window.showToast = function (msg, ms) {
     const el = document.getElementById('toast'); if (!msg || !el) return;
