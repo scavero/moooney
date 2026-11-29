@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.37.3 · 2026-11-29
+
+- **Ajustes → «Probar vibración»**: vibra 200 ms dos veces y dice si el navegador lo ha aceptado, para saber si la
+  vibración al tocar la bloquea el navegador o un ajuste de Android.
+
 ## 1.37.2 · 2026-11-29
 
 - **Arreglo: la vibración al tocar no se notaba**: 10 ms es demasiado corto para el motor de un Pixel (ahora 25 ms)

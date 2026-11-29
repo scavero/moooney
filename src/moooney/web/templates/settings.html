@@ -84,4 +84,21 @@
     el registro de llamadas.
   </p>
 </div>
+
+<div class="section">
+  <h2 style="margin-bottom:8px">Vibración al tocar</h2>
+  <p style="max-width:68ch;color:var(--ink-2);margin:0 0 8px">En el móvil, cada toque en un botón o enlace da una vibración breve. Si no la notas, prueba aquí.</p>
+  <button type="button" class="btn" onclick="probarVibracion()">Probar vibración</button>
+  <p id="vibra-res" class="concept" role="status" style="margin-top:8px"></p>
+  <script>
+    window.probarVibracion = function () {
+      const out = document.getElementById('vibra-res');
+      if (!('vibrate' in navigator)) { out.textContent = 'Este navegador no ofrece vibración a las webs.'; return; }
+      const ok = navigator.vibrate([200, 100, 200]);
+      out.textContent = (ok ? 'El navegador ha aceptado vibrar.' : 'El navegador ha rechazado vibrar.')
+        + ' Pantalla táctil: ' + (matchMedia('(pointer: coarse)').matches ? 'sí' : 'no') + '.'
+        + (ok ? ' Si no ha vibrado, Android lo está silenciando: mira Ajustes → Sonido y vibración → Vibración y respuesta háptica.' : '');
+    };
+  </script>
+</div>
 {% endblock %}
