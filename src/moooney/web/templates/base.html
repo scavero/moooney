@@ -158,11 +158,11 @@
     fetch('/health', { cache: 'no-store' }).then((r) => { const v = r.headers.get('X-Moooney-Version'); if (v && v !== window.APP_VERSION) window.location.reload(); }).catch(() => {});
   });
   // Vibración breve al tocar botones, enlaces y controles en el móvil (Android; iOS no la ofrece a la web).
-  // No vibra con «reducir movimiento» activado en el sistema.
-  const tactil = window.matchMedia('(pointer: coarse)'), quieto = window.matchMedia('(prefers-reduced-motion: reduce)');
+  // 25 ms: con menos el motor de un Pixel no llega a notarse. No depende de «reducir movimiento» (no es animación).
+  const tactil = window.matchMedia('(pointer: coarse)');
   document.addEventListener('click', (e) => {
-    if (!navigator.vibrate || !tactil.matches || quieto.matches) return;
-    if (e.target.closest('button, a[href], summary, select, label, input[type=checkbox], input[type=radio], [role=button], [role=tab]')) navigator.vibrate(10);
+    if (!navigator.vibrate || !tactil.matches) return;
+    if (e.target.closest('button, a[href], summary, select, label, input[type=checkbox], input[type=radio], [role=button], [role=tab]')) navigator.vibrate(25);
   }, true);
   // Toast de confirmación: cualquier respuesta HTMX con cabecera X-Toast la muestra (2,6 s o X-Toast-Ms).
   window.showToast = function (msg, ms) {

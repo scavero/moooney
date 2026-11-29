@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.37.2 · 2026-11-29
+
+- **Arreglo: la vibración al tocar no se notaba**: 10 ms es demasiado corto para el motor de un Pixel (ahora 25 ms)
+  y se desactivaba con «Quitar animaciones» de Android, que no tiene que ver con vibrar.
+
 ## 1.37.1 · 2026-11-29
 
 - **Avisos al móvil con el formato común del homelab**: título «Equipo · Finanzas: qué pasa» (con tildes, en
