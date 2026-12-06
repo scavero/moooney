@@ -462,3 +462,22 @@ def test_las_credenciales_tambien_valen_en_data_env(tmp_path, monkeypatch):
     (tmp_path / ".env").write_text("MOOONEY_USER=ana\nMOOONEY_PASSWORD=clave con # y espacios\n", encoding="utf-8")
     envfile.load_env_files(tmp_path)
     assert auth.credentials() == ("ana", "clave con # y espacios")
+
+
+def test_resumen_tira_de_12_meses_y_selector_de_flujo(client):
+    """El resumen trae Ingresos/Gastos/Ambos y 12 columnas: una marcada, alturas 0-100 %, meses sin datos sin enlace."""
+    r = client.get("/?month=2026-09")
+    html = r.text
+    assert r.status_code == 200
+    assert html.count('class="flow-pick') == 3 and 'data-flow-part="out"' in html and 'data-flow-part="in"' in html
+    assert 'id="period-select-pie"' in html and 'id="period-select"' in html
+    tira = html[html.index('class="mbars"'):]
+    tira = tira[:tira.index("</nav>")]
+    columnas = re.findall(r'class="mcol"', tira)
+    assert len(columnas) == 12
+    assert tira.count('aria-current="date"') == 1
+    assert '?month=2026-09' in tira
+    # la demo tiene 8 meses: las columnas anteriores al primer mes no se pueden pulsar
+    assert tira.count('aria-disabled="true"') == 4 and len(re.findall(r"month=\d{4}-\d\d", tira)) == 8
+    for v in re.findall(r"--[hsp]:([\d.]+)%?", tira):
+        assert 0 <= float(v) <= 100

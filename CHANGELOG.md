@@ -1,5 +1,16 @@
 # Cambios
 
+## 1.38.0 · 2026-12-06
+
+- **Resumen nuevo, pensado para el móvil**: tres botones Ingresos / Gastos / Ambos con su cifra y su comparación con
+  la media; al pulsar uno, todo el resumen se centra en ese lado (gastos: categorías y comercios; ingresos: de dónde
+  viene) y la elección se recuerda mientras dure la sesión.
+- **Tira de 12 meses**: barras de ingresos y gastos por mes con la línea de la media de los últimos 6 meses cerrados
+  y la previsión del mes en curso en discontinuo. Tocar una barra cambia de mes sin perder la tira ni el modo.
+- Menos scroll: el ritmo del mes y la tabla de comercios van plegados en el móvil (abiertos en escritorio), las
+  listas largas muestran las primeras y «Mostrar más». En el móvil la portada pasa de unos 4.300 px a unos 2.700.
+- Arreglo: el script común ya no se ejecuta dos veces al navegar con htmx (error «Identifier already declared»).
+
 ## 1.37.3 · 2026-11-29
 
 - **Ajustes → «Probar vibración»**: vibra 200 ms dos veces y dice si el navegador lo ha aceptado, para saber si la

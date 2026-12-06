@@ -265,6 +265,59 @@ def period_explorer(conn: sqlite3.Connection, p: periods.Period, ps) -> dict:
     }
 
 
+def month_bars(conn: sqlite3.Connection, month: str, report, fme, as_of: str, first: str | None) -> dict:
+    """Tira de 12 meses del Resumen: ingresos y gastos por mes (barras HTML que son enlaces al mes), con lo
+    previsto del mes en curso apilado y la media de los meses completos anteriores al elegido (hasta 6).
+    La ventana acaba en el último mes con datos si el elegido cae dentro; si no, en el elegido."""
+    last = periods.month_of(as_of)
+    end = last if month in [*periods.last_n_months(last, 11), last] else month
+    series = report.series[-12:] if end == report.month and len(report.series) >= 12 else \
+        monthly_series(conn, end, 12, as_of=as_of, first=first)
+    first_month = periods.month_of(first) if first else None
+    fc = {"inc": 0.0, "exp": 0.0}
+    if fme is not None and fme.month in [s.month for s in series]:
+        cur = next(s for s in series if s.month == fme.month)
+        fc = {"inc": max(fme.income - cur.income, 0.0), "exp": max(fme.expenses - cur.expenses, 0.0)}
+    con_fc = bool(fc["inc"] or fc["exp"])
+    # una escala para «Ambos» (ingresos y gastos comparables) y otra por serie para los modos Ingresos y Gastos
+    peak_inc = max([s.income for s in series] + ([fme.income] if con_fc else [])) or 1.0
+    peak_exp = max([s.expenses for s in series] + ([fme.expenses] if con_fc else [])) or 1.0
+    peak = max(peak_inc, peak_exp)
+
+    def pct(v: float, top: float | None = None) -> float:
+        return round(v / (top or peak) * 100, 1)
+
+    prev = [s for s in report.series if s.full_month and s.month < month][-6:]
+    n = len(prev)
+    avg_inc = sum(s.income for s in prev) / n if n else 0.0
+    avg_exp = sum(s.expenses for s in prev) / n if n else 0.0
+    sel = next((s for s in report.series if s.month == month), None)
+    cols = []
+    for s in series:
+        is_fc = fme is not None and s.month == fme.month
+        name = mes(s.month)
+        aria = f"{name}: ingresos {eur(s.income)}, gastos {eur(s.expenses)}, ahorro {eur(s.net)}"
+        if is_fc and (fc["inc"] or fc["exp"]):
+            aria += f"; parcial, previsto ingresos {eur(fme.income)} y gastos {eur(fme.expenses)}"
+        cols.append({
+            "month": s.month, "initial": "EFMAMJJASOND"[int(s.month[5:7]) - 1], "aria": aria,
+            "url": None if first_month and s.month < first_month else f"/?month={s.month}",
+            "inc_pct": pct(s.income), "exp_pct": pct(s.expenses),
+            "inc_fc_pct": pct(fc["inc"]) if is_fc else 0.0, "exp_fc_pct": pct(fc["exp"]) if is_fc else 0.0,
+            "inc_solo": pct(s.income, peak_inc), "exp_solo": pct(s.expenses, peak_exp),
+            "inc_fc_solo": pct(fc["inc"], peak_inc) if is_fc else 0.0,
+            "exp_fc_solo": pct(fc["exp"], peak_exp) if is_fc else 0.0,
+            "selected": s.month == month, "partial": not s.full_month,
+        })
+    return {
+        "cols": cols, "n_avg": n, "avg_income": avg_inc, "avg_expenses": avg_exp,
+        "avg_inc_pct": pct(avg_inc, peak_inc), "avg_exp_pct": pct(avg_exp, peak_exp),  # la línea solo sale en esos modos
+        "delta_inc": round((sel.income - avg_inc) / avg_inc * 100) if n and sel and avg_inc else None,
+        "delta_exp": round((sel.expenses - avg_exp) / avg_exp * 100) if n and sel and avg_exp else None,
+        "range_label": f"{mes(series[0].month)} – {mes(series[-1].month)}",
+    }
+
+
 def build_verdict(summary, insights, *, day: int | None = None, forecast=None) -> str:
     """Una frase en castellano que responde a la pregunta del mes. Determinista.
 
@@ -648,6 +701,10 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         if fme is not None and fme.history_months == 0:
             fme = None  # sin meses completos no hay ritmo con el que prever: se enseña lo ahorrado hasta hoy
         start, end = periods.month_bounds(m)
+        fme_bars = fme  # el mes en curso sale con su previsión en las barras aunque se esté viendo otro mes
+        if fme_bars is None and m != periods.month_of(report.as_of):
+            fme_bars = forecast_mod.forecast_month_end(conn, report.as_of, first=first)
+            fme_bars = fme_bars if fme_bars.history_months else None
         return render(
             request, conn, "dashboard.html",
             month=m, pnav=period_nav(conn, p),
@@ -662,6 +719,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             fme=fme, balance=forecast_mod.last_balance(conn), accounts=repo.accounts(conn),
             verdict=build_verdict(report.summary, insights, day=int(report.as_of[8:10]), forecast=fme),
             day=int(report.as_of[8:10]), days_in_month=periods.days_in_month(m),
+            bars=month_bars(conn, m, report, fme_bars, report.as_of, first),
         )
 
     # ---------- tendencias y previsión ----------

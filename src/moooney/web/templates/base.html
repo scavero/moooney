@@ -29,16 +29,18 @@
       };
       media.addEventListener('change', window.applyTheme);
       window.applyTheme();
+      // Resumen: ver ingresos, gastos o ambos (summary.js). Se restaura antes de pintar para que no parpadee.
+      try { var f = sessionStorage.getItem('moooney-flujo'); if (f === 'in' || f === 'out') document.documentElement.dataset.flow = f; } catch (e) {}
     })();
   </script>
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/app.css?v=61">
+  <link rel="stylesheet" href="/static/app.css?v=62">
   <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(function () {}); window.addEventListener('beforeinstallprompt', function (e) { window.moooneyInstall = e; });</script>
   <script src="/static/vendor/htmx.min.js" defer></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
-  <script src="/static/summary.js?v=2"></script>
+  <script src="/static/summary.js?v=3"></script>
   <script>window.go = function (url) { window.location = url; };</script>
   {% if snapshot %}<script src="/static/pages.js"></script>
   <script src="/static/snapshot.js" defer></script>{% endif %}
@@ -105,6 +107,11 @@
 </div>
 <div id="toast"></div>
 <script>
+// hx-boost vuelve a ejecutar este script en cada navegación: solo la primera vez (si no, los oyentes se duplican
+// y las const de arriba dan «already declared»).
+(function () {
+  if (window.__moooneyBase) return;
+  window.__moooneyBase = true;
   window.addEventListener('DOMContentLoaded', () => window.applyTheme());  // etiqueta del botón y gráficos
   document.body.addEventListener('htmx:afterSettle', () => { window.applyTheme(); window.syncJobButtons(); });
   // Menú del móvil: «Más» lo abre; se cierra al elegir, al tocar fuera, con Escape o al cambiar de página.
@@ -173,6 +180,7 @@
     const x = e.detail.xhr; if (!x || !x.getResponseHeader) return;
     window.showToast(x.getResponseHeader('X-Toast'), +x.getResponseHeader('X-Toast-Ms') || 0);
   });
+})();
 </script>
 </body>
 </html>

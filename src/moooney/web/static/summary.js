@@ -80,6 +80,7 @@
         if (cat) { $('sel-name').textContent = tl(cat); $('sel-link').dataset.url = '/transactions?' + d.tx + '&category=' + encodeURIComponent(cat); }
       }
       var mt = $('merch-title'); if (mt) mt.textContent = cat ? 'Dónde se va en ' + tl(cat) : mt.dataset.all;
+      if (cat) document.querySelectorAll('details[data-fold]').forEach(function (x) { x.open = true; });
       if (d.kind === 'month') pace(cat); else monthly(cat);
       if (window.highlightCategory) window.highlightCategory(cat);
     }
@@ -123,10 +124,29 @@
 
     function pick(cat) { selected[d.id] = cat; draw(); }
     window.pickCategory = pick;
+    if (window.matchMedia('(min-width: 1001px)').matches) document.querySelectorAll('details[data-fold]').forEach(function (x) { x.open = true; });
+    syncFlow();
     draw();
   };
 
+  // Resumen: Ingresos / Gastos / Ambos. El modo vive en <html data-flow> (hx-boost no lo sustituye) y en
+  // sessionStorage; el CSS oculta lo que no toca. Sin JS no hay atributo y se ve todo.
+  var FLOW_TEXT = { in: 'Viendo ingresos', out: 'Viendo gastos', both: 'Viendo ingresos y gastos' };
+  function syncFlow() {
+    var f = document.documentElement.dataset.flow || 'both';
+    document.querySelectorAll('.flow-pick').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.flow === f ? 'true' : 'false'); });
+  }
+  function setFlow(f) {
+    if (f === 'in' || f === 'out') document.documentElement.dataset.flow = f; else delete document.documentElement.dataset.flow;
+    try { if (f === 'in' || f === 'out') sessionStorage.setItem('moooney-flujo', f); else sessionStorage.removeItem('moooney-flujo'); } catch (e) {}
+    syncFlow();
+    var live = $('flow-live'); if (live) live.textContent = FLOW_TEXT[f] || FLOW_TEXT.both;
+    if (f === 'in' && window.pickCategory) window.pickCategory(null);  // la categoría elegida es de gastos
+  }
+
   document.addEventListener('click', function (e) {
+    var fp = e.target.closest && e.target.closest('.flow-pick');
+    if (fp) { setFlow(fp.dataset.flow); return; }
     var b = e.target.closest && e.target.closest('.cat-pick');
     if (b && window.pickCategory) {
       var row = b.closest('[data-cat-row]');

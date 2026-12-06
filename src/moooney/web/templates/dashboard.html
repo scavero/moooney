@@ -2,17 +2,17 @@
 {% block title %}Resumen {{ month|mes }}{% endblock %}
 {% block content %}
 {% set s = report.summary %}
-<div class="topbar">
+<div class="topbar home-top">
   <div>
     <h1 style="text-transform:capitalize">{{ month|mes }}</h1>
-    <div class="subtitle">{% if not s.full_month %}A día <strong>{{ day }} de {{ days_in_month }}</strong>{% else %}Mes cerrado{% endif %} · {{ s.n_tx }} movimientos</div>
+    <div class="subtitle">{% if not s.full_month %}A día <strong>{{ day }} de {{ days_in_month }}</strong>{% else %}Mes cerrado{% endif %} · {{ s.n_tx }} movimientos · saldo <strong>{{ balance|eur }}</strong></div>
   </div>
   {% include "partials/period_nav.html" %}
 </div>
 
 {# Con el mes en curso la cifra grande es la previsión de fin de mes: lo ahorrado hasta hoy engaña (nómina cobrada, medio mes por pagar). #}
 {% set fig = fme.net if fme else s.net %}
-<div class="verdict section">
+<div class="verdict">
   <div class="verdict-main">
     <div>
       <div class="verdict-label">{{ 'Previsión a fin de mes' if fme else 'Ahorro del mes' if s.full_month else 'Ahorro hasta hoy' }}</div>
@@ -20,46 +20,89 @@
     </div>
     <p class="verdict-text">{{ verdict }}</p>
   </div>
-  <div class="kpi-row">
-    <div><div class="label">Ingresos</div><div class="value pos">{{ s.income|eur }}</div><div class="hint">{% if fme and fme.income_pending > 0 %}de {{ fme.income|eur }} previstos{% else %}nómina y otros ingresos{% endif %}</div></div>
-    <div><div class="label">Gastos</div><div class="value neg">{{ s.expenses|eur }}</div><div class="hint">{% if fme %}de {{ fme.expenses|eur }} previstos a fin de mes{% else %}fijos {{ s.fixed_expenses|eur }} · variables {{ s.variable_expenses|eur }}{% endif %}</div></div>
-    <div><div class="label">{{ 'Ahorro neto' if s.full_month else 'Ahorro hasta hoy' }}</div><div class="value">{{ s.net|eur }}</div><div class="hint">tasa {{ s.savings_rate|pct }} · inversión {{ s.investment|eur }} aparte · <a href="/trends#ahorro">cómo crece →</a></div></div>
-    <div><div class="label">Saldo</div><div class="value">{{ balance|eur }}</div>{% if accounts|length > 1 %}<div class="hint">{% for a in accounts %}{{ a.account }} {{ a.last_balance|eur }}{{ ' · ' if not loop.last else '' }}{% endfor %}</div>{% endif %}</div>
-  </div>
 </div>
 
-{# Una sola lista con lo pendiente: alertas, comercios por revisar y hallazgos serios (para_mirar en app.py). #}
-<div class="card section">
-  <div class="topbar" style="margin-bottom:12px;align-items:baseline">
-    <h2 style="margin:0">Para mirar</h2>
-    <a href="/alerts" style="font-size:14px">Todos los avisos →</a>
-  </div>
-  {% if mirar %}
-  <div class="diag-list" data-more="4">
-    {% for x in mirar %}
-    <div class="row">
-      <span class="tag {{ x.tone }}">{{ {'crit': 'Importante', 'warn': 'Aviso', 'info': 'Dato'}[x.tone] }}</span>
-      <div><div class="title">{{ x.title }}</div><div class="detail">{{ x.detail }}{% if x.link %}<br><a href="{{ x.link }}">{{ x.go }} →</a>{% endif %}</div></div>
+{# Ingresos / Gastos / Ambos: cambian lo que enseña la página (data-flow en <html>, ver summary.js); las barras son
+   enlaces a cada mes. Todo lo calcula month_bars() en app.py. #}
+<div class="grid two section home-flow">
+  <div>
+    <div class="flow-strip" role="group" aria-label="Qué ver">
+      <button type="button" class="flow-pick" data-flow="in" aria-pressed="false">
+        <span class="label"><i class="mark inc" aria-hidden="true"></i>Ingresos</span>
+        <span class="value pos">{{ s.income|eur }}</span>
+        <span class="hint">{% if fme and fme.income_pending > 0 %}de {{ fme.income|eur }} previstos{% elif bars.delta_inc is not none %}{{ '%+d'|format(bars.delta_inc) }} % vs media{% else %}sin media aún{% endif %}</span>
+      </button>
+      <button type="button" class="flow-pick" data-flow="out" aria-pressed="false">
+        <span class="label"><i class="mark exp" aria-hidden="true"></i>Gastos</span>
+        <span class="value neg">{{ s.expenses|eur }}</span>
+        <span class="hint">{% if fme %}de {{ fme.expenses|eur }} previstos{% elif bars.delta_exp is not none %}{{ '%+d'|format(bars.delta_exp) }} % vs media{% else %}sin media aún{% endif %}</span>
+      </button>
+      <button type="button" class="flow-pick" data-flow="both" aria-pressed="true">
+        <span class="label">Ambos</span>
+        <span class="value">{{ ('+' if s.net > 0 else '') ~ (s.net|eur) }}</span>
+        <span class="hint">ahorro{% if s.savings_rate is not none %} · tasa {{ s.savings_rate|pct }}{% endif %}</span>
+      </button>
     </div>
-    {% endfor %}
+    <p class="flow-line" data-flow-line="both">{{ 'Ahorro' if s.full_month else 'Ahorro hasta hoy' }} {{ s.net|eur }} · inversión {{ s.investment|eur }} aparte · <a href="/trends#ahorro">cómo crece →</a></p>
+    <p class="flow-line" data-flow-line="out">Fijos {{ s.fixed_expenses|eur }} · variables {{ s.variable_expenses|eur }}{% if bars.n_avg %} · media {{ bars.n_avg }} {{ 'mes' if bars.n_avg == 1 else 'meses' }} {{ bars.avg_expenses|eur }}{% endif %}</p>
+    <p class="flow-line" data-flow-line="in">{% if bars.n_avg %}Media {{ bars.n_avg }} {{ 'mes' if bars.n_avg == 1 else 'meses' }} {{ bars.avg_income|eur }}{% else %}Aún no hay meses completos con los que comparar{% endif %} · <a href="#ingresos">de dónde viene ↓</a></p>
+    <p class="sr-only" aria-live="polite" id="flow-live"></p>
+
+    <div class="mbars-head">
+      <h2>Últimos 12 meses</h2>
+      <span class="mbars-legend">
+        <span data-legend="both"><i class="mark inc" aria-hidden="true"></i>ingresos <i class="mark exp" aria-hidden="true"></i>gastos</span>
+        {% if bars.n_avg %}<span data-legend="in">┄ media {{ bars.avg_income|eur }}</span><span data-legend="out">┄ media {{ bars.avg_expenses|eur }}</span>{% endif %}
+      </span>
+    </div>
+    <nav class="mbars" aria-label="Elegir mes · {{ bars.range_label }}">
+      {% for c in bars.cols %}
+      <{{ 'a' if c.url else 'span' }} class="mcol"{% if c.url %} href="{{ c.url }}"{% else %} aria-disabled="true"{% endif %} aria-label="{{ c.aria }}"{% if c.selected %} aria-current="date"{% endif %}>
+        <span class="bars" aria-hidden="true">
+          <span class="b b-inc">{% if c.inc_pct > 0 %}<span class="real" style="--h:{{ c.inc_pct }}%;--s:{{ c.inc_solo }}%"></span>{% endif %}{% if c.inc_fc_pct > 0 %}<span class="fc" style="--h:{{ c.inc_fc_pct }}%;--s:{{ c.inc_fc_solo }}%"></span>{% endif %}</span>
+          <span class="b b-exp">{% if c.exp_pct > 0 %}<span class="real" style="--h:{{ c.exp_pct }}%;--s:{{ c.exp_solo }}%"></span>{% endif %}{% if c.exp_fc_pct > 0 %}<span class="fc" style="--h:{{ c.exp_fc_pct }}%;--s:{{ c.exp_fc_solo }}%"></span>{% endif %}</span>
+        </span>
+        <span class="lbl" aria-hidden="true">{{ c.initial }}</span>
+      </{{ 'a' if c.url else 'span' }}>
+      {% endfor %}
+      {% if bars.n_avg %}<span class="avg-line inc" style="--p:{{ bars.avg_inc_pct }}" aria-hidden="true"></span><span class="avg-line exp" style="--p:{{ bars.avg_exp_pct }}" aria-hidden="true"></span>{% endif %}
+    </nav>
+  {% if accounts|length > 1 %}<p class="concept" style="margin:8px 0 0">Saldo por cuenta: {% for a in accounts %}{{ a.account }} {{ a.last_balance|eur }}{{ ' · ' if not loop.last else '' }}{% endfor %}</p>{% endif %}
   </div>
-  {% else %}<div class="notice ok" style="margin:0"><strong>Nada pendiente.</strong> Cuando haya un aviso o un comercio por revisar, aparecerá aquí.</div>{% endif %}
+
+  {# Una sola lista con lo pendiente: alertas, comercios por revisar y hallazgos serios (para_mirar en app.py). #}
+  <div class="card">
+    <div class="topbar" style="margin-bottom:12px;align-items:baseline">
+      <h2 style="margin:0">Para mirar</h2>
+      <a href="/alerts" style="font-size:14px">Todos los avisos →</a>
+    </div>
+    {% if mirar %}
+    <div class="diag-list" data-more="2">
+      {% for x in mirar %}
+      <div class="row">
+        <span class="tag {{ x.tone }}">{{ {'crit': 'Importante', 'warn': 'Aviso', 'info': 'Dato'}[x.tone] }}</span>
+        <div><div class="title">{{ x.title }}</div><div class="detail">{{ x.detail }}{% if x.link %}<br><a href="{{ x.link }}">{{ x.go }} →</a>{% endif %}</div></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<div class="notice ok" style="margin:0"><strong>Nada pendiente.</strong> Cuando haya un aviso o un comercio por revisar, aparecerá aquí.</div>{% endif %}
+  </div>
 </div>
 
 {% set tx_filter = 'month=' ~ month %}
-<div class="sel-bar" id="sel-bar" hidden aria-live="polite">
+<div class="sel-bar" id="sel-bar" hidden aria-live="polite" data-flow-part="out">
   <span>Viendo solo <strong id="sel-name"></strong> en las gráficas de esta página.</span>
   <button class="btn small" type="button" id="sel-link">Ver sus movimientos</button>
   <button class="btn small" type="button" id="sel-clear">Quitar ×</button>
 </div>
-<div class="grid two section">
+<div class="grid two section home-cats" data-flow-part="out">
   <div class="card">
     <h2 style="margin-bottom:4px">En qué se va</h2>
     <div class="concept" style="margin-bottom:12px">Pulsa una categoría para verla sola. «Vs media» compara con tu mes medio.</div>
     <div class="donut-box"><canvas id="chart-donut" role="img" aria-label="Reparto del gasto del mes por categoría"></canvas>
       <div class="donut-center"><div class="label" id="donut-label">Gasto</div><div class="value" id="donut-value">{{ s.expenses|eur }}</div><div class="hint" id="donut-hint"></div></div></div>
     <div class="scroll-x">
-    <table class="cat-legend" data-more="8">
+    <table class="cat-legend" data-more="5">
       <tr><th></th><th class="num">este mes</th><th class="num">vs media</th><th></th></tr>
       {% for c in report.categories %}
       <tr {% if c.amount > 0 %}data-cat-row="{{ c.category }}"{% endif %}>
@@ -75,15 +118,15 @@
     </div>
   </div>
   <div>
-    <div class="card section">
-      <h2 style="margin-bottom:4px">Ritmo del mes</h2>
-      <div class="concept" id="pace-text" style="margin-bottom:12px">Gasto acumulado día a día, frente al mes anterior.</div>
+    {# Plegados en el móvil (summary.js los abre en escritorio y al elegir una categoría). #}
+    <details class="card section fold" data-fold>
+      <summary><h2>Ritmo del mes</h2><span class="concept" id="pace-text">Gasto acumulado día a día, frente al mes anterior.</span></summary>
       <div class="chart-box small"><canvas id="chart-pace" role="img" aria-label="Gasto acumulado día a día, este mes y el anterior"></canvas></div>
-    </div>
-    <div class="card">
-      <h2 id="merch-title" data-all="Dónde más se gasta este mes">Dónde más se gasta este mes</h2>
+    </details>
+    <details class="card fold" data-fold>
+      <summary><h2 id="merch-title" data-all="Dónde más se gasta este mes">Dónde más se gasta este mes</h2>{% if top %}<span class="concept">{{ top[0].key }} · {{ top[0].total|eur }}</span>{% endif %}</summary>
       <div data-cat-group="">
-      <table>
+      <table data-more="5">
         {% for t in top %}
         <tr>
           <td><a href="/transactions?month={{ month }}&key={{ t.key|urlencode }}">{{ t.key }}</a><div class="concept">{{ t.category or '—' }} · {{ t.n }} {{ 'vez' if t.n == 1 else 'veces' }}</div>
@@ -95,10 +138,17 @@
       </div>
       {% set linked = top|map(attribute='key')|list %}
       {% include "partials/cat_merchants.html" %}
-    </div>
+    </details>
   </div>
 </div>
-{% include "partials/income_sources.html" %}
+<div id="ingresos" data-flow-part="in">{% include "partials/income_sources.html" %}</div>
+
+{# Móvil: el resto del selector de periodo (trimestre, año, rango y la lista de meses) baja aquí; arriba quedan ‹ ›. #}
+<div class="only-mobile section">
+  <h2 style="margin-bottom:8px">Otro periodo</h2>
+  {% set sel_id = 'period-select-pie' %}
+  {% include "partials/period_nav.html" %}
+</div>
 
 <script id="explorer-data" type="application/json">{{ explorer|tojson }}</script>
 <script>window.highlightCategory = null; window.renderCharts = window.renderSummary;</script>
