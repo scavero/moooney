@@ -107,7 +107,7 @@
       {% for c in report.categories %}
       <tr {% if c.amount > 0 %}data-cat-row="{{ c.category }}"{% endif %}>
         <td style="width:44%">{% if c.amount > 0 %}<button class="cat-pick" type="button" aria-pressed="false" title="ver solo {{ c.category }}"><i class="dot" style="background:var(--chart-{{ [loop.index, 9]|min }})"></i>{{ c.category }}</button>{% else %}<span style="font-weight:500">{{ c.category }}</span>{% endif %}
-          {% if c.fixed_amount > 0 %}<span class="concept" style="margin-left:6px;white-space:nowrap">fijo {{ c.fixed_amount|eur }}</span>{% endif %}
+          {% if c.fixed_amount > 0 %}<span class="concept" style="margin-left:6px">fijo {{ c.fixed_amount|eur }}</span>{% endif %}
           <div class="bar thin"><span style="width:{{ c.pct }}%"></span></div></td>
         <td class="num">{{ c.amount|eur }}<div class="concept">{{ '%.0f'|format(c.pct) }} % del gasto</div></td>
         <td class="num {{ 'neg' if (c.delta_avg or 0) > 0 else 'pos' }}">{% if c.delta_avg is not none %}{{ '%+.0f'|format(c.delta_avg) }} €{% else %}—{% endif %}</td>

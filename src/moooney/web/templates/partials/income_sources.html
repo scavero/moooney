@@ -9,7 +9,7 @@
     {% for i in income_sources %}
     <tr>
       <td style="width:60%"><span style="font-weight:500">{{ i.sub }}</span>
-        <span class="concept" style="margin-left:6px;white-space:nowrap">{{ i.category }} · {{ i.n }} {{ 'movimiento' if i.n == 1 else 'movimientos' }}</span>
+        <span class="concept" style="margin-left:6px">{{ i.category }} · {{ i.n }} {{ 'movimiento' if i.n == 1 else 'movimientos' }}</span>
         <div class="bar thin"><span style="width:{{ [i.pct, 100]|min }}%"></span></div></td>
       <td class="num pos">{{ i.total|eur }}<div class="concept">{{ '%.0f'|format(i.pct) }} % de los ingresos</div></td>
       <td class="num"><a href="/transactions?{{ tx_filter }}&flow=income&category={{ i.category|urlencode }}" aria-label="ingresos de {{ i.category }}" title="ver movimientos">→</a></td>

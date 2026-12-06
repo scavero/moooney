@@ -763,7 +763,17 @@ details.fold[open] > summary h2::after { transform: rotate(180deg); }
   .verdict-main { margin-bottom: var(--s2); gap: var(--s1); }
   .verdict-text { font-size: 16px; }
   .home-cats .donut-box { display: none; }
-  .home-cats .cat-legend td.num .concept { display: none; }  /* el % ya lo dice la barra */
   .home-cats .chart-box.small { height: 160px; }
-  .flow-pick .value { font-size: 20px; }
+  /* Escala con el ancho (y con el tamaño de letra de Android): de 320 a 450 px nada se sale ni se esconde */
+  .cat-legend { width: 100%; }
+  .cat-legend td:first-child { overflow-wrap: anywhere; }
+  .cat-legend td.num .concept { display: none; }  /* el % ya lo dice la barra */
+  .cat-legend .bar { min-width: 0; }
+  .cat-legend th, .cat-legend td { padding-left: 4px; padding-right: 4px; }
+  .verdict-figure { font-size: clamp(40px, 13vw, 56px); }
+  .flow-pick { padding: 10px 6px; }
+  .flow-pick .value { font-size: clamp(15px, 4.9vw, 20px); }
+  .flow-pick .label { font-size: 11px; letter-spacing: .04em; }
+  .flow-pick .hint { font-size: 12px; }
+  .tabbar a, .tabbar button { font-size: clamp(10px, 2.9vw, 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

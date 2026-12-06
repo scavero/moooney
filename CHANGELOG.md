@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.38.1 · 2026-12-06
+
+- **Arreglo: el resumen no se ajustaba bien a móviles grandes o con letra grande** (p. ej. Pixel 9 Pro XL): las
+  tablas «En qué se va» y «De dónde viene» ya no se salen de la pantalla ni esconden los importes (los nombres
+  largos parten línea), y la cifra grande, los tres botones y la barra inferior escalan con el ancho.
+
 ## 1.38.0 · 2026-12-06
 
 - **Resumen nuevo, pensado para el móvil**: tres botones Ingresos / Gastos / Ambos con su cifra y su comparación con
