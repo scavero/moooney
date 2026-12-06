@@ -10,6 +10,9 @@
 {%- endmacro %}
 {% set tx_filter = ('start=' ~ p.start ~ '&end=' ~ p.end) if p.kind == 'range' else ('month=' ~ p.key) %}
 {% block content %}
+{# #resumen: al cambiar de mes o de periodo solo se sustituye esto (rnav en los enlaces de periodo y en la tira; window.go en base.html). #}
+{% set rnav = 'hx-target="#resumen" hx-select="#resumen" hx-swap="outerHTML show:none" hx-indicator="#resumen"' %}
+<div id="resumen">
 <div class="topbar">
   <div>
     <h1>{{ p|periodo }}</h1>
@@ -26,12 +29,28 @@
 <div class="notice">No hay movimientos en este periodo.</div>
 {% else %}
 {% set t, pt = ps.totals, ps.prev_totals %}
-<div class="grid kpis section">
-  <div class="card kpi"><div class="label">Ingresos</div><div class="value pos">{{ t.income|eur }}</div><div class="hint">{{ delta(t.income, pt.income if pt else none) }}</div></div>
-  <div class="card kpi"><div class="label">Gastos</div><div class="value neg">{{ t.expenses|eur }}</div><div class="hint">{{ delta(t.expenses, pt.expenses if pt else none, false) }}</div></div>
-  <div class="card kpi"><div class="label">Ahorro</div><div class="value {{ 'pos' if t.net >= 0 else 'neg' }}">{{ t.net|eur }}</div>
-    <div class="hint">{% if t.savings_rate is not none %}{{ '%.0f'|format(t.savings_rate * 100) }} % de lo que entró{% endif %}{% if pt %} · {{ pt.net|eur }} en {{ prev_name }}{% endif %}</div></div>
-  <div class="card kpi"><div class="label">Invertido</div><div class="value">{{ t.investment|eur }}</div><div class="hint">aparte del ahorro{% if pt %} · {{ pt.investment|eur }} en {{ prev_name }}{% endif %}</div></div>
+{# Ingresos / Gastos / Ambos y la tira de periodos vecinos, como en el resumen del mes (period_bars en app.py). #}
+<div class="section home-flow">
+  <div class="flow-strip" role="group" aria-label="Qué ver">
+    <button type="button" class="flow-pick" data-flow="in" aria-pressed="false">
+      <span class="label"><i class="mark inc" aria-hidden="true"></i>Ingresos</span>
+      <span class="value pos">{{ t.income|eur }}</span>
+      <span class="hint">{{ delta(t.income, pt.income if pt else none) }}</span>
+    </button>
+    <button type="button" class="flow-pick" data-flow="out" aria-pressed="false">
+      <span class="label"><i class="mark exp" aria-hidden="true"></i>Gastos</span>
+      <span class="value neg">{{ t.expenses|eur }}</span>
+      <span class="hint">{{ delta(t.expenses, pt.expenses if pt else none, false) }}</span>
+    </button>
+    <button type="button" class="flow-pick" data-flow="both" aria-pressed="true">
+      <span class="label">Ambos</span>
+      <span class="value {{ 'pos' if t.net >= 0 else 'neg' }}">{{ ('+' if t.net > 0 else '') ~ (t.net|eur) }}</span>
+      <span class="hint">ahorro{% if t.savings_rate is not none %} · {{ '%.0f'|format(t.savings_rate * 100) }} % de lo que entró{% endif %}</span>
+    </button>
+  </div>
+  <p class="flow-line" data-flow-line="both">{% if pt %}Ahorro de {{ prev_name }}: {{ pt.net|eur }} · {% endif %}invertido {{ t.investment|eur }} aparte{% if pt %} ({{ pt.investment|eur }} en {{ prev_name }}){% endif %}</p>
+  <p class="sr-only" aria-live="polite" id="flow-live"></p>
+  {% if bars %}{% include "partials/mbars.html" %}{% endif %}
 </div>
 
 {% set hi, lo = ps.costliest, ps.cheapest %}
@@ -39,12 +58,12 @@
 <div class="notice section">El mes más caro fue <strong>{{ hi.month|mes }}</strong>, con {{ hi.expenses|eur }}{% if hi.top_category %} (sobre todo {{ hi.top_category }}, {{ hi.top_amount|eur }}){% endif %}.{% if lo and lo.month != hi.month %} El más barato, <strong>{{ lo.month|mes }}</strong>, con {{ lo.expenses|eur }}.{% endif %}</div>
 {% endif %}
 
-<div class="sel-bar" id="sel-bar" hidden aria-live="polite">
+<div class="sel-bar" id="sel-bar" hidden aria-live="polite" data-flow-part="out">
   <span>Viendo solo <strong id="sel-name"></strong> en las gráficas de esta página.</span>
   <button class="btn small" type="button" id="sel-link">Ver sus movimientos</button>
   <button class="btn small" type="button" id="sel-clear">Quitar ×</button>
 </div>
-<div class="grid two section">
+<div class="grid two section" data-flow-part="out">
   <div class="card">
     <h2 style="margin-bottom:4px">Por categoría</h2>
     <div class="concept" style="margin-bottom:8px">Gasto del periodo{% if pt %} frente a {{ prev_name }}{% endif %}. Pulsa una categoría, en el anillo o en la lista, para verla sola en el gasto mes a mes y en los comercios.</div>
@@ -75,7 +94,7 @@
       <div class="concept" style="margin-bottom:8px">Pulsa un mes, en la gráfica o en la tabla, para abrir su resumen. Los meses a medias no cuentan para el más caro ni el más barato.</div>
       <div class="chart-box small" style="margin-bottom:var(--s2)"><canvas id="chart-months" role="img" aria-label="Ingresos y gastos de cada mes del periodo"></canvas></div>
       <div class="scroll-x">
-      <table data-more="12">
+      <table data-more="12" {{ rnav|safe }}>
         <tr><th>Mes</th><th class="num">Ingresos</th><th class="num">Gasto</th>{% if p.kind == 'year' %}<th class="num">{{ p.key|int - 1 }}</th>{% endif %}<th>Lo que más</th></tr>
         {% for m in ps.months %}
         <tr>
@@ -106,8 +125,9 @@
     </div>
   </div>
 </div>
-{% include "partials/income_sources.html" %}
+<div id="ingresos" data-flow-part="in">{% include "partials/income_sources.html" %}</div>
 <script id="explorer-data" type="application/json">{{ explorer|tojson }}</script>
 <script>window.highlightCategory = null; window.renderCharts = window.renderSummary;</script>
 {% endif %}
+</div>
 {% endblock %}

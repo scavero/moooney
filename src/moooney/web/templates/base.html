@@ -36,12 +36,26 @@
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/app.css?v=63">
+  <link rel="stylesheet" href="/static/app.css?v=64">
+  <link rel="stylesheet" href="/static/solvency.css?v=1">
   <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(function () {}); window.addEventListener('beforeinstallprompt', function (e) { window.moooneyInstall = e; });</script>
   <script src="/static/vendor/htmx.min.js" defer></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
-  <script src="/static/summary.js?v=3"></script>
-  <script>window.go = function (url) { window.location = url; };</script>
+  <script src="/static/summary.js?v=5"></script>
+  {# Sin caché de historial en localStorage: guardaría el HTML con importes de las últimas páginas; al volver atrás se pide al servidor. #}
+  <meta name="htmx-config" content='{"historyCacheSize":0}'>
+  <script>
+    // Navegar desde JavaScript (selector de periodo, barras de las gráficas): dentro del Resumen solo se cambia #resumen.
+    window.go = function (url, swap) {
+      if (window.htmx && document.getElementById('resumen') && /^\/(\?|$)/.test(url)) {
+        history.replaceState({ htmx: true }, document.title, location.href);  // sin esto, «atrás» cambia la URL pero no la página
+        document.body.addEventListener('htmx:afterRequest', function (e) {
+          if (e.detail.successful) history.pushState({ htmx: true }, '', url);  // con un error no hay cambio: la URL tampoco
+        }, { once: true });
+        htmx.ajax('GET', url, { target: '#resumen', select: '#resumen', swap: swap || 'outerHTML show:none' });
+      } else window.location = url;
+    };
+  </script>
   {% if snapshot %}<script src="/static/pages.js"></script>
   <script src="/static/snapshot.js" defer></script>{% endif %}
 </head>
@@ -153,12 +167,22 @@
   };
   window.addEventListener('DOMContentLoaded', window.clampLists);
   document.body.addEventListener('htmx:afterSettle', window.clampLists);
+  // Las gráficas cuyo canvas ya no está en la página se destruyen (si no, Chart.js las guarda vivas con sus observadores).
+  const barrerGraficas = () => { if (window.Chart) Object.values(Chart.instances).forEach(c => { if (!document.body.contains(c.canvas)) c.destroy(); }); };
+  document.body.addEventListener('htmx:afterSettle', barrerGraficas);
+  // Al cambiar de página entera, las gráficas de la anterior dejan de existir: cada página vuelve a poner su renderCharts.
+  const olvidarGraficas = () => { window.renderCharts = null; };
+  document.body.addEventListener('htmx:beforeSwap', (e) => { if (e.detail.shouldSwap !== false && e.detail.target === document.body) olvidarGraficas(); });
+  document.body.addEventListener('htmx:historyCacheMissLoad', olvidarGraficas);
+  // Botón atrás: htmx pide la página al servidor y la pone; hay que volver a pintar gráficas y listas.
+  document.body.addEventListener('htmx:historyRestore', () => { barrerGraficas(); window.applyTheme(); window.clampLists(); window.syncJobButtons(); });
   // Actualización sin reinstalar: cada respuesta lleva la versión del servidor. Si cambia tras un despliegue,
   // la siguiente navegación es completa (CSS y JS nuevos) y al volver a la app desde segundo plano se recarga.
   window.APP_VERSION = {{ APP_VERSION|tojson }};
   const nueva = (x) => { const v = x && x.getResponseHeader && x.getResponseHeader('X-Moooney-Version'); return v && v !== window.APP_VERSION; };
   document.body.addEventListener('htmx:beforeSwap', (e) => {
-    if (e.detail.boosted && nueva(e.detail.xhr)) { e.detail.shouldSwap = false; window.location.href = e.detail.pathInfo.finalRequestPath || e.detail.pathInfo.requestPath; }
+    const t = e.detail.target;
+    if ((e.detail.boosted || (t && t.id === 'resumen')) && nueva(e.detail.xhr)) { e.detail.shouldSwap = false; window.location.href = e.detail.pathInfo.finalRequestPath || e.detail.pathInfo.requestPath; }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;

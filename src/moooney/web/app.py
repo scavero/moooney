@@ -37,11 +37,13 @@ from moooney.analytics import goals as goals_mod
 from moooney.analytics import insights as insights_mod
 from moooney.analytics import period_summary as period_mod
 from moooney.analytics import periods
+from moooney.analytics import score as score_mod
 from moooney.analytics import trends as trends_mod
 from moooney.analytics.metrics import monthly_series, monthly_summary
 from moooney.analytics.periods import Period
 from moooney.analytics.price_changes import detect_price_changes
 from moooney.analytics.recurring import load_recurring
+from moooney.analytics.yearly import _totals as period_totals
 from moooney.categorize import web_rules
 from moooney.categorize.rules import Rule
 from moooney.categorize.taxonomy import TILDES, con_tildes
@@ -318,6 +320,85 @@ def month_bars(conn: sqlite3.Connection, month: str, report, fme, as_of: str, fi
     }
 
 
+def lo_que_viene(conn: sqlite3.Connection, report, insights, fme, avg_expenses: float, first: str | None) -> dict | None:
+    """Bloque «Lo que viene» del Resumen: gasto previsto del mes en curso y de los tres siguientes (con su rango del
+    80 %), lo que más está cambiando y ahorro y colchón. Todo lo calculan analytics/; aquí solo se elige y se escala."""
+    tr = queries.trends_analysis(conn, report.as_of, first)
+    total = tr["total"]
+    pts = [(fme.month, fme.expenses, fme.expenses, fme.expenses, True)] if fme is not None else []
+    pts += [(m, v, lo, hi, False) for m, v, lo, hi in (total.forecast if total else [])]
+    top = max([p[3] for p in pts] + [avg_expenses]) or 1.0
+    cols = [{
+        "initial": mes(m)[:3], "mid": mid, "now": now,
+        "mid_pct": round(mid / top * 100, 1), "lo_pct": round(lo / top * 100, 1), "hi_pct": round(hi / top * 100, 1),
+        "aria": f"{mes(m)}: {'previsto a fin de mes' if now else 'previsto'} {eur(mid)}"
+                + ("" if now else f", entre {eur(lo)} y {eur(hi)}"),
+    } for m, mid, lo, hi, now in pts]
+    cambios = [{"name": con_tildes(t.name), "text": trends_mod.describe(t), "url": f"/trends?category={quote(t.name)}"}
+               for t in tr["trends"] if not trends_mod.describe(t).startswith("estable")][:2]
+    salud = [i.title for i in insights if i.kind in ("savings_rate", "runway")]
+    if not cols and not cambios and not salud:
+        return None
+    return {"cols": cols, "avg_pct": round(avg_expenses / top * 100, 1) if avg_expenses else None,
+            "avg": avg_expenses, "cambios": cambios, "salud": salud,
+            "total_text": trends_mod.describe(total) if total else None}
+
+
+def period_bars(conn: sqlite3.Connection, p: Period, as_of: str, first: str) -> dict:
+    """Tira de barras de un trimestre, un año o un rango, con el mismo formato que month_bars(): periodos vecinos
+    del mismo tipo (8 trimestres, hasta 8 años) o los meses del rango (hasta 12), cada uno enlace a su resumen.
+    La media son los periodos completos anteriores al elegido (hasta 4)."""
+    if p.kind == "range":
+        pts = [periods.month_period(m) for m in p.months][-12:]
+        first, as_of = max(first, p.start), min(as_of, p.end)  # los meses del borde cuentan solo su parte del rango
+    else:
+        last = periods.period_containing(p.kind, as_of)
+        n = 8
+        tail = [periods.shift_period(last, -i) for i in range(n - 1, -1, -1)]
+        end = last if p.key in [x.key for x in tail] else p
+        pts = [periods.shift_period(end, -i) for i in range(n - 1, -1, -1)]
+        pts = [x for x in pts if x.end >= first] or [p]  # sin columnas vacías antes del primer dato
+    rows = []
+    for x in pts:
+        t = period_totals(conn, max(x.start, first), min(x.end, as_of)) if x.end >= first and x.start <= as_of else None
+        rows.append((x, t.income if t else 0.0, t.expenses if t else 0.0, t.net if t else 0.0,
+                     x.start >= first and x.end <= as_of))
+    peak_inc = max(r[1] for r in rows) or 1.0
+    peak_exp = max(r[2] for r in rows) or 1.0
+    peak = max(peak_inc, peak_exp)
+
+    def pct(v: float, top: float) -> float:
+        return round(v / top * 100, 1)
+
+    prev = [r for r in rows if r[4] and r[0].end < p.start][-4:]
+    n_avg = len(prev)
+    avg_inc = sum(r[1] for r in prev) / n_avg if n_avg else 0.0
+    avg_exp = sum(r[2] for r in prev) / n_avg if n_avg else 0.0
+    sel = next((r for r in rows if r[0].key == p.key), None)
+    cols = []
+    for x, inc, exp, net, full in rows:
+        label = (f"T{x.key[-1]}" if x.kind == "quarter" else x.key if x.kind == "year"
+                 else "EFMAMJJASOND"[int(x.key[5:7]) - 1])
+        cols.append({
+            "month": x.key, "initial": label,
+            "aria": f"{periodo(x)}: ingresos {eur(inc)}, gastos {eur(exp)}, ahorro {eur(net)}" + ("" if full else "; a medias"),
+            "url": None if x.end < first or x.start > as_of else period_url(x),
+            "inc_pct": pct(inc, peak), "exp_pct": pct(exp, peak), "inc_fc_pct": 0.0, "exp_fc_pct": 0.0,
+            "inc_solo": pct(inc, peak_inc), "exp_solo": pct(exp, peak_exp), "inc_fc_solo": 0.0, "exp_fc_solo": 0.0,
+            "selected": x.key == p.key, "partial": not full,
+        })
+    title = {"quarter": "Último trimestre" if len(cols) == 1 else f"Últimos {len(cols)} trimestres", "year": "Por año",
+             "range": "Últimos 12 meses del rango" if len(p.months) > 12 else "Meses del rango"}[p.kind]
+    return {
+        "cols": cols, "n_avg": n_avg, "avg_income": avg_inc, "avg_expenses": avg_exp,
+        "avg_inc_pct": pct(avg_inc, peak_inc), "avg_exp_pct": pct(avg_exp, peak_exp),
+        "delta_inc": round((sel[1] - avg_inc) / avg_inc * 100) if n_avg and sel and avg_inc else None,
+        "delta_exp": round((sel[2] - avg_exp) / avg_exp * 100) if n_avg and sel and avg_exp else None,
+        "range_label": f"{periodo(pts[0])} – {periodo(pts[-1])}", "title": title,
+        "avg_label": {"quarter": "trimestres", "year": "años", "range": "meses"}[p.kind],
+    }
+
+
 def build_verdict(summary, insights, *, day: int | None = None, forecast=None) -> str:
     """Una frase en castellano que responde a la pregunta del mes. Determinista.
 
@@ -571,10 +652,19 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             return resp
 
     _demo_cache: dict[str, Active] = {}
+    _vacia: list = [0.0, True]  # [hasta cuándo vale, resultado]
+
+    def real_is_empty() -> bool:
+        # una petición del resumen preguntaba tres veces (abrir la base y contar). «Hay datos» se recuerda 2 s;
+        # «vacía» no, para que al importar desaparezca la demo en la siguiente página.
+        if time.monotonic() >= _vacia[0]:
+            vacia = _real_is_empty(state.settings)
+            _vacia[:] = [0.0 if vacia else time.monotonic() + 2.0, vacia]
+        return _vacia[1]
 
     def active() -> Active:
         """Datos del usuario si existen; si la base real está vacía, la demo (marcada como tal)."""
-        if not state.force_demo and not _real_is_empty(state.settings):
+        if not state.force_demo and not real_is_empty():
             return Active(state.settings, state.paths, demo=False)
         if "demo" not in _demo_cache:
             sp = demo_settings_path(state.settings, state.paths.config_dir)
@@ -688,7 +778,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             return render(request, conn, "empty.html")
         if p.kind != "month":  # trimestre, año o rango: totales del periodo frente al anterior
             ps = period_mod.period_summary(conn, p)
-            return render(request, conn, "period.html", p=p, pnav=period_nav(conn, p), ps=ps,
+            pnav = period_nav(conn, p)
+            return render(request, conn, "period.html", p=p, pnav=pnav, ps=ps,
+                          bars=period_bars(conn, p, pnav["as_of"], pnav["first"]) if ps else None,
                           explorer=period_explorer(conn, p, ps) if ps else None,
                           cat_merchants=queries.merchants_by_category(conn, ps.start, ps.cutoff) if ps else {},
                           cat_subs=queries.subcategories_by_category(conn, ps.start, ps.cutoff) if ps else {},
@@ -705,9 +797,12 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         if fme_bars is None and m != periods.month_of(report.as_of):
             fme_bars = forecast_mod.forecast_month_end(conn, report.as_of, first=first)
             fme_bars = fme_bars if fme_bars.history_months else None
+        bars = month_bars(conn, m, report, fme_bars, report.as_of, first)
         return render(
             request, conn, "dashboard.html",
             month=m, pnav=period_nav(conn, p),
+            viene=lo_que_viene(conn, report, insights, fme_bars, bars["avg_expenses"], first),
+            solv_line=(lambda sv: score_mod.linea_resumen(sv) if sv else None)(score_mod.score(conn, report.as_of, first)),
             report=report, top=queries.top_merchants(conn, m, limit=8),
             explorer={**month_explorer(conn, m, report.as_of, [c.category for c in report.categories if c.amount > 0]),
                       "amounts": {c.category: round(c.amount, 2) for c in report.categories if c.amount > 0}},
@@ -719,7 +814,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             fme=fme, balance=forecast_mod.last_balance(conn), accounts=repo.accounts(conn),
             verdict=build_verdict(report.summary, insights, day=int(report.as_of[8:10]), forecast=fme),
             day=int(report.as_of[8:10]), days_in_month=periods.days_in_month(m),
-            bars=month_bars(conn, m, report, fme_bars, report.as_of, first),
+            bars=bars,
         )
 
     # ---------- tendencias y previsión ----------
@@ -756,8 +851,11 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
         tr = queries.trends_analysis(conn, as_of, first)
         reading = advice.latest_report(conn, month, trends=True)
+        solv = score_mod.score(conn, as_of, first)
         return render(
             request, conn, "trends.html", as_of=as_of, category=category, categories=categories,
+            solv=solv, solv_hist=score_mod.history(conn, as_of, first),
+            solv_faltan=None if solv else score_mod.faltan(conn, as_of, first),
             tr=tr, cat_trend=next((t for t in tr["trends"] if t.name == category), None), describe=trends_mod.describe,
             reading=reading, reading_html=md.markdown(_escape_md(reading["content"])) if reading else "",
             has_llm=service.llm_settings_or_none(active().paths) is not None,
@@ -1378,7 +1476,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             "enrich": lambda log: service.job_enrich(s, p, log),
             "alerts": lambda log: service.job_alerts(s, p, log),
             "repair": lambda log: service.job_repair(real, s, p, log),
-            "reset": lambda log: service.job_reset(real, log),
+            "reset": lambda log: (service.job_reset(real, log), _vacia.__setitem__(0, 0.0)),  # que salga la demo ya
             "backup": lambda log: service.job_backup(real, log),
         }
         if name == "reset" and request.headers.get("HX-Prompt", "").strip().upper() != CONFIRM_WORD:

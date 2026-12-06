@@ -1,0 +1,61 @@
+{# Solvencia estimada (analytics/score.py). Recibe solv (Solvencia o None), solv_hist [(mes, total, banda)]
+   y, opcional, solv_faltan (lo que falta cuando no hay nota). #}
+<div class="card section solv" id="solvencia">
+  <h2>Solvencia estimada</h2>
+  {% if solv %}
+  <div class="solv-head">
+    <span class="solv-figure">{{ solv.total }}</span><span class="solv-of">/100</span>
+    <span class="solv-band">{{ solv.band }}</span>
+    {% if solv.delta is not none and solv_hist %}<span class="solv-delta">{{ '%+d'|format(solv.delta) }} desde {{ solv_hist[-1][0]|mes }}</span>{% endif %}
+  </div>
+  <p class="solv-conf">Confianza {{ solv.confidence }} · {{ solv.confidence_reasons|join(' · ') }}</p>
+  {% if solv.cap_reason %}<p class="solv-cap">{{ solv.cap_reason }} (sin el tope serían {{ solv.raw_total }}).</p>{% endif %}
+
+  <div class="solv-factors">
+    {% for f in solv.factors %}
+    <div class="solv-row">
+      <div class="solv-label"><strong>{{ f.label }}</strong> <span class="concept">pesa un {{ f.weight }} %</span>
+        <div class="concept">{{ f.detail }}</div></div>
+      <div class="solv-pts">{{ '%.0f'|format(f.points) if f.points is not none else '—' }}</div>
+      <div class="solv-bar" role="img" aria-label="{{ f.label }}: {{ '%.0f'|format(f.points) if f.points is not none else 'sin datos' }} de 100"><i style="--w: {{ '%.0f'|format(f.points or 0) }}%"></i></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if solv.debt_note %}<p class="concept">{{ solv.debt_note }}</p>{% endif %}
+
+  <h3>Qué la subiría</h3>
+  <ul class="solv-tips">
+    {% for texto, enlace in solv.tips %}<li>{{ texto }}{% if enlace %} <a href="{{ enlace }}">→</a>{% endif %}</li>{% endfor %}
+  </ul>
+
+  {% if solv_hist %}
+  <h3>Al cierre de cada mes</h3>
+  <div class="solv-hist" role="img" aria-label="Solvencia estimada al cierre de los últimos meses">
+    {% for m, total, banda in solv_hist %}
+    <div class="solv-col" title="{{ m|mes }}: {{ total }}/100 · {{ banda }}"><span class="solv-val">{{ total }}</span><i style="--h: {{ total }}%"></i><span class="solv-m" aria-hidden="true">{{ "EFMAMJJASOND"[m[5:7]|int - 1] }}</span></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% else %}
+  <ul class="solv-tips">
+    {% for x in solv_faltan|default(['Faltan datos: hacen falta al menos 3 meses completos']) %}<li>{{ x }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  <p class="solv-aviso">Estimación propia de moooney, calculada solo con los movimientos que has importado. No es la puntuación de ningún banco, agencia ni registro, y nadie la usa para concederte crédito. No ve tus deudas en otras entidades, los límites de tus tarjetas, tus inversiones ni las cuentas que no has importado: tómala como una guía de hábitos.</p>
+
+  <details>
+    <summary>Cómo se calcula</summary>
+    <ul class="concept">
+      <li><strong>Capacidad de ahorro (25 %)</strong>: mediana de la tasa de ahorro de hasta 12 meses completos. −5 % → 0 puntos; 0 → 20; 10 % → 60; 20 % → 90; 30 % → 100. La inversión no resta.</li>
+      <li><strong>Colchón (25 %)</strong>: saldo de tus cuentas (sin tarjetas) entre el gasto medio de los 3 últimos meses. 0 meses → 0; 1 → 35; 3 → 75; 6 → 100.</li>
+      <li><strong>Estabilidad de ingresos (20 %)</strong>: cuánto varía la nómina (o los ingresos sin bizums) de un mes a otro. Hasta un 10 % → 100; 30 % → 50; 50 % o más → 0. Si algún mes no entra nada, como mucho 50.</li>
+      <li><strong>Meses en rojo e incidencias (20 %)</strong>: 100 menos 200 × la parte de meses en rojo, y 25 menos por cada mes con un cierre de día en negativo o una comisión por descubierto o reclamación. El mantenimiento no cuenta.</li>
+      <li><strong>Peso de los gastos fijos (10 %)</strong>: mediana de fijos entre ingresos. Hasta el 35 % → 100; 70 % o más → 0.</li>
+      <li>Entre medias, en línea recta. Si faltan factores que pesan más de 30, no hay nota.</li>
+      <li>Topes: con el saldo por debajo de un mes de gasto, como mucho 64; con un descubierto o una comisión de penalización en los 6 últimos meses, como mucho 59.</li>
+      <li>Bandas: Frágil hasta 44, Ajustada de 45 a 64, Estable de 65 a 79 y Sólida desde 80. La confianza depende de los meses de historia y de los datos que faltan, y no cambia el número.</li>
+      <li>Las deudas no puntúan porque moooney no las ve enteras; el alquiler no cuenta como deuda. Son referencias internas de moooney, no normativa.</li>
+    </ul>
+  </details>
+</div>

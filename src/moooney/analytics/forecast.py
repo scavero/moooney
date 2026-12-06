@@ -45,8 +45,9 @@ class MonthEndForecast:
 
 
 def full_months_before(conn: sqlite3.Connection, month: str, n: int, *, as_of: str,
-                       first: str | None) -> list[MonthSummary]:
-    """Los últimos n meses completos anteriores a `month` (puede devolver menos)."""
+                       first: str | None, cortar: bool = False) -> list[MonthSummary]:
+    """Los últimos n meses completos anteriores a `month` (puede devolver menos). Con `cortar`, los huecos
+    se miran solo con los datos hasta as_of (la nota de una fecha pasada no cambia al importar más)."""
     keys = active_keys(conn)
     out: list[MonthSummary] = []
     cur = month
@@ -54,18 +55,18 @@ def full_months_before(conn: sqlite3.Connection, month: str, n: int, *, as_of: s
         cur = periods.prev_month(cur)
         if first is not None and cur < periods.month_of(first):
             break
-        if periods.is_full_month(cur, as_of, first) and not _has_gap(conn, cur):
+        if periods.is_full_month(cur, as_of, first) and not _has_gap(conn, cur, as_of if cortar else None):
             out.append(monthly_summary(conn, cur, as_of=as_of, first=first, recurring=keys))
     return list(reversed(out))
 
 
-def _has_gap(conn: sqlite3.Connection, month: str) -> bool:
+def _has_gap(conn: sqlite3.Connection, month: str, as_of: str | None = None) -> bool:
     """El mes no tiene datos, o una cuenta con saldo que tiene datos antes y después no tiene ninguno en él
     (un extracto sin exportar): contarlo como completo metería ceros en las medias."""
     lo, hi = periods.month_bounds(month)
     rows = conn.execute(
         "SELECT MIN(date) AS a, MAX(date) AS b, SUM(date BETWEEN ? AND ?) AS n FROM transactions"
-        " WHERE account NOT LIKE 'tarjeta%' GROUP BY account", (lo, hi)).fetchall()
+        " WHERE account NOT LIKE 'tarjeta%' AND date <= ? GROUP BY account", (lo, hi, as_of or "9999-12-31")).fetchall()
     if not any(r["n"] for r in rows):
         return True
     return any(r["a"] < lo and r["b"] > hi and not r["n"] for r in rows)
@@ -126,19 +127,46 @@ def last_balance(conn: sqlite3.Connection) -> float | None:
     return sum(saldos) if saldos else None
 
 
-def account_balance(conn: sqlite3.Connection, account: str) -> float | None:
-    """Último saldo de una cuenta. El Santander exporta del más reciente al más antiguo y otros bancos al
-    revés, así que el orden de carga no sirve dentro del día: el último movimiento es aquel cuyo saldo
-    no es el saldo de partida (saldo - importe) de ningún otro movimiento del mismo día."""
+def account_balance(conn: sqlite3.Connection, account: str, until: str | None = None) -> float | None:
+    """Último saldo de una cuenta (hasta `until` incluido, si se da). El Santander exporta del más reciente
+    al más antiguo y otros bancos al revés, así que el orden de carga no sirve dentro del día: el último
+    movimiento es aquel cuyo saldo no es el saldo de partida (saldo - importe) de ningún otro del mismo día."""
+    hasta = until or "9999-12-31"
     rows = conn.execute(
         "SELECT id, amount, balance FROM transactions WHERE account = ? AND balance IS NOT NULL AND date ="
-        " (SELECT MAX(date) FROM transactions WHERE account = ? AND balance IS NOT NULL) ORDER BY id DESC",
-        (account, account)).fetchall()
+        " (SELECT MAX(date) FROM transactions WHERE account = ? AND balance IS NOT NULL AND date <= ?)"
+        " ORDER BY id DESC",
+        (account, account, hasta)).fetchall()
+    return _closing(rows)
+
+
+def _closing(rows: list[sqlite3.Row], apertura: float | None = None) -> float | None:
+    """Saldo de cierre de los movimientos de un día (ordenados por id DESC). Si el día queda a cero
+    (cierra como abrió) todos los saldos son de partida de otro: con la apertura conocida, el cierre es
+    apertura + suma de importes."""
     if not rows:
         return None
     previos = {round(float(r["balance"]) - float(r["amount"]), 2) for r in rows}
     finales = [r for r in rows if round(float(r["balance"]), 2) not in previos]
+    if len(finales) != 1 and apertura is not None:
+        cierre = round(apertura + sum(float(r["amount"]) for r in rows), 2)
+        finales = [r for r in rows if round(float(r["balance"]), 2) == cierre]
     return float((finales[0] if len(finales) == 1 else rows[0])["balance"])
+
+
+def closing_balances(conn: sqlite3.Connection, account: str, lo: str, hi: str) -> dict[str, float]:
+    """Saldo de cierre de cada día con movimientos con saldo entre lo y hi, con la misma regla que
+    account_balance: un negativo dentro del día que se cubre ese mismo día no cuenta."""
+    por_dia: dict[str, list[sqlite3.Row]] = {}
+    for r in conn.execute(
+            "SELECT date, id, amount, balance FROM transactions WHERE account = ? AND balance IS NOT NULL"
+            " AND date BETWEEN ? AND ? ORDER BY date, id DESC", (account, lo, hi)):
+        por_dia.setdefault(r["date"], []).append(r)
+    out: dict[str, float] = {}
+    apertura = account_balance(conn, account, until=periods.add_days(lo, -1))
+    for d, rows in por_dia.items():
+        out[d] = apertura = _closing(rows, apertura)
+    return out
 
 
 def runway_months(conn: sqlite3.Connection, as_of: str, *, first: str | None = None) -> float | None:

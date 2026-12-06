@@ -1,0 +1,23 @@
+/* Solvencia estimada (partials/solvency.html). Solo tokens de app.css: el modo oscuro los redefine. */
+.solv-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s1) var(--s2); }
+.solv-figure { font-family: var(--font-display); font-weight: 300; font-size: 72px; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.solv-of { font-family: var(--font-display); font-weight: 500; font-size: 24px; color: var(--ink-2); margin-left: -4px; }
+.solv-band { font-family: var(--font-body); font-weight: 700; font-size: 18px; }
+.solv-delta { color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
+.solv-conf { color: var(--ink-3); font-size: 13px; margin: var(--s1) 0 0; }
+.solv-cap { color: var(--accent-ink); font-weight: 500; margin: var(--s1) 0 0; }
+.solv-factors { display: grid; gap: var(--s2); margin: var(--s3) 0 var(--s2); }
+.solv-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: var(--s1) var(--s2); align-items: end; }
+.solv-pts { font-family: var(--font-display); font-weight: 500; font-size: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+.solv-bar { grid-column: 1 / -1; height: 8px; background: var(--line-soft); border-radius: 4px; overflow: hidden; }
+.solv-bar i { display: block; height: 100%; width: var(--w); background: var(--dominant); }
+.solv-tips { margin: 0 0 var(--s2); padding-left: var(--s3); }
+.solv-tips li { margin-bottom: var(--s1); }
+.solv-hist { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; align-items: end; height: 136px; margin-bottom: var(--s2); }
+.solv-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; color: var(--ink-3); font-size: 12px; }
+.solv-col i { display: block; width: 16px; height: calc(var(--h) * .8); min-height: 2px; background: var(--dominant); border-radius: 2px 2px 0 0; }
+.solv-val { font-weight: 500; color: var(--ink-2); }
+.solv-m { margin-top: 4px; white-space: nowrap; }
+.solv-aviso { margin: var(--s2) 0; }
+.solv details { margin-top: var(--s1); }
+.solv details summary { cursor: pointer; min-height: var(--control); display: flex; align-items: center; font-weight: 500; }

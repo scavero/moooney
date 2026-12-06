@@ -481,3 +481,39 @@ def test_resumen_tira_de_12_meses_y_selector_de_flujo(client):
     assert tira.count('aria-disabled="true"') == 4 and len(re.findall(r"month=\d{4}-\d\d", tira)) == 8
     for v in re.findall(r"--[hsp]:([\d.]+)%?", tira):
         assert 0 <= float(v) <= 100
+
+
+def test_trimestre_y_anio_tienen_su_tira_y_se_navega_sin_recargar(client):
+    """Trimestre y año traen Ingresos/Gastos/Ambos y su tira de barras; los enlaces de periodo y la tira solo
+    sustituyen #resumen (hx-select), y el mes trae «Lo que viene» con la previsión."""
+    for url, enlace in (("/?period=2026-Q3", r"\?period=\d{4}-Q[1-4]"), ("/?period=2026", r"\?period=\d{4}\"")):
+        html = client.get(url).text
+        assert html.count('id="resumen"') == 1 and html.count('class="flow-pick') == 3
+        tira = html[html.index('class="mbars"'):]
+        tira = tira[:tira.index("</nav>")]
+        assert tira.count('aria-current="date"') == 1 and re.search(enlace, tira), url
+        assert 'hx-select="#resumen"' in tira and 'hx-swap="outerHTML show:none"' in tira
+        for v in re.findall(r"--[hsp]:([\d.]+)%?", tira):
+            assert 0 <= float(v) <= 100
+    html = client.get("/?month=2026-09").text
+    nav = html[html.index('class="period-nav"'):]
+    assert 'hx-select="#resumen"' in nav[:300]
+    assert "Lo que viene" in html and 'class="fcast"' in html and "Análisis completo" in html
+    # en otras páginas el selector de periodo navega normal (no hay #resumen que sustituir)
+    assert 'hx-select="#resumen"' not in client.get("/budgets").text
+
+
+def test_solvencia_estimada_en_tendencias_y_resumen(client):
+    """La puntuación es una estimación propia, sin imitar escalas oficiales, y el resumen la enlaza."""
+    html = client.get("/trends").text
+    assert 'id="solvencia"' in html and "Estimación propia de moooney" in html and "/100" in html
+    assert "850" not in html and "FICO" not in html
+    assert "Solvencia estimada" in client.get("/").text
+
+
+def test_tira_de_un_rango_solo_cuenta_su_parte(client):
+    """Los meses del borde de un rango suman solo los días del rango (y salen «a medias»)."""
+    html = client.get("/?start=2026-09-10&end=2026-09-10").text
+    tira = html[html.index('class="mbars"'):]
+    tira = tira[:tira.index("</nav>")]
+    assert tira.count('class="mcol"') == 1 and "a medias" in tira

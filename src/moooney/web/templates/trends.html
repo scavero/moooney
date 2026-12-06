@@ -5,6 +5,7 @@
   <div><h1>Tendencias y previsión</h1><div class="subtitle">Datos hasta <strong title="{{ as_of }}">{{ as_of|fecha }}</strong>. Las comparaciones usan solo meses completos.</div></div>
 </div>
 
+{% include "partials/solvency.html" %}
 <div class="grid kpis section">
   <div class="card kpi"><div class="label">Gasto previsto fin de mes</div><div class="value neg">{{ fme.expenses|eur }}</div>
     <div class="hint">llevas {{ fme.spent|eur }} · quedan {{ fme.fixed_pending|eur }} fijos y ≈{{ fme.variable_expected_rest|eur }} variables</div></div>

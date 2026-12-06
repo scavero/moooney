@@ -145,6 +145,9 @@
   }
 
   document.addEventListener('click', function (e) {
+    // Respuesta inmediata al tocar una barra: se marca ya, antes de que llegue el periodo nuevo.
+    var mc = e.target.closest && e.target.closest('.mbars a.mcol');
+    if (mc && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) { mc.parentElement.querySelectorAll('[aria-current]').forEach(function (x) { x.removeAttribute('aria-current'); }); mc.setAttribute('aria-current', 'date'); }
     var fp = e.target.closest && e.target.closest('.flow-pick');
     if (fp) { setFlow(fp.dataset.flow); return; }
     var b = e.target.closest && e.target.closest('.cat-pick');

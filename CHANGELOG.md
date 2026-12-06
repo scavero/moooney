@@ -1,5 +1,20 @@
 # Cambios
 
+## 1.39.0 · 2026-12-06
+
+- **Trimestre, año y rango con su tira de barras**: los últimos 8 trimestres, los años con datos o los meses del
+  rango, pulsables como en el mes, y los mismos botones Ingresos / Gastos / Ambos en lugar de las cuatro tarjetas.
+- **Cambiar de mes o de periodo sin recargar**: tocar una barra, las flechas, el selector o Mes/Trimestre/Año solo
+  sustituye el contenido del resumen; no salta arriba, la barra pulsada se marca al momento y el botón atrás
+  funciona. El historial ya no guarda copias de las páginas (con importes) en el navegador.
+- **«Lo que viene» en el resumen**: gasto previsto del mes en curso y de los tres siguientes con su rango probable,
+  lo que más está cambiando, ahorro medio y colchón, con enlace al análisis completo.
+- **Solvencia estimada en Tendencias**: nota de 0 a 100 calculada solo con tus movimientos (ahorro, colchón,
+  estabilidad de ingresos, meses en rojo e incidencias, peso de los fijos), con su confianza, qué la subiría y
+  cómo ha ido mes a mes. Es una estimación propia de moooney: no es la puntuación de ningún banco ni registro.
+- Más rápido: el resumen ya no abre la base tres veces por petición para saber si hay datos.
+- Arreglos: las gráficas de una página ya no se quedan vivas (ni dan error) al pasar a otra.
+
 ## 1.38.1 · 2026-12-06
 
 - **Arreglo: el resumen no se ajustaba bien a móviles grandes o con letra grande** (p. ej. Pixel 9 Pro XL): las

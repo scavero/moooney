@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Resumen {{ month|mes }}{% endblock %}
 {% block content %}
+{# #resumen: al cambiar de mes o de periodo solo se sustituye esto (rnav en los enlaces de periodo y en la tira; window.go en base.html). #}
+{% set rnav = 'hx-target="#resumen" hx-select="#resumen" hx-swap="outerHTML show:none" hx-indicator="#resumen"' %}
+<div id="resumen">
 {% set s = report.summary %}
 <div class="topbar home-top">
   <div>
@@ -48,28 +51,12 @@
     <p class="flow-line" data-flow-line="in">{% if bars.n_avg %}Media {{ bars.n_avg }} {{ 'mes' if bars.n_avg == 1 else 'meses' }} {{ bars.avg_income|eur }}{% else %}Aún no hay meses completos con los que comparar{% endif %} · <a href="#ingresos">de dónde viene ↓</a></p>
     <p class="sr-only" aria-live="polite" id="flow-live"></p>
 
-    <div class="mbars-head">
-      <h2>Últimos 12 meses</h2>
-      <span class="mbars-legend">
-        <span data-legend="both"><i class="mark inc" aria-hidden="true"></i>ingresos <i class="mark exp" aria-hidden="true"></i>gastos</span>
-        {% if bars.n_avg %}<span data-legend="in">┄ media {{ bars.avg_income|eur }}</span><span data-legend="out">┄ media {{ bars.avg_expenses|eur }}</span>{% endif %}
-      </span>
-    </div>
-    <nav class="mbars" aria-label="Elegir mes · {{ bars.range_label }}">
-      {% for c in bars.cols %}
-      <{{ 'a' if c.url else 'span' }} class="mcol"{% if c.url %} href="{{ c.url }}"{% else %} aria-disabled="true"{% endif %} aria-label="{{ c.aria }}"{% if c.selected %} aria-current="date"{% endif %}>
-        <span class="bars" aria-hidden="true">
-          <span class="b b-inc">{% if c.inc_pct > 0 %}<span class="real" style="--h:{{ c.inc_pct }}%;--s:{{ c.inc_solo }}%"></span>{% endif %}{% if c.inc_fc_pct > 0 %}<span class="fc" style="--h:{{ c.inc_fc_pct }}%;--s:{{ c.inc_fc_solo }}%"></span>{% endif %}</span>
-          <span class="b b-exp">{% if c.exp_pct > 0 %}<span class="real" style="--h:{{ c.exp_pct }}%;--s:{{ c.exp_solo }}%"></span>{% endif %}{% if c.exp_fc_pct > 0 %}<span class="fc" style="--h:{{ c.exp_fc_pct }}%;--s:{{ c.exp_fc_solo }}%"></span>{% endif %}</span>
-        </span>
-        <span class="lbl" aria-hidden="true">{{ c.initial }}</span>
-      </{{ 'a' if c.url else 'span' }}>
-      {% endfor %}
-      {% if bars.n_avg %}<span class="avg-line inc" style="--p:{{ bars.avg_inc_pct }}" aria-hidden="true"></span><span class="avg-line exp" style="--p:{{ bars.avg_exp_pct }}" aria-hidden="true"></span>{% endif %}
-    </nav>
+    {% include "partials/mbars.html" %}
   {% if accounts|length > 1 %}<p class="concept" style="margin:8px 0 0">Saldo por cuenta: {% for a in accounts %}{{ a.account }} {{ a.last_balance|eur }}{{ ' · ' if not loop.last else '' }}{% endfor %}</p>{% endif %}
   </div>
 
+  <div>
+  {% if viene %}{% include "partials/lo_que_viene.html" %}{% endif %}
   {# Una sola lista con lo pendiente: alertas, comercios por revisar y hallazgos serios (para_mirar en app.py). #}
   <div class="card">
     <div class="topbar" style="margin-bottom:12px;align-items:baseline">
@@ -86,6 +73,7 @@
       {% endfor %}
     </div>
     {% else %}<div class="notice ok" style="margin:0"><strong>Nada pendiente.</strong> Cuando haya un aviso o un comercio por revisar, aparecerá aquí.</div>{% endif %}
+  </div>
   </div>
 </div>
 
@@ -146,10 +134,11 @@
 {# Móvil: el resto del selector de periodo (trimestre, año, rango y la lista de meses) baja aquí; arriba quedan ‹ ›. #}
 <div class="only-mobile section">
   <h2 style="margin-bottom:8px">Otro periodo</h2>
-  {% set sel_id = 'period-select-pie' %}
+  {% set sel_id = 'period-select-pie' %}{% set rnav = rnav|replace('show:none', 'show:window:top') %}
   {% include "partials/period_nav.html" %}
 </div>
 
 <script id="explorer-data" type="application/json">{{ explorer|tojson }}</script>
 <script>window.highlightCategory = null; window.renderCharts = window.renderSummary;</script>
+</div>
 {% endblock %}

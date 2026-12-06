@@ -1,0 +1,21 @@
+{# Tira de barras pulsable del Resumen (month_bars / period_bars en app.py): una columna por mes o periodo,
+   ingresos y gastos, previsión en discontinuo y línea de la media en los modos Ingresos y Gastos. #}
+<div class="mbars-head">
+  <h2>{{ bars.title|default('Últimos 12 meses') }}</h2>
+  <span class="mbars-legend">
+    <span data-legend="both"><i class="mark inc" aria-hidden="true"></i>ingresos <i class="mark exp" aria-hidden="true"></i>gastos</span>
+    {% if bars.n_avg %}<span data-legend="in">┄ media {{ bars.avg_income|eur }}</span><span data-legend="out">┄ media {{ bars.avg_expenses|eur }}</span>{% endif %}
+  </span>
+</div>
+<nav class="mbars" {{ rnav|default('')|safe }} style="--n:{{ bars.cols|length }}" aria-label="Elegir periodo · {{ bars.range_label }}">
+  {% for c in bars.cols %}
+  <{{ 'a' if c.url else 'span' }} class="mcol"{% if c.url %} href="{{ c.url }}"{% else %} aria-disabled="true"{% endif %} aria-label="{{ c.aria }}"{% if c.selected %} aria-current="date"{% endif %}>
+    <span class="bars" aria-hidden="true">
+      <span class="b b-inc">{% if c.inc_pct > 0 %}<span class="real" style="--h:{{ c.inc_pct }}%;--s:{{ c.inc_solo }}%"></span>{% endif %}{% if c.inc_fc_pct > 0 %}<span class="fc" style="--h:{{ c.inc_fc_pct }}%;--s:{{ c.inc_fc_solo }}%"></span>{% endif %}</span>
+      <span class="b b-exp">{% if c.exp_pct > 0 %}<span class="real" style="--h:{{ c.exp_pct }}%;--s:{{ c.exp_solo }}%"></span>{% endif %}{% if c.exp_fc_pct > 0 %}<span class="fc" style="--h:{{ c.exp_fc_pct }}%;--s:{{ c.exp_fc_solo }}%"></span>{% endif %}</span>
+    </span>
+    <span class="lbl" aria-hidden="true">{{ c.initial }}</span>
+  </{{ 'a' if c.url else 'span' }}>
+  {% endfor %}
+  {% if bars.n_avg %}<span class="avg-line inc" style="--p:{{ bars.avg_inc_pct }}" aria-hidden="true"></span><span class="avg-line exp" style="--p:{{ bars.avg_exp_pct }}" aria-hidden="true"></span>{% endif %}
+</nav>
