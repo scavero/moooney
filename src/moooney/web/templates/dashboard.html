@@ -8,7 +8,7 @@
 {% set rnav = 'hx-target="#resumen" hx-select="#resumen" hx-swap="outerHTML show:window:top" hx-indicator="#resumen"' %}
 <div id="resumen">
 {% set s = report.summary %}
-<div class="topbar home-top">
+<div class="topbar home-top resumen-top">
   <div>
     <h1 style="text-transform:capitalize">{{ month|mes }}</h1>
     <div class="subtitle">{% if not s.full_month %}A día <strong>{{ day }} de {{ days_in_month }}</strong>{% else %}Mes cerrado{% endif %} · {{ s.n_tx }} movimientos · saldo <strong>{{ balance|eur }}</strong></div>

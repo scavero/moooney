@@ -517,6 +517,15 @@ th.sticky, td.sticky { position: sticky; left: 0; background: var(--paper); }
 .section-tabs a:hover { text-decoration: none; color: var(--ink); }
 .section-tabs a.on { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
 .period-nav { display: flex; align-items: center; gap: var(--s1) var(--s2); flex-wrap: wrap; justify-content: flex-end; }
+/* Resumen (mes, trimestre, año, rango): en escritorio el selector va fijo en la fila del título —
+   sin envolver, y el subtítulo largo cambia de línea dentro de su columna. Así el selector queda en la
+   misma posición en todas las vistas y, como elegir periodo aterriza arriba, el grupo ya no salta:
+   en trimestre y año el subtítulo empujaba el selector a una fila aparte (56 px más abajo que en mes). */
+@media (min-width: 1001px) {
+  .resumen-top { flex-wrap: nowrap; align-items: flex-start; }
+  .resumen-top > div:first-child { min-width: 0; }
+  .resumen-top .period-nav { flex: 0 0 auto; }
+}
 .range-form label, .date-field { font-size: 14px; color: var(--ink-2); display: inline-flex; align-items: center; gap: var(--s1); }
 
 /* Los bloques de pantalla estrecha van al final del fichero: así ganan a las reglas base sin subir especificidad. */
