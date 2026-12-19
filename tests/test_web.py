@@ -154,7 +154,7 @@ def test_elegir_periodo_aterriza_arriba(client):
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
-        assert "app.css?v=70" in r.text
+        assert "app.css?v=71" in r.text
         assert "resumen-top" in r.text  # el selector queda en la fila del título en todas las vistas
         for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
@@ -532,11 +532,12 @@ def test_las_credenciales_tambien_valen_en_data_env(tmp_path, monkeypatch):
 
 
 def test_resumen_tira_de_12_meses_y_selector_de_flujo(client):
-    """El resumen trae Ingresos/Gastos/Ambos y 12 columnas: una marcada, alturas 0-100 %, meses sin datos sin enlace."""
+    """El resumen trae Ingresos/Gastos/Ambos, la ficha de Inversión y 12 columnas: una marcada, alturas 0-100 %, meses sin datos sin enlace."""
     r = client.get("/?month=2026-09")
     html = r.text
     assert r.status_code == 200
-    assert html.count('class="flow-pick') == 3 and 'data-flow-part="out"' in html and 'data-flow-part="in"' in html
+    assert html.count('class="flow-pick') == 4 and 'data-flow-part="out"' in html and 'data-flow-part="in"' in html
+    assert 'class="flow-pick flow-inv" href="/trends#ahorro"' in html  # la inversión es una ficha, enlazada a su sección
     assert 'id="period-select-pie"' in html and 'id="period-select"' in html
     tira = html[html.index('class="mbars"'):]
     tira = tira[:tira.index("</nav>")]
@@ -555,7 +556,7 @@ def test_trimestre_y_anio_tienen_su_tira_y_se_navega_sin_recargar(client):
     sustituyen #resumen (hx-select), y el mes trae «Lo que viene» con la previsión."""
     for url, enlace in (("/?period=2026-Q3", r"\?period=\d{4}-Q[1-4]"), ("/?period=2026", r"\?period=\d{4}\"")):
         html = client.get(url).text
-        assert html.count('id="resumen"') == 1 and html.count('class="flow-pick') == 3
+        assert html.count('id="resumen"') == 1 and html.count('class="flow-pick') == 4
         tira = html[html.index('class="mbars"'):]
         tira = tira[:tira.index("</nav>")]
         assert tira.count('aria-current="date"') == 1 and re.search(enlace, tira), url

@@ -9,6 +9,10 @@
   selector móvil de siempre y como un enlace normal), y la página sube *antes* de insertar el contenido
   nuevo: medido cuadro a cuadro, el paso de una vista a otra es ahora una sola transición sin estados
   intermedios en los que el contenido se reacomode bajo el lector.
+- **La inversión, como el resto**: era una línea gris («ahorro X · inversión Y aparte»); ahora es una cuarta
+  ficha en la tira de Ingresos / Gastos / Ambos, con su tendencia y el delta frente al mes anterior (o al
+  periodo anterior en trimestre/año), y lleva a «Ahorro e inversión» en Tendencias. En escritorio cuatro
+  fichas en una fila; en móvil, dos por fila.
 - **El selector de periodo no salta de sitio**: en trimestre y año el subtítulo (más largo que el del mes)
   empujaba el selector a una fila aparte, 56 px más abajo; al elegir «Mes» el grupo saltaba esa distancia.
   En escritorio el selector va ahora fijo en la fila del título en las cuatro vistas (el subtítulo cambia

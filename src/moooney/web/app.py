@@ -331,6 +331,8 @@ def month_bars(conn: sqlite3.Connection, month: str, report, fme, as_of: str, fi
         "spark_inc": spark([s.income for s in series]), "spark_exp": spark([s.expenses for s in series]),
         "mom_inc": mom(sel.income if sel else None, prev_s.income if prev_s else None),
         "mom_exp": mom(sel.expenses if sel else None, prev_s.expenses if prev_s else None),
+        "spark_inv": spark([s.investment for s in series]) if any(s.investment > 0 for s in series) else "",
+        "mom_inv": mom(sel.investment if sel else None, prev_s.investment if prev_s else None),
         "prev_label": prev_s.month if prev_s else None,
         "range_label": f"{mes(series[0].month)} – {mes(series[-1].month)}",
     }

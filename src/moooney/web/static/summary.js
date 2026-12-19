@@ -134,7 +134,7 @@
   var FLOW_TEXT = { in: 'Viendo ingresos', out: 'Viendo gastos', both: 'Viendo ingresos y gastos' };
   function syncFlow() {
     var f = document.documentElement.dataset.flow || 'both';
-    document.querySelectorAll('.flow-pick').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.flow === f ? 'true' : 'false'); });
+    document.querySelectorAll('.flow-pick[data-flow]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.flow === f ? 'true' : 'false'); });
   }
   function setFlow(f) {
     if (f === 'in' || f === 'out') document.documentElement.dataset.flow = f; else delete document.documentElement.dataset.flow;
@@ -148,7 +148,7 @@
     // Respuesta inmediata al tocar una barra: se marca ya, antes de que llegue el periodo nuevo.
     var mc = e.target.closest && e.target.closest('.mbars a.mcol');
     if (mc && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) { mc.parentElement.querySelectorAll('[aria-current]').forEach(function (x) { x.removeAttribute('aria-current'); }); mc.setAttribute('aria-current', 'date'); }
-    var fp = e.target.closest && e.target.closest('.flow-pick');
+    var fp = e.target.closest && e.target.closest('.flow-pick[data-flow]');
     if (fp) { setFlow(fp.dataset.flow); return; }
     var b = e.target.closest && e.target.closest('.cat-pick');
     if (b && window.pickCategory) {

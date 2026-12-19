@@ -50,8 +50,14 @@
       <span class="value {{ 'pos' if t.net >= 0 else 'neg' }}">{{ ('+' if t.net > 0 else '') ~ (t.net|eur) }}</span>
       <span class="hint">ahorro{% if t.savings_rate is not none %} · {{ '%.0f'|format(t.savings_rate * 100) }} % de lo que entró{% endif %}</span>
     </button>
+    {# La inversión con el mismo lenguaje visual que los modos: ficha con su delta frente al periodo anterior. #}
+    <a class="flow-pick flow-inv" href="/trends#ahorro">
+      <span class="label"><i class="mark inv" aria-hidden="true"></i>Inversión</span>
+      <span class="value">{{ t.investment|eur }}</span>
+      <span class="hint">{{ delta(t.investment, pt.investment if pt else none) }}</span>
+    </a>
   </div>
-  <p class="flow-line" data-flow-line="both">{% if pt %}Ahorro de {{ prev_name }}: {{ pt.net|eur }} · {% endif %}invertido {{ t.investment|eur }} aparte{% if pt %} ({{ pt.investment|eur }} en {{ prev_name }}){% endif %}</p>
+  <p class="flow-line" data-flow-line="both">{% if pt %}Ahorro de {{ prev_name }}: {{ pt.net|eur }}{% endif %}</p>
   <p class="sr-only" aria-live="polite" id="flow-live"></p>
   {% if bars %}{% include "partials/mbars.html" %}{% endif %}
 </div>
