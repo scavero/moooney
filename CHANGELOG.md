@@ -1,5 +1,12 @@
 # Cambios
 
+## Sin publicar
+
+- **Cabecera móvil**: «datos hasta 4 dic 2026» ya no se recorta a «datos hasta 4 dic 2…» en pantallas estrechas;
+  en móvil se oculta la etiqueta y se ve la fecha entera (la ISO completa sigue en el `title`).
+- **Formularios en línea** (límite de presupuesto, categoría de comercio): 40 px de alto en puntero grueso
+  (tablet/escritorio táctil), el objetivo táctil mínimo; en escritorio siguen a 36 px.
+
 ## 1.39.0 · 2026-12-06
 
 - **Trimestre, año y rango con su tira de barras**: los últimos 8 trimestres, los años con datos o los meses del
