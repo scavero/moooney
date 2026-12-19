@@ -27,8 +27,15 @@
         try { localStorage.setItem('moooney-theme', next); } catch (e) {}
         window.applyTheme();
       };
+      // Paleta de las gráficas (Ajustes): «moooney» (verdes + coral, la de siempre) u «okabe» (Okabe–Ito).
+      window.palettePref = function () { try { return localStorage.getItem('moooney-palette') || 'moooney'; } catch (e) { return 'moooney'; } };
+      window.applyPalette = function () {
+        document.documentElement.dataset.palette = window.palettePref();
+        if (window.renderCharts) window.renderCharts();
+      };
       media.addEventListener('change', window.applyTheme);
       window.applyTheme();
+      window.applyPalette();
       // Resumen: ver ingresos, gastos o ambos (summary.js). Se restaura antes de pintar para que no parpadee.
       try { var f = sessionStorage.getItem('moooney-flujo'); if (f === 'in' || f === 'out') document.documentElement.dataset.flow = f; } catch (e) {}
     })();
@@ -36,7 +43,7 @@
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/app.css?v=67">
+  <link rel="stylesheet" href="/static/app.css?v=68">
   <link rel="stylesheet" href="/static/solvency.css?v=1">
   <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(function () {}); window.addEventListener('beforeinstallprompt', function (e) { window.moooneyInstall = e; });</script>
   <script src="/static/vendor/htmx.min.js" defer></script>
@@ -81,6 +88,7 @@
         {% if demo_mode %}<span class="tag crit">demo</span>{% endif %}
         <span class="muted">{{ 'demo estática' if snapshot else 'local · 127.0.0.1' }}</span>
       </div>
+      <button type="button" class="theme-toggle" onclick="location.reload()" title="Vuelve a pedir esta página (por si hay datos nuevos)"><span aria-hidden="true">⟳</span> <span class="tt-label">Actualizar</span></button>
       <button type="button" id="theme-toggle" class="theme-toggle" onclick="cycleTheme()"><span aria-hidden="true">◐</span> <span class="tt-label">Tema automático</span></button>
       {% if auth_on %}<form class="logout-form" method="post" action="/logout" hx-boost="false"><button type="submit" class="theme-toggle">Salir</button></form>{% endif %}
     </div>
@@ -120,6 +128,7 @@
   </main>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="nav-progress" aria-hidden="true"></div>
 <script>
 // hx-boost vuelve a ejecutar este script en cada navegación: solo la primera vez (si no, los oyentes se duplican
 // y las const de arriba dan «already declared»).
@@ -145,6 +154,28 @@
     if (a && a.classList.contains('active')) window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   document.body.addEventListener('htmx:beforeSwap', (e) => { if (e.detail.target === document.body) window.toggleNav(false); });
+  // Barra de carga: solo cuando la respuesta sustituye toda la página (hx-boost y filtros que van al body),
+  // no en los intercambios en línea (una fila, una tarjeta). El documento conserva los oyentes entre
+  // navegación y navegación; el elemento se vuelve a consultar porque cada página trae el suyo.
+  const progStart = () => {
+    const p = document.getElementById('nav-progress'); if (!p) return;
+    p.classList.remove('done'); p.style.width = '0';
+    void p.offsetWidth; // reinicia la transición
+    p.classList.add('on');
+    requestAnimationFrame(() => { p.style.width = '75%'; });
+  };
+  const progEnd = () => {
+    const p = document.getElementById('nav-progress');
+    if (!p || !p.classList.contains('on')) return;
+    p.style.width = '100%'; p.classList.add('done');
+    setTimeout(() => { p.classList.remove('on', 'done'); p.style.width = '0'; }, 300);
+  };
+  document.addEventListener('htmx:beforeRequest', (e) => {
+    const t = e.detail && e.detail.target;
+    if (t && t.tagName === 'BODY') progStart();
+  });
+  ['htmx:afterRequest', 'htmx:sendError', 'htmx:responseError', 'htmx:timeout'].forEach((ev) =>
+    document.addEventListener(ev, progEnd));
   // Botones que lanzan trabajos: desactivados mientras uno corre, para que no choquen.
   window.syncJobButtons = function () {
     const running = !!document.querySelector('.job[data-job-status="running"], #job-ind .pill.run');

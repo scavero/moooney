@@ -101,4 +101,34 @@
     };
   </script>
 </div>
+
+<div class="section">
+  <h2 style="margin-bottom:8px">Colores de las gráficas</h2>
+  <p style="max-width:68ch;color:var(--ink-2);margin:0 0 8px">Las gráficas usan los verdes y el coral de moooney. Si prefieres una paleta hecha para distinguirse con cualquier tipo de visión del color, elige Okabe–Ito. Se guarda en este navegador y se aplica cuando abras una gráfica.</p>
+  <div class="actions">
+    <button type="button" class="btn ghost" data-palette-btn="moooney" onclick="setPalette('moooney')" aria-pressed="false">
+      <span style="display:inline-flex;gap:3px;margin-right:8px" aria-hidden="true"><i style="width:12px;height:12px;border-radius:3px;background:#0e3b2e"></i><i style="width:12px;height:12px;border-radius:3px;background:#5f8f7c"></i><i style="width:12px;height:12px;border-radius:3px;background:#ef4b28"></i></span>Verdes moooney
+    </button>
+    <button type="button" class="btn ghost" data-palette-btn="okabe" onclick="setPalette('okabe')" aria-pressed="false">
+      <span style="display:inline-flex;gap:3px;margin-right:8px" aria-hidden="true"><i style="width:12px;height:12px;border-radius:3px;background:#0072B2"></i><i style="width:12px;height:12px;border-radius:3px;background:#D55E00"></i><i style="width:12px;height:12px;border-radius:3px;background:#009E73"></i><i style="width:12px;height:12px;border-radius:3px;background:#CC79A7"></i></span>Okabe–Ito
+    </button>
+  </div>
+  <p id="palette-res" class="concept" role="status" style="margin-top:8px"></p>
+  <script>
+    window.setPalette = function (p) {
+      try { localStorage.setItem('moooney-palette', p); } catch (e) {}
+      document.documentElement.dataset.palette = p;
+      document.querySelectorAll('[data-palette-btn]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.paletteBtn === p)); });
+      document.getElementById('palette-res').textContent = p === 'okabe'
+        ? 'Okabe–Ito activada: las gráficas la usarán la próxima vez que se pinten.'
+        : 'Verdes y coral de moooney activados.';
+    };
+    // Con hx-boost no hay DOMContentLoaded en cada navegación: el script corre al intercambiarse el
+    // contenido, ya con los botones en el DOM, así que la marca del botón activo se pone aquí mismo.
+    (function () {
+      var cur = window.palettePref ? window.palettePref() : 'moooney';
+      document.querySelectorAll('[data-palette-btn]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.paletteBtn === cur)); });
+    })();
+  </script>
+</div>
 {% endblock %}

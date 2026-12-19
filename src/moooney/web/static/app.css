@@ -10,7 +10,7 @@
   --dominant-ink: #06241b;
   --dominant-soft: #e7efeb;
   --dominant-mid: #5f8f7c;
-  --accent: #ff5a36;        /* marcas, barras, la raya del menú */
+  --accent: #ef4b28;        /* marcas, barras, la raya del menú: 3,4:1 sobre papel (objetos gráficos) */
   --accent-ink: #a8321a;    /* texto negativo: 6,2:1 sobre papel */
   --accent-soft: #ffe8e1;
   --warn: #e58a00;          /* marcas */
@@ -25,7 +25,7 @@
   --pos: var(--dominant);
   --neg: var(--accent-ink);
   --chart-1: #0e3b2e; --chart-2: #2f6a56; --chart-3: #5f8f7c; --chart-4: #93b5a6;
-  --chart-5: #c3d6cc; --chart-6: #ff5a36; --chart-7: #ff9a82; --chart-8: #ffc9bb; --chart-9: #d9d9d4;
+  --chart-5: #c3d6cc; --chart-6: #ef4b28; --chart-7: #ff9a82; --chart-8: #ffc9bb; --chart-9: #d9d9d4;
   --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
   --font-body: "Work Sans", "Helvetica Neue", Arial, sans-serif;
   --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 40px; --s6: 48px; --s8: 64px;
@@ -93,6 +93,14 @@
   --chart-grid: rgba(220, 235, 228, .1);
 }
 :root[data-theme="dark"] .sidebar { border-right: 1px solid var(--hair); }
+
+/* Paleta opcional de las gráficas: Okabe–Ito, hecha para distinguirse con cualquier tipo de visión del
+   color. Se elige en Ajustes (se guarda en este navegador); la de siempre (verdes + coral) sigue siendo
+   la predeterminada. Va después del bloque oscuro para ganar a ambos temas con la misma especificidad. */
+:root[data-palette="okabe"] {
+  --chart-1: #0072B2; --chart-2: #D55E00; --chart-3: #009E73; --chart-4: #CC79A7;
+  --chart-5: #E69F00; --chart-6: #56B4E9; --chart-7: #F0E442; --chart-8: #8C8C8C; --chart-9: #5D5D5D;
+}
 
 /* selector de tema en el pie de la barra lateral */
 .theme-toggle { font: inherit; font-size: 13px; font-weight: 700; min-height: var(--control); padding: 0 10px; border-radius: 6px; cursor: pointer;
@@ -177,7 +185,7 @@ tr.saved td { background: var(--dominant-soft); }
 .tag.src-user { background: var(--dominant); color: var(--on-dominant); } .tag.src-rule { background: var(--dominant-soft); color: var(--dominant); }
 .tag.src-clef, .tag.src-llm { background: var(--warn-soft); color: var(--warn-ink); } .tag.src-clef_web { background: var(--accent-soft); color: var(--accent-ink); }
 .tag.src-embedding { background: var(--neutral-soft); color: var(--ink-2); }
-.pill { background: var(--accent); color: var(--on-accent); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 800; line-height: 20px; }
+.pill { background: var(--accent-ink); color: var(--on-accent); border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 800; line-height: 20px; }
 .pill.crit { background: var(--accent-soft); color: var(--accent-ink); } .pill.warn { background: var(--warn-soft); color: var(--warn-ink); } .pill.run { background: var(--surface); color: var(--dominant); }
 
 /* ---------- barras y avisos ---------- */
@@ -296,6 +304,13 @@ td.num.exp { color: var(--ink); } td.num.inc { color: var(--dominant); font-weig
 .tx-table tr.day-row:first-of-type td { padding-top: var(--s1); }
 .tx-table .day-name { font-family: var(--font-display); font-weight: 800; font-size: 18px; }
 .tx-table .day-sum { float: right; font-size: 14px; font-weight: 500; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+/* Escritorio ancho: la tabla cabe sin contenedor de desbordamiento, así que la cabecera del día se fija
+   arriba mientras se recorre la lista (.scroll-x seguiría desplazándola con la página y no fijaría nada).
+   En pantallas más estrechas o en móvil, .tx-wrap conserva el desplazamiento horizontal de siempre. */
+@media (min-width: 1200px) {
+  .tx-wrap { overflow: visible; }
+  .tx-table tr.day-row td { position: sticky; top: 0; z-index: 3; background: var(--paper); }
+}
 .tx-table td { padding-top: 8px; padding-bottom: 8px; }
 .tx-table td.col-amount { font-size: 15px; }
 .tx-table td.col-balance { color: var(--ink-3); font-size: 13px; }
@@ -427,6 +442,12 @@ th.sticky, td.sticky { position: sticky; left: 0; background: var(--paper); }
 .toast { position: fixed; right: var(--s3); bottom: var(--s3); background: var(--dominant); color: var(--on-dominant); padding: 12px 16px;
   border-radius: 6px; font-size: 14px; font-weight: 700; box-shadow: 0 8px 24px var(--shadow); animation: toast .2s ease-out; }
 @keyframes toast { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Barra de carga de las navegaciones que sustituyen la página (hx-boost): raya fina del acento arriba. */
+#nav-progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; background: var(--accent);
+  z-index: 60; opacity: 0; pointer-events: none; transition: width .25s ease, opacity .2s ease; }
+#nav-progress.on { opacity: 1; }
+#nav-progress.done { transition: width .15s ease, opacity .3s ease .15s; }
 
 /* ---------- tablas anchas: scroll propio, nunca desbordar la página ---------- */
 .scroll-x { overflow: auto; min-width: 0; }

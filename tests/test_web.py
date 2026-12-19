@@ -133,6 +133,17 @@ def test_el_resumen_lleva_la_tendencia_mes_a_mes(client):
     assert "vs " in r.text
 
 
+def test_controles_de_accesibilidad(client):
+    """Paleta Okabe–Ito opcional en Ajustes, botón de actualizar y barra de carga de navegaciones."""
+    r = client.get("/settings")
+    assert 'data-palette-btn="okabe"' in r.text and "Okabe–Ito" in r.text
+    assert "moooney-palette" in r.text  # la preferencia se guarda en el navegador
+    r = client.get("/")
+    assert "Actualizar" in r.text and 'id="nav-progress"' in r.text
+    r = client.get("/transactions")
+    assert "tx-wrap" in r.text  # la cabecera del día se fija en escritorio ancho
+
+
 def test_alertas_recalcular_y_marcar_vistas(client):
     r = client.post("/alerts/refresh", follow_redirects=True)
     assert r.status_code == 200
@@ -379,11 +390,16 @@ def test_modo_oscuro_selector_y_colores_en_variables(client):
     claro = css[css.index(":root {"):css.index("}", css.index(":root {"))]
     oscuro_ini = css.index(':root[data-theme="dark"] {')
     oscuro = css[oscuro_ini:css.index("}", oscuro_ini)]
+    okabe_ini = css.index(':root[data-palette="okabe"] {')
+    okabe = css[okabe_ini:css.index("}", okabe_ini)]
     definidas = set(re.findall(r"(--[a-z0-9-]+):", claro))
     redefinidas = set(re.findall(r"(--[a-z0-9-]+):", oscuro))
     assert redefinidas and redefinidas <= definidas  # el oscuro solo cambia tokens que existen
-    # fuera de los dos bloques de tokens no hay colores fijos: el tema oscuro los alcanza todos
-    resto = css[:css.index(":root {")] + css[css.index("}", oscuro_ini):]
+    paleta = set(re.findall(r"(--[a-z0-9-]+):", okabe))
+    assert paleta and paleta <= definidas  # la paleta opcional también (solo --chart-*)
+    # fuera de los tres bloques de tokens (claro, oscuro y paleta okabe) no hay colores fijos:
+    # el tema oscuro y la paleta los alcanzan todos
+    resto = css[:css.index(":root {")] + css[css.index("}", oscuro_ini):okabe_ini] + css[css.index("}", okabe_ini):]
     resto = re.sub(r"/\*.*?\*/", "", resto, flags=re.S)
     assert not re.findall(r"#[0-9a-fA-F]{3,6}\b|rgba\(14", resto)
 
