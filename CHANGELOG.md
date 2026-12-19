@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+- **Barra inferior móvil**: `aria-current=page` en el enlace activo; volver a tocar la pestaña activa sube el
+  scroll arriba (comportamiento de la barra de navegación de M3); `touch-action: manipulation` en los controles
+  (sin retardo de doble toque); el toast se anuncia a lectores de pantalla (`role=status`).
+- **Tendencia en los KPI del resumen**: sparkline de los últimos meses y delta frente al mes anterior
+  («±N % vs <mes>») junto a las cifras de ingresos y gastos.
+- **Deshacer la corrección de categoría**: el aviso de confirmación ofrece «Deshacer»; al pulsarlo la clave
+  vuelve a su clasificación previa (si había memoria de regla o modelo, se restaura; si no, se re-aplica la
+  cascada determinista de reglas) y la página avisa.
+- **Veredicto de ritmo en presupuestos**: «Vas X € por encima/debajo de tu ritmo» a fecha de hoy, dicho en
+  palabras además del color (no solo color de marca).
 - **Cabecera móvil**: «datos hasta 4 dic 2026» ya no se recorta a «datos hasta 4 dic 2…» en pantallas estrechas;
   en móvil se oculta la etiqueta y se ve la fecha entera (la ISO completa sigue en el `title`).
 - **Formularios en línea** (límite de presupuesto, categoría de comercio): 40 px de alto en puntero grueso
