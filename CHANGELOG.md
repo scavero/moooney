@@ -6,7 +6,9 @@
   tabla «Mes a mes», gráficas o desplegable), la vista cambiaba por completo de alto y todo lo leído se
   reacomodaba bajo el cursor (el selector se movía ~56 px y las gráficas ~340 px: «la página se mueve
   sola»). Toda elección de periodo ahora aterriza arriba del nuevo resumen (`show:window:top`, como el
-  selector móvil de siempre y como un enlace normal).
+  selector móvil de siempre y como un enlace normal), y la página sube *antes* de insertar el contenido
+  nuevo: medido cuadro a cuadro, el paso de una vista a otra es ahora una sola transición sin estados
+  intermedios en los que el contenido se reacomode bajo el lector.
 - **Formulario de Pregunta fijo en móvil**: al leer una conversación larga el campo de preguntar se quedaba
   al final de todo; ahora el formulario se queda fijo sobre la barra inferior y, en pantallas estrechas,
   se apila para que el campo ocupe todo el ancho (el placeholder se cortaba). Placeholder acortado.

@@ -139,6 +139,15 @@
   window.__moooneyBase = true;
   window.addEventListener('DOMContentLoaded', () => window.applyTheme());  // etiqueta del botón y gráficos
   document.body.addEventListener('htmx:afterSettle', () => { window.applyTheme(); window.syncJobButtons(); });
+  // Al elegir periodo, el Resumen se sustituye entero y cambia de alto: si el lector está a mitad de
+  // página, el contenido nuevo aparece bajo su cursor y todo se reacomoda un instante antes de aterrizar
+  // arriba (show:window:top, que htmx aplica tras el asentamiento). Subir ANTES de insertar el contenido
+  // quita ese parpadeo: el cambio ocurre con la vista ya arriba y nada se desplaza bajo el lector.
+  document.body.addEventListener('htmx:beforeSwap', (e) => {
+    const d = e.detail || {};
+    if (d.shouldSwap === false) return;  // con un error no se toca el scroll
+    if (d.target && d.target.id === 'resumen') window.scrollTo(0, 0);  // toda elección de periodo va a #resumen
+  });
   // Menú del móvil: «Más» lo abre; se cierra al elegir, al tocar fuera, con Escape o al cambiar de página.
   window.toggleNav = function (open) {
     const root = document.documentElement, on = open === undefined ? !root.classList.contains('nav-open') : open;

@@ -159,6 +159,8 @@ def test_elegir_periodo_aterriza_arriba(client):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
             assert attrs and "show:window:top" in attrs.group(1), (path, nodo)
     assert "show:window:top" in client.get("/").text  # el default de window.go (gráficas) también
+    r = client.get("/")
+    assert "beforeSwap" in r.text and "scrollTo(0, 0)" in r.text  # sube antes de insertar: nada se reacomoda bajo el lector
 
 
 def test_alertas_recalcular_y_marcar_vistas(client):
