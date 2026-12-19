@@ -10,13 +10,11 @@
 {%- endmacro %}
 {% set tx_filter = ('start=' ~ p.start ~ '&end=' ~ p.end) if p.kind == 'range' else ('month=' ~ p.key) %}
 {% block content %}
-{# #resumen: al cambiar de mes o de periodo solo se sustituye esto (window.go en base.html). El selector
-   de periodo aterriza arriba del nuevo resumen (show:window:top); la tira de barras, la tabla de meses
-   y las gráficas conservan el sitio de lectura (show:none): al cambiar de periodo la vista cambia de
-   alto y, si se conserva el scroll, todo el contenido se reacomodaba bajo el lector. #}
-{% set rnav_base = 'hx-target="#resumen" hx-select="#resumen" hx-swap="outerHTML show:none" hx-indicator="#resumen"' %}
-{% set rnav_nav = rnav_base|replace('show:none', 'show:window:top') %}
-{% set rnav = rnav_base %}
+{# #resumen: al cambiar de mes o de periodo solo se sustituye esto (window.go en base.html). Toda elección
+   de periodo aterriza arriba del nuevo resumen (show:window:top): cada vista cambia por completo de
+   alto y, conservando el scroll, todo el contenido se reacomodaba bajo el lector («la página se mueve
+   sola»). show:window:top lo resuelve htmx (showTarget: window → body.scrollIntoView). #}
+{% set rnav = 'hx-target="#resumen" hx-select="#resumen" hx-swap="outerHTML show:window:top" hx-indicator="#resumen"' %}
 <div id="resumen">
 <div class="topbar">
   <div>
@@ -27,7 +25,7 @@
       {{ ps.n_tx if ps else 0 }} movimientos
     </div>
   </div>
-  {% set rnav = rnav_nav %}{% include "partials/period_nav.html" %}{% set rnav = rnav_base %}
+  {% include "partials/period_nav.html" %}
 </div>
 
 {% if not ps %}

@@ -145,22 +145,20 @@ def test_controles_de_accesibilidad(client):
 
 
 def test_elegir_periodo_aterriza_arriba(client):
-    """Al elegir periodo en el selector la vista cambia por completo de alto; conservando el scroll,
-    todo el contenido se reacomodaba bajo el lector («la página se mueve sola»). El selector aterriza
-    arriba del nuevo resumen (show:window:top, como el selector móvil de siempre); la tira de barras y
-    las gráficas conservan el sitio de lectura (show:none)."""
+    """Al elegir periodo la vista cambia por completo de alto; conservando el scroll, todo el contenido
+    se reacomodaba bajo el lector («la página se mueve sola»). Toda elección de periodo (selector de
+    tipo, desplegable, tira de barras, tabla «Mes a mes», gráficas) aterriza arriba del nuevo resumen
+    (show:window:top, como el selector móvil de siempre)."""
     css = (Path(__file__).resolve().parents[1] / "src" / "moooney" / "web" / "static" / "app.css").read_text(encoding="utf-8")
     assert "period-busy" not in css  # el experimento de fijar la tira con sticky se retiró
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
         assert "app.css?v=69" in r.text  # el CSS no cambia; el fix vive en las plantillas
-        nav = re.search(r'<div class="period-nav"([^>]*)>', r.text)
-        assert nav and "show:window:top" in nav.group(1)  # el selector sube al principio
-        tira = re.search(r'<nav class="mbars"([^>]*)>', r.text)
-        if tira:
-            assert "show:none" in tira.group(1)  # la tira conserva el sitio de lectura
-    assert re.search(r'<nav class="mbars"[^>]*show:none', client.get("/").text)  # en el mes la tira siempre está
+        for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
+            attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
+            assert attrs and "show:window:top" in attrs.group(1), (path, nodo)
+    assert "show:window:top" in client.get("/").text  # el default de window.go (gráficas) también
 
 
 def test_alertas_recalcular_y_marcar_vistas(client):
@@ -558,7 +556,7 @@ def test_trimestre_y_anio_tienen_su_tira_y_se_navega_sin_recargar(client):
         tira = html[html.index('class="mbars"'):]
         tira = tira[:tira.index("</nav>")]
         assert tira.count('aria-current="date"') == 1 and re.search(enlace, tira), url
-        assert 'hx-select="#resumen"' in tira and 'hx-swap="outerHTML show:none"' in tira
+        assert 'hx-select="#resumen"' in tira and 'hx-swap="outerHTML show:window:top"' in tira
         for v in re.findall(r"--[hsp]:([\d.]+)%?", tira):
             assert 0 <= float(v) <= 100
     html = client.get("/?month=2026-09").text

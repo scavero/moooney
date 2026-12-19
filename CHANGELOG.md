@@ -2,11 +2,11 @@
 
 ## Sin publicar
 
-- **Elegir periodo aterriza arriba**: al cambiar entre Mes/Trimestre/Año en el selector del Resumen, la vista
-  cambiaba por completo de alto y todo lo leído se reacomodaba bajo el cursor (el selector se movía ~56 px y
-  las gráficas ~340 px: «la página se mueve sola»). El selector de tipo y el desplegable ahora aterrizan arriba
-  del nuevo resumen (`show:window:top`, como el selector móvil de siempre); la tira de barras, la tabla de meses
-  y las gráficas conservan el sitio de lectura (`show:none`).
+- **Elegir periodo aterriza arriba**: al cambiar entre Mes/Trimestre/Año o elegir un mes (tira de barras,
+  tabla «Mes a mes», gráficas o desplegable), la vista cambiaba por completo de alto y todo lo leído se
+  reacomodaba bajo el cursor (el selector se movía ~56 px y las gráficas ~340 px: «la página se mueve
+  sola»). Toda elección de periodo ahora aterriza arriba del nuevo resumen (`show:window:top`, como el
+  selector móvil de siempre y como un enlace normal).
 - **Formulario de Pregunta fijo en móvil**: al leer una conversación larga el campo de preguntar se quedaba
   al final de todo; ahora el formulario se queda fijo sobre la barra inferior y, en pantallas estrechas,
   se apila para que el campo ocupe todo el ancho (el placeholder se cortaba). Placeholder acortado.

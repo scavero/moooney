@@ -53,13 +53,15 @@
   <meta name="htmx-config" content='{"historyCacheSize":0}'>
   <script>
     // Navegar desde JavaScript (selector de periodo, barras de las gráficas): dentro del Resumen solo se cambia #resumen.
+    // Por defecto aterriza arriba del nuevo resumen (show:window:top), como los enlaces: cada vista cambia
+    // de alto y conservar el scroll reacomodaba todo el contenido bajo el lector.
     window.go = function (url, swap) {
       if (window.htmx && document.getElementById('resumen') && /^\/(\?|$)/.test(url)) {
         history.replaceState({ htmx: true }, document.title, location.href);  // sin esto, «atrás» cambia la URL pero no la página
         document.body.addEventListener('htmx:afterRequest', function (e) {
           if (e.detail.successful) history.pushState({ htmx: true }, '', url);  // con un error no hay cambio: la URL tampoco
         }, { once: true });
-        htmx.ajax('GET', url, { target: '#resumen', select: '#resumen', swap: swap || 'outerHTML show:none' });
+        htmx.ajax('GET', url, { target: '#resumen', select: '#resumen', swap: swap || 'outerHTML show:window:top' });
       } else window.location = url;
     };
   </script>
