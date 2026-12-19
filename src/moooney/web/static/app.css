@@ -375,6 +375,7 @@ td.num.exp { color: var(--ink); } td.num.inc { color: var(--dominant); font-weig
 .budget-table td { padding-top: 8px; padding-bottom: 8px; }
 .budget-table .bar { min-width: 120px; }
 .budget-table .bar-text { display: flex; justify-content: space-between; gap: var(--s2); margin-top: 8px; font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+.budget-table .pace { margin-top: 4px; font-size: 12px; font-weight: 700; }
 .budget-table input[type=number] { min-height: 36px; width: 84px; text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* ---------- alertas por grupo ---------- */
@@ -716,6 +717,11 @@ main code { font-size: max(.9em, 12px); }
 .flow-pick .label { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }
 .flow-pick .value { font-family: var(--font-display); font-weight: 500; font-size: 24px; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .flow-pick .hint { color: var(--ink-3); font-size: 13px; line-height: 1.3; }
+/* Sparkline de 12 meses y delta vs mes anterior en los KPI de la tira (tendencia con signo y palabra). */
+.flow-pick .spark { display: block; margin-top: 6px; color: var(--ink-3); opacity: .75; }
+.flow-pick[data-flow="in"] .spark { color: var(--pos); }
+.flow-pick[data-flow="out"] .spark { color: var(--neg); }
+.flow-pick .mom { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mark { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 2px; }
 .mark.inc { background: var(--chart-2); }
 .mark.exp { background: var(--neg); }

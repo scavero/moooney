@@ -1,6 +1,7 @@
 """Fase 4: la web sobre la base de demostración (sintética). Sin red: offline forzado."""
 
 import re
+import sqlite3
 import time
 from pathlib import Path
 
@@ -90,6 +91,20 @@ def test_correccion_de_categoria_aplica_a_movimientos(client):
     assert 'value="Compras|online" selected' in client.get("/transactions?key=TIENDA%20RARA%20XYZ").text
 
 
+def test_correccion_se_puede_deshacer(client, tmp_path):
+    """El toast de la corrección ofrece «Deshacer» y la ruta undo=1 devuelve la clasificación previa."""
+    r = client.post("/merchants/MERCADONA/category", data={"category": "Compras|online"})
+    toast = r.headers.get("X-Toast", "")
+    assert "Deshacer" in toast and "undo=1" in toast
+    r = client.get("/transactions", params={"key": "MERCADONA", "undo": "1"}, follow_redirects=True)
+    assert r.status_code == 200 and "Corrección deshecha" in r.text
+    # la clave vuelve a la clasificación de la cascada determinista (regla), no a la manual
+    conn = sqlite3.connect(tmp_path / "demo" / "moooney.db")
+    row = conn.execute("SELECT category, source FROM merchants WHERE key = 'MERCADONA'").fetchone()
+    conn.close()
+    assert row == ("Alimentacion", "rule")
+
+
 def test_presupuestos_proponer_y_fijar(client):
     r = client.get("/budgets")
     assert "Proponer presupuesto" in r.text
@@ -100,6 +115,22 @@ def test_presupuestos_proponer_y_fijar(client):
     assert r.status_code == 200 and "Ocio" in r.text and 'value="50"' in r.text
     r = client.post("/budgets/Ocio", data={"amount": 0, "month": "2026-10"})
     assert r.status_code == 200 and r.text.strip() == ""
+
+
+def test_presupuestos_dice_si_vas_ritmo(client):
+    """El desvío a fecha de hoy se dice en palabras (color + texto, no solo color de marca)."""
+    client.post("/budgets/propose", data={"months": 6, "cut": 10})
+    r = client.get("/budgets")
+    assert 'class="pace' in r.text
+    assert "por encima de tu ritmo" in r.text or "por debajo de tu ritmo" in r.text
+
+
+def test_el_resumen_lleva_la_tendencia_mes_a_mes(client):
+    """Sparkline de los últimos meses y delta frente al mes anterior en los KPI de flujo."""
+    r = client.get("/")
+    assert '<svg class="spark"' in r.text
+    assert re.search(r'class="mom (pos|neg)"', r.text)
+    assert "vs " in r.text
 
 
 def test_alertas_recalcular_y_marcar_vistas(client):

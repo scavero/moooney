@@ -161,6 +161,20 @@ def _fixed_spend_by_category(conn: sqlite3.Connection, month: str) -> dict[str, 
     return {r["c"]: max(float(r["g"]), 0.0) for r in rows}
 
 
+def pace_deviation(conn: sqlite3.Connection, month: str, limits: dict[str, float], *,
+                   as_of: str | None = None) -> dict[str, tuple[float, float]]:
+    """Desvío del gasto de cada categoría frente a su parte proporcional del límite a fecha de hoy.
+
+    Devuelve {categoría: (gastado, esperado_hoy)}; esperado_hoy = límite × días pasados / días del mes.
+    Solo para el mes en curso (en uno cerrado no hay «ritmo» que medir)."""
+    as_of = as_of or periods.as_of_date(conn)
+    if not as_of or periods.month_of(as_of) != month:
+        return {}
+    spent = _spend_by_category(conn, month)
+    frac = int(as_of[8:10]) / periods.days_in_month(month)
+    return {cat: (max(spent.get(cat, 0.0), 0.0), lim * frac) for cat, lim in limits.items()}
+
+
 def budget_status(conn: sqlite3.Connection, month: str, limits: dict[str, float], *,
                   as_of: str | None = None) -> list[BudgetRow]:
     """Gastado vs límite. La proyección es la misma cuenta que la previsión de fin de mes

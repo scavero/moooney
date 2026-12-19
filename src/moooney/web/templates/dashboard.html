@@ -34,11 +34,16 @@
         <span class="label"><i class="mark inc" aria-hidden="true"></i>Ingresos</span>
         <span class="value pos">{{ s.income|eur }}</span>
         <span class="hint">{% if fme and fme.income_pending > 0 %}de {{ fme.income|eur }} previstos{% elif bars.delta_inc is not none %}{{ '%+d'|format(bars.delta_inc) }} % vs media{% else %}sin media aún{% endif %}</span>
+        {# Sparkline de 12 meses y delta contra el mes anterior: la tendencia de un vistazo, no solo el color. #}
+        {% if bars.spark_inc %}<svg class="spark" viewBox="0 0 96 20" width="96" height="20" aria-hidden="true"><polyline points="{{ bars.spark_inc }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>{% endif %}
+        {% if bars.mom_inc is not none and bars.prev_label %}<span class="mom {{ 'pos' if bars.mom_inc <= 0 else 'neg' }}" title="frente a {{ bars.prev_label|mes }}">{{ '%+d'|format(bars.mom_inc) }} % vs {{ bars.prev_label|mes }}</span>{% endif %}
       </button>
       <button type="button" class="flow-pick" data-flow="out" aria-pressed="false">
         <span class="label"><i class="mark exp" aria-hidden="true"></i>Gastos</span>
         <span class="value neg">{{ s.expenses|eur }}</span>
         <span class="hint">{% if fme %}de {{ fme.expenses|eur }} previstos{% elif bars.delta_exp is not none %}{{ '%+d'|format(bars.delta_exp) }} % vs media{% else %}sin media aún{% endif %}</span>
+        {% if bars.spark_exp %}<svg class="spark" viewBox="0 0 96 20" width="96" height="20" aria-hidden="true"><polyline points="{{ bars.spark_exp }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>{% endif %}
+        {% if bars.mom_exp is not none and bars.prev_label %}<span class="mom {{ 'neg' if bars.mom_exp > 0 else 'pos' }}" title="frente a {{ bars.prev_label|mes }}">{{ '%+d'|format(bars.mom_exp) }} % vs {{ bars.prev_label|mes }}</span>{% endif %}
       </button>
       <button type="button" class="flow-pick" data-flow="both" aria-pressed="true">
         <span class="label">Ambos</span>

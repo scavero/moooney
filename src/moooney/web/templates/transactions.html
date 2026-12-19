@@ -12,6 +12,9 @@
 {% if dup_groups %}
 <div class="notice"><strong>{{ dup_groups }} {{ 'grupo de movimientos iguales y cercanos podría' if dup_groups == 1 else 'grupos de movimientos iguales y cercanos podrían' }}</strong> ser un cobro duplicado. <a href="/transactions/duplicates">Revisar →</a></div>
 {% endif %}
+{% if deshecho %}
+<div class="notice ok">Corrección deshecha: <strong>{{ key }}</strong> vuelve a su clasificación anterior.</div>
+{% endif %}
 <div class="card">
   <div class="filters{{ ' open' if start or end or flow or account else '' }}">
     {# Los selects aplican al cambiar; el buscador al pulsar Enter o al salir del campo. #}
@@ -68,9 +71,9 @@
         <div class="raw" title="{{ t.concept }}">{% if doubt %}<span class="doubt {{ 'low' if conf < 0.5 else '' }}">Categoría dudosa ({{ SOURCE_LABEL.get(t.source, t.source) }}, {{ '%.2f'|format(conf)|replace('.', ',') }})</span> · {% endif %}{{ t.concept }}</div>
       </td>
       <td>
-        {# Corrige la memoria del comercio para todos sus movimientos; la respuesta (fila de comercio) se descarta y se avisa con un toast. #}
-        <form hx-post="/merchants/{{ t.concept_clean|urlencode }}/category" hx-trigger="change" hx-swap="none"
-              hx-on::after-request="document.getElementById('toast').innerHTML='<div class=toast>{{ t.concept_clean }} corregido para todos sus movimientos</div>'; setTimeout(() => document.getElementById('toast').innerHTML = '', 2600)">
+        {# Corrige la memoria del comercio para todos sus movimientos; la respuesta (fila de comercio) se
+           descarta y se avisa con un toast que ofrece deshacer (el enlace lleva undo=1, que revierte). #}
+        <form hx-post="/merchants/{{ t.concept_clean|urlencode }}/category" hx-trigger="change" hx-swap="none">
           <label for="cat-{{ t.id }}" style="position:absolute;left:-9999px">Categoría y subcategoría de {{ t.concept_clean }}</label>
           <select id="cat-{{ t.id }}" name="category" class="quiet cat-select {{ 'doubt' if doubt else '' }}">
             {{ cat_options(taxonomy, t.category, t.subcategory) }}

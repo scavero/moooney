@@ -294,6 +294,18 @@ def month_bars(conn: sqlite3.Connection, month: str, report, fme, as_of: str, fi
     avg_inc = sum(s.income for s in prev) / n if n else 0.0
     avg_exp = sum(s.expenses for s in prev) / n if n else 0.0
     sel = next((s for s in report.series if s.month == month), None)
+    # sparklines de los KPI y delta contra el mes anterior (tendencia con signo y palabra, no solo color)
+    idx = next((i for i, s in enumerate(series) if s.month == month), None)
+    prev_s = series[idx - 1] if idx else None
+
+    def spark(vals: list[float]) -> str:
+        top = max(vals) or 1.0
+        return " ".join(f"{round(i / max(len(vals) - 1, 1) * 96, 1)},{round(19 - v / top * 17, 1)}"
+                        for i, v in enumerate(vals))
+
+    def mom(cur_v: float | None, prev_v: float | None) -> int | None:
+        return round((cur_v - prev_v) / prev_v * 100) if sel and prev_s and prev_v else None
+
     cols = []
     for s in series:
         is_fc = fme is not None and s.month == fme.month
@@ -316,6 +328,10 @@ def month_bars(conn: sqlite3.Connection, month: str, report, fme, as_of: str, fi
         "avg_inc_pct": pct(avg_inc, peak_inc), "avg_exp_pct": pct(avg_exp, peak_exp),  # la línea solo sale en esos modos
         "delta_inc": round((sel.income - avg_inc) / avg_inc * 100) if n and sel and avg_inc else None,
         "delta_exp": round((sel.expenses - avg_exp) / avg_exp * 100) if n and sel and avg_exp else None,
+        "spark_inc": spark([s.income for s in series]), "spark_exp": spark([s.expenses for s in series]),
+        "mom_inc": mom(sel.income if sel else None, prev_s.income if prev_s else None),
+        "mom_exp": mom(sel.expenses if sel else None, prev_s.expenses if prev_s else None),
+        "prev_label": prev_s.month if prev_s else None,
         "range_label": f"{mes(series[0].month)} – {mes(series[-1].month)}",
     }
 
@@ -521,6 +537,14 @@ def _same_origin(request: Request) -> bool:
         return False
     referer = request.headers.get("referer")
     return not referer or urlsplit(referer).netloc == host
+
+
+def _undo_toast(key: str, n: int) -> str:
+    """El toast de una corrección con su botón «Deshacer»: vuelve a la página de movimientos de la
+    clave con `undo=1`, que deshace la corrección y avisa. HTML escapado (el toast se pinta como HTML)."""
+    mov = "movimiento" if n == 1 else "movimientos"
+    return (f"{html.escape(key)} corregido para {n} {mov}. "
+            f'<a href="/transactions?key={quote(key)}&amp;undo=1">Deshacer</a>')
 
 
 def create_app(config_path: Path | None = None, *, force_demo: bool = False, snapshot: bool = False) -> FastAPI:
@@ -894,8 +918,16 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     @app.get("/transactions", response_class=HTMLResponse)
     def transactions(request: Request, conn: DB, month: str | None = None, category: str | None = None,
                      flow: str | None = None, key: str | None = None, q: str | None = None,
-                     account: str | None = None, page: int = 1,
+                     account: str | None = None, page: int = 1, undo: int = 0,
                      period: str | None = None, start: str | None = None, end: str | None = None):
+        # «Deshacer» del toast de una corrección: vuelve la clasificación de la clave y se avisa.
+        # La redirección (303) evita que un F5 del aviso vuelva a deshacer.
+        if undo and key:
+            try:
+                service.undo_merchant_category(conn, taxonomy(), key, "", paths=active().paths)
+                return RedirectResponse(f"/transactions?key={quote(key)}&deshecho=1", status_code=303)
+            except ValueError:
+                return RedirectResponse(f"/transactions?key={quote(key)}", status_code=303)
         p = tx_period(period, month, start, end)
         filters = {"month": p.key if p and p.kind == "month" else None, "dates": tx_dates(p),
                    "category": category or None, "flow": flow or None,
@@ -904,6 +936,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         months = queries.months_available(conn)
         return render(
             request, conn, "transactions.html", page=pg, category=category or "",
+            deshecho=request.query_params.get("deshecho", ""),
             month=p.key if p and p.kind != "range" else "", period=p,
             start=(start or "") if not p or p.kind == "range" else "",
             end=(end or "") if not p or p.kind == "range" else "",
@@ -1073,10 +1106,28 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from None
         row = queries.merchant_row(conn, key)
-        return templates.TemplateResponse(
+        resp = templates.TemplateResponse(
             request, "partials/merchant_row.html",
             {"request": request, "m": row, "taxonomy": taxonomy(), "saved": n},
         )
+        # El toast ofrece deshacer: la corrección se puede quitar desde el mismo aviso.
+        resp.headers["X-Toast"] = _undo_toast(key, n)
+        return resp
+
+    @app.post("/merchants/{key:path}/category/undo", response_class=HTMLResponse)
+    def merchant_undo_category(request: Request, conn: DB, key: str):
+        """Deshace la corrección manual de una clave (el aviso «Deshacer» del toast)."""
+        try:
+            service.undo_merchant_category(conn, taxonomy(), key, "", paths=active().paths)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from None
+        row = queries.merchant_row(conn, key)
+        resp = templates.TemplateResponse(
+            request, "partials/merchant_row.html",
+            {"request": request, "m": row, "taxonomy": taxonomy(), "saved": 0},
+        )
+        resp.headers["X-Toast"] = f"{html.escape(key)}: corrección deshecha"
+        return resp
 
     # ---------- asistente ----------
 
@@ -1286,17 +1337,20 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         as_of = periods.as_of_date(conn)
         limits_cfg = budgets_mod.load_budgets_config(active().paths.budgets)
         limits = budgets_mod.limits_for_month(conn, month, limits_cfg)
-        if as_of and month == periods.month_of(as_of) and limits_cfg:
+        current = bool(as_of) and month == periods.month_of(as_of)
+        if current and limits_cfg:
             limits = limits_cfg
         rows = budgets_mod.budget_status(conn, month, limits, as_of=as_of) if limits else []
-        return rows, limits_cfg
+        # «vas X € por encima/debajo» de cada categoría a fecha de hoy (solo en el mes en curso)
+        dev = budgets_mod.pace_deviation(conn, month, limits, as_of=as_of) if limits and current else {}
+        return rows, limits_cfg, dev
 
     @app.get("/budgets", response_class=HTMLResponse)
     def budgets(request: Request, conn: DB, month: str | None = None):
         m = resolve_month(conn, month)
         if m is None:
             return render(request, conn, "empty.html")
-        rows, limits_cfg = budget_context(conn, m)
+        rows, limits_cfg, dev = budget_context(conn, m)
         tx = taxonomy()
         sin_limite = [c for c, spec in tx.categories.items()
                       if spec.flow_type in ("expense", "card_settlement") and c not in limits_cfg]
@@ -1310,6 +1364,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             over_count=sum(1 for r in rows if r.projected is not None and r.projected > r.limit),
             today_pct=today_pct(conn, m), is_current=current,
             day=int(as_of[8:10]) if as_of else None, days_in_month=periods.days_in_month(m),
+            dev=dev,
         )
 
     @app.post("/budgets/propose")
@@ -1323,14 +1378,15 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                    month: Annotated[str, Form()] = ""):
         service.set_budget(conn, active().paths, category, amount)
         m = resolve_month(conn, month or None)
-        rows, _ = budget_context(conn, m)
+        rows, _, dev = budget_context(conn, m)
         row = next((r for r in rows if r.category == category), None)
         if row is None:
             # límite 0: la fila desaparece
             return HTMLResponse("")
         return templates.TemplateResponse(
             request, "partials/budget_row.html",
-            {"request": request, "r": row, "month": m, "saved": True, "today_pct": today_pct(conn, m)},
+            {"request": request, "r": row, "month": m, "saved": True, "today_pct": today_pct(conn, m),
+             "dev": {category: dev[category]} if category in dev else {}},
         )
 
     # ---------- alertas ----------

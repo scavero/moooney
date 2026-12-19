@@ -1,9 +1,18 @@
 {% set over = r.pct >= 100 %}
+{% set d = dev.get(r.category) if dev else none %}
 <tr class="{{ 'saved' if saved else '' }}">
   <td style="white-space:nowrap;font-weight:500">{{ r.category }}</td>
   <td>
     <div class="bar {{ 'crit' if over else 'warn' if r.pct >= 80 else '' }}"><span style="width:{{ [r.pct, 100]|min }}%"></span><i class="today" style="left:{{ today_pct|default(100) }}%"></i></div>
     <div class="bar-text"><span>{{ r.spent|eur }} de {{ r.limit|eur }}</span><span class="{{ 'flag' if over else '' }}">{{ '%.0f'|format(r.pct) }} %</span></div>
+    {% if d and d[1] > 0 %}{% set diff = d[0] - d[1] %}
+    <div class="pace {{ 'neg' if diff > 0 else 'pos' }}">
+      {# El desvío a fecha de hoy, en palabras: «vas 34 € por encima de tu ritmo» (no solo el color de la marca). #}
+      {% if diff > 0 %}Vas {{ diff|eur }} por encima de tu ritmo
+      {% elif diff < 0 %}Vas {{ (-diff)|eur }} por debajo de tu ritmo
+      {% else %}Vas en tu ritmo{% endif %}
+    </div>
+    {% endif %}
   </td>
   <td class="num {{ 'neg' if r.remaining < 0 else '' }}">{{ r.remaining|eur }}</td>
   <td class="num {{ 'neg' if r.projected and r.projected > r.limit else 'muted' }}">{{ r.projected|eur if r.projected is not none else '—' }}</td>

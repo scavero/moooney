@@ -135,6 +135,57 @@ def set_merchant_category(
 
 
 
+def undo_merchant_category(conn: sqlite3.Connection, taxonomy: Taxonomy, key: str, category: str,
+                           *, paths: Paths | None = None) -> int:
+    """Deshace una corrección manual y deja la clave como estaba antes.
+
+    Con memoria previa no-user (regla, modelo, parecido): se restaura tal cual y se re-propaga.
+    Sin ella: se borra la entrada «user» y se re-aplica la cascada determinista (reglas) a la clave;
+    si nada la resuelve, se deja sin categorizar, que es donde estaba antes de la corrección.
+    Devuelve filas re-propagadas."""
+    old = repo.get_merchant(conn, key)
+    if old is not None and old["source"] == "user" and old["category"] == category:
+        raise ValueError("esa corrección no se puede deshacer: no hay otra clasificación que restaurar")
+    if old is not None and old["source"] != "user":
+        repo.upsert_merchant(conn, key=key, category=old["category"], subcategory=old["subcategory"],
+                             flow_type=old["flow_type"], source=old["source"], confidence=old["confidence"],
+                             updated_at=_now(), force=True)
+        return repo.propagate_to_transactions(
+            conn, key=key, category=old["category"], subcategory=old["subcategory"],
+            flow_type=old["flow_type"], confidence=old["confidence"],
+        )
+    # la clave solo tiene la entrada «user» de la corrección (o ninguna): se borra y se re-categoriza
+    with conn:
+        conn.execute("DELETE FROM merchants WHERE key = ? AND source = 'user'", (key,))
+    row = _reclassify_key(conn, key, paths)
+    if row is None:
+        # sin regla que la resuelva: la clave vuelve a no tener categoría (como antes de la corrección)
+        with conn:
+            conn.execute("UPDATE transactions SET category = NULL, subcategory = NULL, flow_type = NULL,"
+                         " confidence = NULL WHERE concept_clean = ?", (key,))
+        return 0
+    return repo.propagate_to_transactions(
+        conn, key=key, category=row["category"], subcategory=row["subcategory"],
+        flow_type=row["flow_type"], confidence=row["confidence"],
+    )
+
+
+def _reclassify_key(conn: sqlite3.Connection, key: str, paths: Paths | None):
+    """Reaplica las reglas deterministas a una clave concreta (sin modelo ni embeddings).
+    Devuelve su fila de merchants o None si ninguna regla casa."""
+    from moooney.categorize.pipeline import _save
+    from moooney.categorize.rules import match_rules
+
+    rules = load_rules(paths.rules if paths else None)
+    match = match_rules(key, rules)
+    if match is None:
+        return None
+    if not _save(conn, key=key, category=match.category, subcategory=match.subcategory,
+                 flow_type=match.flow_type, source="rule", confidence=1.0, dry_run=False):
+        return None
+    return repo.get_merchant(conn, key)
+
+
 def reapply_all_rules(conn: sqlite3.Connection, paths: Paths) -> int:
     """Reaplica todas las reglas (generales, locales y web) a lo que no corrigió el usuario.
     Devuelve las claves que cambiaron."""
