@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+- **Contraste del coral**: `--accent` pasa de `#ff5a36` a `#ef4b28`; sobre el papel daba 2,9:1 y los objetos
+  gráficos que lo usan (contorno de foco, raya de la pestaña activa, barras) necesitan 3:1. Ahora 3,4:1.
+- **Cabecera del día fija en Movimientos**: en escritorio ancho, al recorrer la lista la fecha del grupo se
+  queda arriba; en pantallas más estrechas y en móvil, como antes.
+- **Barra de carga al navegar**: las navegaciones que sustituyen toda la página (hx-boost y filtros al body)
+  dibujan una raya fina del acento arriba; los cambios en línea (una fila, una tarjeta) no la muestran.
+- **Botón «Actualizar»** en el pie de la barra lateral: vuelve a pedir la página por si hay datos nuevos.
+- **Paleta Okabe–Ito opcional para las gráficas** (Ajustes → Colores de las gráficas): hecha para distinguirse
+  con cualquier tipo de visión del color; se guarda en el navegador y la de siempre (verdes + coral) sigue
+  siendo la predeterminada.
 - **Barra inferior móvil**: `aria-current=page` en el enlace activo; volver a tocar la pestaña activa sube el
   scroll arriba (comportamiento de la barra de navegación de M3); `touch-action: manipulation` en los controles
   (sin retardo de doble toque); el toast se anuncia a lectores de pantalla (`role=status`).
