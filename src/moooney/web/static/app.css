@@ -196,6 +196,7 @@ tr.saved td { background: var(--dominant-soft); }
 .pager { display: flex; gap: var(--s2); align-items: center; justify-content: flex-end; margin-top: var(--s2); color: var(--ink-2); font-size: 14px; }
 .inline-form { display: inline-flex; gap: 6px; align-items: center; }
 .inline-form select, .inline-form input { min-height: 36px; padding: 0 8px; font-size: 14px; max-width: 170px; }
+@media (pointer: coarse) { .inline-form select, .inline-form input { min-height: var(--control); } }  /* dedo: 40 px aunque el puntero sea grueso en escritorio */
 .actions { display: flex; gap: var(--s1); flex-wrap: wrap; align-items: center; }
 details summary { cursor: pointer; color: var(--dominant); }
 .concept { color: var(--ink-3); font-size: 13px; font-weight: 400; }
@@ -493,6 +494,8 @@ th.sticky, td.sticky { position: sticky; left: 0; background: var(--paper); }
   .brand { font-size: 22px; flex: 0 0 auto; }
   .sidebar-foot { margin: 0 0 0 auto; flex: 0 1 auto; min-width: 0; flex-direction: row; align-items: center; gap: var(--s2); }
   .sidebar-foot > div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* la fecha completa se ve siempre; «datos hasta» se oculta (el title del strong conserva la ISO) */
+  .sidebar-foot .asof-label { display: none; }
   .sidebar-foot .foot-tags { display: none; }
   .theme-toggle { width: var(--control); padding: 0; font-size: 16px; flex: 0 0 auto; align-self: center; } .theme-toggle .tt-label { display: none; }
   .content { padding: var(--s3) var(--s2) var(--s6); }
