@@ -36,7 +36,7 @@
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/app.css?v=65">
+  <link rel="stylesheet" href="/static/app.css?v=66">
   <link rel="stylesheet" href="/static/solvency.css?v=1">
   <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(function () {}); window.addEventListener('beforeinstallprompt', function (e) { window.moooneyInstall = e; });</script>
   <script src="/static/vendor/htmx.min.js" defer></script>
@@ -87,13 +87,13 @@
   </aside>
   {# Móvil: cuatro accesos fijos abajo y «Más», que abre el menú completo (el mismo #side-nav). #}
   <nav class="tabbar" aria-label="Accesos principales">
-    <a href="/" class="{{ 'active' if section == 'Resumen' else '' }}">
+    <a href="/" class="{{ 'active' if section == 'Resumen' else '' }}" {{ 'aria-current="page"' if section == 'Resumen' }}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Resumen</a>
-    <a href="/trends" class="{{ 'active' if section == 'Tendencias' else '' }}">
+    <a href="/trends" class="{{ 'active' if section == 'Tendencias' else '' }}" {{ 'aria-current="page"' if section == 'Tendencias' }}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M4 21h16"/></svg>Tendencias</a>
-    <a href="/transactions" class="{{ 'active' if section == 'Movimientos' else '' }}">
+    <a href="/transactions" class="{{ 'active' if section == 'Movimientos' else '' }}" {{ 'aria-current="page"' if section == 'Movimientos' }}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Movimientos</a>
-    <a href="/chat" class="{{ 'active' if section == 'Pregunta' else '' }}">
+    <a href="/chat" class="{{ 'active' if section == 'Pregunta' else '' }}" {{ 'aria-current="page"' if section == 'Pregunta' }}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Pregunta</a>
     <button type="button" id="more-btn" class="{{ '' if section in ('Resumen', 'Tendencias', 'Movimientos', 'Pregunta') else 'active' }}" aria-expanded="false" aria-controls="side-nav" onclick="toggleNav()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Más{% if merchants_counts.dudosas or alerts_counts.total %}<span class="dot" title="hay comercios o alertas por revisar"></span>{% endif %}</button>
@@ -119,7 +119,7 @@
     </div>
   </main>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script>
 // hx-boost vuelve a ejecutar este script en cada navegación: solo la primera vez (si no, los oyentes se duplican
 // y las const de arriba dan «already declared»).
@@ -139,6 +139,11 @@
     if (e.target.closest('#side-nav a') || !e.target.closest('#side-nav')) window.toggleNav(false);
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.toggleNav(false); });
+  // M3: tocar de nuevo la pestaña activa lleva el scroll arriba (en móvil es el gesto esperado).
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('.tabbar a');
+    if (a && a.classList.contains('active')) window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
   document.body.addEventListener('htmx:beforeSwap', (e) => { if (e.detail.target === document.body) window.toggleNav(false); });
   // Botones que lanzan trabajos: desactivados mientras uno corre, para que no choquen.
   window.syncJobButtons = function () {
