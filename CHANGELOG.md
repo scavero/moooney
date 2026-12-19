@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- **La ficha «Ambos» cuenta la misma historia que la cifra grande**: con el mes en curso, el titular es la
+  previsión de fin de mes (lo ahorrado hasta hoy engaña: nómina por cobrar, medio mes por pagar) pero la
+  ficha mostraba el neto hasta hoy etiquetado de «ahorro» — dos cifras con signos distintos del mismo mes.
+  La ficha ahora refleja la misma cifra del titular («previsión a fin de mes» en el mes en curso; el ahorro
+  con su tasa en mes cerrado) y la línea del modo la complementa: «Hasta hoy llevas X · a fin de mes, +Y».
 - **Elegir periodo aterriza arriba**: al cambiar entre Mes/Trimestre/Año o elegir un mes (tira de barras,
   tabla «Mes a mes», gráficas o desplegable), la vista cambiaba por completo de alto y todo lo leído se
   reacomodaba bajo el cursor (el selector se movía ~56 px y las gráficas ~340 px: «la página se mueve

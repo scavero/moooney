@@ -48,10 +48,12 @@
         {% if bars.spark_exp %}<svg class="spark" viewBox="0 0 96 20" width="96" height="20" aria-hidden="true"><polyline points="{{ bars.spark_exp }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>{% endif %}
         {% if bars.mom_exp is not none and bars.prev_label %}<span class="mom {{ 'neg' if bars.mom_exp > 0 else 'pos' }}" title="frente a {{ bars.prev_label|mes }}">{{ '%+d'|format(bars.mom_exp) }} % vs {{ bars.prev_label|mes }}</span>{% endif %}
       </button>
+      {# La ficha cuenta la misma historia que la cifra grande: con el mes en curso, la previsión de fin de
+         mes (el neto de hasta hoy engaña: nómina por cobrar, medio mes por pagar); mes cerrado, el ahorro. #}
       <button type="button" class="flow-pick" data-flow="both" aria-pressed="true">
         <span class="label">Ambos</span>
-        <span class="value">{{ ('+' if s.net > 0 else '') ~ (s.net|eur) }}</span>
-        <span class="hint">ahorro{% if s.savings_rate is not none %} · tasa {{ s.savings_rate|pct }}{% endif %}</span>
+        <span class="value {{ 'pos' if fig >= 0 else 'neg' }}">{{ ('+' if fig > 0 else '') ~ (fig|eur) }}</span>
+        <span class="hint">{{ 'previsión a fin de mes' if fme else 'ahorro' }}{% if not fme and s.savings_rate is not none %} · tasa {{ s.savings_rate|pct }}{% endif %}</span>
       </button>
       {# La inversión con el mismo lenguaje visual que los modos (era una línea gris «inversión X aparte»):
          ficha con tendencia y enlace a «Ahorro e inversión» en Tendencias. #}
@@ -63,7 +65,7 @@
         {% if bars.mom_inv is not none and bars.prev_label %}<span class="mom {{ 'pos' if bars.mom_inv >= 0 else 'neg' }}" title="frente a {{ bars.prev_label|mes }}">{{ '%+d'|format(bars.mom_inv) }} % vs {{ bars.prev_label|mes }}</span>{% endif %}
       </a>
     </div>
-    <p class="flow-line" data-flow-line="both">{{ 'Ahorro' if s.full_month else 'Ahorro hasta hoy' }} {{ s.net|eur }} · <a href="/trends#ahorro">cómo crece →</a></p>
+    <p class="flow-line" data-flow-line="both">{% if fme %}Hasta hoy llevas {{ s.net|eur }} · a fin de mes, {{ ('+' if fig > 0 else '') ~ (fig|eur) }}{% else %}{{ 'Ahorro' if s.full_month else 'Ahorro hasta hoy' }} {{ s.net|eur }}{% endif %} · <a href="/trends#ahorro">cómo crece →</a></p>
     <p class="flow-line" data-flow-line="out">Fijos {{ s.fixed_expenses|eur }} · variables {{ s.variable_expenses|eur }}{% if bars.n_avg %} · media {{ bars.n_avg }} {{ 'mes' if bars.n_avg == 1 else 'meses' }} {{ bars.avg_expenses|eur }}{% endif %}</p>
     <p class="flow-line" data-flow-line="in">{% if bars.n_avg %}Media {{ bars.n_avg }} {{ 'mes' if bars.n_avg == 1 else 'meses' }} {{ bars.avg_income|eur }}{% else %}Aún no hay meses completos con los que comparar{% endif %} · <a href="#ingresos">de dónde viene ↓</a></p>
     <p class="sr-only" aria-live="polite" id="flow-live"></p>

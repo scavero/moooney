@@ -551,6 +551,22 @@ def test_resumen_tira_de_12_meses_y_selector_de_flujo(client):
         assert 0 <= float(v) <= 100
 
 
+def test_la_ficha_ambos_cuenta_la_misma_historia_que_la_cifra_grande(client):
+    """Con el mes en curso la cifra grande es la previsión de fin de mes (lo ahorrado hasta hoy engaña);
+    la ficha «Ambos» enseña antes el neto hasta hoy etiquetado de «ahorro», contradiciendo al titular.
+    Ahora la ficha refleja la misma cifra y la línea del modo completa con lo llevado hasta hoy."""
+    html = client.get("/").text  # el mes en curso de la demo: con previsión
+    grande = re.search(r'class="verdict-figure[^"]*">([^<]+)<', html)
+    ficha = re.search(r'data-flow="both".*?class="value[^"]*">([^<]+)<', html, re.S)
+    assert grande and ficha and grande.group(1) == ficha.group(1)
+    assert "previsión a fin de mes" in html and "Hasta hoy llevas" in html
+    # mes cerrado: la ficha vuelve al ahorro del mes, sin previsión
+    html = client.get("/?month=2026-09").text
+    grande = re.search(r'class="verdict-figure[^"]*">([^<]+)<', html)
+    ficha = re.search(r'data-flow="both".*?class="value[^"]*">([^<]+)<', html, re.S)
+    assert grande and ficha and grande.group(1) == ficha.group(1)
+
+
 def test_trimestre_y_anio_tienen_su_tira_y_se_navega_sin_recargar(client):
     """Trimestre y año traen Ingresos/Gastos/Ambos y su tira de barras; los enlaces de periodo y la tira solo
     sustituyen #resumen (hx-select), y el mes trae «Lo que viene» con la previsión."""
