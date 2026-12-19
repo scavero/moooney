@@ -497,6 +497,19 @@ th.sticky, td.sticky { position: sticky; left: 0; background: var(--paper); }
 .chat-wait { color: var(--ink-2); font-size: 14px; margin-bottom: var(--s2); align-items: center; gap: var(--s1); }
 .chat-wait.htmx-request { display: flex; }
 
+/* móvil: el formulario de Pregunta se queda fijo sobre la barra inferior al leer la conversación
+   (sin eso, en una charla larga hay que ir hasta el final para preguntar); en pantallas estrechas
+   se apila para que el campo ocupe todo el ancho y el placeholder no se corte. (2026-12-19) */
+@media (max-width: 1000px) {
+  .chat-form { position: sticky; bottom: calc(var(--tabbar, 60px) + var(--s2)); z-index: 5;
+    background: var(--paper); padding: var(--s2) 0; }
+}
+@media (max-width: 480px) {
+  .chat-form { flex-wrap: wrap; }
+  .chat-form input[type=text] { flex: 1 1 100%; }
+  .chat-form .btn { flex: 1 0 100%; }
+}
+
 /* ---------- secciones con pestañas y selector de periodo ---------- */
 .section-tabs { display: flex; gap: var(--s3); border-bottom: 1px solid var(--hair); margin-bottom: var(--s4); overflow-x: auto; scrollbar-width: none; }
 .section-tabs a { flex: 0 0 auto; min-height: var(--control); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;

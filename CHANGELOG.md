@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- **Formulario de Pregunta fijo en móvil**: al leer una conversación larga el campo de preguntar se quedaba
+  al final de todo; ahora el formulario se queda fijo sobre la barra inferior y, en pantallas estrechas,
+  se apila para que el campo ocupe todo el ancho (el placeholder se cortaba). Placeholder acortado.
+- **El sitio no se traduce**: `translate="no"` en `<html>`; en dispositivos con idioma inglés Chrome
+  ofrecía traducir la web (solo en español) con un globo encima del contenido.
 - **Contraste del coral**: `--accent` pasa de `#ff5a36` a `#ef4b28`; sobre el papel daba 2,9:1 y los objetos
   gráficos que lo usan (contorno de foco, raya de la pestaña activa, barras) necesitan 3:1. Ahora 3,4:1.
 - **Cabecera del día fija en Movimientos**: en escritorio ancho, al recorrer la lista la fecha del grupo se
