@@ -79,7 +79,7 @@ def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list |
         return UploadResult(filename, message=f"ocupa más de {MAX_BYTES // (1024 * 1024)} MB")
     if not content.startswith(MAGIC[suffix]):
         return UploadResult(filename, message="la extensión dice Excel pero el contenido no lo es")
-    if suffix == ".xlsx" and not _xlsx_sano(content):
+    if content.startswith(b"PK\x03\x04") and not _xlsx_sano(content):
         # Un fichero roto en la carpeta haría fallar todas las importaciones siguientes.
         return UploadResult(filename, message="el Excel está dañado o incompleto; descárgalo otra vez del banco")
 

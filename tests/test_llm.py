@@ -202,3 +202,32 @@ def test_build_decider_segun_config():
     s.decider = "otro"
     with pytest.raises(ValueError, match="decider desconocido"):
         build_decider(s, client)
+
+
+def test_respuesta_200_no_json_da_llmerror_y_registra(tmp_path, monkeypatch):
+    monkeypatch.setenv("LITELLM_API_KEY", "sk-test")
+    conn = repo.connect(tmp_path / "moo.db")
+    recorder = CallRecorder(conn)
+    client = LLMClient(
+        _settings(),
+        recorder=recorder,
+        transport=httpx.MockTransport(lambda r: httpx.Response(200, text="<html>error</html>")),
+        sleeper=lambda s: None,
+    )
+    with client:
+        with pytest.raises(LLMError, match="JSON"):
+            client.chat(model="m", messages=[{"role": "user", "content": "h"}], purpose="p")
+    assert client._client is None
+    recorder.flush()
+    assert conn.execute("SELECT COUNT(*) FROM llm_calls WHERE purpose = 'p'").fetchone()[0] == 1
+
+
+def test_http_client_compartido_en_concurrencia():
+    from concurrent.futures import ThreadPoolExecutor
+
+    client = LLMClient(_settings(), transport=httpx.MockTransport(lambda r: httpx.Response(200, json={})))
+    with client:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            instancias = list(pool.map(lambda _: client._http(), range(16)))
+        assert len({id(c) for c in instancias}) == 1
+    assert client._client is None

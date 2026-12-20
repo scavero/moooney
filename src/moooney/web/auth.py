@@ -34,6 +34,8 @@ def make_token(creds: Creds, now: float | None = None) -> str:
 
 
 def valid_token(creds: Creds, token: str | None, now: float | None = None) -> bool:
+    if not creds:
+        return False
     exp, _, sig = (token or "").partition(".")
     return exp.isdigit() and int(exp) > (now or time.time()) and hmac.compare_digest(sig, _sign(creds, exp))
 

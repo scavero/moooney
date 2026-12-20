@@ -90,3 +90,14 @@ def test_list_models_con_transporte_simulado(monkeypatch):
         assert "401" in str(e)
     else:
         raise AssertionError("una clave rechazada debe fallar")
+
+
+def test_carga_moooney_equipo_desde_data_env(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / ".env").write_text("MOOONEY_EQUIPO=patoshome\n", encoding="utf-8")
+    monkeypatch.delenv("MOOONEY_EQUIPO", raising=False)
+    fuentes = envfile.load_env_files(data)
+    assert os.environ["MOOONEY_EQUIPO"] == "patoshome"
+    assert fuentes["MOOONEY_EQUIPO"] == str(data / ".env")

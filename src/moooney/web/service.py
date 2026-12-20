@@ -297,6 +297,16 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
     rules = load_rules(paths.rules, taxonomy=taxonomy)
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
     recorder: CallRecorder | None = None
+    cliente: LLMClient | None = None
+
+    def get_cliente() -> LLMClient:
+        nonlocal recorder, cliente
+        if recorder is None:
+            recorder = CallRecorder(conn)
+        if cliente is None:
+            cliente = LLMClient(llm, recorder=recorder)
+        return cliente
+
     try:
         if rebuild:
             n_rows, n_mig = rebuild_clean_keys(conn)
@@ -316,16 +326,15 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
         log(f"reglas: {n_rules} resueltas, {len(restantes)} restantes")
         llm = llm_settings_or_none(paths)
         if restantes and llm is not None and not offline_enabled():
-            recorder = CallRecorder(conn)
-            cliente = LLMClient(llm, recorder=recorder)
+            cli = get_cliente()
             try:
                 report(log, f"Buscando comercios parecidos a los ya conocidos ({len(restantes)} claves)")
-                n_emb, restantes = apply_embeddings(conn, restantes, cliente, llm.models["embeddings"])
+                n_emb, restantes = apply_embeddings(conn, restantes, cli, llm.models["embeddings"])
                 log(f"embeddings: {n_emb} heredadas, {len(restantes)} restantes")
             except LLMError as e:
                 log(f"embeddings no disponibles ({e}); sigo con el decider")
             if restantes and not no_llm:
-                decider = build_decider(llm, cliente)
+                decider = build_decider(llm, cli)
                 n_clef, n_fail = apply_decider(
                     conn, restantes, decider, taxonomy, build_questions(taxonomy),
                     max_workers=llm.max_concurrency,
@@ -342,13 +351,11 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
                 from moooney.categorize.reask import reask_dudosas
                 from moooney.categorize.second_opinion import run_second_opinion
 
-                if recorder is None:
-                    recorder = CallRecorder(conn)
-                cliente = LLMClient(llm, recorder=recorder)
+                cli = get_cliente()
                 if retry:
                     report(log, "Volviendo a preguntar por las dudosas")
                     rs = reask_dudosas(
-                        conn, build_decider(llm, cliente), taxonomy, build_questions(taxonomy),
+                        conn, build_decider(llm, cli), taxonomy, build_questions(taxonomy),
                         max_workers=llm.max_concurrency, on_progress=lambda k, m: log(f"  {k}: {m}"),
                     )
                     log(f"reintento: {rs.examined} dudosas, {rs.improved} mejoran "
@@ -356,7 +363,7 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
                 if second_opinion:
                     recorder.flush()
                     report(log, "El modelo de texto revisa las dudosas por lotes")
-                    ss = run_second_opinion(conn, cliente, llm, taxonomy, on_progress=lambda k, m: log(f"  {k}: {m}"))
+                    ss = run_second_opinion(conn, cli, llm, taxonomy, on_progress=lambda k, m: log(f"  {k}: {m}"))
                     log(f"segunda opinión: {ss.examined} dudosas, {ss.changed} cambian, {ss.confirmed} confirmadas, "
                         f"{ss.kept} se quedan, {ss.failed} fallidas")
         if fill_subs:
@@ -365,17 +372,18 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
             else:
                 from moooney.categorize.pipeline import fill_subcategories
 
-                if recorder is None:
-                    recorder = CallRecorder(conn)
+                cli = get_cliente()
                 report(log, "Preguntando la subcategoría de los comercios que no la tienen")
                 n_exam, n_ok, n_ko = fill_subcategories(
-                    conn, build_decider(llm, LLMClient(llm, recorder=recorder)), taxonomy,
+                    conn, build_decider(llm, cli), taxonomy,
                     max_workers=llm.max_concurrency)
                 log(f"subcategorías: {n_exam} comercios sin ella, {n_ok} rellenados, {n_ko} sin respuesta válida")
         repo.mark_card_settlements(conn)
         sin = conn.execute("SELECT COUNT(*) AS n FROM transactions WHERE category IS NULL").fetchone()["n"]
         log(f"movimientos sin categoría: {sin}")
     finally:
+        if cliente is not None:
+            cliente.close()
         if recorder is not None:
             recorder.flush()
         conn.close()
@@ -413,26 +421,26 @@ def job_enrich(settings: Settings, paths: Paths, log: Logger, *, limit: int | No
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
     recorder = CallRecorder(conn)
     try:
-        cliente = LLMClient(llm, recorder=recorder)
-        candidates = select_candidates(conn, enr)
-        con_consulta = sum(1 for c in candidates if c.query)
-        log(f"{len(candidates)} candidatas, {con_consulta} con consulta")
-        total = min(len(candidates), limit) if limit else len(candidates)
-        hechas = [0]
+        with LLMClient(llm, recorder=recorder) as cliente:
+            candidates = select_candidates(conn, enr)
+            con_consulta = sum(1 for c in candidates if c.query)
+            log(f"{len(candidates)} candidatas, {con_consulta} con consulta")
+            total = min(len(candidates), limit) if limit else len(candidates)
+            hechas = [0]
 
-        def avance(key: str, prov: str) -> None:
-            hechas[0] += 1
-            log(f"  {key}: {prov}")
-            report(log, "Consultando fuera las dudosas", min(hechas[0], total), total)
+            def avance(key: str, prov: str) -> None:
+                hechas[0] += 1
+                log(f"  {key}: {prov}")
+                report(log, "Consultando fuera las dudosas", min(hechas[0], total), total)
 
-        report(log, "Consultando fuera las dudosas", 0, total)
-        summary = run_enrichment(
-            conn, enr, build_providers(enr), build_decider(llm, cliente), taxonomy,
-            build_questions(taxonomy), candidates=candidates, limit=limit, on_progress=avance,
-        )
-        log(f"consultadas {summary.queried}, con resultado {summary.hits}, errores {summary.errors}")
-        log(f"mejoraron {summary.improved}, cambiaron de categoría {summary.changed_category}, "
-            f"siguen dudosas {len(summary.still_low)}")
+            report(log, "Consultando fuera las dudosas", 0, total)
+            summary = run_enrichment(
+                conn, enr, build_providers(enr), build_decider(llm, cliente), taxonomy,
+                build_questions(taxonomy), candidates=candidates, limit=limit, on_progress=avance,
+            )
+            log(f"consultadas {summary.queried}, con resultado {summary.hits}, errores {summary.errors}")
+            log(f"mejoraron {summary.improved}, cambiaron de categoría {summary.changed_category}, "
+                f"siguen dudosas {len(summary.still_low)}")
     finally:
         recorder.flush()
         conn.close()
@@ -454,16 +462,16 @@ def job_report(settings: Settings, paths: Paths, log: Logger, *, month: str | No
         llm = llm_settings_or_none(paths)
         if use_model and llm is not None and not offline_enabled():
             recorder = CallRecorder(conn)
-            cliente = LLMClient(llm, recorder=recorder)
-            try:
-                report(log, "El modelo está redactando el informe")
-                content = advice.generate_report(cliente, llm, payload)
-                model = llm.models.get("redaccion", "?")
-                kind = "modelo"
-                log(f"informe redactado por {model}")
-            except LLMError as e:
-                log(f"el modelo falló ({e}); se guarda la versión sin modelo")
-                content, model, kind = advice.fallback_report(payload), None, "reglas"
+            with LLMClient(llm, recorder=recorder) as cliente:
+                try:
+                    report(log, "El modelo está redactando el informe")
+                    content = advice.generate_report(cliente, llm, payload)
+                    model = llm.models.get("redaccion", "?")
+                    kind = "modelo"
+                    log(f"informe redactado por {model}")
+                except LLMError as e:
+                    log(f"el modelo falló ({e}); se guarda la versión sin modelo")
+                    content, model, kind = advice.fallback_report(payload), None, "reglas"
         else:
             motivo = "modo offline" if offline_enabled() else "sin modelo"
             log(f"{motivo}: informe a partir de los hallazgos deterministas")
@@ -502,11 +510,12 @@ def job_trends(settings: Settings, paths: Paths, log: Logger) -> None:
         log(f"{len(t['trends'])} categorías sobre {t['n']} meses completos ({len(text)} caracteres)")
         report(log, "El modelo está interpretando las tendencias")
         model = llm.models.get("redaccion") or next(iter(llm.models.values()))
-        content = LLMClient(llm, recorder=recorder).chat(
-            model=model, purpose="trends", max_tokens=2000, extra=llm.chat_extra or None,
-            messages=[{"role": "system", "content": trends_mod.SYSTEM_PROMPT},
-                      {"role": "user", "content": "Tendencias en JSON:\n" + text}],
-        ).strip()
+        with LLMClient(llm, recorder=recorder) as cliente:
+            content = cliente.chat(
+                model=model, purpose="trends", max_tokens=2000, extra=llm.chat_extra or None,
+                messages=[{"role": "system", "content": trends_mod.SYSTEM_PROMPT},
+                          {"role": "user", "content": "Tendencias en JSON:\n" + text}],
+            ).strip()
         advice.store_report(conn, month=periods.month_of(as_of), kind=advice.TRENDS_KIND, model=model, content=content)
         log(f"lectura redactada por {model}")
     finally:

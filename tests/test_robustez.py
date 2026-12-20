@@ -52,6 +52,20 @@ def test_zip_bomb_se_rechaza():
     assert not _xlsx_sano(buf.getvalue())
 
 
+def test_zip_corrupto_o_bomb_renombrado_a_xls_se_rechaza(tmp_path):
+    from moooney.ingest.upload import save_upload
+
+    res = save_upload(tmp_path / "excel", "falso.xls", b"PK\x03\x04no-es-un-zip-valido")
+    assert not res.ok and "dañado" in res.message
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("xl/workbook.xml", "<x/>")
+        z.writestr("relleno.bin", b"\0" * (201 * 1024 * 1024))
+    res_bomb = save_upload(tmp_path / "excel", "bomba.xls", buf.getvalue())
+    assert not res_bomb.ok and "dañado" in res_bomb.message
+
+
 def test_devolucion_resta_del_gasto_de_su_comercio(tmp_path):
     conn = repo.connect(tmp_path / "x.db")
     with conn:

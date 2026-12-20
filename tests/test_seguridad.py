@@ -69,3 +69,24 @@ def test_el_html_del_modelo_no_se_ejecuta():
 def test_csv_sin_formulas():
     assert [_texto(v) for v in ("=HYPERLINK(1)", "+1", "-2", "@x", "MERCADONA", None)] == [
         "'=HYPERLINK(1)", "'+1", "'-2", "'@x", "MERCADONA", ""]
+
+
+def test_post_con_origin_null_se_rechaza(app_con_clave):
+    with TestClient(app_con_clave, follow_redirects=False) as c:
+        r = c.post("/login", data={"user": "ana", "password": "clave-de-prueba"},
+                   headers={"Origin": "null"})
+        assert r.status_code == 403
+
+
+def test_proxy_auth_sin_creds_en_login_no_rompe(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    monkeypatch.delenv("MOOONEY_USER", raising=False)
+    monkeypatch.delenv("MOOONEY_PASSWORD", raising=False)
+    monkeypatch.setenv("MOOONEY_AUTH_HEADER", "Remote-User")
+    monkeypatch.setenv("MOOONEY_TRUSTED_PROXIES", "10.0.0.0/24")
+    app = create_app(build_demo(tmp_path / "demo_proxy", source_config=REPO_CONFIG, months=3))
+    with TestClient(app, follow_redirects=False) as c:
+        c.cookies.set(auth.COOKIE, "9999999999.abc")
+        r = c.get("/login")
+        assert r.status_code == 401
+    assert not auth.valid_token(None, "9999999999.abc")

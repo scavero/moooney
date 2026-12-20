@@ -124,11 +124,19 @@ class LLMClient:
         self._transport = transport
         self._sleeper = sleeper
         self._client: httpx.Client | None = None
+        self._http_lock = threading.Lock()
+
+    def __enter__(self) -> "LLMClient":
+        return self
+
+    def __exit__(self, *args) -> None:
+        self.close()
 
     def close(self) -> None:
-        if self._client is not None:
-            self._client.close()
-            self._client = None
+        with self._http_lock:
+            if self._client is not None:
+                self._client.close()
+                self._client = None
 
     # ---- API pública ----
 
@@ -222,13 +230,14 @@ class LLMClient:
     # ---- interno ----
 
     def _http(self) -> httpx.Client:
-        if self._client is None:
-            self._client = httpx.Client(
-                base_url=self.settings.base_url,
-                timeout=self.settings.timeout_s,
-                transport=self._transport,
-            )
-        return self._client
+        with self._http_lock:
+            if self._client is None:
+                self._client = httpx.Client(
+                    base_url=self.settings.base_url,
+                    timeout=self.settings.timeout_s,
+                    transport=self._transport,
+                )
+            return self._client
 
     def _api_key(self) -> str:
         key = os.environ.get(self.settings.api_key_env)
@@ -250,7 +259,11 @@ class LLMClient:
             try:
                 resp = self._http().post(path, content=body, headers=headers)
                 resp.raise_for_status()
-                data = resp.json()
+                try:
+                    data = resp.json()
+                except ValueError as exc:
+                    self._record(model, purpose, ph, None)
+                    raise LLMError(f"LLM {path} devolvio una respuesta que no es JSON valido") from exc
                 self._record(model, purpose, ph, data)
                 return data
             except httpx.HTTPStatusError as exc:

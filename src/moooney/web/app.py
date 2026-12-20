@@ -574,8 +574,8 @@ except importlib.metadata.PackageNotFoundError:
 def _same_origin(request: Request) -> bool:
     host = request.headers.get("host", "")
     origin = request.headers.get("origin")
-    if origin and origin != "null":
-        return urlsplit(origin).netloc == host
+    if origin is not None:
+        return origin != "null" and urlsplit(origin).netloc == host
     if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
         return False
     referer = request.headers.get("referer")
@@ -685,6 +685,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
         @app.get("/login", response_class=HTMLResponse)
         def login_page(request: Request, next: str = "/") -> Response:
+            if not creds:
+                return Response("Entra por el proxy de inicio de sesión", status_code=401, media_type="text/plain")
             if auth.valid_token(creds, request.cookies.get(auth.COOKIE)):
                 return RedirectResponse(auth.safe_next(next), status_code=303)
             return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next), "error": False,
