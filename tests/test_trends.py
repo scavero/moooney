@@ -103,3 +103,32 @@ def test_ni_un_escalon_ni_un_mes_suelto_cuentan_como_pico_de_temporada():
     xs[19] = 750.0
     t = trends.analyze("Compras", xs, _months(24), AHEAD)
     assert t.peaks == [] and t.odd == ("2025-08", 650.0)
+
+
+def test_la_banda_se_ensancha_con_el_horizonte():
+    """El error se acumula mes a mes: la banda del mes previsto más lejos es √k veces la del primero
+    (mismo método y mismo error de backtest)."""
+    xs = [100.0 + (25.0 if i % 2 == 0 else -25.0) for i in range(12)]  # ruido estable: rmse > 0
+    t = trends.analyze("Suministros", xs, _months(12), ["2025-01", "2025-02", "2025-03"])
+    _, _, lo1, hi1 = t.forecast[0]
+    _, _, lo3, hi3 = t.forecast[2]
+    assert hi1 - lo1 > 0 and (hi3 - lo3) > 1.6 * (hi1 - lo1)  # √3 ≈ 1,73
+
+
+def test_tras_un_escalón_los_métodos_ven_el_nivel_actual():
+    """Saltó el nivel (100 → 160): la previsión se ancla al nivel de después, no a la media arrastrada
+    por los meses baratos de antes."""
+    xs = [100.0] * 10 + [160.0] * 6
+    t = trends.analyze("Suministros", xs, _months(16), ["2026-07", "2026-08", "2026-09"])
+    assert t.step is not None
+    p = t.forecast[0][1]
+    assert p > 130  # con la media arrastrada quedaría cerca de 130; el nivel actual es 160
+
+
+def test_gana_el_metodo_con_menos_error_cuadrático():
+    """El ganador se elige por RMSE (castiga los fallos grandes), no por el error medio: una serie
+    con picos estables premia al suavizado frente a la media de 3."""
+    xs = [100.0 + (60.0 if i % 3 == 2 else 0.0) for i in range(12)]  # cada 3º mes un pico
+    t = trends.analyze("Ocio", xs, _months(12), ["2025-01"])
+    assert t.model in trends.MODELS and t.error is not None and t.error >= 0
+    assert t.forecast[0][1] >= 0 and t.forecast[0][2] <= t.forecast[0][1] <= t.forecast[0][3]

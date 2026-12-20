@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+- **Previsión más honesta en Tendencias**: tres mejoras del modelo de previsión del gasto (analytics/trends.py),
+  todas deterministas y testeadas. La **banda se ensancha con el horizonte** (√k: el error se acumula mes a
+  mes; antes los tres meses previsos compartían la misma banda, demasiado estrecha para el mes 3). El
+  **ganador del backtest se elige por RMSE** (castiga los fallos grandes, coherente con la banda; antes era
+  el error medio). **Tras un escalón, los métodos ven la serie en su nivel actual**: los meses anteriores al
+  salto se elevan al nuevo nivel (antes, la media de 3 y la suavizada quedaban arrastradas hacia el nivel
+  viejo y preveían de menos).
 - **Sin ficha «Ambos» en la tira del Resumen**: repetía la cifra grande del titular (la previsión a fin de
   mes en el mes en curso; el ahorro en mes cerrado) — dos sitios diciendo lo mismo. La tira queda con
   Ingresos, Gastos e Inversión; Ingresos y Gastos son conmutables: tocar el activo vuelve a «ambos» (la

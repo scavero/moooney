@@ -21,6 +21,7 @@ se pueden explicar en una frase y dicen cuánto fallan.
 """
 
 from dataclasses import dataclass
+from math import sqrt
 from statistics import mean, median
 
 MIN_MONTHS = 6     # con menos meses completos no se dice nada
@@ -49,10 +50,6 @@ class Trend:
     core: float | None = None                         # parte del gasto que es de fondo (0-1)
 
 
-def _media3(xs: list[float], months: list[str], target: str) -> float:
-    return mean(xs[-3:])
-
-
 def _suavizado(xs: list[float], months: list[str], target: str, alpha: float = 0.3) -> float:
     level = xs[0]
     for x in xs[1:]:
@@ -60,31 +57,54 @@ def _suavizado(xs: list[float], months: list[str], target: str, alpha: float = 0
     return level
 
 
-def _estacional(xs: list[float], months: list[str], target: str) -> float | None:
+def _nivel(xs: list[float], pos: int | None) -> float:
+    """Nivel actual de la serie: `pos` es el punto de la serie desde el que rige el nivel tras un escalón
+    (None si no lo hay); si lo hay, los meses anteriores al salto se elevan a ese nivel para los métodos
+    que promedian (si no, lo arrastran hacia atrás). Con `pos` fuera de rango, el último punto."""
+    if pos is None:
+        return mean(xs)
+    return mean(xs[max(min(pos, len(xs) - 1), 0):]) or xs[-1]
+
+
+def _media_n(xs: list[float], months: list[str], target: str, pos: int | None = None) -> float:
+    """Media de los 3 últimos meses; tras un escalón reciente, el nivel de después del salto."""
+    return _nivel(xs, pos) if pos is not None and pos >= len(xs) - 3 else mean(xs[-3:])
+
+
+def _suavizado_n(xs: list[float], months: list[str], target: str, alpha: float = 0.3, pos: int | None = None) -> float:
+    """Suavizado exponencial partiendo del nivel actual (tras un escalón, el nivel de después)."""
+    level = _nivel(xs, pos)
+    for x in xs[1:]:
+        level = alpha * x + (1 - alpha) * level
+    return level
+
+
+def _estacional(xs: list[float], months: list[str], target: str, pos: int | None = None) -> float | None:
     """Nivel del último año por el índice del mes natural, encogido hacia 1 cuanto menos se ha visto."""
     same = [x for x, m in zip(xs, months, strict=True) if m[5:7] == target[5:7]]
-    base = mean(xs)
+    base = _nivel(xs, pos)
     if len(xs) < 13 or not same or base <= 0:
         return None
     k = len(same)
     return mean(xs[-12:]) * (1 + (mean(same) / base - 1) * k / (k + 1))
 
 
-MODELS = {"media de 3 meses": _media3, "suavizado exponencial": _suavizado, "patrón del año": _estacional}
+MODELS = {"media de 3 meses": _media_n, "suavizado exponencial": _suavizado_n, "patrón del año": _estacional}
 
 
-def _backtest(fn, xs: list[float], months: list[str]) -> tuple[float, float] | None:
-    """(error relativo, error cuadrático medio) prediciendo cada uno de los últimos meses con los anteriores."""
+def _backtest(fn, xs: list[float], months: list[str], pos: int | None = None) -> tuple[float, float] | None:
+    """(error relativo medio, RMSE) prediciendo cada uno de los últimos meses con los anteriores. El
+    RMSE es el que elige al ganador: castiga los fallos grandes, como la banda que dan sus errores."""
     errs, real = [], 0.0
     for t in range(max(len(xs) - BACKTEST, 3), len(xs)):
-        p = fn(xs[:t], months[:t], months[t])
+        p = fn(xs[:t], months[:t], months[t], pos=pos)
         if p is None:
             return None
         errs.append(xs[t] - p)
         real += xs[t]
     if not errs or real <= 0:
         return None
-    return sum(abs(e) for e in errs) / real, mean(e * e for e in errs) ** 0.5
+    return sum(abs(e) for e in errs) / real, (mean(e * e for e in errs)) ** 0.5
 
 
 def level_shift(xs: list[float], months: list[str]) -> tuple[str, float, float] | None:
@@ -121,6 +141,9 @@ def analyze(name: str, xs: list[float], months: list[str], ahead: list[str]) -> 
     yearly = n >= 24
     a, b = (mean(xs[-12:]), mean(xs[-24:-12])) if yearly else (mean(xs[-3:]), mean(xs[-6:-3]))
     step = level_shift(xs, months)
+    # tras un escalón, los métodos ven la serie en su nivel actual: los meses anteriores al salto se
+    # elevan al nuevo nivel (pos = punto de la serie desde el que rige ese nivel; None si no lo hay)
+    pos = months.index(step[0]) if step else None
     peaks: list[tuple[int, float]] = []
     if yearly:
         # los picos se buscan con el escalón descontado: si no, los meses tras el salto parecen temporada
@@ -132,14 +155,15 @@ def analyze(name: str, xs: list[float], months: list[str], ahead: list[str]) -> 
             if len(same) >= 2 and mean(same) >= 1.25 * base and mean(same) - base >= 20 and min(same) >= 1.1 * base:
                 peaks.append((cal, mean(same) / base - 1))
         peaks = sorted(peaks, key=lambda p: -p[1])[:2]
-    scores = {k: s for k, fn in MODELS.items() if (s := _backtest(fn, xs, months)) is not None}
-    model = min(scores, key=lambda k: scores[k][0]) if scores else "media de 3 meses"
+    scores = {k: s for k, fn in MODELS.items() if (s := _backtest(fn, xs, months, pos)) is not None}
+    model = min(scores, key=lambda k: scores[k][1]) if scores else "media de 3 meses"
     error, rmse = scores.get(model, (None, 0.0))
     forecast = []
-    for m in ahead:
-        p = max(MODELS[model](xs, months, m) or 0.0, 0.0)
-        # shortcut: la misma banda para los tres meses; ensancharla con el horizonte si se prevé más lejos
-        forecast.append((m, p, max(p - Z80 * rmse, 0.0), p + Z80 * rmse))
+    for i, m in enumerate(ahead):
+        p = max(MODELS[model](xs, months, m, pos=pos) or 0.0, 0.0)
+        # el error se acumula mes a mes: la banda se ensancha con la distancia al mes previsto (√(i+1))
+        banda = Z80 * rmse * sqrt(i + 1)
+        forecast.append((m, p, max(p - banda, 0.0), p + banda))
     return Trend(name=name, n=n, level=mean(xs[-3:]), change=(a - b) / b if b > 0 else None, change_eur=a - b,
                  yearly=yearly, peaks=peaks, model=model, error=error, forecast=forecast, step=step,
                  # tras un escalón los meses nuevos son lo normal de ahora, no meses raros
