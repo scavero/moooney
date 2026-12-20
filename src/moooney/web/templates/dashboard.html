@@ -73,24 +73,26 @@
 
   <div>
   {% if viene %}{% include "partials/lo_que_viene.html" %}{% endif %}
-  {# Una sola lista con lo pendiente: alertas, comercios por revisar y hallazgos serios (para_mirar en app.py). #}
-  <div class="card">
-    <div class="topbar" style="margin-bottom:12px;align-items:baseline">
-      <h2 style="margin:0">Para mirar</h2>
-      <a href="/alerts" style="font-size:14px">Todos los avisos →</a>
-    </div>
-    {% if mirar %}
-    <div class="diag-list" data-more="2">
-      {% for x in mirar %}
-      <div class="row">
-        <span class="tag {{ x.tone }}">{{ {'crit': 'Importante', 'warn': 'Aviso', 'info': 'Dato'}[x.tone] }}</span>
-        <div><div class="title">{{ x.title }}</div><div class="detail">{{ x.detail }}{% if x.link %}<br><a href="{{ x.link }}">{{ x.go }} →</a>{% endif %}</div></div>
-      </div>
-      {% endfor %}
-    </div>
-    {% else %}<div class="notice ok" style="margin:0"><strong>Nada pendiente.</strong> Cuando haya un aviso o un comercio por revisar, aparecerá aquí.</div>{% endif %}
   </div>
+</div>
+
+{# «Para mirar» a anchura completa bajo la rejilla: la columna derecha (previsión) es más baja que la
+   izquierda, y apilar los avisos junto a ella dejaba un hueco grande; la lista aprovecha mejor el ancho. #}
+<div class="card section" id="para-mirar">
+  <div class="topbar" style="margin-bottom:12px;align-items:baseline">
+    <h2 style="margin:0">Para mirar</h2>
+    <a href="/alerts" style="font-size:14px">Todos los avisos →</a>
   </div>
+  {% if mirar %}
+  <div class="diag-list" data-more="2">
+    {% for x in mirar %}
+    <div class="row">
+      <span class="tag {{ x.tone }}">{{ {'crit': 'Importante', 'warn': 'Aviso', 'info': 'Dato'}[x.tone] }}</span>
+      <div><div class="title">{{ x.title }}</div><div class="detail">{{ x.detail }}{% if x.link %}<br><a href="{{ x.link }}">{{ x.go }} →</a>{% endif %}</div></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<div class="notice ok" style="margin:0"><strong>Nada pendiente.</strong> Cuando haya un aviso o un comercio por revisar, aparecerá aquí.</div>{% endif %}
 </div>
 
 {% set tx_filter = 'month=' ~ month %}

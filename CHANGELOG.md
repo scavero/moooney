@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- **El Resumen en escritorio ya no deja un hueco**: «Para mirar» estaba apilado en la columna derecha
+  junto a «Lo que viene» (776 px de contenido frente a 520 px de la izquierda, con la gráfica de 12
+  meses), y la rejilla estiraba la fila dejando ~350 px en blanco bajo la gráfica. Ahora «Para mirar»
+  sale de la columna y ocupa la anchura completa bajo la rejilla: la fila queda pareja (las columnas
+  acaban a 50 px una de otra) y la lista de avisos aprovecha el ancho.
 - **Tendencias: fila de tarjetas de acceso**: los plegables (aunque fueran rejilla) seguían siendo
   títulos con poca información. Ahora una sola fila de seis tarjetas de acceso —una por detalle—, cada
   una con el número que de verdad sirve: solvencia con la nota grande (`52/100` en display, el número de
