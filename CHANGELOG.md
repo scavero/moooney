@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+- **Estáticos cacheables de verdad (el bug del Ctrl+F5)**: los ficheros de `/static` se servían sin
+  `Cache-Control` y con un ETag calculado solo del contenido, así que un «actualizar forzado»
+  (Ctrl+F5) con un `If-None-Match` viejo recibía un 304 y el navegador se quedaba con el JS o CSS de
+  otra versión —aunque la plantilla pidiera `summary.js?v=11`. Ahora `/static` responde
+  `Cache-Control: public, max-age=31536000, immutable` y sin ETag: cada `?v=` es una URL distinta que
+  el navegador cachea un año, y un hard-reload siempre baja la versión buena.
 - **Tendencias: el detalle de una tarjeta se abre debajo de la tira, a anchura completa**: al hacer
   clic en una tarjeta de la tira, su detalle (gráfica, tabla, texto) ya no se abre aplastado dentro de
   su columna sino en un panel a anchura completa justo debajo de la lista de tarjetas, y solo una puede

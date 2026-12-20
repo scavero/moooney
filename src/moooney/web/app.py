@@ -24,9 +24,9 @@ from urllib.parse import quote, urlsplit
 import jinja2
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
+from starlette.staticfiles import StaticFiles
 
 from moooney import envfile
 from moooney.analytics import alerts as alerts_mod
@@ -62,6 +62,17 @@ from moooney.web.jobs import JobRegistry, stage
 from moooney.web.service import Paths
 
 HERE = Path(__file__).resolve().parent
+
+
+class CachedStaticFiles(StaticFiles):
+    """Estáticos cacheables: la version los hace inmutables por un año (el ?v= de las plantillas los
+    cambia al modificarlos) y sin ETag, para que un Ctrl+F5 con un If-None-Match viejo no devuelva un
+    304 que deje al navegador con el JS o CSS de otra versión."""
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
 
 # Etiquetas humanas para los identificadores internos. La interfaz está en castellano:
 # nunca se enseña `card_settlement`, `clef_web` ni `anomalous_amount` al usuario.
@@ -561,7 +572,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     app = FastAPI(title="moooney", docs_url=None, redoc_url=None)
     app.state.moooney = state
-    app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    app.mount("/static", CachedStaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.template_class = _ConTildes  # toda página y parcial sale con las tildes de las categorías
     templates.env.filters["tildes"] = con_tildes  # para lo que pinta el JavaScript (rótulos de los gráficos)
