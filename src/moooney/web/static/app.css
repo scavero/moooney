@@ -254,6 +254,14 @@ details summary { cursor: pointer; color: var(--dominant); }
    columna); solo cae debajo cuando no caben —móvil—. Sin esto, a anchuras intermedias saltaba a la
    línea siguiente dejando media fila vacía. */
 .verdict-text { font-size: 22px; font-weight: 400; line-height: 1.35; max-width: 560px; text-wrap: balance; margin: 0; flex: 1 1 280px; min-width: 280px; }
+/* franja intermedia (1001-1279 px): con la barra lateral el contenido estrecha y las cifras a 84 px
+   dejaban menos de 280 px de fila para el texto, que saltaba debajo. Tipografía más pequeña para que
+   se mantenga al lado. */
+@media (min-width: 1001px) and (max-width: 1279px) {
+  .verdict-figure { font-size: 64px; }
+  .verdict-text { font-size: 18px; }
+  .verdict-main { gap: var(--s3); }
+}
 /* el saldo de hoy junto a la cifra grande: figura secundaria y sparkline de su evolución */
 .verdict-saldo { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .verdict-saldo-value { font-family: var(--font-display); font-weight: 500; font-size: 34px; letter-spacing: -.01em; line-height: 1.15; font-variant-numeric: tabular-nums; }

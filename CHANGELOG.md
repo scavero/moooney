@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- **El texto del veredicto se queda al lado de las cifras a anchuras intermedias**: a contenidos
+  estrechos (ventana ~1000-1400 px, con la barra lateral) el texto saltaba a la línea siguiente
+  dejando media fila vacía. Ahora tiene `flex: 1 1 280px` (se envuelve dentro de su columna mientras
+  queden 280 px de fila) y una franja 1001-1279 px con tipografía reducida (cifra 64 px, texto 18 px)
+  para mantenerse al lado; solo cae debajo cuando no caben —móvil—. `app.css?v=85`.
 - **Las dos donas, lado a lado también en móvil, más pequeñas**: en «Ambos» (vista por defecto) la fila
   «En qué se va» + «De dónde viene» pasa a dos columnas en móvil con anillos de 168 px y sus centros
   reducidos (valor 18 px); al conmutar la tira a Ingresos o Gastos, la fila vuelve a una columna y la
