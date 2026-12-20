@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+- **Tendencias: fila de tarjetas de acceso**: los plegables (aunque fueran rejilla) seguían siendo
+  títulos con poca información. Ahora una sola fila de seis tarjetas de acceso —una por detalle—, cada
+  una con el número que de verdad sirve: solvencia con la nota grande (`52/100` en display, el número de
+  un vistazo), evolución con el mayor cambio mensual (`+121 €/mes · Tarjeta de crédito`), reparto con el
+  mayor peso (`Vivienda · 93 % del gasto`), entradas/salidas con el ahorro neto medio (`513 € al mes`) y
+  mapa con el gasto medio mensual. Al abrir una tarjeta, ocupa el ancho completo. La gráfica de
+  proyección baja de 240 px a 180 px. `app.css?v=75`, `solvency.css?v=3`.
 - **El «detalle» de Tendencias ya no es una pared de títulos**: los seis plegables que quedaban (lectura
   del modelo, evolución, solvencia, reparto de 12 meses, entradas/salidas y mapa mes a mes) apilados en
   una columna parecían seis secciones principales idénticas. Ahora viven en una rejilla de dos columnas
