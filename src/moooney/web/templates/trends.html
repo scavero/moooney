@@ -40,7 +40,7 @@
     <label class="date-field">Lo que valen hoy tus inversiones (€) <input id="save-now" type="number" min="0" step="100" placeholder="{{ '%.0f'|format(invertido) }}" style="width:140px"></label>
   </div>
   <p id="save-out" style="margin:0 0 var(--s2)"></p>
-  <div class="chart-box small"><canvas id="chart-save" role="img" aria-label="Saldo real de la cuenta e inversión, y su proyección"></canvas></div>
+  <div class="chart-box mini"><canvas id="chart-save" role="img" aria-label="Saldo real de la cuenta e inversión, y su proyección"></canvas></div>
   {# leyenda en HTML: la de Chart.js mide el texto corto y en móvil dejaba fuera la del saldo #}
   <div class="save-legend concept"><span><i style="background:var(--chart-1)"></i>Inversión, con intereses</span><span><i style="background:var(--chart-3)"></i>Solo lo aportado</span><span><i style="background:var(--chart-6)"></i>Saldo real de la cuenta</span></div>
   <details class="mini-fold">
@@ -74,12 +74,18 @@
   {% endif %}
 </div>
 
-{# El detalle: lo que se abre a petición. En rejilla de dos columnas (una en móvil) para que no sea una
-   pared de títulos; al abrirse una, ocupa el ancho completo y tables y gráficas respiran. #}
-<div class="concept" style="margin:var(--s5) 0 var(--s2)">Más detalle: secciones que se abren al pedirlas.</div>
-<div class="grid folds">
-<details class="card fold" id="trend-reading">
-  <summary><h2>Lectura del modelo</h2><span class="concept">{% if reading %}Redactada por {{ reading.model }} el {{ reading.created_at[:10]|fecha }}: qué significan los cambios de la tabla.{% else %}Pendiente: el modelo interpreta la tabla y explica qué significan.{% endif %}</span></summary>
+{# Tarjetas de acceso: una fila con el dato útil de cada sección de detalle; al abrir una, ocupa el
+   ancho completo. La solvencia lleva la nota grande: es el número de un vistazo. #}
+{% set asc = tr.trends|selectattr('change_eur')|list|sort(attribute='change_eur') if tr.total else [] %}
+{% set mayor = asc|last if asc else none %}
+{% if asc and asc[0].change_eur < 0 and -asc[0].change_eur > asc[-1].change_eur %}{% set mayor = asc[0] %}{% endif %}
+<div class="jumps">
+<details class="card jump" id="trend-reading">
+  <summary>
+    <span class="jlabel">Lectura del modelo</span>
+    <strong class="jvalue">{{ 'Redactada' if reading else 'Pendiente' }}</strong>
+    <span class="concept">{{ reading.created_at[:10]|fecha if reading else 'el modelo interpreta la tabla' }}</span>
+  </summary>
   {% if reading %}
   <div class="concept" style="margin-bottom:12px">Redactada a partir de la tabla de «Qué está cambiando». Interpreta; las cifras las pone el cálculo.</div>
   <div class="prose" style="font-size:15px">{{ reading_html|safe }}</div>
@@ -99,8 +105,12 @@
 
 {# Evolución por categoría: plegada por defecto; se abre sola cuando se llega pidiendo una categoría
    (cat_pedida) o con su ancla, porque entonces es justo lo que se viene a ver. #}
-<details class="card fold" id="evolucion"{{ ' open' if cat_pedida else '' }}>
-  <summary><h2>Evolución por categoría</h2><span class="concept">{{ category }}{% if cat_trend %} · {{ describe(cat_trend).split(';')[0] }}{% endif %}</span></summary>
+<details class="card jump" id="evolucion"{{ ' open' if cat_pedida else '' }}>
+  <summary>
+    <span class="jlabel">Evolución por categoría</span>
+    <strong class="jvalue">{{ ('%+d'|format(mayor.change_eur)) ~ ' €/mes' if mayor else '—' }}</strong>
+    <span class="concept">{{ mayor.name if mayor else 'hacen falta 6 meses' }}</span>
+  </summary>
   <div class="topbar" style="margin-bottom:12px;align-items:center">
     <div class="chips" style="margin:0">
       {% for c in categories[:8] %}<a class="chip {{ 'on' if c == category else 'ghost' }}" href="/trends?category={{ c|urlencode }}">{{ c }}</a>{% endfor %}
@@ -118,8 +128,12 @@
    ve (details cerrado); el usuario abre lo que le interese. #}
 {% include "partials/solvency.html" %}
 
-<details class="card fold">
-  <summary><h2>Dónde se ha ido el dinero en 12 meses</h2><span class="concept">Reparto por categoría, con su porcentaje.</span></summary>
+<details class="card jump">
+  <summary>
+    <span class="jlabel">Dónde se ha ido el dinero</span>
+    <strong class="jvalue">{{ share[0][0] if share else '—' }}</strong>
+    <span class="concept">{{ ('%.0f'|format(share[0][2]) ~ ' % del gasto en 12 meses') if share else 'reparto por categoría' }}</span>
+  </summary>
   <div class="concept" style="margin:var(--s1) 0 var(--s2)">Pulsa una categoría para ver sus movimientos.</div>
   <table data-more="8">
     <tr><th></th><th class="num">12 meses</th><th class="num">Al mes</th></tr>
@@ -133,14 +147,22 @@
   </table>
 </details>
 
-<details class="card fold">
-  <summary><h2>Lo que entra y lo que sale</h2><span class="concept">Ingresos, gastos y ahorro de los últimos 12 meses.</span></summary>
+<details class="card jump">
+  <summary>
+    <span class="jlabel">Lo que entra y lo que sale</span>
+    <strong class="jvalue">{{ ((track.media_cuenta + track.media_inversion)|round(0))|eur }}</strong>
+    <span class="concept">ahorro neto medio al mes</span>
+  </summary>
   <div class="concept" style="margin:var(--s1) 0 var(--s2)">La línea es el ahorro. Pulsa un mes para abrir su resumen.</div>
   <div class="chart-box small"><canvas id="chart-flows" role="img" aria-label="Ingresos, gastos y ahorro de los últimos 12 meses"></canvas></div>
 </details>
 
-<details class="card fold" id="mapa">
-  <summary><h2>Todas las categorías, mes a mes</h2><span class="concept">El gasto de cada categoría en cada mes, y la media de los 3 últimos.</span></summary>
+<details class="card jump" id="mapa">
+  <summary>
+    <span class="jlabel">Todas las categorías, mes a mes</span>
+    <strong class="jvalue">{{ ((share|map(attribute=1)|sum) / 12 if share else 0)|eur }}</strong>
+    <span class="concept">gasto medio al mes en 12 meses</span>
+  </summary>
   <div class="concept" style="margin:var(--s1) 0 var(--s2)">Pulsa una categoría para verla arriba.</div>
   <div class="scroll-x">
   <table class="heat-table" data-more="12">

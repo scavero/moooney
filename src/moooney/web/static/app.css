@@ -213,6 +213,7 @@ details summary { cursor: pointer; color: var(--dominant); }
 .kv dd { margin: 0; }
 .chart-box { position: relative; height: 320px; }
 .chart-box.small { height: 240px; }
+.chart-box.mini { height: 180px; }
 .log { background: var(--log-bg); color: var(--side-ink); font: 13px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
   padding: var(--s2); max-height: 320px; overflow: auto; white-space: pre-wrap; }
 .htmx-request .htmx-indicator { display: inline; } .htmx-indicator { display: none; }
@@ -814,15 +815,20 @@ details.mini-fold > summary::-webkit-details-marker { display: none; }
 details.mini-fold > summary::before { content: "▸"; color: var(--ink-3); transition: transform .15s; }
 details.mini-fold[open] > summary::before { transform: rotate(90deg); }
 details.mini-fold .concept { margin-top: var(--s1); }
-/* «Más detalle» plegado en rejilla de dos columnas: título más pequeño (la jerarquía ya no es la de las
-   secciones principales) y la sección abierta ocupa el ancho completo para que tables y gráficas respiren */
-.folds { display: grid; gap: var(--s2); align-items: start; }
-.folds > .card { margin-bottom: 0; }
-.folds > details.fold > summary h2 { font-size: 17px; font-weight: 700; letter-spacing: 0; }
-@media (min-width: 900px) {
-  .folds { grid-template-columns: 1fr 1fr; }
-  .folds > details.fold[open] { grid-column: 1 / -1; }
-}
+/* tarjetas de acceso de Tendencias: una fila con el dato útil de cada detalle; la abierta ocupa el
+   ancho completo. La nota de solvencia es la grande: el número de un vistazo. */
+.jumps { display: grid; gap: var(--s2); margin-top: var(--s5); }
+.jumps > .card { margin-bottom: 0; }
+@media (min-width: 641px) { .jumps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1001px) { .jumps { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.jumps > details[open] { grid-column: 1 / -1; }
+details.jump > summary { list-style: none; cursor: pointer; min-height: 104px; display: flex; flex-direction: column; gap: 2px; }
+details.jump > summary::-webkit-details-marker { display: none; }
+.jlabel { color: var(--ink-2); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }
+.jvalue { font-size: 20px; font-weight: 700; color: var(--dominant); font-variant-numeric: tabular-nums; }
+.jvalue.big { font-family: var(--font-display); font-weight: 800; font-size: 40px; line-height: 1.15; letter-spacing: -.02em; color: var(--ink); }
+.jvalue .jof { font-size: 17px; font-weight: 500; color: var(--ink-3); }
+details.jump .concept { margin-top: auto; }
 .only-mobile { display: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (max-width: 1000px) {

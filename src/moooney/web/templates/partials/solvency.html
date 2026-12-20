@@ -2,12 +2,13 @@
    y, opcional, solv_faltan (lo que falta cuando no hay nota).
    Plegada por defecto (la página de Tendencias se simplifica): la nota, la banda y «qué la subiría» a la
    vista; los factores, la historia y el aviso, plegados dentro. #}
-<details class="card section fold solv" id="solvencia">
+<details class="card jump solv" id="solvencia">
   <summary>
-    <h2>Solvencia estimada</h2>
+    <span class="jlabel">Solvencia estimada</span>
     {% if solv %}
-    <span class="solv-sum">{{ solv.total }}/100 · {{ solv.band }}{% if solv.delta is not none and solv_hist %} · {{ '%+d'|format(solv.delta) }} desde {{ solv_hist[-1][0]|mes }}{% endif %}</span>
-    {% else %}<span class="concept">Faltan datos para una nota</span>{% endif %}
+    <strong class="jvalue big">{{ solv.total }}<span class="jof">/100</span></strong>
+    <span class="concept">{{ solv.band }}{% if solv.delta is not none and solv_hist %} · {{ '%+d'|format(solv.delta) }} desde {{ solv_hist[-1][0]|mes }}{% endif %}</span>
+    {% else %}<strong class="jvalue big">—</strong><span class="concept">Faltan datos para una nota</span>{% endif %}
   </summary>
   {% if solv %}
   <div class="solv-head">
