@@ -109,6 +109,9 @@
   </div>
 </details>
 </div>
+{# El panel donde summary.js abre el detalle de la tarjeta elegida, a anchura completa y justo debajo
+   de la tira: la fila de tarjetas nunca crece ni se descuadra. #}
+<div id="jump-panel" class="card section" hidden></div>
 {# al terminar la lectura, la tarjeta se repinta sola (el listener de abajo la abre para ver el resultado) #}
 <div hidden hx-get="/trends" hx-trigger="job-finished from:body" hx-select="#trend-reading" hx-target="#trend-reading" hx-swap="outerHTML"></div>
 

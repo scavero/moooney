@@ -825,6 +825,7 @@ details.mini-fold .concept { margin-top: var(--s1); }
    solvencia es la grande: el número de un vistazo. */
 .jumps { display: grid; gap: var(--s2); margin-top: var(--s5); margin-bottom: var(--s4); align-items: start; }
 .jumps > .card { margin-bottom: 0; }
+#jump-panel { margin-bottom: var(--s4); }
 @media (min-width: 641px) { .jumps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1001px) { .jumps { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 details.jump > summary { list-style: none; cursor: pointer; min-height: 104px; display: flex; flex-direction: column; gap: 2px; }

@@ -169,22 +169,50 @@
     if (f === 'in' && window.pickCategory) window.pickCategory(null);  // la categoría elegida es de gastos
   }
 
-  // Acordeón de la tira de tarjetas de Tendencias: solo una abierta cada vez (abrir una cierra las demás),
-  // para que la fila no se descuadre al dejar varias a la vez.
-  var jumps = document.querySelector('.jumps');
-  if (jumps) {
-    jumps.addEventListener('toggle', function (e) {
-      var d = e.target;
-      if (!d.open || !d.classList.contains('jump')) return;
-      jumps.querySelectorAll('details.jump[open]').forEach(function (x) { if (x !== d) x.open = false; });
-    }, true);
+  // Acordeón de la tira de métricas de Tendencias: solo una tarjeta abierta cada vez, y su detalle se
+  // abre en un panel a anchura completa justo debajo de la tira —así la fila nunca se descuadra y el
+  // contenido ancho (gráficas, tablas) tiene sitio de sobra—. summary.js corre en <head>, así que la
+  // tira se engancha en DOMContentLoaded (o al cargarse ya el DOM).
+  var panelCard = null;
+  function panelNode() { return document.getElementById('jump-panel'); }
+  function panelHome() {
+    var p = panelNode();
+    if (p && panelCard) { while (p.firstChild) panelCard.appendChild(p.firstChild); }
+    panelCard = null;
+    if (p) p.hidden = true;
   }
-  // Tras repintar las gráficas (cambio de tema o de paleta), si hay alguna tarjeta abierta con gráfica,
-  // se cierra para que la fila vuelva a su taquilla: el repintado ya ocurrió (renderCharts se llama
-  // después de tocar el DOM) y la gráfica no se queda en blanco.
+  function panelSync() {
+    var jumps = document.querySelector('.jumps');
+    if (!jumps) return;
+    var open = null;
+    jumps.querySelectorAll('details.jump').forEach(function (d) { if (d.open && !open) open = d; });
+    jumps.querySelectorAll('details.jump[open]').forEach(function (x) { if (x !== open) x.open = false; });
+    if (!open) { panelHome(); return; }
+    if (panelCard !== open) {
+      panelHome();
+      panelCard = open;
+      var p = panelNode();
+      if (p) {
+        p.innerHTML = '';
+        Array.prototype.slice.call(open.children).forEach(function (n) { if (n.tagName !== 'SUMMARY') p.appendChild(n); });
+        p.hidden = false;
+      }
+    }
+  }
+  function initJumps() {
+    var jumps = document.querySelector('.jumps');
+    if (jumps) jumps.addEventListener('toggle', panelSync, true);
+    panelSync();  // estado inicial (p. ej. «Evolución» abierta al llegar pidiendo una categoría)
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initJumps); else initJumps();
+
+  // Tras repintar las gráficas (cambio de tema o de paleta), si la tarjeta abierta tiene gráfica suya
+  // (en el panel o en la tarjeta), se cierra: el repintado ya ocurrió y nada se queda en blanco.
   window.afterRepaint = function () {
     var open = document.querySelector('.jumps > details.jump[open]');
-    if (open && open.querySelector('canvas')) open.open = false;
+    if (!open) return;
+    var p = panelNode();
+    if (open.querySelector('canvas') || (p && p.querySelector('canvas'))) open.open = false;
   };
 
   document.addEventListener('click', function (e) {

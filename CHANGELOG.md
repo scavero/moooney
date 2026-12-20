@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+- **Tendencias: el detalle de una tarjeta se abre debajo de la tira, a anchura completa**: al hacer
+  clic en una tarjeta de la tira, su detalle (gráfica, tabla, texto) ya no se abre aplastado dentro de
+  su columna sino en un panel a anchura completa justo debajo de la lista de tarjetas, y solo una puede
+  estar abierta cada vez: al abrir otra, la anterior se cierra y devuelve su contenido a su tarjeta. La
+  fila de tarjetas queda siempre compacta y ordenada. (El acordeón de la ronda anterior no enganchaba
+  porque `summary.js` corre en `<head>` y la tira aún no existía; ahora se engancha en
+  `DOMContentLoaded`.)
 - **Tendencias: una tarjeta abierta cada vez, sin descuadres**: al abrir varias tarjetas de la tira a la
   vez, cada abierta se comía la fila entera y el resto se apilaba descuadrado. Ahora solo puede estar una
   abierta: al abrir una, `summary.js` cierra las demás (acordeón), y la tarjeta abierta ocupa su sitio en

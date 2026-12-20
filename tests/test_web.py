@@ -50,6 +50,7 @@ def test_paginas_principales_responden(client):
     r = client.get("/trends")
     assert "Gasto previsto fin de mes" in r.text and "Dónde se ha ido" in r.text
     assert "Qué está cambiando" in r.text and "Lectura del modelo" in r.text and "rango probable" in r.text
+    assert 'id="jump-panel"' in r.text  # el panel donde summary.js abre el detalle de la tarjeta elegida
     r = client.get("/transactions?month=2026-09&category=Alimentacion&q=MERCADONA")
     assert r.status_code == 200 and "MERCADONA" in r.text
 
@@ -154,7 +155,7 @@ def test_elegir_periodo_aterriza_arriba(client):
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
-        assert "app.css?v=80" in r.text
+        assert "app.css?v=81" in r.text
         assert "resumen-top" in r.text  # el selector queda en la fila del título en todas las vistas
         for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
