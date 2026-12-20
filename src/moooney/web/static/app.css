@@ -820,13 +820,13 @@ details.mini-fold > summary::-webkit-details-marker { display: none; }
 details.mini-fold > summary::before { content: "▸"; color: var(--ink-3); transition: transform .15s; }
 details.mini-fold[open] > summary::before { transform: rotate(90deg); }
 details.mini-fold .concept { margin-top: var(--s1); }
-/* tarjetas de acceso de Tendencias: una fila con el dato útil de cada detalle; la abierta ocupa el
-   ancho completo. La nota de solvencia es la grande: el número de un vistazo. */
-.jumps { display: grid; gap: var(--s2); margin-top: var(--s5); margin-bottom: var(--s4); }
+/* tarjetas de acceso de Tendencias: una fila con el dato útil de cada detalle; solo una puede estar
+   abierta a la vez (summary.js cierra las demás) y ocupa su sitio sin descuadrar la fila. La nota de
+   solvencia es la grande: el número de un vistazo. */
+.jumps { display: grid; gap: var(--s2); margin-top: var(--s5); margin-bottom: var(--s4); align-items: start; }
 .jumps > .card { margin-bottom: 0; }
 @media (min-width: 641px) { .jumps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1001px) { .jumps { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-.jumps > details[open] { grid-column: 1 / -1; }
 details.jump > summary { list-style: none; cursor: pointer; min-height: 104px; display: flex; flex-direction: column; gap: 2px; }
 details.jump > summary::-webkit-details-marker { display: none; }
 .jlabel { color: var(--ink-2); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }

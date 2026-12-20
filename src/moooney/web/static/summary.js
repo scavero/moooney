@@ -169,6 +169,24 @@
     if (f === 'in' && window.pickCategory) window.pickCategory(null);  // la categoría elegida es de gastos
   }
 
+  // Acordeón de la tira de tarjetas de Tendencias: solo una abierta cada vez (abrir una cierra las demás),
+  // para que la fila no se descuadre al dejar varias a la vez.
+  var jumps = document.querySelector('.jumps');
+  if (jumps) {
+    jumps.addEventListener('toggle', function (e) {
+      var d = e.target;
+      if (!d.open || !d.classList.contains('jump')) return;
+      jumps.querySelectorAll('details.jump[open]').forEach(function (x) { if (x !== d) x.open = false; });
+    }, true);
+  }
+  // Tras repintar las gráficas (cambio de tema o de paleta), si hay alguna tarjeta abierta con gráfica,
+  // se cierra para que la fila vuelva a su taquilla: el repintado ya ocurrió (renderCharts se llama
+  // después de tocar el DOM) y la gráfica no se queda en blanco.
+  window.afterRepaint = function () {
+    var open = document.querySelector('.jumps > details.jump[open]');
+    if (open && open.querySelector('canvas')) open.open = false;
+  };
+
   document.addEventListener('click', function (e) {
     // Respuesta inmediata al tocar una barra: se marca ya, antes de que llegue el periodo nuevo.
     var mc = e.target.closest && e.target.closest('.mbars a.mcol');

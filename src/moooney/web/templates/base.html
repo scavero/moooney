@@ -21,6 +21,7 @@
         var bg = getComputedStyle(document.documentElement).getPropertyValue('--side-bg').trim(), m = document.getElementById('theme-color');
         if (bg && m) m.content = bg;
         if (window.renderCharts) window.renderCharts();
+        if (window.afterRepaint) window.afterRepaint();
       };
       window.cycleTheme = function () {
         var next = { auto: 'dark', dark: 'light', light: 'auto' }[window.themePref()];
@@ -32,6 +33,7 @@
       window.applyPalette = function () {
         document.documentElement.dataset.palette = window.palettePref();
         if (window.renderCharts) window.renderCharts();
+        if (window.afterRepaint) window.afterRepaint();
       };
       media.addEventListener('change', window.applyTheme);
       window.applyTheme();
@@ -43,12 +45,12 @@
   <link rel="manifest" href="/static/manifest.webmanifest">
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/app.css?v=79">
+  <link rel="stylesheet" href="/static/app.css?v=80">
   <link rel="stylesheet" href="/static/solvency.css?v=3">
   <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(function () {}); window.addEventListener('beforeinstallprompt', function (e) { window.moooneyInstall = e; });</script>
   <script src="/static/vendor/htmx.min.js" defer></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
-  <script src="/static/summary.js?v=8"></script>
+  <script src="/static/summary.js?v=9"></script>
   {# Sin caché de historial en localStorage: guardaría el HTML con importes de las últimas páginas; al volver atrás se pide al servidor. #}
   <meta name="htmx-config" content='{"historyCacheSize":0}'>
   <script>

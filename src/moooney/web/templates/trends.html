@@ -6,7 +6,8 @@
 </div>
 
 {# La tira de métricas, arriba del todo (el usuario la pidió aquí): una fila con el dato útil de cada
-   sección de detalle; al abrir una, ocupa el ancho completo. La solvencia lleva la nota grande: es el
+   sección de detalle; solo una tarjeta puede estar abierta a la vez y se abre en su sitio (summary.js
+   cierra las demás, para que la fila no se descuadre). La solvencia lleva la nota grande: es el
    número de un vistazo. #}
 {% set asc = tr.trends|selectattr('change_eur')|list|sort(attribute='change_eur') if tr.total else [] %}
 {% set mayor = asc|last if asc else none %}

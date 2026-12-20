@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+- **Tendencias: una tarjeta abierta cada vez, sin descuadres**: al abrir varias tarjetas de la tira a la
+  vez, cada abierta se comía la fila entera y el resto se apilaba descuadrado. Ahora solo puede estar una
+  abierta: al abrir una, `summary.js` cierra las demás (acordeón), y la tarjeta abierta ocupa su sitio en
+  la fila (ya no se extiende a todo el ancho) con la fila alineada arriba, así que las demás tarjetas
+  siguen en su taquilla. Si cambias de tema o de paleta con una tarjeta abierta, se cierra después de
+  repintar las gráficas (para que la gráfica no se quede en blanco).
 - **Fuera los atajos de Tendencias, que se repetían la tira**: la fila de chips («Ahorro e inversión», «Qué
   está cambiando», «Evolución», «Solvencia», «Mapa mes a mes») quedaba pegada a la tira de métricas y tres de
   sus cinco etiquetas repetían las de las tarjetas de encima. Con la tira ahora de primero, las secciones
