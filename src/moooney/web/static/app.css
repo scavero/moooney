@@ -849,6 +849,14 @@ details.jump .concept { margin-top: auto; }
   .verdict-text { font-size: 16px; }
   .verdict-saldo-value { font-size: 28px; }
   .home-cats .chart-box.small { height: 160px; }
+  /* Las dos donas caben lado a lado más pequeñas (lo pidió el usuario); con el modo de la tira activo
+     (in/out) la fila vuelve a una columna y la dona recupera su tamaño. */
+  :root:not([data-flow]) .grid.two.home-split { grid-template-columns: 1fr 1fr; gap: var(--s2); }
+  :root[data-flow] .grid.two.home-split { grid-template-columns: minmax(0, 1fr); }
+  :root:not([data-flow]) .home-split .donut-box { height: 168px; margin-bottom: var(--s1); }
+  :root:not([data-flow]) .home-split .donut-center .value { font-size: 18px; }
+  :root:not([data-flow]) .home-split .donut-center .label { font-size: 9px; max-width: 92px; }
+  :root:not([data-flow]) .home-split .donut-center .hint { font-size: 11px; }
   /* Escala con el ancho (y con el tamaño de letra de Android): de 320 a 450 px nada se sale ni se esconde */
   .cat-legend { width: 100%; }
   .cat-legend td:first-child { overflow-wrap: anywhere; }

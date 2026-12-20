@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+- **Las dos donas, lado a lado también en móvil, más pequeñas**: en «Ambos» (vista por defecto) la fila
+  «En qué se va» + «De dónde viene» pasa a dos columnas en móvil con anillos de 168 px y sus centros
+  reducidos (valor 18 px); al conmutar la tira a Ingresos o Gastos, la fila vuelve a una columna y la
+  dona recupera su tamaño. `app.css?v=83`.
 - **Las donas también en móvil**: el Resumen y las vistas de periodo ocultaban los anillos bajo 1001 px
   («en móvil la dona se oculta y la tabla es el único desglose») y mostraban la tabla de desglose
   abierta. La regla que las ocultaba se quita: ahora los rosquitos se ven en móvil igual que en
