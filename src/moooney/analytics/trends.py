@@ -236,4 +236,6 @@ son compras puntuales, más fáciles de recortar; llámalas «puntuales», nunca
 solo si la serie tiene «picos». Si viene «ahorro», añade a «Lo que está cambiando» una viñeta con lo ahorrado
 desde el primer dato (en la cuenta y aportado a inversión), la media al mes y, si viene «hace_un_anio», cuánto ha
 crecido desde entonces, en euros y sin porcentajes tuyos; solo se ven aportaciones, no lo que valen las inversiones, y no lo proyectes tú.
+«en_la_cuenta» es el ahorro neto atribuido a la cuenta y puede ser negativo; «saldo_real_cuenta» es lo que hay
+en el banco: si difieren, explica la diferencia en vez de mezclarlas.
 No des consejos de inversión. Máximo 280 palabras."""

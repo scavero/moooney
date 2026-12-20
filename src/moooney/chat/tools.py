@@ -241,7 +241,7 @@ def ahorro(ctx: Context, args: dict) -> dict:
     except (TypeError, ValueError):
         return {"error": "«anios» y «rentabilidad_anual_pct» deben ser números."}
     out = forecast_mod.savings_summary(ctx.conn, _as_of(ctx), first=periods.first_date(ctx.conn), years=years, rate=rate)
-    return {**out, "nota": "Solo se ven las aportaciones que salen de la cuenta: no lo que valen hoy las inversiones."}
+    return {**out, "nota": "Solo se ven las aportaciones que salen de la cuenta: no lo que valen hoy las inversiones. «en_la_cuenta» es el ahorro neto atribuido (puede ser negativo); la proyección de cuenta parte del saldo real («saldo_real_cuenta») si se conoce, y con «cuenta_se_vacia_antes» = true el gasto neto la vacía antes del plazo: toca suelo en 0."}
 
 
 def resumen_anio(ctx: Context, args: dict) -> dict:

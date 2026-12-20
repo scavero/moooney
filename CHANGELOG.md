@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+- **La proyección de «Ahorro e inversión» proyecta el saldo real**: la gráfica proyectaba el ahorro
+  atribuido a la cuenta (neto − inversión acumulado mes a mes), que con gasto neto negativo queda en
+  negativo desde el principio y extrapolaba decenas de miles de euros en negativo a 10 años — una cuenta
+  no puede vaciarse más allá de 0. La línea («Saldo real de la cuenta») sale ahora del saldo de cierre
+  real de cada mes (`monthly_balances` en forecast.py) y la proyección arranca de él, con **suelo en 0**
+  y aviso cuando el ritmo medio la vacía. El texto de la sección distingue el ahorro atribuido del saldo
+  real («tu saldo real en la cuenta es hoy X»). Igual en el asistente (`savings_summary`: nuevas claves
+  `saldo_real_cuenta` y `cuenta_se_vacia_antes`) y en el prompt del informe. 2 tests nuevos.
 - **Tendencias, más simple y jerarquizada**: la página respondía a todo a la vez (12 secciones en 5.188 px,
   la solvencia ocupaba una pantalla entera antes de empezar el contenido). Ahora responde a dos preguntas —
   «qué está cambiando» y «qué viene»— y lo demás es referencia plegada: atajos arriba, 3 KPI (se fue el

@@ -179,10 +179,29 @@ def runway_months(conn: sqlite3.Connection, as_of: str, *, first: str | None = N
     return max(balance, 0.0) / avg_exp
 
 
+def monthly_balances(conn: sqlite3.Connection, months: list[str]) -> list[float | None]:
+    """Saldo de cierre de cada mes (suma de todas las cuentas): el último saldo conocido de cada cuenta
+    hasta el último día del mes. Es el saldo real, no el ahorro atribuido: nunca empieza en 0 y no puede
+    quedar en negativo por acumular. None si todavía no hay movimientos con saldo."""
+    cuentas = [a for (a,) in conn.execute("SELECT DISTINCT account FROM transactions")]
+    out: list[float | None] = []
+    for m in months:
+        last_day = periods.month_bounds(m)[1]
+        total, alguno = 0.0, False
+        for a in cuentas:
+            b = account_balance(conn, a, until=last_day)
+            if b is not None:
+                total += b
+                alguno = True
+        out.append(round(total, 2) if alguno else None)
+    return out
+
+
 def savings_track(conn: sqlite3.Connection, as_of: str, *, first: str | None = None) -> dict:
     """Lo ahorrado mes a mes desde el primer dato, acumulado y separado en lo que se queda en la cuenta
     (ahorro neto menos lo que va a inversión) y lo aportado a inversión, más la media mensual de ambos en
-    los 12 últimos meses completos. Solo flujos de la cuenta: lo que valen las inversiones no se ve."""
+    los 12 últimos meses completos. Solo flujos de la cuenta: lo que valen las inversiones no se ve.
+    `saldo` es el saldo real de cierre de cada mes (la cuenta de banco, no el ahorro atribulado)."""
     cur, m = periods.month_of(as_of), periods.month_of(first or as_of)
     months = []
     while m <= cur:
@@ -195,6 +214,7 @@ def savings_track(conn: sqlite3.Connection, as_of: str, *, first: str | None = N
         "months": months,
         "cuenta": [round(x, 2) for x in accumulate(r.net - r.investment for r in rows)],
         "invertido": [round(x, 2) for x in accumulate(r.investment for r in rows)],
+        "saldo": monthly_balances(conn, months),
         "media_cuenta": round(_avg([r.net - r.investment for r in full]), 2),
         "media_inversion": round(_avg([r.investment for r in full]), 2),
         "meses_media": len(full),
@@ -204,16 +224,29 @@ def savings_summary(conn: sqlite3.Connection, as_of: str, *, first: str | None =
                     rate: float | None = None) -> dict:
     """Las cifras de «Ahorro e inversión» para el asistente y la lectura de Tendencias, con la proyección
     ya hecha (los modelos no calculan). `rate` es la rentabilidad anual que supone el usuario (0.04 = 4 %);
-    sin ella la inversión se proyecta solo con lo aportado."""
+    sin ella la inversión se proyecta solo con lo aportado. La cuenta se proyecta desde el saldo real
+    (`saldo_real_cuenta`) si se conoce; si el ritmo medio la vacía, toca suelo en 0 y salta
+    `cuenta_se_vacia_antes`."""
     t = savings_track(conn, as_of, first=first)
     cuenta, inv, mc, mi = t["cuenta"][-1], t["invertido"][-1], t["media_cuenta"], t["media_inversion"]
+    saldos = [b for b in t.get("saldo") or [] if b is not None]
+    saldo_hoy = saldos[-1] if saldos else None
     out = {"desde": t["months"][0], "ahorrado_total": round(cuenta + inv), "en_la_cuenta": round(cuenta),
+           "saldo_real_cuenta": round(saldo_hoy) if saldo_hoy is not None else None,
            "aportado_a_inversion": round(inv), "media_al_mes_a_la_cuenta": round(mc),
            "media_al_mes_a_inversion": round(mi), "meses_de_la_media": t["meses_media"]}
     if len(t["months"]) > 12:
         out["hace_un_anio"] = {"en_la_cuenta": round(t["cuenta"][-13]), "aportado_a_inversion": round(t["invertido"][-13])}
     n = years * 12
-    proy = {"anios": years, "en_la_cuenta": round(cuenta + mc * n), "inversion_solo_aportado": round(inv + mi * n)}
+    # la cuenta se proyecta desde el saldo real si se conoce (el ahorro atribuido puede quedar en
+    # negativo y no es lo que hay en el banco); con gasto neto negativo el saldo no puede seguir
+    # vaciándose: toca suelo en 0 y se avisa con «cuenta_se_vacia_antes».
+    base = saldo_hoy if saldo_hoy is not None else cuenta
+    proy_cuenta = base + mc * n
+    vacia = proy_cuenta <= 0
+    proy = {"anios": years, "en_la_cuenta": 0 if vacia else round(proy_cuenta), "inversion_solo_aportado": round(inv + mi * n)}
+    if vacia:
+        proy["cuenta_se_vacia_antes"] = True
     if rate is not None:
         rm, pot = (1 + rate) ** (1 / 12) - 1, inv
         for _ in range(n):

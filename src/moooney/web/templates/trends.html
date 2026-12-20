@@ -29,7 +29,8 @@
 <div class="card section" id="ahorro">
   <h2 style="margin-bottom:4px">Ahorro e inversión</h2>
   <p style="margin:0 0 var(--s2)">Desde {{ track.months[0]|mes }} has ahorrado <strong>{{ (cuenta + invertido)|eur }}</strong>:
-    <strong>{{ cuenta|eur }}</strong> se han quedado en la cuenta y <strong>{{ invertido|eur }}</strong> han ido a inversión.
+    <strong>{{ cuenta|eur }}</strong> de ahorro neto sin invertir y <strong>{{ invertido|eur }}</strong> aportados a inversión.
+    Tu saldo real en la cuenta es hoy <strong>{% if balance is not none %}{{ balance|eur }}{% else %}—{% endif %}</strong>: lo que hay en el banco, que no es lo mismo que el ahorro atribuido.
     {% if track.meses_media %}En los {{ track.meses_media }} últimos meses completos, de media, <strong>{{ track.media_cuenta|eur }} al mes</strong> a la cuenta y <strong>{{ track.media_inversion|eur }} al mes</strong> a inversión.{% endif %}</p>
   <div class="filters" style="margin-bottom:var(--s2)">
     <label class="date-field">Rentabilidad anual supuesta (%) <input id="save-rate" type="number" min="-20" max="30" step="0.5" value="4" style="width:80px"></label>
@@ -37,10 +38,10 @@
     <label class="date-field">Lo que valen hoy tus inversiones (€) <input id="save-now" type="number" min="0" step="100" placeholder="{{ '%.0f'|format(invertido) }}" style="width:140px"></label>
   </div>
   <p id="save-out" style="margin:0 0 var(--s2)"></p>
-  <div class="chart-box"><canvas id="chart-save" role="img" aria-label="Ahorro acumulado en la cuenta y en inversión, y su proyección"></canvas></div>
-  {# leyenda en HTML: la de Chart.js mide el texto corto y en móvil dejaba fuera «En la cuenta» #}
-  <div class="save-legend concept"><span><i style="background:var(--chart-1)"></i>Inversión, con intereses</span><span><i style="background:var(--chart-3)"></i>Solo lo aportado</span><span><i style="background:var(--chart-6)"></i>En la cuenta</span></div>
-  <div class="concept" style="margin-top:var(--s2)">Línea continua: lo que ya has hecho. Discontinua: si sigues ahorrando al ritmo medio. moooney solo ve el dinero que sale de tu cuenta hacia inversión: no sabe cuánto valen hoy ni cuánto han rentado, por eso puedes poner su valor actual. La rentabilidad es una suposición tuya, no una previsión; lo de la cuenta se proyecta sin intereses.</div>
+  <div class="chart-box"><canvas id="chart-save" role="img" aria-label="Saldo real de la cuenta e inversión, y su proyección"></canvas></div>
+  {# leyenda en HTML: la de Chart.js mide el texto corto y en móvil dejaba fuera la del saldo #}
+  <div class="save-legend concept"><span><i style="background:var(--chart-1)"></i>Inversión, con intereses</span><span><i style="background:var(--chart-3)"></i>Solo lo aportado</span><span><i style="background:var(--chart-6)"></i>Saldo real de la cuenta</span></div>
+  <div class="concept" style="margin-top:var(--s2)">Línea continua: lo que ya has hecho. Discontinua: si sigues al ritmo medio. La línea del saldo real es lo que hay en el banco (no el ahorro atribuido): si el gasto neto a la cuenta es negativo, la proyección toca suelo en 0, porque una cuenta no puede quedarse en negativo. moooney solo ve el dinero que sale de tu cuenta hacia inversión: no sabe cuánto valen hoy ni cuánto han rentado, por eso puedes poner su valor actual. La rentabilidad es una suposición tuya, no una previsión; lo de la cuenta se proyecta sin intereses.</div>
 </div>
 
 {% macro rango(f) %}<strong>{{ f[1]|eur }}</strong> <span class="concept">entre {{ f[2]|eur }} y {{ f[3]|eur }}</span>{% endmacro %}
@@ -172,24 +173,33 @@ window.drawSave = function () {
   const rate = (parseFloat(String(el('save-rate').value).replace(',', '.')) || 0) / 100, years = +el('save-years').value;
   const last = a => a.length ? a[a.length - 1] : 0, now = parseFloat(el('save-now').value);
   const rm = Math.pow(1 + rate, 1 / 12) - 1;
-  let cuenta = last(tr.cuenta), pot = isNaN(now) ? last(tr.invertido) : now, aportado = pot;
-  const months = [...tr.months], c = [...tr.cuenta], inv = [...tr.invertido], solo = tr.months.map((m, i) => i === H - 1 ? pot : null);
+  // «En la cuenta» es el saldo real de cierre, no el ahorro atribulado: la línea histórica sale de
+  // tr.saldo y la proyección arranca de él. Con gasto neto a la cuenta negativo el saldo no puede seguir
+  // vaciándose: toca suelo en 0 y se avisa en vez de pintar −40.000 €.
+  const saldos = tr.saldo || [], noNulos = saldos.filter(v => v != null);
+  let cuenta = noNulos.length ? noNulos[noNulos.length - 1] : 0, pot = isNaN(now) ? last(tr.invertido) : now, aportado = pot;
+  const months = [...tr.months], sal = saldos.slice(), inv = [...tr.invertido], solo = tr.months.map((m, i) => i === H - 1 ? pot : null);
   if (H) { inv[H - 1] = pot; }
   let [y, mo] = (last(tr.months) || '2026-01').split('-').map(Number);
+  let suelo = false;
   for (let k = 0; k < years * 12; k++) {
     mo += 1; if (mo > 12) { mo = 1; y += 1; }
-    cuenta += tr.media_cuenta; pot = pot * (1 + rm) + tr.media_inversion; aportado += tr.media_inversion;
-    months.push(y + '-' + String(mo).padStart(2, '0')); c.push(cuenta); inv.push(pot); solo.push(aportado);
+    if (cuenta + tr.media_cuenta <= 0) { cuenta = 0; suelo = true; } else { cuenta += tr.media_cuenta; }
+    pot = pot * (1 + rm) + tr.media_inversion; aportado += tr.media_inversion;
+    months.push(y + '-' + String(mo).padStart(2, '0')); sal.push(cuenta); inv.push(pot); solo.push(aportado);
   }
   const intereses = pot - aportado;
-  el('save-out').innerHTML = 'En ' + years + ' años, si sigues así: la cuenta llegaría a <strong>' + eur(cuenta) + '</strong> y tu inversión a <strong>' + eur(pot) + '</strong>'
-    + (tr.media_inversion > 0 || pot > 0 ? ' (has aportado ' + eur(aportado) + '; ' + eur(intereses) + ' serían intereses, con un ' + (rate * 100).toLocaleString('es-ES') + ' % anual)' : '') + '.';
+  el('save-out').innerHTML = 'En ' + years + ' años, si sigues así: tu inversión llegaría a <strong>' + eur(pot) + '</strong>'
+    + (tr.media_inversion > 0 || pot > 0 ? ' (has aportado ' + eur(aportado) + '; ' + eur(intereses) + ' serían intereses, con un ' + (rate * 100).toLocaleString('es-ES') + ' % anual)' : '')
+    + ' y tu cuenta a <strong>' + eur(cuenta) + '</strong>'
+    + (noNulos.length ? '' : ' (no hay saldos registrados en la cuenta)')
+    + (suelo ? ' — la cuenta se vacía antes: con gasto neto negativo no se puede seguir proyectando, toca suelo en 0' : '') + '.';
   const dash = { borderDash: ctx => ctx.p1DataIndex >= H ? [6, 4] : undefined };
   const box = el('chart-save'); if (box._chart) box._chart.destroy();
   box._chart = new Chart(box, { type: 'line', data: { labels: months.map(m => MES[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4)), datasets: [
       { label: 'Inversión', data: inv, borderColor: palette[0], backgroundColor: palette[0], borderWidth: 2, pointRadius: 0, tension: .2, segment: dash },
       { label: 'Solo lo aportado', data: solo, borderColor: palette[2], borderWidth: 1.5, borderDash: [2, 3], pointRadius: 0, spanGaps: false },
-      { label: 'En la cuenta', data: c, borderColor: palette[5], backgroundColor: palette[5], borderWidth: 2, pointRadius: 0, tension: .2, segment: dash } ] },
+      { label: 'Saldo real de la cuenta', data: sal, borderColor: palette[5], backgroundColor: palette[5], borderWidth: 2, pointRadius: 0, tension: .2, segment: dash, spanGaps: false } ] },
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
       plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.raw === null ? null : c.dataset.label + ': ' + eur(c.raw) } } },
       scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { ticks: { callback: v => eur(v) }, grid: { color: css.getPropertyValue('--chart-grid').trim() },
