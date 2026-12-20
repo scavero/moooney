@@ -174,6 +174,7 @@
   // contenido ancho (gráficas, tablas) tiene sitio de sobra—. summary.js corre en <head>, así que la
   // tira se engancha en DOMContentLoaded (o al cargarse ya el DOM).
   var panelCard = null;
+  var chosen = null;  // la tarjeta abierta más reciente: el orden del DOM no es el orden de clic
   function panelNode() { return document.getElementById('jump-panel'); }
   function panelHome() {
     var p = panelNode();
@@ -184,8 +185,8 @@
   function panelSync() {
     var jumps = document.querySelector('.jumps');
     if (!jumps) return;
-    var open = null;
-    jumps.querySelectorAll('details.jump').forEach(function (d) { if (d.open && !open) open = d; });
+    var open = chosen && chosen.open ? chosen : null;
+    if (!open) jumps.querySelectorAll('details.jump').forEach(function (d) { if (d.open && !open) open = d; });
     jumps.querySelectorAll('details.jump[open]').forEach(function (x) { if (x !== open) x.open = false; });
     if (!open) { panelHome(); return; }
     if (panelCard !== open) {
@@ -199,9 +200,10 @@
       }
     }
   }
+  function onToggle(e) { if (e.target.open) chosen = e.target; panelSync(); }
   function initJumps() {
     var jumps = document.querySelector('.jumps');
-    if (jumps) jumps.addEventListener('toggle', panelSync, true);
+    if (jumps) jumps.addEventListener('toggle', onToggle, true);
     panelSync();  // estado inicial (p. ej. «Evolución» abierta al llegar pidiendo una categoría)
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initJumps); else initJumps();

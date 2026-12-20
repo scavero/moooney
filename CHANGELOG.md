@@ -8,7 +8,8 @@
   estar abierta cada vez: al abrir otra, la anterior se cierra y devuelve su contenido a su tarjeta. La
   fila de tarjetas queda siempre compacta y ordenada. (El acordeón de la ronda anterior no enganchaba
   porque `summary.js` corre en `<head>` y la tira aún no existía; ahora se engancha en
-  `DOMContentLoaded`.)
+  `DOMContentLoaded`. Y la tarjeta elegida es la abierta **más reciente**, no la primera del DOM: el
+  orden del HTML no es el orden de clic.)
 - **Tendencias: una tarjeta abierta cada vez, sin descuadres**: al abrir varias tarjetas de la tira a la
   vez, cada abierta se comía la fila entera y el resto se apilaba descuadrado. Ahora solo puede estar una
   abierta: al abrir una, `summary.js` cierra las demás (acordeón), y la tarjeta abierta ocupa su sitio en
