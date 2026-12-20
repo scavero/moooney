@@ -2,6 +2,19 @@
 
 ## Sin publicar
 
+- **El ritmo de la proyección ya no lo fija un mes atípico**: la media de los 12 últimos meses completos
+  se calcula ahora recortada (se descartan los 2 meses más bajos y los 2 más altos de neto y de inversión,
+  `_trimmed_avg`), de modo que una gran inversión o un gasto puntual no decide 10 años de proyección. Con
+  menos de 6 meses se sigue usando la media simple. La media de la cuenta es neto − inversión recortados,
+  y la media simple queda disponible (`media_simple_cuenta`, `media_simple_inversion`). La sección lo avisa
+  en su texto. 1 test nuevo.
+- **La proyección de «Ahorro e inversión» ya no inventa dinero**: con la cuenta a 0 la gráfica seguía
+  aportando a inversión lo mismo de siempre, aunque ese dinero sale de la propia cuenta, y la inversión
+  quedaba sobreestimada y en contradicción con la línea de la cuenta. Ahora cuenta e inversión son el mismo
+  dinero (`project_savings` en forecast.py, con la misma regla en la gráfica): cada mes la aportación es
+  como mucho saldo + ahorro neto, así que al agotarse la cuenta solo se invierte lo que se ahorra. El texto
+  avisa de en cuántos meses se agota y de cuánto se puede invertir desde entonces; el asistente recibe
+  `meses_hasta_vaciarse` y `aportacion_mensual_tras_vaciarse`. 2 tests nuevos.
 - **La proyección de «Ahorro e inversión» proyecta el saldo real**: la gráfica proyectaba el ahorro
   atribuido a la cuenta (neto − inversión acumulado mes a mes), que con gasto neto negativo queda en
   negativo desde el principio y extrapolaba decenas de miles de euros en negativo a 10 años — una cuenta

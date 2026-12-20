@@ -76,6 +76,16 @@ def _avg(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
+def _trimmed_avg(values: list[float], frac: float = 1 / 6) -> float:
+    """Media recortada: descarta el `frac` de meses más bajos y más altos (2 de 12) antes de promediar, para
+    que una gran inversión o un gasto puntual no fijen el ritmo de la proyección a años vista. Con menos de
+    6 meses no se recorta (no hay de dónde): media simple."""
+    if len(values) < 6:
+        return _avg(values)
+    k = int(len(values) * frac)
+    return _avg(sorted(values)[k:len(values) - k])
+
+
 # Veces que cae un recurrente desde next_expected hasta la fecha del parámetro (incluida): un semanal
 # que vence el 16 cae el 16, el 23 y el 30.
 TIMES_SQL = "(1 + CAST((julianday(?) - julianday(next_expected)) / MAX(period_days, 1) AS INTEGER))"
@@ -215,10 +225,31 @@ def savings_track(conn: sqlite3.Connection, as_of: str, *, first: str | None = N
         "cuenta": [round(x, 2) for x in accumulate(r.net - r.investment for r in rows)],
         "invertido": [round(x, 2) for x in accumulate(r.investment for r in rows)],
         "saldo": monthly_balances(conn, months),
-        "media_cuenta": round(_avg([r.net - r.investment for r in full]), 2),
-        "media_inversion": round(_avg([r.investment for r in full]), 2),
+        # medias recortadas (ver _trimmed_avg); la de la cuenta es neto − inversión para que cuadren
+        "media_cuenta": round(_trimmed_avg([r.net for r in full]) - _trimmed_avg([r.investment for r in full]), 2),
+        "media_inversion": round(_trimmed_avg([r.investment for r in full]), 2),
+        "media_simple_cuenta": round(_avg([r.net - r.investment for r in full]), 2),
+        "media_simple_inversion": round(_avg([r.investment for r in full]), 2),
         "meses_media": len(full),
     }
+
+def project_savings(cuenta: float, neto: float, aporte: float, n: int, inv0: float, rate: float = 0.0) -> dict:
+    """Proyecta n meses la cuenta y la inversión como un solo dinero: cada mes entra el ahorro neto medio
+    (`neto`, antes de invertir) y sale la aportación deseada (`aporte`), pero la aportación nunca supera lo
+    que hay disponible (saldo + neto): con la cuenta a 0 solo se puede invertir lo que se ahorra. Devuelve
+    `cuenta`, `pot` (inversión con rentabilidad anual `rate`), `aportado` (suma aportada en la proyección)
+    y `mes_suelo` (primer mes en que la aportación se recorta, o None). Misma regla que la gráfica."""
+    rm = (1 + rate) ** (1 / 12) - 1
+    pot, aportado, mes_suelo = inv0, 0.0, None
+    for k in range(1, n + 1):
+        disponible = cuenta + neto
+        inv = aporte if aporte <= 0 else min(aporte, max(0.0, disponible))
+        if inv < aporte or disponible < 0:
+            mes_suelo = mes_suelo or k
+        cuenta = max(0.0, disponible - inv)
+        pot, aportado = pot * (1 + rm) + inv, aportado + inv
+    return {"cuenta": cuenta, "pot": pot, "aportado": aportado, "mes_suelo": mes_suelo}
+
 
 def savings_summary(conn: sqlite3.Connection, as_of: str, *, first: str | None = None, years: int = 10,
                     rate: float | None = None) -> dict:
@@ -238,19 +269,17 @@ def savings_summary(conn: sqlite3.Connection, as_of: str, *, first: str | None =
     if len(t["months"]) > 12:
         out["hace_un_anio"] = {"en_la_cuenta": round(t["cuenta"][-13]), "aportado_a_inversion": round(t["invertido"][-13])}
     n = years * 12
-    # la cuenta se proyecta desde el saldo real si se conoce (el ahorro atribuido puede quedar en
-    # negativo y no es lo que hay en el banco); con gasto neto negativo el saldo no puede seguir
-    # vaciándose: toca suelo en 0 y se avisa con «cuenta_se_vacia_antes».
+    # La cuenta se proyecta desde el saldo real si se conoce (el ahorro atribuido puede quedar en negativo
+    # y no es lo que hay en el banco) y la inversión sale de ese mismo dinero: ver `project_savings`.
     base = saldo_hoy if saldo_hoy is not None else cuenta
-    proy_cuenta = base + mc * n
-    vacia = proy_cuenta <= 0
-    proy = {"anios": years, "en_la_cuenta": 0 if vacia else round(proy_cuenta), "inversion_solo_aportado": round(inv + mi * n)}
-    if vacia:
+    sim = project_savings(base, mc + mi, mi, n, inv, rate or 0.0)
+    proy = {"anios": years, "en_la_cuenta": round(sim["cuenta"]),
+            "inversion_solo_aportado": round(inv + sim["aportado"])}
+    if sim["mes_suelo"] is not None:
         proy["cuenta_se_vacia_antes"] = True
+        proy["meses_hasta_vaciarse"] = sim["mes_suelo"]
+        proy["aportacion_mensual_tras_vaciarse"] = round(max(0.0, mc + mi))
     if rate is not None:
-        rm, pot = (1 + rate) ** (1 / 12) - 1, inv
-        for _ in range(n):
-            pot = pot * (1 + rm) + mi
-        proy |= {"rentabilidad_anual_supuesta_pct": round(rate * 100, 2), "inversion_con_intereses": round(pot)}
+        proy |= {"rentabilidad_anual_supuesta_pct": round(rate * 100, 2), "inversion_con_intereses": round(sim["pot"])}
     out["proyeccion_si_sigue_igual"] = proy
     return out

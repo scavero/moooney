@@ -154,3 +154,49 @@ def test_ahorro_con_gasto_neto_negativo_toca_suelo(tmp_path):
     assert s["en_la_cuenta"] == -800 and s["saldo_real_cuenta"] == 1200
     p = s["proyeccion_si_sigue_igual"]
     assert p["en_la_cuenta"] == 0 and p["cuenta_se_vacia_antes"] is True  # 1200 − 200×12 < 0: suelo
+
+
+def test_proyeccion_cuenta_e_inversion_son_el_mismo_dinero():
+    from moooney.analytics.forecast import project_savings
+
+    # Sin recorte: la cuenta crece con el neto sobrante y se aporta todo lo deseado.
+    s = project_savings(1000, neto=700, aporte=500, n=12, inv0=0)
+    assert s["mes_suelo"] is None and s["aportado"] == 6000 and s["cuenta"] == 1000 + 200 * 12
+    # Se aporta más de lo que se ahorra (neto 494, aporte 801): la cuenta se agota y la aportación se recorta a 494.
+    s = project_savings(1592, neto=494, aporte=801, n=120, inv0=0)
+    assert s["mes_suelo"] is not None and s["cuenta"] == 0
+    assert s["aportado"] < 801 * 120 and abs(s["aportado"] - (1592 + 494 * 120)) < 1e-6  # todo lo disponible, ni un euro más
+    # Con neto negativo no se invierte nada una vez agotado el saldo.
+    s = project_savings(300, neto=-100, aporte=200, n=24, inv0=0)
+    assert s["cuenta"] == 0 and s["aportado"] <= 300
+
+
+def test_ahorro_la_inversion_proyectada_no_supera_lo_disponible(tmp_path):
+    from moooney.analytics.forecast import savings_summary
+    from moooney.db import repo
+    from tests.test_analytics import _tx
+
+    conn = repo.connect(tmp_path / "t.db")
+    filas, b = [], 1500
+    for m in range(1, 5):  # neto +500/mes, invierte 800/mes: el saldo cae 300/mes
+        b += 1500
+        filas.append((f"2026-{m:02d}-01", "NOMINA", 1500.0, "Ingresos", "income", b))
+        b -= 1000
+        filas.append((f"2026-{m:02d}-05", "ALQUILER", -1000.0, "Vivienda", "expense", b))
+        b -= 800
+        filas.append((f"2026-{m:02d}-10", "BROKER", -800.0, "Inversión", "investment", b))
+    _tx(conn, filas)
+    s = savings_summary(conn, "2026-04-30", first="2026-01-01", years=2, rate=0.0)
+    p, inv = s["proyeccion_si_sigue_igual"], s["aportado_a_inversion"]
+    assert p["cuenta_se_vacia_antes"] is True and p["en_la_cuenta"] == 0
+    # lo aportado en 2 años no puede superar saldo + ahorro neto de esos 24 meses
+    assert p["inversion_solo_aportado"] - inv <= s["saldo_real_cuenta"] + 500 * 24 + 1
+    assert p["inversion_solo_aportado"] - inv < 800 * 24
+
+
+def test_media_recortada_ignora_los_meses_extremos():
+    from moooney.analytics.forecast import _trimmed_avg
+
+    assert _trimmed_avg([100, 200, 300]) == 200                       # con pocos meses, media simple
+    meses = [500] * 10 + [-4000, 6000]                                # dos meses atípicos de 12
+    assert _trimmed_avg(meses) == 500 and sum(meses) / 12 != 500      # la simple sí los arrastra
