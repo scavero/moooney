@@ -812,7 +812,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                           cat_merchants=queries.merchants_by_category(conn, ps.start, ps.cutoff) if ps else {},
                           cat_subs=queries.subcategories_by_category(conn, ps.start, ps.cutoff) if ps else {},
                           income_sources=isrc,
-                          income_explorer=queries.income_by_category(isrc) if isrc else None)
+                          income_explorer=queries.income_by_subcategory(isrc) if isrc else None)
         m = p.key
         service.refresh_recurring(conn)
         insights, report = insights_mod.build_insights(conn, m)
@@ -838,7 +838,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             cat_merchants=queries.merchants_by_category(conn, start, min(end, report.as_of)),
             cat_subs=queries.subcategories_by_category(conn, start, min(end, report.as_of)),
             income_sources=isrc,
-            income_explorer=queries.income_by_category(isrc) if isrc else None,
+            income_explorer=queries.income_by_subcategory(isrc) if isrc else None,
             mirar=recordatorio(report.as_of, demo=active().demo)
             + para_mirar(alerts_mod.pending_alerts(conn), insights, queries.merchants_summary(conn)["dudosas"]),
             fme=fme, balance=forecast_mod.last_balance(conn), accounts=repo.accounts(conn),

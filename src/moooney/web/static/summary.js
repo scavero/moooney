@@ -35,8 +35,8 @@
   }
   function cumulative(a) { var s = 0; return a.map(function (x) { s += x; return Math.round(s * 100) / 100; }); }
 
-  // Dona de ingresos: el mismo anillo que el de gastos, agrupado por categoría (income-data). Sin
-  // selección por categoría: la que se elige en la página es la de gastos; aquí solo se consulta.
+  // Dona de ingresos: el mismo anillo que el de gastos, por fuente (subcategoría: nómina, otros…;
+  // income-data). Sin selección por categoría: la que se elige en la página es la de gastos; aquí solo se consulta.
   function drawIncome() {
     var node = $('income-data');
     if (!node || !window.Chart) return;
@@ -54,7 +54,7 @@
       options: { responsive: true, maintainAspectRatio: false, cutout: '68%', layout: { padding: 10 },
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return tl(c.label) + ': ' + eur(c.raw) + ' · ' + Math.round(c.raw / all * 100) + ' %'; } } } } } });
     var v = $('donut-in-value'); if (v) v.textContent = eur(all);
-    var h = $('donut-in-hint'); if (h) h.textContent = d.cats.length + (d.cats.length === 1 ? ' categoría' : ' categorías');
+    var h = $('donut-in-hint'); if (h) h.textContent = d.cats.length + (d.cats.length === 1 ? ' fuente' : ' fuentes');
   }
 
   window.renderSummary = function () {

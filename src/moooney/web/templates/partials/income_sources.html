@@ -1,6 +1,7 @@
 {# De dónde viene el dinero: ingresos del periodo por categoría y subcategoría (queries.income_sources).
-   Misma forma que «En qué se va»: dona por categoría (income_explorer, agrupado en queries) y tabla
-   detallada debajo. La tarjeta lleva su parte del modo de la tira (data-flow-part) y el ancla #ingresos. #}
+   Misma forma que «En qué se va»: dona por fuente —subcategoría, que es lo que responde a «de dónde
+   viene»— (income_explorer, agrupado en queries) y tabla detallada debajo. La tarjeta lleva su parte
+   del modo de la tira (data-flow-part) y el ancla #ingresos. #}
 {% if income_sources %}
 {% set income_total = income_sources|sum(attribute='total') %}
 <div class="card" id="ingresos" data-flow-part="in">
@@ -8,7 +9,7 @@
   <div class="concept" style="margin-bottom:12px">Ingresos del periodo por categoría y subcategoría.</div>
   {% if income_explorer %}
   <div class="donut-box"><canvas id="chart-donut-in" role="img" aria-label="Reparto de los ingresos del periodo por categoría"></canvas>
-    <div class="donut-center"><div class="label">Ingresos</div><div class="value" id="donut-in-value">{{ income_total|eur }}</div><div class="hint" id="donut-in-hint">{{ income_explorer.cats|length }} {{ 'categoría' if income_explorer.cats|length == 1 else 'categorías' }}</div></div></div>
+    <div class="donut-center"><div class="label">Ingresos</div><div class="value" id="donut-in-value">{{ income_total|eur }}</div><div class="hint" id="donut-in-hint">{{ income_explorer.cats|length }} {{ 'fuente' if income_explorer.cats|length == 1 else 'fuentes' }}</div></div></div>
   {% endif %}
   <div class="scroll-x">
   <table class="cat-legend" data-more="8">

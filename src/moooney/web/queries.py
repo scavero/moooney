@@ -449,11 +449,13 @@ def income_sources(conn: sqlite3.Connection, first: str, last: str) -> list[dict
              "pct": max(0.0, float(r["total"]) / suma * 100) if suma > 0 else 0.0} for r in rows]
 
 
-def income_by_category(rows: list[dict]) -> dict:
-    """Suma de ingresos por categoría, de mayor a menor: los datos de la dona de «De dónde viene»."""
+def income_by_subcategory(rows: list[dict]) -> dict:
+    """Reparto de los ingresos por subcategoría (la fuente: nómina, otros…), de mayor a menor:
+    los datos de la dona de «De dónde viene». La categoría de los ingresos es un paraguas
+    («Ingresos»), así que quien responde a «de dónde viene» es la subcategoría."""
     tot: dict[str, float] = {}
     for r in rows:
-        tot[r["category"]] = tot.get(r["category"], 0.0) + float(r["total"])
+        tot[r["sub"]] = tot.get(r["sub"], 0.0) + float(r["total"])
     cats = sorted(tot, key=lambda c: tot[c], reverse=True)
     return {"cats": cats, "amounts": {c: round(tot[c], 2) for c in cats}}
 
