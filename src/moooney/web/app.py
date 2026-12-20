@@ -72,6 +72,10 @@ class CachedStaticFiles(StaticFiles):
     async def get_response(self, path: str, scope):
         response = await super().get_response(path, scope)
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        # sin ETag: StaticFiles lo compara con el If-None-Match del cliente y un 304 dejaría al
+        # navegador con una versión vieja tras un Ctrl+F5; con el buster (?v=) la URL ya versiona.
+        if "etag" in response.headers:
+            del response.headers["etag"]
         return response
 
 # Etiquetas humanas para los identificadores internos. La interfaz está en castellano:
