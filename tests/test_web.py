@@ -55,6 +55,17 @@ def test_paginas_principales_responden(client):
     assert r.status_code == 200 and "MERCADONA" in r.text
 
 
+def test_movimientos_con_color_por_categoria_y_agrupables(client):
+    """Cada movimiento lleva un punto del color de su categoría y la lista se agrupa por categoría."""
+    r = client.get("/transactions?month=2026-09")
+    assert r.status_code == 200 and 'class="cat-dot"' in r.text  # el color también en la vista por día
+    assert "Por día" in r.text and "Por categoría" in r.text and 'class="pager"' in r.text
+    r = client.get("/transactions?month=2026-09&group=cat")
+    assert r.status_code == 200
+    assert "Ver los" in r.text and "--cat-" in r.text  # cada categoría enlaza a sus movimientos, con color
+    assert 'class="pager"' not in r.text  # en «por categoría» no hay páginas: agrupa el filtro entero
+
+
 def test_no_se_navega_a_meses_sin_datos(client):
     """Las flechas se paran en el primer y el último mes con datos, y una URL fuera de rango vuelve dentro."""
     for page in ("/", "/budgets", "/report"):
@@ -155,7 +166,7 @@ def test_elegir_periodo_aterriza_arriba(client):
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
-        assert "app.css?v=85" in r.text
+        assert "app.css?v=86" in r.text
         assert "resumen-top" in r.text  # el selector queda en la fila del título en todas las vistas
         for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)

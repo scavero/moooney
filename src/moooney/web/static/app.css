@@ -26,6 +26,11 @@
   --neg: var(--accent-ink);
   --chart-1: #0e3b2e; --chart-2: #2f6a56; --chart-3: #5f8f7c; --chart-4: #93b5a6;
   --chart-5: #c3d6cc; --chart-6: #ef4b28; --chart-7: #ff9a82; --chart-8: #ffc9bb; --chart-9: #d9d9d4;
+  /* un color por categoría (puntos y cabeceras de los movimientos): marcas de 10 px, 4,9:1 sobre papel */
+  --cat-1: #287a5e; --cat-2: #287678; --cat-3: #327298; --cat-4: #4468c1; --cat-5: #665dc9;
+  --cat-6: #8453c6; --cat-7: #a33fbe; --cat-8: #b03ba1; --cat-9: #b83d7d; --cat-10: #bc3f54;
+  --cat-11: #ae4f3a; --cat-12: #906330; --cat-13: #766d28; --cat-14: #627326; --cat-15: #497828;
+  --cat-16: #2f7b29; --cat-17: #297a41;
   --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
   --font-body: "Work Sans", "Helvetica Neue", Arial, sans-serif;
   --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 40px; --s6: 48px; --s8: 64px;
@@ -74,6 +79,11 @@
   --hair: rgba(220, 235, 228, 0.13);
   --chart-1: #a9e2ca; --chart-2: #7fcfae; --chart-3: #5f9f86; --chart-4: #3f7663;
   --chart-5: #2c5244; --chart-6: #ff6b4a; --chart-7: #ff9d85; --chart-8: #a8574a; --chart-9: #48514d;
+  /* los mismos 17 colores de categoría, más claros: 6:1 sobre el papel casi negro */
+  --cat-1: #44a685; --cat-2: #43a2a4; --cat-3: #619cbe; --cat-4: #7f94cb; --cat-5: #938dd1;
+  --cat-6: #a688ce; --cat-7: #ba7fcb; --cat-8: #c87abe; --cat-9: #ca7ea5; --cat-10: #cb808c;
+  --cat-11: #c78576; --cat-12: #ba8c57; --cat-13: #a29642; --cat-14: #889d40; --cat-15: #6ba443;
+  --cat-16: #4ba845; --cat-17: #44a762;
   --on-dominant: #0b1d16;
   --on-accent: #1a0904;
   --tint: rgba(220, 235, 228, 0.04);
@@ -333,6 +343,8 @@ td.num.exp { color: var(--ink); } td.num.inc { color: var(--dominant); font-weig
 .tx-table td.col-balance { color: var(--ink-3); font-size: 13px; }
 @media (max-width: 1200px) { .tx-table th.col-balance, .tx-table td.col-balance { display: none; } }  /* el saldo cede sitio a la categoría */
 .tx-table .name { font-weight: 500; }
+/* el color de la categoría del movimiento: punto de 10 px antes del concepto y en la cabecera del grupo */
+.cat-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--ink-3)); margin-right: 8px; vertical-align: baseline; }
 .tx-table .raw { color: var(--ink-3); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: clamp(140px, 20vw, 520px); } /* cede ancho a la columna Categoría, que mide lo que su opción más larga */
 /* marca de categoría dudosa: punto ámbar (o coral si la confianza es < 0,5) y texto de aviso */
 .doubt, .flag { color: var(--warn-ink); font-weight: 700; font-size: 13px; }

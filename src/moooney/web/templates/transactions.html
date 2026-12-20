@@ -4,7 +4,7 @@
 {% block content %}
 <div class="topbar">
   <div><h1>Movimientos</h1><div class="subtitle">{{ totals.n }} movimientos · ingresos <strong class="pos">{{ totals.income|eur }}</strong> · gastos <strong class="neg">{{ totals.expenses|eur }}</strong> · neto <strong class="{{ 'pos' if totals.net >= 0 else 'neg' }}">{{ ('+' if totals.net > 0 else '') ~ (totals.net|eur) }}</strong></div></div>
-  {% set base = '/transactions?month=' ~ month ~ '&start=' ~ start ~ '&end=' ~ end ~ '&category=' ~ (category|urlencode) ~ '&flow=' ~ flow ~ '&q=' ~ (q|urlencode) ~ '&key=' ~ (key|urlencode) ~ '&account=' ~ (account|urlencode) %}
+  {% set base = '/transactions?month=' ~ month ~ '&start=' ~ start ~ '&end=' ~ end ~ '&category=' ~ (category|urlencode) ~ '&flow=' ~ flow ~ '&q=' ~ (q|urlencode) ~ '&key=' ~ (key|urlencode) ~ '&account=' ~ (account|urlencode) ~ '&group=' ~ group_mode %}
   <a class="btn ghost" href="{{ base|replace('/transactions?', '/transactions/export.csv?') }}" hx-boost="false" title="los {{ totals.n }} movimientos del filtro, para Excel">Exportar CSV</a>
   <a class="btn ghost" href="{{ base|replace('/transactions?', '/transactions/export.qif?') }}" hx-boost="false" title="para Actual Budget u otra app de presupuestos">QIF</a>
   <a class="btn ghost" href="{{ base|replace('/transactions?', '/transactions/export.ofx?') }}" hx-boost="false" title="para Actual Budget: reimportar no duplica">OFX</a>
@@ -56,17 +56,36 @@
     <a class="link-btn" href="/transactions">Limpiar filtros</a>
   </div>
   {% endif %}
-  <div class="concept" style="margin-bottom:8px">Cambiar la categoría de una fila corrige el comercio en todos sus movimientos.</div>
+  {# El conmutador de agrupación: por día (la de siempre) o por categoría (cabeceras de categoría con
+     su color, un avance de filas y enlace al filtro de cada una). #}
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-bottom:8px">
+    <span class="concept">Cambiar la categoría de una fila corrige el comercio en todos sus movimientos.</span>
+    <span class="chips" role="group" aria-label="Agrupar la lista">
+      <a class="chip {{ 'on' if group_mode != 'cat' else 'ghost' }}" href="{{ base|replace('group=cat', 'group=day') }}">Por día</a>
+      <a class="chip {{ 'on' if group_mode == 'cat' else 'ghost' }}" href="{{ base|replace('group=day', 'group=cat') }}">Por categoría</a>
+    </span>
+  </div>
   <div class="scroll-x tx-wrap">
   <table class="tx-table">
     <tr><th>Concepto</th><th>Categoría</th><th class="num">Importe</th><th class="num col-balance">Saldo</th><th style="width:40px"></th></tr>
-    {% for g in day_groups %}
+    {% for g in groups %}
+    {% if g.cat %}
+    {# cabecera de categoría: su color, el total del grupo entero y el enlace a sus movimientos #}
+    <tr class="day-row"><td colspan="5">
+      <span class="day-name"><i class="cat-dot" style="--c:{% if g.color %}var(--cat-{{ g.color }}){% else %}var(--ink-3){% endif %}"></i>{{ g.cat }}</span>
+      <a class="link-btn" style="margin-left:12px" href="{{ base|replace('category=', 'category=' ~ g.cat|urlencode) }}">Ver los {{ g.count }} →</a>
+      <span class="day-sum">{{ g.total|eur }}</span>
+    </td></tr>
+    {% else %}
     <tr class="day-row"><td colspan="5"><span class="day-name" title="{{ g.date }}">{{ g.date|fecha_larga }}</span><span class="day-sum">{{ g.rows|length }} movimiento{{ 's' if g.rows|length != 1 else '' }} · {{ '%+.2f'|format(g.total)|replace('.', ',') }} €</span></td></tr>
+    {% endif %}
     {% for t in g.rows %}
     {% set conf = t.confidence if t.confidence is not none else 1 %}
     {% set doubt = t.source and conf < 0.7 %}
+    {% set n = cat_colors.get(t.category, 0) %}
     <tr id="tx-{{ t.id }}">
       <td style="min-width:0">
+        <i class="cat-dot" style="--c:{% if n %}var(--cat-{{ n }}){% else %}var(--ink-3){% endif %}"></i>
         <a class="name" href="/merchants?mode=all&q={{ t.concept_clean|urlencode }}" title="ver el comercio">{{ t.concept_clean }}</a>
         <div class="raw" title="{{ t.concept }}">{% if doubt %}<span class="doubt {{ 'low' if conf < 0.5 else '' }}">Categoría dudosa ({{ SOURCE_LABEL.get(t.source, t.source) }}, {{ '%.2f'|format(conf)|replace('.', ',') }})</span> · {% endif %}{{ t.concept }}</div>
       </td>
@@ -106,11 +125,13 @@
     {% endfor %}
   </table>
   </div>
+  {% if page %}
   <div class="pager">
     <span>Página {{ page.page }} de {{ page.pages }}</span>
     {% if page.has_prev %}<a class="btn ghost" href="{{ base }}&page={{ page.page - 1 }}" aria-label="página anterior">‹ Anterior</a>{% endif %}
     {% if page.has_next %}<a class="btn ghost" href="{{ base }}&page={{ page.page + 1 }}" aria-label="página siguiente">Siguiente ›</a>{% endif %}
   </div>
+  {% endif %}
   {% if removed %}
   <details class="section" id="apartados">
     <summary>{{ removed|length }} movimiento{{ 's' if removed|length != 1 else '' }} apartado{{ 's' if removed|length != 1 else '' }} (borrados o duplicados): no cuentan en nada</summary>

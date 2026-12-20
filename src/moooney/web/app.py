@@ -187,6 +187,32 @@ def group_by_day(rows: list) -> list[dict]:
     return groups
 
 
+CAT_SHOW_ROWS = 12  # movimientos que se ven por grupo en la vista «por categoría» (el resto, en su filtro)
+
+
+def cat_colors(tax) -> dict[str, int]:
+    """Un número de color (--cat-1..17) por categoría, en el orden del taxonomy: estable entre páginas."""
+    return {c: i + 1 for i, c in enumerate(tax.categories)}
+
+
+def group_by_category(rows: list, colors: dict) -> list[dict]:
+    """Agrupa todas las filas del filtro por categoría: {cat, color, count, total, rows}.
+    Orden por movimiento absoluto (lo que más se mueve primero); `rows` es el avance visible y
+    `count`/`total` los del grupo entero (la plantilla enlaza al filtro de la categoría para verlos)."""
+    groups: dict[str, dict] = {}
+    for t in rows:
+        c = t["category"] or "(sin categoría)"
+        g = groups.setdefault(c, {"cat": c, "color": colors.get(c, 0), "count": 0, "total": 0.0,
+                                  "gross": 0.0, "rows": []})
+        amount = float(t["amount"] or 0)
+        g["count"] += 1
+        g["total"] += amount
+        g["gross"] += abs(amount)
+        if len(g["rows"]) < CAT_SHOW_ROWS:
+            g["rows"].append(t)
+    return sorted(groups.values(), key=lambda g: -g["gross"])
+
+
 def mes(value: str | None, short: bool = False) -> str:
     """'2026-10' → 'octubre 2026' (o 'oct 26')."""
     if not value or len(value) < 7:
@@ -947,7 +973,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     def transactions(request: Request, conn: DB, month: str | None = None, category: str | None = None,
                      flow: str | None = None, key: str | None = None, q: str | None = None,
                      account: str | None = None, page: int = 1, undo: int = 0,
-                     period: str | None = None, start: str | None = None, end: str | None = None):
+                     period: str | None = None, start: str | None = None, end: str | None = None,
+                     group: str | None = None):
         # «Deshacer» del toast de una corrección: vuelve la clasificación de la clave y se avisa.
         # La redirección (303) evita que un F5 del aviso vuelva a deshacer.
         if undo and key:
@@ -960,10 +987,20 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         filters = {"month": p.key if p and p.kind == "month" else None, "dates": tx_dates(p),
                    "category": category or None, "flow": flow or None,
                    "key": key or None, "q": q or None, "account": account or None}
-        pg = queries.transactions_page(conn, page=page, **filters)
+        # «por día» (la de siempre, paginada por filas) o «por categoría»: esta agrupa el conjunto
+        # entero del filtro, con un avance de filas por grupo y enlace al filtro de cada categoría.
+        group_mode = "cat" if group == "cat" else "day"
+        colors = cat_colors(taxonomy())
+        if group_mode == "cat":
+            pg = None
+            groups = group_by_category(queries.transactions_all(conn, desc=True, **filters), colors)
+        else:
+            pg = queries.transactions_page(conn, page=page, **filters)
+            groups = group_by_day(pg.rows)
         months = queries.months_available(conn)
         return render(
-            request, conn, "transactions.html", page=pg, category=category or "",
+            request, conn, "transactions.html", page=pg, groups=groups, group_mode=group_mode,
+            cat_colors=colors, category=category or "",
             deshecho=request.query_params.get("deshecho", ""),
             month=p.key if p and p.kind != "range" else "", period=p,
             start=(start or "") if not p or p.kind == "range" else "",
@@ -974,7 +1011,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             flow=flow or "", key=key or "", q=q or "", account=account or "",
             totals=queries.transactions_totals(conn, **filters), taxonomy=taxonomy(),
             accounts=repo.accounts(conn),
-            day_groups=group_by_day(pg.rows), removed=repo.removed_transactions(conn),
+            removed=repo.removed_transactions(conn),
             dup_groups=sum(g.verdict != "normal" for g in duplicates_mod.candidates(conn)),
         )
 

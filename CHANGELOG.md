@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+- **Movimientos: un color por categoría y agrupación por categoría**: cada movimiento lleva un punto
+  del color de su categoría (17 colores nuevos `--cat-1..17`, uno por categoría del taxonomy, 4,9:1
+  sobre el papel claro y 6:1 sobre el oscuro —son marcas, no texto—). Y la lista se puede agrupar
+  «Por día» (la de siempre, paginada) o «Por categoría»: cabeceras con el color de la categoría, su
+  importe total del conjunto filtrado y un enlace «Ver los N →» al filtro de esa categoría, con un
+  avance de 12 movimientos por grupo. `app.css?v=86`.
 - **El texto del veredicto se queda al lado de las cifras a anchuras intermedias**: a contenidos
   estrechos (ventana ~1000-1400 px, con la barra lateral) el texto saltaba a la línea siguiente
   dejando media fila vacía. Ahora tiene `flex: 1 1 280px` (se envuelve dentro de su columna mientras

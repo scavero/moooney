@@ -361,16 +361,19 @@ def _transactions_where(month, category, flow, key, q, account=None, dates=None)
 
 
 def transactions_all(conn: sqlite3.Connection, *, month=None, category=None, flow=None, key=None,
-                     q=None, account=None, dates=None) -> list[sqlite3.Row]:
-    """Todas las filas del filtro, en orden cronológico (para exportar)."""
+                     q=None, account=None, dates=None, desc=False) -> list[sqlite3.Row]:
+    """Todas las filas del filtro, sin paginar (para exportar y para la vista «por categoría»,
+    que agrupa el conjunto entero del filtro, no por página). Cronológicas; con `desc`, como la
+    tabla de movimientos."""
     sql_where, params = _transactions_where(month, category, flow, key, q, account, dates)
+    order = "t.date DESC, t.id DESC" if desc else "t.date, t.id"
     return conn.execute(
         f"""
         SELECT t.id, t.date, t.concept, t.concept_clean, t.amount, t.balance, t.category, t.subcategory,
                t.flow_type, t.confidence, t.account, m.source
         FROM transactions t LEFT JOIN merchants m ON m.key = t.concept_clean
         {sql_where}
-        ORDER BY t.date, t.id
+        ORDER BY {order}
         """,
         params,
     ).fetchall()
