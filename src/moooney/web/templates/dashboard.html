@@ -16,6 +16,14 @@
   {% include "partials/period_nav.html" %}
 </div>
 
+{# Móvil: el selector de periodo completo (mes, trimestre, año, rango y la lista) va aquí, justo bajo la
+   cabecera; arriba quedan ‹ ›. Estaba al final de la página y se pedía a mano al llegar abajo del todo. #}
+<div class="only-mobile section">
+  <h2 style="margin-bottom:8px">Otro periodo</h2>
+  {% set sel_id = 'period-select-pie' %}
+  {% include "partials/period_nav.html" %}
+</div>
+
 {# Con el mes en curso la cifra grande es la previsión de fin de mes: lo ahorrado hasta hoy engaña (nómina cobrada, medio mes por pagar). #}
 {% set fig = fme.net if fme else s.net %}
 <div class="verdict">
@@ -151,13 +159,6 @@
     {% set linked = top|map(attribute='key')|list %}
     {% include "partials/cat_merchants.html" %}
   </details>
-</div>
-
-{# Móvil: el resto del selector de periodo (trimestre, año, rango y la lista de meses) baja aquí; arriba quedan ‹ ›. #}
-<div class="only-mobile section">
-  <h2 style="margin-bottom:8px">Otro periodo</h2>
-  {% set sel_id = 'period-select-pie' %}
-  {% include "partials/period_nav.html" %}
 </div>
 
 <script id="explorer-data" type="application/json">{{ explorer|tojson }}</script>

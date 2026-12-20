@@ -57,7 +57,7 @@ def test_pagina(tmp_path, monkeypatch):
                                months=14)
     with TestClient(create_app(settings_path)) as c:
         r = c.get("/year")
-        assert r.status_code == 200 and "Por categoría" in r.text and "Mes a mes" in r.text
+        assert r.status_code == 200 and "En qué se va" in r.text and "Mes a mes" in r.text
         r = c.get("/year?year=1999")
         assert r.status_code == 200
 

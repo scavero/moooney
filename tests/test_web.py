@@ -578,8 +578,14 @@ def test_gastos_y_ingresos_lado_a_lado_con_la_misma_forma(client):
     assert 'id="ingresos"' in fila  # el ancla «de dónde viene ↓» sigue funcionando
     assert fila.count('data-flow-part="out"') == 1 and fila.count('data-flow-part="in"') == 1
     assert 'id="income-data"' in fila
+    # el selector de periodo completo va bajo la cabecera en móvil, no al final de la página
+    assert html.index('only-mobile') < html.index('home-split')
     q3 = client.get("/?period=2026-Q3").text
     assert 'id="chart-donut-in"' in q3 and 'id="income-data"' in q3
+    fila = q3[q3.index("home-split"):]
+    fila = fila[:fila.index("Mes a mes")]
+    assert "En qué se va" in fila and "De dónde viene" in fila
+    assert q3.index('only-mobile') < q3.index('home-split')  # el selector también arriba en periodo
 
 
 def test_trimestre_y_anio_tienen_su_tira_y_se_navega_sin_recargar(client):

@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- **Trimestre, año y rango también en pareja**: la vista de periodo repite la forma del Resumen del mes —
+  «En qué se va» (gasto) y «De dónde viene» (ingresos) lado a lado con dona + leyenda, y «Mes a mes» +
+  «Dónde más se gasta» en su propia fila. Y el selector de periodo completo (mes, trimestre, año, rango y
+  la lista) ya no queda al final de la página en móvil: baja justo bajo la cabecera, en las dos vistas
+  (antes las vistas de periodo no tenían selector en móvil salvo las ‹ ›).
 - **Resumen: gastos e ingresos, lado a lado y con la misma forma**: «En qué se va» y «De dónde viene»
   comparten fila y forma (dona + leyenda en las dos). La de ingresos gana su dona por fuente
   (subcategoría: nómina, otros ingresos…), con el total y el número de fuentes en el centro; al

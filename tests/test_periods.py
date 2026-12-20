@@ -93,7 +93,7 @@ def test_resumen_por_trimestre_anio_y_rango(client):
     q = periods.period_containing("quarter", f"{mes}-01")
     r = client.get(f"/?period={q.key}")
     assert r.status_code == 200 and f"T{q.key[-1]} {q.key[:4]}" in r.text
-    assert "Por categoría" in r.text and "Mes a mes" in r.text and "Dónde más se gasta" in r.text
+    assert "En qué se va" in r.text and "Mes a mes" in r.text and "Dónde más se gasta" in r.text
     assert "es el último periodo con datos" in r.text and 'aria-label="periodo anterior"' in r.text
     assert f"/transactions?month={q.key}&amp;category=" in r.text or f"/transactions?month={q.key}&category=" in r.text
     # fuera de los datos vuelve dentro; basura, al último mes
@@ -103,7 +103,7 @@ def test_resumen_por_trimestre_anio_y_rango(client):
     anio = client.get(f"/?period={mes[:4]}")
     assert anio.status_code == 200 and f"<h1>{mes[:4]}</h1>" in anio.text
     libre = client.get(f"/?start={mes}-01&end={mes}-05")
-    assert libre.status_code == 200 and 'name="start"' in libre.text and "Por categoría" in libre.text
+    assert libre.status_code == 200 and 'name="start"' in libre.text and "En qué se va" in libre.text
     # la dirección de la antigua página «Año» sigue funcionando
     viejo = client.get("/year", follow_redirects=False)
     assert viejo.status_code == 307 and viejo.headers["location"] == f"/?period={mes[:4]}"
