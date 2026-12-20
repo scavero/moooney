@@ -5,8 +5,8 @@
 - **El saldo de la cuenta sale en el titular, con su evolución**: estaba escondido en la línea gris del
   subtítulo y no se veía («solo aparece el previsto»). Ahora, junto a la cifra grande del veredicto,
   una figura secundaria («Saldo en la cuenta» + valor en display) con una sparkline de su evolución
-  (cierre de mes, suma de cuentas, normalizada min-max; el mismo azul `--chart-6` que la línea de saldo
-  real en Tendencias). El subtítulo deja de repetirlo. `app.css?v=78`.
+  (cierre de mes, suma de cuentas, normalizada min-max; verde dominante, el dinero que hay). El
+  subtítulo deja de repetirlo. `app.css?v=78`.
 - **Trimestre, año y rango también en pareja**: la vista de periodo repite la forma del Resumen del mes —
   «En qué se va» (gasto) y «De dónde viene» (ingresos) lado a lado con dona + leyenda, y «Mes a mes» +
   «Dónde más se gasta» en su propia fila. Y el selector de periodo completo (mes, trimestre, año, rango y

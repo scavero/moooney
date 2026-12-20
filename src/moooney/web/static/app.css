@@ -254,8 +254,8 @@ details summary { cursor: pointer; color: var(--dominant); }
 /* el saldo de hoy junto a la cifra grande: figura secundaria y sparkline de su evolución */
 .verdict-saldo { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .verdict-saldo-value { font-family: var(--font-display); font-weight: 500; font-size: 34px; letter-spacing: -.01em; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.spark-saldo { display: block; margin-top: 6px; color: var(--chart-6); }
-.verdict-figure.neg .spark-saldo { color: var(--chart-6); }  /* el coral del neto negativo no tiñe la línea del saldo */
+.spark-saldo { display: block; margin-top: 6px; color: var(--pos); }  /* el dinero que hay: verde dominante, como la ficha de Ingresos */
+.verdict-figure.neg .spark-saldo { color: var(--pos); }  /* el coral del neto negativo no tiñe la línea del saldo */
 .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--s3); padding: 20px 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
 .kpi-row .label, .verdict-label { color: var(--ink-2); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }
 .kpi-row .value { font-family: var(--font-display); font-weight: 500; font-size: 30px; letter-spacing: -.01em; line-height: 1.1; margin-top: 4px; font-variant-numeric: tabular-nums; }
