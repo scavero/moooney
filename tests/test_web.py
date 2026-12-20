@@ -154,7 +154,7 @@ def test_elegir_periodo_aterriza_arriba(client):
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
-        assert "app.css?v=75" in r.text
+        assert "app.css?v=76" in r.text
         assert "resumen-top" in r.text  # el selector queda en la fila del título en todas las vistas
         for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
@@ -564,6 +564,22 @@ def test_la_tira_no_repite_la_cifra_grande(client):
     # mes cerrado: el titular es el ahorro del mes y la línea añade la tasa, no el mismo número
     html = client.get("/?month=2026-09").text
     assert "Ahorro del mes" in html and "Tasa de ahorro" in html
+
+
+def test_gastos_y_ingresos_lado_a_lado_con_la_misma_forma(client):
+    """«En qué se va» y «De dónde viene» son tarjetas hermanas de la misma fila y con la misma forma
+    (dona + leyenda): cada una lleva su parte del modo de la tira, y la de ingresos trae su dona
+    agrupada por categoría (income-data). El periodo trae la misma forma."""
+    html = client.get("/?month=2026-09").text
+    fila = html[html.index("home-split"):]
+    fila = fila[:fila.index("home-cats")]
+    assert "En qué se va" in fila and "De dónde viene" in fila
+    assert fila.count("<canvas") == 2 and 'id="chart-donut"' in fila and 'id="chart-donut-in"' in fila
+    assert 'id="ingresos"' in fila  # el ancla «de dónde viene ↓» sigue funcionando
+    assert fila.count('data-flow-part="out"') == 1 and fila.count('data-flow-part="in"') == 1
+    assert 'id="income-data"' in fila
+    q3 = client.get("/?period=2026-Q3").text
+    assert 'id="chart-donut-in"' in q3 and 'id="income-data"' in q3
 
 
 def test_trimestre_y_anio_tienen_su_tira_y_se_navega_sin_recargar(client):

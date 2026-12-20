@@ -130,7 +130,8 @@
     </div>
   </div>
 </div>
-<div id="ingresos" data-flow-part="in">{% include "partials/income_sources.html" %}</div>
+{# El ancla #ingresos y el data-flow-part viven ya en la tarjeta del parcial; aquí solo el margen. #}
+<div class="section" data-flow-part="in">{% include "partials/income_sources.html" %}</div>
 <script id="explorer-data" type="application/json">{{ explorer|tojson }}</script>
 <script>window.highlightCategory = null; window.renderCharts = window.renderSummary;</script>
 {% endif %}

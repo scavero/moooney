@@ -449,6 +449,15 @@ def income_sources(conn: sqlite3.Connection, first: str, last: str) -> list[dict
              "pct": max(0.0, float(r["total"]) / suma * 100) if suma > 0 else 0.0} for r in rows]
 
 
+def income_by_category(rows: list[dict]) -> dict:
+    """Suma de ingresos por categoría, de mayor a menor: los datos de la dona de «De dónde viene»."""
+    tot: dict[str, float] = {}
+    for r in rows:
+        tot[r["category"]] = tot.get(r["category"], 0.0) + float(r["total"])
+    cats = sorted(tot, key=lambda c: tot[c], reverse=True)
+    return {"cats": cats, "amounts": {c: round(tot[c], 2) for c in cats}}
+
+
 def merchants_by_category(conn: sqlite3.Connection, first: str, last: str, *, per: int = 6) -> dict[str, list[dict]]:
     """{categoría: comercios donde más se gasta} entre dos fechas, los `per` primeros de cada una."""
     ph = ",".join("?" for _ in EXPENSE_FLOWS)

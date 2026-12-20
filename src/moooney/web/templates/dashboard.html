@@ -101,8 +101,11 @@
   <button class="btn small" type="button" id="sel-link">Ver sus movimientos</button>
   <button class="btn small" type="button" id="sel-clear">Quitar ×</button>
 </div>
-<div class="grid two section home-cats" data-flow-part="out">
-  <div class="card">
+{# Gastos e ingresos, uno al lado del otro y con la misma forma (dona + leyenda). Cada tarjeta lleva su
+   parte del modo de la tira: en «Ingresos» solo se ve la de ingresos y ocupa el ancho; en «Gastos», la
+   de gastos. La tarjeta de ingresos (el parcial) trae su propio data-flow-part y el ancla #ingresos. #}
+<div class="grid two section home-split">
+  <div class="card" data-flow-part="out">
     <h2 style="margin-bottom:4px">En qué se va</h2>
     <div class="concept" style="margin-bottom:12px">Pulsa una categoría para verla sola. «Vs media» compara con tu mes medio.</div>
     <div class="donut-box"><canvas id="chart-donut" role="img" aria-label="Reparto del gasto del mes por categoría"></canvas>
@@ -123,31 +126,32 @@
     </table>
     </div>
   </div>
-  <div>
-    {# Plegados en el móvil (summary.js los abre en escritorio y al elegir una categoría). #}
-    <details class="card section fold" data-fold>
-      <summary><h2>Ritmo del mes</h2><span class="concept" id="pace-text">Gasto acumulado día a día, frente al mes anterior.</span></summary>
-      <div class="chart-box small"><canvas id="chart-pace" role="img" aria-label="Gasto acumulado día a día, este mes y el anterior"></canvas></div>
-    </details>
-    <details class="card fold" data-fold>
-      <summary><h2 id="merch-title" data-all="Dónde más se gasta este mes">Dónde más se gasta este mes</h2>{% if top %}<span class="concept">{{ top[0].key }} · {{ top[0].total|eur }}</span>{% endif %}</summary>
-      <div data-cat-group="">
-      <table data-more="5">
-        {% for t in top %}
-        <tr>
-          <td><a href="/transactions?month={{ month }}&key={{ t.key|urlencode }}">{{ t.key }}</a><div class="concept">{{ t.category or '—' }} · {{ t.n }} {{ 'vez' if t.n == 1 else 'veces' }}</div>
-            <div class="bar thin"><span style="width:{{ (t.total / top[0].total * 100)|round(1) if top[0].total else 0 }}%"></span></div></td>
-          <td class="num neg">{{ t.total|eur(2) }}</td>
-        </tr>
-        {% endfor %}
-      </table>
-      </div>
-      {% set linked = top|map(attribute='key')|list %}
-      {% include "partials/cat_merchants.html" %}
-    </details>
-  </div>
+  {% include "partials/income_sources.html" %}
 </div>
-<div id="ingresos" data-flow-part="in">{% include "partials/income_sources.html" %}</div>
+
+<div class="grid two section home-cats" data-flow-part="out">
+  {# Plegados en el móvil (summary.js los abre en escritorio y al elegir una categoría). #}
+  <details class="card fold" data-fold>
+    <summary><h2>Ritmo del mes</h2><span class="concept" id="pace-text">Gasto acumulado día a día, frente al mes anterior.</span></summary>
+    <div class="chart-box small"><canvas id="chart-pace" role="img" aria-label="Gasto acumulado día a día, este mes y el anterior"></canvas></div>
+  </details>
+  <details class="card fold" data-fold>
+    <summary><h2 id="merch-title" data-all="Dónde más se gasta este mes">Dónde más se gasta este mes</h2>{% if top %}<span class="concept">{{ top[0].key }} · {{ top[0].total|eur }}</span>{% endif %}</summary>
+    <div data-cat-group="">
+    <table data-more="5">
+      {% for t in top %}
+      <tr>
+        <td><a href="/transactions?month={{ month }}&key={{ t.key|urlencode }}">{{ t.key }}</a><div class="concept">{{ t.category or '—' }} · {{ t.n }} {{ 'vez' if t.n == 1 else 'veces' }}</div>
+          <div class="bar thin"><span style="width:{{ (t.total / top[0].total * 100)|round(1) if top[0].total else 0 }}%"></span></div></td>
+        <td class="num neg">{{ t.total|eur(2) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+    {% set linked = top|map(attribute='key')|list %}
+    {% include "partials/cat_merchants.html" %}
+  </details>
+</div>
 
 {# Móvil: el resto del selector de periodo (trimestre, año, rango y la lista de meses) baja aquí; arriba quedan ‹ ›. #}
 <div class="only-mobile section">

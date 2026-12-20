@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- **Resumen: gastos e ingresos, lado a lado y con la misma forma**: «En qué se va» y «De dónde viene»
+  comparten fila y forma (dona + leyenda en las dos). La de ingresos gana su dona por categoría (el
+  mismo anillo, con el total y el número de categorías en el centro); al conmutar Ingresos/Gastos, la
+  tarjeta que queda ocupa el ancho. Los plegables («Ritmo del mes», «Dónde más se gasta») pasan a una
+  fila propia, también en pareja. El periodo (trimestre, año, rango) trae la misma forma.
 - **El Resumen en escritorio ya no deja un hueco**: «Para mirar» estaba apilado en la columna derecha
   junto a «Lo que viene» (776 px de contenido frente a 520 px de la izquierda, con la gráfica de 12
   meses), y la rejilla estiraba la fila dejando ~350 px en blanco bajo la gráfica. Ahora «Para mirar»

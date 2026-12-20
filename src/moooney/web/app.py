@@ -805,12 +805,14 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         if p.kind != "month":  # trimestre, año o rango: totales del periodo frente al anterior
             ps = period_mod.period_summary(conn, p)
             pnav = period_nav(conn, p)
+            isrc = queries.income_sources(conn, ps.start, ps.cutoff) if ps else []
             return render(request, conn, "period.html", p=p, pnav=pnav, ps=ps,
                           bars=period_bars(conn, p, pnav["as_of"], pnav["first"]) if ps else None,
                           explorer=period_explorer(conn, p, ps) if ps else None,
                           cat_merchants=queries.merchants_by_category(conn, ps.start, ps.cutoff) if ps else {},
                           cat_subs=queries.subcategories_by_category(conn, ps.start, ps.cutoff) if ps else {},
-                          income_sources=queries.income_sources(conn, ps.start, ps.cutoff) if ps else [])
+                          income_sources=isrc,
+                          income_explorer=queries.income_by_category(isrc) if isrc else None)
         m = p.key
         service.refresh_recurring(conn)
         insights, report = insights_mod.build_insights(conn, m)
@@ -824,6 +826,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             fme_bars = forecast_mod.forecast_month_end(conn, report.as_of, first=first)
             fme_bars = fme_bars if fme_bars.history_months else None
         bars = month_bars(conn, m, report, fme_bars, report.as_of, first)
+        isrc = queries.income_sources(conn, start, end)
         return render(
             request, conn, "dashboard.html",
             month=m, pnav=period_nav(conn, p),
@@ -834,7 +837,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                       "amounts": {c.category: round(c.amount, 2) for c in report.categories if c.amount > 0}},
             cat_merchants=queries.merchants_by_category(conn, start, min(end, report.as_of)),
             cat_subs=queries.subcategories_by_category(conn, start, min(end, report.as_of)),
-            income_sources=queries.income_sources(conn, start, end),
+            income_sources=isrc,
+            income_explorer=queries.income_by_category(isrc) if isrc else None,
             mirar=recordatorio(report.as_of, demo=active().demo)
             + para_mirar(alerts_mod.pending_alerts(conn), insights, queries.merchants_summary(conn)["dudosas"]),
             fme=fme, balance=forecast_mod.last_balance(conn), accounts=repo.accounts(conn),

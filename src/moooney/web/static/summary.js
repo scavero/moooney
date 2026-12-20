@@ -35,7 +35,30 @@
   }
   function cumulative(a) { var s = 0; return a.map(function (x) { s += x; return Math.round(s * 100) / 100; }); }
 
+  // Dona de ingresos: el mismo anillo que el de gastos, agrupado por categoría (income-data). Sin
+  // selección por categoría: la que se elige en la página es la de gastos; aquí solo se consulta.
+  function drawIncome() {
+    var node = $('income-data');
+    if (!node || !window.Chart) return;
+    var d = JSON.parse(node.textContent);
+    var tl = window.tildes || function (s) { return s; };
+    var t = theme();
+    var slices = d.cats.slice(0, 8);
+    var rest = d.cats.slice(8);
+    var all = sum(d.cats.map(function (c) { return d.amounts[c]; }));
+    var labels = slices.concat(rest.length ? ['Resto'] : []);
+    var values = slices.map(function (c) { return d.amounts[c]; }).concat(rest.length ? [sum(rest.map(function (c) { return d.amounts[c]; }))] : []);
+    mk('chart-donut-in', { type: 'doughnut',
+      data: { labels: labels, datasets: [{ data: values, borderColor: t.paper, borderWidth: 2, hoverOffset: 6,
+        backgroundColor: labels.map(function (_, i) { return t.palette[i]; }) }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '68%', layout: { padding: 10 },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return tl(c.label) + ': ' + eur(c.raw) + ' · ' + Math.round(c.raw / all * 100) + ' %'; } } } } } });
+    var v = $('donut-in-value'); if (v) v.textContent = eur(all);
+    var h = $('donut-in-hint'); if (h) h.textContent = d.cats.length + (d.cats.length === 1 ? ' categoría' : ' categorías');
+  }
+
   window.renderSummary = function () {
+    drawIncome();
     var node = $('explorer-data');
     if (!node || !window.Chart) return;
     var d = JSON.parse(node.textContent);
