@@ -835,9 +835,10 @@ details.jump .concept { margin-top: auto; }
   .section { margin-bottom: var(--s4); }
   .only-mobile { display: block; }
   .home-top { flex-wrap: nowrap; align-items: center; margin-bottom: var(--s3); }
-  .home-top .period-nav { width: auto; flex: 0 0 auto; }
-  .home-top .period-nav .segmented, .home-top .period-nav select { display: none; }
-  .home-top .period-nav .month-nav { flex: 0 0 auto; }
+  .home-top .period-nav, .resumen-top .period-nav { width: auto; flex: 0 0 auto; }
+  .home-top .period-nav .segmented, .resumen-top .period-nav .segmented,
+  .home-top .period-nav select, .resumen-top .period-nav select { display: none; }
+  .home-top .period-nav .month-nav, .resumen-top .period-nav .month-nav { flex: 0 0 auto; }
   .verdict-main { margin-bottom: var(--s2); gap: var(--s1); }
   .verdict-text { font-size: 16px; }
   .home-split .donut-box { display: none; }
