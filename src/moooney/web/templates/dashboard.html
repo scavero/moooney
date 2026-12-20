@@ -11,7 +11,7 @@
 <div class="topbar home-top resumen-top">
   <div>
     <h1 style="text-transform:capitalize">{{ month|mes }}</h1>
-    <div class="subtitle">{% if not s.full_month %}A día <strong>{{ day }} de {{ days_in_month }}</strong>{% else %}Mes cerrado{% endif %} · {{ s.n_tx }} movimientos · saldo <strong>{{ balance|eur }}</strong></div>
+    <div class="subtitle">{% if not s.full_month %}A día <strong>{{ day }} de {{ days_in_month }}</strong>{% else %}Mes cerrado{% endif %} · {{ s.n_tx }} movimientos</div>
   </div>
   {% include "partials/period_nav.html" %}
 </div>
@@ -32,6 +32,17 @@
       <div class="verdict-label">{{ 'Previsión a fin de mes' if fme else 'Ahorro del mes' if s.full_month else 'Ahorro hasta hoy' }}</div>
       <div class="verdict-figure {{ 'pos' if fig >= 0 else 'neg' }}">{{ ('+' if fig > 0 else '') ~ (fig|eur) }}</div>
     </div>
+    {# El saldo de hoy, junto a la previsión: era una línea gris en el subtítulo y no se veía. La
+       sparkline cuenta la evolución (cierre de mes, mismo azul que la línea de saldo en Tendencias). #}
+    {% if balance is not none %}
+    <div class="verdict-saldo">
+      <div class="verdict-label">Saldo en la cuenta</div>
+      <div class="verdict-saldo-value">{{ balance|eur }}</div>
+      {% if bal_spark %}
+      <svg class="spark-saldo" viewBox="0 0 96 20" width="96" height="20" role="img" aria-label="Evolución del saldo en los últimos meses"><polyline points="{{ bal_spark }}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      {% endif %}
+    </div>
+    {% endif %}
     <p class="verdict-text">{{ verdict }}</p>
   </div>
 </div>

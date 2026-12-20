@@ -251,6 +251,10 @@ details summary { cursor: pointer; color: var(--dominant); }
 .verdict-main { display: flex; align-items: center; gap: var(--s5); flex-wrap: wrap; margin-bottom: var(--s3); }
 .verdict-figure { font-family: var(--font-display); font-weight: 300; font-size: 84px; line-height: 1; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .verdict-text { font-size: 22px; font-weight: 400; line-height: 1.35; max-width: 560px; text-wrap: balance; margin: 0; }
+/* el saldo de hoy junto a la cifra grande: figura secundaria y sparkline de su evolución */
+.verdict-saldo { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.verdict-saldo-value { font-family: var(--font-display); font-weight: 500; font-size: 34px; letter-spacing: -.01em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.spark-saldo { display: block; margin-top: 6px; color: var(--chart-6); }
 .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--s3); padding: 20px 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
 .kpi-row .label, .verdict-label { color: var(--ink-2); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }
 .kpi-row .value { font-family: var(--font-display); font-weight: 500; font-size: 30px; letter-spacing: -.01em; line-height: 1.1; margin-top: 4px; font-variant-numeric: tabular-nums; }
@@ -841,6 +845,7 @@ details.jump .concept { margin-top: auto; }
   .home-top .period-nav .month-nav, .resumen-top .period-nav .month-nav { flex: 0 0 auto; }
   .verdict-main { margin-bottom: var(--s2); gap: var(--s1); }
   .verdict-text { font-size: 16px; }
+  .verdict-saldo-value { font-size: 28px; }
   .home-split .donut-box { display: none; }
   .home-cats .chart-box.small { height: 160px; }
   /* Escala con el ancho (y con el tamaño de letra de Android): de 320 a 450 px nada se sale ni se esconde */

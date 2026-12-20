@@ -154,7 +154,7 @@ def test_elegir_periodo_aterriza_arriba(client):
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
-        assert "app.css?v=77" in r.text
+        assert "app.css?v=78" in r.text
         assert "resumen-top" in r.text  # el selector queda en la fila del título en todas las vistas
         for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
@@ -564,6 +564,16 @@ def test_la_tira_no_repite_la_cifra_grande(client):
     # mes cerrado: el titular es el ahorro del mes y la línea añade la tasa, no el mismo número
     html = client.get("/?month=2026-09").text
     assert "Ahorro del mes" in html and "Tasa de ahorro" in html
+
+
+def test_el_saldo_de_hoy_sale_junto_a_la_prevision(client):
+    """El saldo de la cuenta estaba escondido en la línea gris del subtítulo («no aparece el saldo,
+    solo el previsto»). Ahora sale en el titular, junto a la cifra grande, con una sparkline de su
+    evolución y el mismo azul que la línea de saldo de Tendencias; el subtítulo ya no lo repite."""
+    html = client.get("/").text
+    assert 'class="verdict-saldo"' in html and "Saldo en la cuenta" in html
+    assert 'class="spark-saldo"' in html
+    assert "· saldo <strong>" not in html  # el subtítulo ya no lo repite
 
 
 def test_gastos_y_ingresos_lado_a_lado_con_la_misma_forma(client):

@@ -827,6 +827,15 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             fme_bars = fme_bars if fme_bars.history_months else None
         bars = month_bars(conn, m, report, fme_bars, report.as_of, first)
         isrc = queries.income_sources(conn, start, end)
+        # sparkline de la evolución del saldo real (cierre de mes, suma de cuentas): el titular del
+        # Resumen enseña el saldo de hoy junto a la previsión, y la línea cuenta hacia dónde va.
+        bal_vals = [v for v in forecast_mod.monthly_balances(conn, [s.month for s in report.series]) if v is not None]
+        bal_spark = ""
+        if len(bal_vals) >= 2:
+            lo, hi = min(bal_vals), max(bal_vals)
+            span = (hi - lo) or 1.0  # min-max: la forma de la evolución, no solo la altura
+            bal_spark = " ".join(f"{round(i / (len(bal_vals) - 1) * 96, 1)},{round(19 - (v - lo) / span * 17, 1)}"
+                                 for i, v in enumerate(bal_vals))
         return render(
             request, conn, "dashboard.html",
             month=m, pnav=period_nav(conn, p),
@@ -842,6 +851,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             mirar=recordatorio(report.as_of, demo=active().demo)
             + para_mirar(alerts_mod.pending_alerts(conn), insights, queries.merchants_summary(conn)["dudosas"]),
             fme=fme, balance=forecast_mod.last_balance(conn), accounts=repo.accounts(conn),
+            bal_spark=bal_spark,
             verdict=build_verdict(report.summary, insights, day=int(report.as_of[8:10]), forecast=fme),
             day=int(report.as_of[8:10]), days_in_month=periods.days_in_month(m),
             bars=bars,
