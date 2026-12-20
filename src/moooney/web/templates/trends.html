@@ -74,7 +74,11 @@
   {% endif %}
 </div>
 
-<details class="card section fold" id="trend-reading">
+{# El detalle: lo que se abre a petición. En rejilla de dos columnas (una en móvil) para que no sea una
+   pared de títulos; al abrirse una, ocupa el ancho completo y tables y gráficas respiran. #}
+<div class="concept" style="margin:var(--s5) 0 var(--s2)">Más detalle: secciones que se abren al pedirlas.</div>
+<div class="grid folds">
+<details class="card fold" id="trend-reading">
   <summary><h2>Lectura del modelo</h2><span class="concept">{% if reading %}Redactada por {{ reading.model }} el {{ reading.created_at[:10]|fecha }}: qué significan los cambios de la tabla.{% else %}Pendiente: el modelo interpreta la tabla y explica qué significan.{% endif %}</span></summary>
   {% if reading %}
   <div class="concept" style="margin-bottom:12px">Redactada a partir de la tabla de «Qué está cambiando». Interpreta; las cifras las pone el cálculo.</div>
@@ -95,7 +99,7 @@
 
 {# Evolución por categoría: plegada por defecto; se abre sola cuando se llega pidiendo una categoría
    (cat_pedida) o con su ancla, porque entonces es justo lo que se viene a ver. #}
-<details class="card section fold" id="evolucion"{{ ' open' if cat_pedida else '' }}>
+<details class="card fold" id="evolucion"{{ ' open' if cat_pedida else '' }}>
   <summary><h2>Evolución por categoría</h2><span class="concept">{{ category }}{% if cat_trend %} · {{ describe(cat_trend).split(';')[0] }}{% endif %}</span></summary>
   <div class="topbar" style="margin-bottom:12px;align-items:center">
     <div class="chips" style="margin:0">
@@ -114,7 +118,7 @@
    ve (details cerrado); el usuario abre lo que le interese. #}
 {% include "partials/solvency.html" %}
 
-<details class="card section fold">
+<details class="card fold">
   <summary><h2>Dónde se ha ido el dinero en 12 meses</h2><span class="concept">Reparto por categoría, con su porcentaje.</span></summary>
   <div class="concept" style="margin:var(--s1) 0 var(--s2)">Pulsa una categoría para ver sus movimientos.</div>
   <table data-more="8">
@@ -129,13 +133,13 @@
   </table>
 </details>
 
-<details class="card section fold">
+<details class="card fold">
   <summary><h2>Lo que entra y lo que sale</h2><span class="concept">Ingresos, gastos y ahorro de los últimos 12 meses.</span></summary>
   <div class="concept" style="margin:var(--s1) 0 var(--s2)">La línea es el ahorro. Pulsa un mes para abrir su resumen.</div>
   <div class="chart-box small"><canvas id="chart-flows" role="img" aria-label="Ingresos, gastos y ahorro de los últimos 12 meses"></canvas></div>
 </details>
 
-<details class="card section fold" id="mapa">
+<details class="card fold" id="mapa">
   <summary><h2>Todas las categorías, mes a mes</h2><span class="concept">El gasto de cada categoría en cada mes, y la media de los 3 últimos.</span></summary>
   <div class="concept" style="margin:var(--s1) 0 var(--s2)">Pulsa una categoría para verla arriba.</div>
   <div class="scroll-x">
@@ -151,6 +155,7 @@
   </table>
   </div>
 </details>
+</div>
 
 <script>
 // Si la URL trae un ancla dentro de una sección plegada (los atajos de arriba, o /trends#solvencia desde

@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+- **El «detalle» de Tendencias ya no es una pared de títulos**: los seis plegables que quedaban (lectura
+  del modelo, evolución, solvencia, reparto de 12 meses, entradas/salidas y mapa mes a mes) apilados en
+  una columna parecían seis secciones principales idénticas. Ahora viven en una rejilla de dos columnas
+  (una en móvil) con título de 17 px —la jerarquía ya no es la de las secciones principales—, bajo el
+  rótulo «Más detalle: secciones que se abren al pedirlas»; al abrirse una, ocupa el ancho completo
+  (`grid-column: 1 / -1`) para que sus tablas y gráficas respiren. `app.css?v=74`.
 - **Tendencias, menos texto y más plegables (divulgación progresiva)**: la página volvía a llenarse de
   prosa y gráficas grandes. Inspirada en las guías de dashboards de finanzas (resumen de un vistazo,
   detalle a petición): «Qué está cambiando» pasa a anchura completa con una sola frase de metodología
