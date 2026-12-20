@@ -200,3 +200,22 @@ def test_media_recortada_ignora_los_meses_extremos():
     assert _trimmed_avg([100, 200, 300]) == 200                       # con pocos meses, media simple
     meses = [500] * 10 + [-4000, 6000]                                # dos meses atípicos de 12
     assert _trimmed_avg(meses) == 500 and sum(meses) / 12 != 500      # la simple sí los arrastra
+
+
+def test_enlaces_de_insights_codifican_caracteres_especiales(tmp_path):
+    from moooney.analytics.insights import category_insights, top_merchant_insight
+    from moooney.analytics.metrics import CategoryRow, MetricsReport, MonthSummary
+    from tests.test_analytics import _tx
+
+    conn = repo.connect(tmp_path / "links.db")
+    _tx(conn, [("2026-10-05", "H&M TIENDA", -500.0, "Ropa & Hogar", "expense")])
+    rep = MetricsReport(
+        as_of="2026-10-10",
+        month="2026-10",
+        summary=MonthSummary(month="2026-10", expenses=500.0, full_month=True),
+        categories=[CategoryRow(category="Ropa & Hogar", amount=500.0, pct=100.0, avg_prev=100.0, n_prev_months=3)],
+    )
+    cats = category_insights(rep, "2026-10")
+    assert cats[0].link == "/transactions?month=2026-10&category=Ropa%20%26%20Hogar"
+    top = top_merchant_insight(conn, "2026-10", rep)
+    assert top is not None and top.link == "/transactions?month=2026-10&key=H%26M%20TIENDA"

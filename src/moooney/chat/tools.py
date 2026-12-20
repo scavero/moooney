@@ -115,7 +115,7 @@ def gasto_por_categoria(ctx: Context, args: dict) -> dict:
     if name is None:
         raise ToolError(f"no hay ninguna categoría «{cat}». Existen: {', '.join(known)}")
     out["categoria"] = match[0] if match else {"categoria": name, "importe": 0}
-    months = periods.last_n_months(m, 12)
+    months = [*periods.last_n_months(m, 11), m]
     out["ultimos_12_meses"] = _category_by_month(ctx.conn, name, months)
     return out
 
@@ -144,7 +144,10 @@ def gasto_en_comercio(ctx: Context, args: dict) -> dict:
     if len(text) < 3:
         raise ToolError("indica al menos tres letras del comercio")
     as_of = _as_of(ctx)
-    months = periods.last_n_months(periods.month_of(as_of), int(args.get("meses") or 12))
+    raw_n = args.get("meses")
+    n = max(1, min(12 if raw_n is None or raw_n == "" else int(raw_n), 60))
+    cur = periods.month_of(as_of)
+    months = [*periods.last_n_months(cur, n - 1), cur]
     first, _ = periods.month_bounds(months[0])
     ph = ",".join("?" for _ in EXPENSE_FLOWS)
     rows = ctx.conn.execute(

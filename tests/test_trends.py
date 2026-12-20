@@ -132,3 +132,22 @@ def test_gana_el_metodo_con_menos_error_cuadrático():
     t = trends.analyze("Ocio", xs, _months(12), ["2025-01"])
     assert t.model in trends.MODELS and t.error is not None and t.error >= 0
     assert t.forecast[0][1] >= 0 and t.forecast[0][2] <= t.forecast[0][1] <= t.forecast[0][3]
+
+
+def test_suavizado_tras_escalon_no_arrastra_meses_previos():
+    xs = [100.0] * 10 + [160.0] * 6
+    months = _months(16)
+    assert trends._suavizado_n(xs, months, "2026-01", pos=10) == 160.0
+
+
+def test_backtest_no_filtra_escalon_futuro():
+    xs = [100.0] * 10 + [160.0] * 6
+    months = _months(16)
+    vistos = []
+
+    def spy(pref_xs, pref_months, target, pos=None):
+        vistos.append((len(pref_xs), pos))
+        return pref_xs[-1]
+
+    trends._backtest(spy, xs, months, pos=12)
+    assert vistos == [(10, None), (11, None), (12, None), (13, 12), (14, 12), (15, 12)]

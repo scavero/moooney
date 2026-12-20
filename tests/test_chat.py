@@ -297,3 +297,17 @@ def test_controles_del_autocompletado_en_la_plantilla():
     for name in ("chat.html", "partials/chat_turn.html"):  # las sugerencias no pisan lo que se está escribiendo
         assert "requestConfig.elt === this &amp;&amp; document.getElementById('chat-q').value" in (tpl / name).read_text(encoding="utf-8")
     assert "getElementById('chat-form').reset()" in (tpl / "partials/chat_next.html").read_text(encoding="utf-8")
+    turn_tpl = (tpl / "partials/chat_turn.html").read_text(encoding="utf-8")
+    assert '"ahorro": "ahorro e inversión"' in turn_tpl
+
+
+def test_gasto_en_comercio_y_categoria_incluyen_mes_actual(demo):
+    _, conn = demo
+    ctx = tools.Context(conn)
+    res_com = json.loads(agent.run_tool(ctx, "gasto_en_comercio", '{"comercio": "MERCADONA", "meses": 3}'))
+    assert [m["mes"] for m in res_com["por_mes"]] == ["2026-08", "2026-09", "2026-10"]
+    res_min = json.loads(agent.run_tool(ctx, "gasto_en_comercio", '{"comercio": "MERCADONA", "meses": 0}'))
+    assert "error" not in res_min and [m["mes"] for m in res_min["por_mes"]] == ["2026-10"]
+    res_cat = json.loads(agent.run_tool(ctx, "gasto_por_categoria", '{"mes": "2026-10", "categoria": "Alimentacion"}'))
+    assert len(res_cat["ultimos_12_meses"]) == 12
+    assert res_cat["ultimos_12_meses"][-1]["mes"] == "2026-10"

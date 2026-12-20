@@ -7,6 +7,7 @@ con una consulta. La redacción con modelo (fase 5) parte de esta misma lista.
 
 import sqlite3
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from moooney.analytics import periods
 from moooney.analytics.forecast import (
@@ -61,7 +62,7 @@ def category_insights(report: MetricsReport, month: str) -> list[Insight]:
         base = c.avg_prev or 0.0
         delta = c.amount - base
         pct = delta / base if base > 0 else (1.0 if delta > 0 else 0.0)
-        link = f"/transactions?month={month}&category={c.category}"
+        link = f"/transactions?month={month}&category={quote(c.category, safe='')}"
         if delta > MIN_IMPACT_EUR and pct > MIN_PCT_CHANGE:
             if full:
                 title = f"{c.category} se dispara: {_eur(c.amount)} frente a {_eur(base)} habituales"
@@ -246,7 +247,7 @@ def top_merchant_insight(conn: sqlite3.Connection, month: str, report: MetricsRe
         kind="top_merchant", severity="info",
         title=f"{row['k']} se lleva el {share:.0%} de tu gasto del mes ({_eur(float(row['t']))}, {row['n']} veces)",
         detail="Fuera de vivienda y tarjeta, es donde más se te va.",
-        impact=0.0, link=f"/transactions?month={month}&key={row['k']}",
+        impact=0.0, link=f"/transactions?month={month}&key={quote(row['k'], safe='')}",
     )
 
 

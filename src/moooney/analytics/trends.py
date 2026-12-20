@@ -50,13 +50,6 @@ class Trend:
     core: float | None = None                         # parte del gasto que es de fondo (0-1)
 
 
-def _suavizado(xs: list[float], months: list[str], target: str, alpha: float = 0.3) -> float:
-    level = xs[0]
-    for x in xs[1:]:
-        level = alpha * x + (1 - alpha) * level
-    return level
-
-
 def _nivel(xs: list[float], pos: int | None) -> float:
     """Nivel actual de la serie: `pos` es el punto de la serie desde el que rige el nivel tras un escalón
     (None si no lo hay); si lo hay, los meses anteriores al salto se elevan a ese nivel para los métodos
@@ -72,9 +65,10 @@ def _media_n(xs: list[float], months: list[str], target: str, pos: int | None = 
 
 
 def _suavizado_n(xs: list[float], months: list[str], target: str, alpha: float = 0.3, pos: int | None = None) -> float:
-    """Suavizado exponencial partiendo del nivel actual (tras un escalón, el nivel de después)."""
-    level = _nivel(xs, pos)
-    for x in xs[1:]:
+    """Suavizado exponencial partiendo del nivel actual (tras un escalón, solo sobre los meses posteriores al salto)."""
+    tail = xs[pos:] if pos is not None and 0 <= pos < len(xs) else xs
+    level = tail[0]
+    for x in tail[1:]:
         level = alpha * x + (1 - alpha) * level
     return level
 
@@ -97,7 +91,8 @@ def _backtest(fn, xs: list[float], months: list[str], pos: int | None = None) ->
     RMSE es el que elige al ganador: castiga los fallos grandes, como la banda que dan sus errores."""
     errs, real = [], 0.0
     for t in range(max(len(xs) - BACKTEST, 3), len(xs)):
-        p = fn(xs[:t], months[:t], months[t], pos=pos)
+        pos_t = pos if pos is not None and pos < t else None
+        p = fn(xs[:t], months[:t], months[t], pos=pos_t)
         if p is None:
             return None
         errs.append(xs[t] - p)
