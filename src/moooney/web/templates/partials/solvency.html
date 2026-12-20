@@ -1,7 +1,14 @@
 {# Solvencia estimada (analytics/score.py). Recibe solv (Solvencia o None), solv_hist [(mes, total, banda)]
-   y, opcional, solv_faltan (lo que falta cuando no hay nota). #}
-<div class="card section solv" id="solvencia">
-  <h2>Solvencia estimada</h2>
+   y, opcional, solv_faltan (lo que falta cuando no hay nota).
+   Plegada por defecto (la página de Tendencias se simplifica): la nota, la banda y «qué la subiría» a la
+   vista; los factores, la historia y el aviso, plegados dentro. #}
+<details class="card section fold solv" id="solvencia">
+  <summary>
+    <h2>Solvencia estimada</h2>
+    {% if solv %}
+    <span class="solv-sum">{{ solv.total }}/100 · {{ solv.band }}{% if solv.delta is not none and solv_hist %} · {{ '%+d'|format(solv.delta) }} desde {{ solv_hist[-1][0]|mes }}{% endif %}</span>
+    {% else %}<span class="concept">Faltan datos para una nota</span>{% endif %}
+  </summary>
   {% if solv %}
   <div class="solv-head">
     <span class="solv-figure">{{ solv.total }}</span><span class="solv-of">/100</span>
@@ -58,4 +65,4 @@
       <li>Las deudas no puntúan porque moooney no las ve enteras; el alquiler no cuenta como deuda. Son referencias internas de moooney, no normativa.</li>
     </ul>
   </details>
-</div>
+</details>

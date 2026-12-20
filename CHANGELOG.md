@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+- **Tendencias, más simple y jerarquizada**: la página respondía a todo a la vez (12 secciones en 5.188 px,
+  la solvencia ocupaba una pantalla entera antes de empezar el contenido). Ahora responde a dos preguntas —
+  «qué está cambiando» y «qué viene»— y lo demás es referencia plegada: atajos arriba, 3 KPI (se fue el
+  «Ahorro medio al mes», que repetía la sección de Ahorro e inversión), Ahorro e inversión, Qué está
+  cambiando + Lectura del modelo, Evolución por categoría, y plegadas: Solvencia (con su nota y banda a la
+  vista en el resumen del plegado), Dónde se ha ido el dinero, Lo que entra y lo que sale y el mapa mes a
+  mes. Enlace con ancla (`/trends#solvencia` desde el Resumen) abre la sección plegada y aterriza en ella.
+  La página mide 3.314 px con todo plegado.
 - **Previsión más honesta en Tendencias**: tres mejoras del modelo de previsión del gasto (analytics/trends.py),
   todas deterministas y testeadas. La **banda se ensancha con el horizonte** (√k: el error se acumula mes a
   mes; antes los tres meses previsos compartían la misma banda, demasiado estrecha para el mes 3). El

@@ -5,7 +5,15 @@
   <div><h1>Tendencias y previsión</h1><div class="subtitle">Datos hasta <strong title="{{ as_of }}">{{ as_of|fecha }}</strong>. Las comparaciones usan solo meses completos.</div></div>
 </div>
 
-{% include "partials/solvency.html" %}
+{# Atajos a las secciones: la página responde a dos preguntas («qué está cambiando» y «qué viene») y lo
+   demás es referencia plegada; estos enlaces evitan tener que buscarlas. #}
+<div class="filters" style="margin-bottom:var(--s2)">
+  <a class="chip ghost" href="#ahorro">Ahorro e inversión</a>
+  <a class="chip ghost" href="#cambiando">Qué está cambiando</a>
+  <a class="chip ghost" href="#solvencia">Solvencia</a>
+  <a class="chip ghost" href="#mapa">Mapa mes a mes</a>
+</div>
+
 <div class="grid kpis section">
   <div class="card kpi"><div class="label">Gasto previsto fin de mes</div><div class="value neg">{{ fme.expenses|eur }}</div>
     <div class="hint">llevas {{ fme.spent|eur }} · quedan {{ fme.fixed_pending|eur }} fijos y ≈{{ fme.variable_expected_rest|eur }} variables</div></div>
@@ -13,9 +21,6 @@
     <div class="hint">con {{ fme.income|eur }} de ingresos previstos</div></div>
   <div class="card kpi"><div class="label">Colchón</div><div class="value">{% if runway is not none %}{{ ('%.1f'|format(runway))|replace('.', ',') }} meses{% else %}—{% endif %}</div>
     <div class="hint">saldo {{ balance|eur }} entre el gasto medio mensual</div></div>
-  {% set ahorro_mes = track.media_cuenta + track.media_inversion %}
-  <div class="card kpi"><div class="label">Ahorro medio al mes</div><div class="value {{ 'pos' if ahorro_mes >= 0 else 'neg' }}">{{ ahorro_mes|eur }}</div>
-    <div class="hint">{{ track.media_inversion|eur }} a inversión · <a href="#ahorro">cómo crece ↓</a></div></div>
 </div>
 
 {# Ahorro e inversión: lo hecho (acumulado desde el primer dato) y hacia dónde va, con interés compuesto
@@ -39,11 +44,11 @@
 </div>
 
 {% macro rango(f) %}<strong>{{ f[1]|eur }}</strong> <span class="concept">entre {{ f[2]|eur }} y {{ f[3]|eur }}</span>{% endmacro %}
-<div class="grid three section">
+<div class="grid three section" id="cambiando">
   <div class="card">
     <h2 style="margin-bottom:4px">Qué está cambiando</h2>
     {% if tr.total %}
-    <div class="concept" style="margin-bottom:12px">Sobre {{ tr.n }} meses completos. {% if tr.total.yearly %}Cada categoría compara sus 12 últimos meses con los 12 anteriores, así la época del año no engaña.{% else %}Con menos de 24 meses se comparan 3 meses con los 3 anteriores: tómalo como provisional.{% endif %} La previsión dice el rango en el que caería 8 de cada 10 veces.</div>
+    <div class="concept" style="margin-bottom:12px">Sobre {{ tr.n }} meses completos. {% if tr.total.yearly %}Cada categoría compara sus 12 últimos meses con los 12 anteriores, así la época del año no engaña.{% else %}Con menos de 24 meses se comparan 3 meses con los 3 anteriores: tómalo como provisional.{% endif %} La previsión dice el rango en el que caería 8 de cada 10 veces; se ensancha cuanto más lejos se mira, porque el error se acumula.</div>
     <p style="margin:0 0 var(--s2)"><strong>Gasto total:</strong> {{ describe(tr.total) }}. Previsión de {{ tr.ahead[0]|mes }}: {{ rango(tr.total.forecast[0]) }}.</p>
     {% if tr.total.core is not none %}<p style="margin:0 0 var(--s2)"><strong>De cada 100 € que gastas, {{ '%.0f'|format(tr.total.core * 100) }} son de fondo:</strong> van a comercios a los que vuelves casi todos los meses. El resto son compras puntuales, las más fáciles de recortar.</p>{% endif %}
     <div class="scroll-x">
@@ -83,28 +88,6 @@
 {# al terminar la lectura, la tarjeta se repinta sola #}
 <div hidden hx-get="/trends" hx-trigger="job-finished from:body" hx-select="#trend-reading" hx-target="#trend-reading" hx-swap="outerHTML"></div>
 
-<div class="grid two section">
-  <div class="card">
-    <h2 style="margin-bottom:4px">Dónde se ha ido el dinero en 12 meses</h2>
-    <div class="concept" style="margin-bottom:8px">Pulsa una categoría para ver sus movimientos.</div>
-    <table data-more="8">
-      <tr><th></th><th class="num">12 meses</th><th class="num">Al mes</th></tr>
-      {% for c, total, p in share %}
-      <tr>
-        <td style="width:45%"><a href="/transactions?category={{ c|urlencode }}" style="font-weight:500">{{ c }}</a><span class="concept" style="margin-left:8px">{{ '%.0f'|format(p) }} %</span><div class="bar thin"><span style="width:{{ p }}%"></span></div></td>
-        <td class="num">{{ total|eur }}</td>
-        <td class="num" style="color:var(--ink-2)">{{ (total / 12)|eur }}</td>
-      </tr>
-      {% endfor %}
-    </table>
-  </div>
-  <div class="card">
-    <h2 style="margin-bottom:4px">Lo que entra y lo que sale</h2>
-    <div class="concept" style="margin-bottom:12px">La línea es el ahorro. Pulsa un mes para abrir su resumen.</div>
-    <div class="chart-box small"><canvas id="chart-flows" role="img" aria-label="Ingresos, gastos y ahorro de los últimos 12 meses"></canvas></div>
-  </div>
-</div>
-
 <div class="card section">
   <div class="topbar" style="margin-bottom:12px;align-items:center">
     <h2 style="margin:0">Evolución por categoría</h2>
@@ -116,13 +99,38 @@
       {% endif %}
     </div>
   </div>
-  <div class="concept" style="margin-bottom:12px">Barras: gasto del mes en <strong>{{ category }}</strong>. Línea: media móvil de 3 meses. Pulsa una barra para ver sus movimientos.{% if cat_trend %} Discontinua: previsión de 3 meses con su rango. <strong>{{ describe(cat_trend)|capitalize }}.</strong>{% endif %}</div>
+  <div class="concept" style="margin-bottom:12px">Barras: gasto del mes en <strong>{{ category }}</strong>. Línea: media móvil de 3 meses. Pulsa una barra para ver sus movimientos.{% if cat_trend %} Discontinua: previsión de 3 meses con su rango (más ancho cuanto más lejos). <strong>{{ describe(cat_trend)|capitalize }}.</strong>{% endif %}</div>
   <div class="chart-box"><canvas id="chart-cat"></canvas></div>
 </div>
 
-<div class="card">
-  <h2 style="margin-bottom:4px">Todas las categorías, mes a mes</h2>
-  <div class="concept" style="margin-bottom:12px">Pulsa una categoría para verla arriba.</div>
+{# Referencia plegada: solvencia, reparto de 12 meses, entradas/salidas y mapa mes a mes. Sin JS todo se
+   ve (details cerrado); el usuario abre lo que le interese. #}
+{% include "partials/solvency.html" %}
+
+<details class="card section fold">
+  <summary><h2>Dónde se ha ido el dinero en 12 meses</h2><span class="concept">Reparto por categoría, con su porcentaje.</span></summary>
+  <div class="concept" style="margin:var(--s1) 0 var(--s2)">Pulsa una categoría para ver sus movimientos.</div>
+  <table data-more="8">
+    <tr><th></th><th class="num">12 meses</th><th class="num">Al mes</th></tr>
+    {% for c, total, p in share %}
+    <tr>
+      <td style="width:45%"><a href="/transactions?category={{ c|urlencode }}" style="font-weight:500">{{ c }}</a><span class="concept" style="margin-left:8px">{{ '%.0f'|format(p) }} %</span><div class="bar thin"><span style="width:{{ p }}%"></span></div></td>
+      <td class="num">{{ total|eur }}</td>
+      <td class="num" style="color:var(--ink-2)">{{ (total / 12)|eur }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</details>
+
+<details class="card section fold">
+  <summary><h2>Lo que entra y lo que sale</h2><span class="concept">Ingresos, gastos y ahorro de los últimos 12 meses.</span></summary>
+  <div class="concept" style="margin:var(--s1) 0 var(--s2)">La línea es el ahorro. Pulsa un mes para abrir su resumen.</div>
+  <div class="chart-box small"><canvas id="chart-flows" role="img" aria-label="Ingresos, gastos y ahorro de los últimos 12 meses"></canvas></div>
+</details>
+
+<details class="card section fold" id="mapa">
+  <summary><h2>Todas las categorías, mes a mes</h2><span class="concept">El gasto de cada categoría en cada mes, y la media de los 3 últimos.</span></summary>
+  <div class="concept" style="margin:var(--s1) 0 var(--s2)">Pulsa una categoría para verla arriba.</div>
   <div class="scroll-x">
   <table class="heat-table" data-more="12">
     <tr><th class="sticky">Categoría</th>{% for m in months12 %}<th class="num">{{ m|mes(true) }}</th>{% endfor %}<th class="num">Media 3m</th></tr>
@@ -135,8 +143,19 @@
     {% endfor %}
   </table>
   </div>
-</div>
+</details>
 
+<script>
+// Si la URL trae un ancla dentro de una sección plegada (los atajos de arriba, o /trends#solvencia desde
+// el Resumen), se abre para que el destino se vea al llegar.
+(function () {
+  var id = location.hash.slice(1);
+  if (!id) return;
+  var el = document.getElementById(id);
+  var d = el && el.closest ? el.closest('details') : null;
+  if (d) d.open = true;
+})();
+</script>
 <script>
 // Ahorro e inversión: se repinta al cambiar la rentabilidad, los años o el valor actual (recordados en este navegador).
 window.drawSave = function () {

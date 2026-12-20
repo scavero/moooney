@@ -1,4 +1,6 @@
 /* Solvencia estimada (partials/solvency.html). Solo tokens de app.css: el modo oscuro los redefine. */
+/* Tarjeta plegada: la nota y la banda a la vista en el summary; el detalle (factores, historia) dentro. */
+.solv-sum { color: var(--ink-2); font-weight: 500; font-variant-numeric: tabular-nums; }
 .solv-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s1) var(--s2); }
 .solv-figure { font-family: var(--font-display); font-weight: 300; font-size: 72px; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .solv-of { font-family: var(--font-display); font-weight: 500; font-size: 24px; color: var(--ink-2); margin-left: -4px; }
@@ -20,4 +22,6 @@
 .solv-m { margin-top: 4px; white-space: nowrap; }
 .solv-aviso { margin: var(--s2) 0; }
 .solv details { margin-top: var(--s1); }
-.solv details summary { cursor: pointer; min-height: var(--control); display: flex; align-items: center; font-weight: 500; }
+/* «Cómo se calcula» (anidado): su summary con la altura de control de siempre. El summary de la tarjeta
+   plegada manda con la regla de details.fold (especificidad mayor). */
+.solv details details summary { cursor: pointer; min-height: var(--control); display: flex; align-items: center; font-weight: 500; }
