@@ -155,26 +155,10 @@
 </div>
 
 <div class="grid two section home-cats" data-flow-part="out">
-  {# Plegados en el móvil (summary.js los abre en escritorio y al elegir una categoría). #}
+  {# Plegado en el móvil (summary.js lo abre en escritorio y al elegir una categoría). #}
   <details class="card fold" data-fold>
     <summary><h2>Ritmo del mes</h2><span class="concept" id="pace-text">Gasto acumulado día a día, frente al mes anterior.</span></summary>
     <div class="chart-box small"><canvas id="chart-pace" role="img" aria-label="Gasto acumulado día a día, este mes y el anterior"></canvas></div>
-  </details>
-  <details class="card fold" data-fold>
-    <summary><h2 id="merch-title" data-all="Dónde más se gasta este mes">Dónde más se gasta este mes</h2></summary>
-    <div data-cat-group="">
-    <table data-more="5">
-      {% for t in top %}
-      <tr>
-        <td><a href="/transactions?month={{ month }}&key={{ t.key|urlencode }}">{{ t.key }}</a><div class="concept">{{ t.category or '—' }} · {{ t.n }} {{ 'vez' if t.n == 1 else 'veces' }}</div>
-          <div class="bar thin"><span style="width:{{ (t.total / top[0].total * 100)|round(1) if top[0].total else 0 }}%"></span></div></td>
-        <td class="num neg">{{ t.total|eur(2) }}</td>
-      </tr>
-      {% endfor %}
-    </table>
-    </div>
-    {% set linked = top|map(attribute='key')|list %}
-    {% include "partials/cat_merchants.html" %}
   </details>
 </div>
 

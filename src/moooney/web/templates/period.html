@@ -109,8 +109,9 @@
   {% include "partials/income_sources.html" %}
 </div>
 
-{# Mes a mes y comercios, en pareja como en el Resumen del mes (la columna derecha de antes). #}
-<div class="grid two section" data-flow-part="out">
+{# Mes a mes a anchura completa: «Dónde más se gasta» se quitó del Resumen (la dona y la flecha → a
+   movimientos ya dan el detalle; los comercios siguen en /merchants). #}
+<div class="section" data-flow-part="out">
   <div class="card">
     <h2 style="margin-bottom:4px">Mes a mes</h2>
     <div class="concept" style="margin-bottom:8px">Pulsa un mes, en la gráfica o en la tabla, para abrir su resumen. Los meses a medias no cuentan para el más caro ni el más barato.</div>
@@ -129,21 +130,6 @@
       {% endfor %}
     </table>
     </div>
-  </div>
-  <div class="card">
-    <h2 id="merch-title" data-all="Dónde más se gasta">Dónde más se gasta</h2>
-    <div data-cat-group="">
-    <table data-more="10">
-      {% for m in ps.merchants %}
-      <tr>
-        <td><a href="/transactions?{{ tx_filter }}&key={{ m.key|urlencode }}">{{ m.key }}</a><div class="concept">{{ m.category or '—' }} · {{ m.n }} {{ 'vez' if m.n == 1 else 'veces' }}</div></td>
-        <td class="num neg">{{ m.total|eur(2) }}</td>
-      </tr>
-      {% endfor %}
-    </table>
-    </div>
-    {% set linked = ps.merchants|map(attribute='key')|list %}
-    {% include "partials/cat_merchants.html" %}
   </div>
 </div>
 <script id="explorer-data" type="application/json">{{ explorer|tojson }}</script>

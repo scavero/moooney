@@ -809,8 +809,6 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             return render(request, conn, "period.html", p=p, pnav=pnav, ps=ps,
                           bars=period_bars(conn, p, pnav["as_of"], pnav["first"]) if ps else None,
                           explorer=period_explorer(conn, p, ps) if ps else None,
-                          cat_merchants=queries.merchants_by_category(conn, ps.start, ps.cutoff) if ps else {},
-                          cat_subs=queries.subcategories_by_category(conn, ps.start, ps.cutoff) if ps else {},
                           income_sources=isrc,
                           income_explorer=queries.income_by_subcategory(isrc) if isrc else None)
         m = p.key
@@ -841,11 +839,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             month=m, pnav=period_nav(conn, p),
             viene=lo_que_viene(conn, report, insights, fme_bars, bars["avg_expenses"], first),
             solv_line=(lambda sv: score_mod.linea_resumen(sv) if sv else None)(score_mod.score(conn, report.as_of, first)),
-            report=report, top=queries.top_merchants(conn, m, limit=8),
+            report=report,
             explorer={**month_explorer(conn, m, report.as_of, [c.category for c in report.categories if c.amount > 0]),
                       "amounts": {c.category: round(c.amount, 2) for c in report.categories if c.amount > 0}},
-            cat_merchants=queries.merchants_by_category(conn, start, min(end, report.as_of)),
-            cat_subs=queries.subcategories_by_category(conn, start, min(end, report.as_of)),
             income_sources=isrc,
             income_explorer=queries.income_by_subcategory(isrc) if isrc else None,
             mirar=recordatorio(report.as_of, demo=active().demo)

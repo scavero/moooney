@@ -1,5 +1,5 @@
-// Explorador del Resumen: anillo de categorías, ritmo del mes (o gasto mes a mes en un periodo)
-// y comercios. Elegir una categoría (en el anillo o en la tabla) la deja sola en toda la página.
+// Explorador del Resumen: anillo de categorías y ritmo del mes (o gasto mes a mes en un periodo).
+// Elegir una categoría (en el anillo o en la tabla) la deja sola en toda la página.
 // Los datos llegan en <script id="explorer-data">; aquí no se pide nada al servidor.
 (function () {
   'use strict';
@@ -96,13 +96,11 @@
         tr.classList.toggle('on', on);
         var b = tr.querySelector('.cat-pick'); if (b) b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
-      document.querySelectorAll('[data-cat-group]').forEach(function (g) { g.hidden = g.dataset.catGroup !== (cat || ''); });
       var bar = $('sel-bar');
       if (bar) {
         bar.hidden = !cat;
         if (cat) { $('sel-name').textContent = tl(cat); $('sel-link').dataset.url = '/transactions?' + d.tx + '&category=' + encodeURIComponent(cat); }
       }
-      var mt = $('merch-title'); if (mt) mt.textContent = cat ? 'Dónde se va en ' + tl(cat) : mt.dataset.all;
       if (cat) document.querySelectorAll('details[data-fold]').forEach(function (x) { x.open = true; });
       if (d.kind === 'month') pace(cat); else monthly(cat);
       if (window.highlightCategory) window.highlightCategory(cat);

@@ -300,7 +300,7 @@ def test_sin_datos_reales_se_sirve_la_demo_y_desaparece_al_importar(tmp_path, mo
     with TestClient(app) as c:
         r = c.get("/")
         assert r.status_code == 200
-        assert "Datos de demostración" in r.text and "MERCADONA" in r.text
+        assert "Datos de demostración" in r.text and "Vivienda" in r.text
         assert (tmp_path / "data" / "demo" / "moooney.db").exists()
         r = c.get("/pipeline")
         assert "En la demo" in r.text
@@ -425,7 +425,7 @@ def test_modo_oscuro_selector_y_colores_en_variables(client):
 
 
 def test_subcategorias(tmp_path):
-    """El modelo elige subcategoría en una segunda pregunta, se corrige a mano y se ve en el Resumen."""
+    """El modelo elige subcategoría en una segunda pregunta, se corrige a mano y se ve en los movimientos."""
     from moooney.categorize.pipeline import decide_all, subcategory_of
     from moooney.categorize.taxonomy import load_taxonomy
     from moooney.llm.client import LLMError
@@ -460,8 +460,8 @@ def test_subcategorias(tmp_path):
 
     settings_path = build_demo(tmp_path / "demo", source_config=REPO_CONFIG, months=8)
     with TestClient(create_app(settings_path)) as c:
-        r = c.get("/")
-        assert "Supermercado <strong>" in r.text and "Restaurantes <strong>" in r.text
+        r = c.get("/transactions")  # las subcategorías se ven y corrigen en los movimientos (ya no hay bloque de comercios en el Resumen)
+        assert "Alimentacion|supermercado" in r.text and "Alimentacion|restaurantes" in r.text
     conn = repo.connect(tmp_path / "demo" / "moooney.db")
     key = conn.execute("SELECT key FROM merchants WHERE subcategory = 'supermercado' LIMIT 1").fetchone()["key"]
     service.set_merchant_category(conn, tx, key, "Alimentacion", None, "restaurantes")

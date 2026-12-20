@@ -93,7 +93,8 @@ def test_resumen_por_trimestre_anio_y_rango(client):
     q = periods.period_containing("quarter", f"{mes}-01")
     r = client.get(f"/?period={q.key}")
     assert r.status_code == 200 and f"T{q.key[-1]} {q.key[:4]}" in r.text
-    assert "En qué se va" in r.text and "Mes a mes" in r.text and "Dónde más se gasta" in r.text
+    assert "En qué se va" in r.text and "Mes a mes" in r.text
+    assert "Dónde más se gasta" not in r.text  # el bloque de comercios se quitó del Resumen
     assert "es el último periodo con datos" in r.text and 'aria-label="periodo anterior"' in r.text
     assert f"/transactions?month={q.key}&amp;category=" in r.text or f"/transactions?month={q.key}&category=" in r.text
     # fuera de los datos vuelve dentro; basura, al último mes
@@ -174,7 +175,7 @@ def test_explorador_del_resumen(client):
 
     def datos(url: str) -> dict:
         t = client.get(url).text
-        assert 'id="chart-donut"' in t and "data-cat-group" in t and "cat-pick" in t
+        assert 'id="chart-donut"' in t and "cat-pick" in t
         return json.loads(re.search(r'<script id="explorer-data" type="application/json">(.*?)</script>', t, re.S).group(1))
 
     mes = _ultimo_mes(client)

@@ -2,6 +2,18 @@
 
 ## Sin publicar
 
+- **Fuera «Dónde más se gasta» del Resumen (mes y periodo)**: la lista de comercios que se veía siempre
+  abajo repetía lo que ya dice la dona de «En qué se va» con sus puntos de color, y la flecha → de cada
+  categoría lleva a sus movimientos. Se quita la tarjeta de las dos vistas; «Ritmo del mes» (mes) y
+  «Mes a mes» (periodo) quedan a anchura completa. Con ella se va el desplegable por categoría que
+  pintaba las subcategorías y los comercios de cada una: las subcategorías se siguen viendo y corrigiendo
+  en Movimientos (y las de ingresos, en «De dónde viene»). Los comercios dudosos siguen en Datos →
+  Comercios.
+- **El desglose del gasto y los ingresos, plegado; fuera la línea que repetía la tabla**: el hover de la
+  dona ya enseña categoría/fuente, importe y %, así que la tabla de «En qué se va» y «De dónde viene»
+  (mes y periodo) pasa a un plegable «Ver el desglose», al clic para el «vs media», la marca «fijo» y
+  elegir categoría; en móvil, donde la dona se oculta, `summary.js` deja la tabla abierta. Y sale del
+  summary de «Dónde más se gasta» la línea que repetía la primera fila de su tabla.
 - **El saldo de la cuenta sale en el titular, con su evolución**: estaba escondido en la línea gris del
   subtítulo y no se veía («solo aparece el previsto»). Ahora, junto a la cifra grande del veredicto,
   una figura secundaria («Saldo en la cuenta» + valor en display) con una sparkline de su evolución
