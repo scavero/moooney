@@ -82,24 +82,29 @@
     <div class="concept" style="margin-bottom:8px">Gasto del periodo{% if pt %} frente a {{ prev_name }}{% endif %}. Pulsa una categoría, en el anillo o en la lista, para verla sola en el gasto mes a mes y en los comercios.</div>
     <div class="donut-box"><canvas id="chart-donut" role="img" aria-label="Reparto del gasto del periodo por categoría"></canvas>
       <div class="donut-center"><div class="label" id="donut-label">Gasto</div><div class="value" id="donut-value">{{ t.expenses|eur }}</div><div class="hint" id="donut-hint"></div></div></div>
-    <div class="scroll-x">
-    <table data-more="10">
-      <tr><th>Categoría</th><th class="num">{{ p|periodo if p.kind != 'range' else 'Este rango' }}</th>{% if pt %}<th class="num">{{ prev_name if p.kind != 'range' else 'Antes' }}</th><th class="num">Diferencia</th>{% endif %}<th></th></tr>
-      {% set n = namespace(i=0) %}
-      {% for c in ps.categories %}
-      {% if c.amount > 0 %}{% set n.i = n.i + 1 %}{% endif %}
-      <tr {% if c.amount > 0 %}data-cat-row="{{ c.category }}"{% endif %}>
-        <td>{% if c.amount > 0 %}<button class="cat-pick" type="button" aria-pressed="false" title="ver solo {{ c.category }}"><i class="dot" style="background:var(--chart-{{ [n.i, 9]|min }})"></i>{{ c.category }}</button>{% else %}<span style="font-weight:500">{{ c.category }}</span>{% endif %}</td>
-        <td class="num">{{ c.amount|eur }}</td>
-        {% if pt %}
-        <td class="num" style="color:var(--ink-2);font-weight:400">{{ c.prev|eur if c.prev is not none else '—' }}</td>
-        <td class="num {{ 'neg' if (c.delta or 0) > 0 else 'pos' }}">{% if c.delta is not none %}{{ '%+.0f'|format(c.delta) }} €{% if c.delta_pct is not none %} <span class="concept">{{ '%+.0f'|format(c.delta_pct) }} %</span>{% endif %}{% else %}nuevo{% endif %}</td>
-        {% endif %}
-        <td class="num"><a href="/transactions?{{ tx_filter }}&category={{ c.category|urlencode }}" aria-label="movimientos de {{ c.category }}" title="ver movimientos">→</a></td>
-      </tr>
-      {% endfor %}
-    </table>
-    </div>
+    {# Mismo pliegue que en el mes: el hover de la dona ya da categoría, importe y %; la tabla sigue al
+       clic (y en móvil, donde la dona se oculta, summary.js la deja abierta). #}
+    <details class="mini-fold breakdown-fold">
+      <summary>Ver el desglose</summary>
+      <div class="scroll-x">
+      <table data-more="10">
+        <tr><th>Categoría</th><th class="num">{{ p|periodo if p.kind != 'range' else 'Este rango' }}</th>{% if pt %}<th class="num">{{ prev_name if p.kind != 'range' else 'Antes' }}</th><th class="num">Diferencia</th>{% endif %}<th></th></tr>
+        {% set n = namespace(i=0) %}
+        {% for c in ps.categories %}
+        {% if c.amount > 0 %}{% set n.i = n.i + 1 %}{% endif %}
+        <tr {% if c.amount > 0 %}data-cat-row="{{ c.category }}"{% endif %}>
+          <td>{% if c.amount > 0 %}<button class="cat-pick" type="button" aria-pressed="false" title="ver solo {{ c.category }}"><i class="dot" style="background:var(--chart-{{ [n.i, 9]|min }})"></i>{{ c.category }}</button>{% else %}<span style="font-weight:500">{{ c.category }}</span>{% endif %}</td>
+          <td class="num">{{ c.amount|eur }}</td>
+          {% if pt %}
+          <td class="num" style="color:var(--ink-2);font-weight:400">{{ c.prev|eur if c.prev is not none else '—' }}</td>
+          <td class="num {{ 'neg' if (c.delta or 0) > 0 else 'pos' }}">{% if c.delta is not none %}{{ '%+.0f'|format(c.delta) }} €{% if c.delta_pct is not none %} <span class="concept">{{ '%+.0f'|format(c.delta_pct) }} %</span>{% endif %}{% else %}nuevo{% endif %}</td>
+          {% endif %}
+          <td class="num"><a href="/transactions?{{ tx_filter }}&category={{ c.category|urlencode }}" aria-label="movimientos de {{ c.category }}" title="ver movimientos">→</a></td>
+        </tr>
+        {% endfor %}
+      </table>
+      </div>
+    </details>
   </div>
   {% include "partials/income_sources.html" %}
 </div>

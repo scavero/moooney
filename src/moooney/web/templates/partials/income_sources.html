@@ -11,20 +11,24 @@
   <div class="donut-box"><canvas id="chart-donut-in" role="img" aria-label="Reparto de los ingresos del periodo por categoría"></canvas>
     <div class="donut-center"><div class="label">Ingresos</div><div class="value" id="donut-in-value">{{ income_total|eur }}</div><div class="hint" id="donut-in-hint">{{ income_explorer.cats|length }} {{ 'fuente' if income_explorer.cats|length == 1 else 'fuentes' }}</div></div></div>
   {% endif %}
-  <div class="scroll-x">
-  <table class="cat-legend" data-more="8">
-    <tr><th></th><th class="num">ingresado</th><th></th></tr>
-    {% for i in income_sources %}
-    <tr>
-      <td style="width:60%"><span style="font-weight:500">{{ i.sub }}</span>
-        <span class="concept" style="margin-left:6px">{{ i.category }} · {{ i.n }} {{ 'movimiento' if i.n == 1 else 'movimientos' }}</span>
-        <div class="bar thin"><span style="width:{{ [i.pct, 100]|min }}%"></span></div></td>
-      <td class="num pos">{{ i.total|eur }}<div class="concept">{{ '%.0f'|format(i.pct) }} % de los ingresos</div></td>
-      <td class="num"><a href="/transactions?{{ tx_filter }}&flow=income&category={{ i.category|urlencode }}" aria-label="ingresos de {{ i.category }}" title="ver movimientos">→</a></td>
-    </tr>
-    {% endfor %}
-  </table>
-  </div>
+  {# Mismo pliegue que la tabla de gastos: el hover de la dona ya da fuente, importe y %. #}
+  <details class="mini-fold breakdown-fold">
+    <summary>Ver el desglose</summary>
+    <div class="scroll-x">
+    <table class="cat-legend" data-more="8">
+      <tr><th></th><th class="num">ingresado</th><th></th></tr>
+      {% for i in income_sources %}
+      <tr>
+        <td style="width:60%"><span style="font-weight:500">{{ i.sub }}</span>
+          <span class="concept" style="margin-left:6px">{{ i.category }} · {{ i.n }} {{ 'movimiento' if i.n == 1 else 'movimientos' }}</span>
+          <div class="bar thin"><span style="width:{{ [i.pct, 100]|min }}%"></span></div></td>
+        <td class="num pos">{{ i.total|eur }}<div class="concept">{{ '%.0f'|format(i.pct) }} % de los ingresos</div></td>
+        <td class="num"><a href="/transactions?{{ tx_filter }}&flow=income&category={{ i.category|urlencode }}" aria-label="ingresos de {{ i.category }}" title="ver movimientos">→</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+  </details>
   {% if income_explorer %}<script id="income-data" type="application/json">{{ income_explorer|tojson }}</script>{% endif %}
 </div>
 {% endif %}
