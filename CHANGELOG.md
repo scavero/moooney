@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- **La tira de métricas de Tendencias, arriba del todo**: «Lectura del modelo», «Evolución», «Solvencia
+  estimada», «Dónde se ha ido», «Entra y sale» y «Mapa mes a mes» —seis tarjetas con el dato útil de cada
+  sección— suben de sitio: ahora son lo primero tras la cabecera, antes de los atajos y de las tres KPI de
+  previsión. Cada tarjeta sigue plegada (al abrir una, ocupa el ancho completo) y los anclajes (#evolucion,
+  #solvencia, #mapa…) siguen funcionando.
 - **Fuera «Dónde más se gasta» del Resumen (mes y periodo)**: la lista de comercios que se veía siempre
   abajo repetía lo que ya dice la dona de «En qué se va» con sus puntos de color, y la flecha → de cada
   categoría lleva a sus movimientos. Se quita la tarjeta de las dos vistas; «Ritmo del mes» (mes) y
