@@ -10,6 +10,7 @@
 <div class="filters" style="margin-bottom:var(--s2)">
   <a class="chip ghost" href="#ahorro">Ahorro e inversión</a>
   <a class="chip ghost" href="#cambiando">Qué está cambiando</a>
+  <a class="chip ghost" href="#evolucion">Evolución</a>
   <a class="chip ghost" href="#solvencia">Solvencia</a>
   <a class="chip ghost" href="#mapa">Mapa mes a mes</a>
 </div>
@@ -23,75 +24,80 @@
     <div class="hint">saldo {{ balance|eur }} entre el gasto medio mensual</div></div>
 </div>
 
-{# Ahorro e inversión: lo hecho (acumulado desde el primer dato) y hacia dónde va, con interés compuesto
-   sobre lo invertido. La rentabilidad la pone el usuario: moooney no ve lo que valen sus inversiones. #}
+{# Ahorro e inversión: lo hecho y hacia dónde va. La gráfica es pequeña (es referencia, no el titular) y
+   la metodología vive plegada: la página responde de un vistazo, el detalle se pide. #}
 {% set cuenta = track.cuenta[-1] if track.cuenta else 0 %}{% set invertido = track.invertido[-1] if track.invertido else 0 %}
 <div class="card section" id="ahorro">
   <h2 style="margin-bottom:4px">Ahorro e inversión</h2>
-  <p style="margin:0 0 var(--s2)">Desde {{ track.months[0]|mes }} has ahorrado <strong>{{ (cuenta + invertido)|eur }}</strong>:
-    <strong>{{ cuenta|eur }}</strong> de ahorro neto sin invertir y <strong>{{ invertido|eur }}</strong> aportados a inversión.
-    Tu saldo real en la cuenta es hoy <strong>{% if balance is not none %}{{ balance|eur }}{% else %}—{% endif %}</strong>: lo que hay en el banco, que no es lo mismo que el ahorro atribuido.
-    {% if track.meses_media %}En los {{ track.meses_media }} últimos meses completos, de media{% if track.meses_media >= 6 %} (sin los meses más extremos, para que un gasto o una inversión puntual no mande){% endif %}, <strong>{{ track.media_cuenta|eur }} al mes</strong> a la cuenta y <strong>{{ track.media_inversion|eur }} al mes</strong> a inversión.{% endif %}</p>
+  <p style="margin:0 0 var(--s2)">Desde {{ track.months[0]|mes }} has ahorrado <strong>{{ (cuenta + invertido)|eur }}</strong>
+    ({{ cuenta|eur }} sin invertir, {{ invertido|eur }} a inversión). Saldo real en la cuenta:
+    <strong>{% if balance is not none %}{{ balance|eur }}{% else %}—{% endif %}</strong>.
+    {% if track.meses_media %}Ritmo medio de los {{ track.meses_media }} últimos meses completos:
+    <strong>{{ track.media_cuenta|eur }} al mes</strong> a la cuenta y <strong>{{ track.media_inversion|eur }} al mes</strong> a inversión.{% endif %}</p>
   <div class="filters" style="margin-bottom:var(--s2)">
     <label class="date-field">Rentabilidad anual supuesta (%) <input id="save-rate" type="number" min="-20" max="30" step="0.5" value="4" style="width:80px"></label>
     <label class="date-field">Mirar a <select id="save-years"><option value="5">5 años</option><option value="10" selected>10 años</option><option value="20">20 años</option><option value="30">30 años</option></select></label>
     <label class="date-field">Lo que valen hoy tus inversiones (€) <input id="save-now" type="number" min="0" step="100" placeholder="{{ '%.0f'|format(invertido) }}" style="width:140px"></label>
   </div>
   <p id="save-out" style="margin:0 0 var(--s2)"></p>
-  <div class="chart-box"><canvas id="chart-save" role="img" aria-label="Saldo real de la cuenta e inversión, y su proyección"></canvas></div>
+  <div class="chart-box small"><canvas id="chart-save" role="img" aria-label="Saldo real de la cuenta e inversión, y su proyección"></canvas></div>
   {# leyenda en HTML: la de Chart.js mide el texto corto y en móvil dejaba fuera la del saldo #}
   <div class="save-legend concept"><span><i style="background:var(--chart-1)"></i>Inversión, con intereses</span><span><i style="background:var(--chart-3)"></i>Solo lo aportado</span><span><i style="background:var(--chart-6)"></i>Saldo real de la cuenta</span></div>
-  <div class="concept" style="margin-top:var(--s2)">Línea continua: lo que ya has hecho. Discontinua: si sigues al ritmo medio. La línea del saldo real es lo que hay en el banco (no el ahorro atribuido): si el gasto neto a la cuenta es negativo, la proyección toca suelo en 0, porque una cuenta no puede quedarse en negativo. moooney solo ve el dinero que sale de tu cuenta hacia inversión: no sabe cuánto valen hoy ni cuánto han rentado, por eso puedes poner su valor actual. La rentabilidad es una suposición tuya, no una previsión; lo de la cuenta se proyecta sin intereses.</div>
+  <details class="mini-fold">
+    <summary>Cómo se proyecta esto</summary>
+    <div class="concept">Línea continua: lo que ya has hecho; discontinua: si sigues al ritmo medio{% if track.meses_media >= 6 %} de los {{ track.meses_media }} últimos meses completos sin los 2 más bajos y los 2 más altos, para que un gasto o una inversión puntual no mande{% endif %}. La línea del saldo real es lo que hay en el banco, no el ahorro atribuido: si el ritmo la vacía, la proyección toca suelo en 0, porque una cuenta no puede quedarse en negativo. moooney solo ve el dinero que sale de tu cuenta hacia inversión: no sabe cuánto valen hoy tus inversiones ni cuánto han rentado, por eso puedes poner su valor actual. La rentabilidad es una suposición tuya, no una previsión; lo de la cuenta se proyecta sin intereses.</div>
+  </details>
 </div>
 
 {% macro rango(f) %}<strong>{{ f[1]|eur }}</strong> <span class="concept">entre {{ f[2]|eur }} y {{ f[3]|eur }}</span>{% endmacro %}
-<div class="grid three section" id="cambiando">
-  <div class="card">
-    <h2 style="margin-bottom:4px">Qué está cambiando</h2>
-    {% if tr.total %}
-    <div class="concept" style="margin-bottom:12px">Sobre {{ tr.n }} meses completos. {% if tr.total.yearly %}Cada categoría compara sus 12 últimos meses con los 12 anteriores, así la época del año no engaña.{% else %}Con menos de 24 meses se comparan 3 meses con los 3 anteriores: tómalo como provisional.{% endif %} La previsión dice el rango en el que caería 8 de cada 10 veces; se ensancha cuanto más lejos se mira, porque el error se acumula.</div>
-    <p style="margin:0 0 var(--s2)"><strong>Gasto total:</strong> {{ describe(tr.total) }}. Previsión de {{ tr.ahead[0]|mes }}: {{ rango(tr.total.forecast[0]) }}.</p>
-    {% if tr.total.core is not none %}<p style="margin:0 0 var(--s2)"><strong>De cada 100 € que gastas, {{ '%.0f'|format(tr.total.core * 100) }} son de fondo:</strong> van a comercios a los que vuelves casi todos los meses. El resto son compras puntuales, las más fáciles de recortar.</p>{% endif %}
-    <div class="scroll-x">
-    <table class="trend-table" data-more="6">
-      <tr><th>Categoría</th><th>Tendencia</th><th class="num">{{ tr.ahead[0]|mes(true) }}, previsto</th><th class="num" title="cuánto se equivocó el método al predecir los últimos meses ya conocidos">Error</th></tr>
-      {% for t in tr.trends %}
-      <tr>
-        <td><a href="/trends?category={{ t.name|urlencode }}" style="font-weight:500">{{ t.name }}</a><div class="concept">{{ t.level|eur }} al mes{% if t.core is not none %} · {{ '%.0f'|format(t.core * 100) }} % de fondo{% endif %}</div></td>
-        <td class="{{ 'neg' if t.change and t.change >= 0.1 and t.change_eur >= 5 else 'pos' if t.change and t.change <= -0.1 and t.change_eur <= -5 else '' }}">{{ describe(t)|capitalize }}</td>
-        <td class="num">{{ t.forecast[0][1]|eur }}<div class="concept">{{ t.forecast[0][2]|eur }} – {{ t.forecast[0][3]|eur }}</div></td>
-        <td class="num" style="color:var(--ink-2)">{{ '±%.0f %%'|format(t.error * 100) if t.error is not none else '—' }}</td>
-      </tr>
-      {% endfor %}
-    </table>
-    </div>
-    {% else %}
-    <p class="muted">Hacen falta al menos 6 meses completos para hablar de tendencias; hay {{ tr.n }}.</p>
-    {% endif %}
+<div class="card section" id="cambiando">
+  <h2 style="margin-bottom:4px">Qué está cambiando</h2>
+  {% if tr.total %}
+  <p class="concept" style="margin:0 0 var(--s2)" title="Cada categoría compara sus 12 últimos meses con los 12 anteriores, así la época del año no engaña; con menos de 24 meses se comparan 3 con 3 y es provisional. El «error» se mide contra los meses ya conocidos.">Sobre {{ tr.n }} meses completos. La previsión es el rango en el que caería el gasto 8 de cada 10 veces; se ensancha cuanto más lejos se mira.</p>
+  <p style="margin:0 0 var(--s2)"><strong>Gasto total:</strong> {{ describe(tr.total) }}. Previsión de {{ tr.ahead[0]|mes }}: {{ rango(tr.total.forecast[0]) }}.</p>
+  {% if tr.total.core is not none %}<p style="margin:0 0 var(--s2)"><strong>De cada 100 € que gastas, {{ '%.0f'|format(tr.total.core * 100) }} son de fondo:</strong> van a comercios a los que vuelves casi todos los meses. El resto son compras puntuales, las más fáciles de recortar.</p>{% endif %}
+  <div class="scroll-x">
+  <table class="trend-table" data-more="6">
+    <tr><th>Categoría</th><th>Tendencia</th><th class="num">{{ tr.ahead[0]|mes(true) }}, previsto</th><th class="num" title="cuánto se equivocó el método al predecir los últimos meses ya conocidos">Error</th></tr>
+    {% for t in tr.trends %}
+    <tr>
+      <td><a href="/trends?category={{ t.name|urlencode }}" style="font-weight:500">{{ t.name }}</a><div class="concept">{{ t.level|eur }} al mes{% if t.core is not none %} · {{ '%.0f'|format(t.core * 100) }} % de fondo{% endif %}</div></td>
+      <td class="{{ 'neg' if t.change and t.change >= 0.1 and t.change_eur >= 5 else 'pos' if t.change and t.change <= -0.1 and t.change_eur <= -5 else '' }}">{{ describe(t)|capitalize }}</td>
+      <td class="num">{{ t.forecast[0][1]|eur }}<div class="concept">{{ t.forecast[0][2]|eur }} – {{ t.forecast[0][3]|eur }}</div></td>
+      <td class="num" style="color:var(--ink-2)">{{ '±%.0f %%'|format(t.error * 100) if t.error is not none else '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
   </div>
-  <div class="card" id="trend-reading">
-    <h2 style="margin-bottom:4px">Lectura del modelo</h2>
-    {% if reading %}
-    <div class="concept" style="margin-bottom:12px">Redactada por {{ reading.model }} el <span title="{{ reading.created_at }}">{{ reading.created_at[:10]|fecha }}</span> a partir de la tabla de al lado. Interpreta; las cifras las pone el cálculo.</div>
-    <div class="prose" style="font-size:15px">{{ reading_html|safe }}</div>
-    {% else %}
-    <div class="concept" style="margin-bottom:12px">El modelo de redacción recibe solo la tabla de al lado (categorías y agregados mensuales, ningún movimiento) y explica qué significa. Queda en la auditoría.</div>
-    {% endif %}
-    {% if not snapshot %}
-    <div class="actions" style="margin-top:12px">
-      <button class="btn {{ 'ghost' if reading else 'primary' }}" hx-post="/trends/interpret" hx-target="#job-panel" hx-swap="innerHTML" {% if offline or not has_llm or not tr.total %}disabled{% endif %}>{{ 'Volver a interpretar' if reading else 'Interpretar con el modelo' }}</button>
-    </div>
-    {% if offline or not has_llm %}<div class="flag" style="margin-top:12px">No disponible: {{ 'modo offline' if offline else 'falta configurar el modelo' }}. <a href="/settings">Ver en Ajustes →</a></div>{% endif %}
-    {% endif %}
-    <div id="job-panel" style="margin-top:var(--s2)"></div>
-  </div>
+  {% else %}
+  <p class="muted">Hacen falta al menos 6 meses completos para hablar de tendencias; hay {{ tr.n }}.</p>
+  {% endif %}
 </div>
-{# al terminar la lectura, la tarjeta se repinta sola #}
+
+<details class="card section fold" id="trend-reading">
+  <summary><h2>Lectura del modelo</h2><span class="concept">{% if reading %}Redactada por {{ reading.model }} el {{ reading.created_at[:10]|fecha }}: qué significan los cambios de la tabla.{% else %}Pendiente: el modelo interpreta la tabla y explica qué significan.{% endif %}</span></summary>
+  {% if reading %}
+  <div class="concept" style="margin-bottom:12px">Redactada a partir de la tabla de «Qué está cambiando». Interpreta; las cifras las pone el cálculo.</div>
+  <div class="prose" style="font-size:15px">{{ reading_html|safe }}</div>
+  {% else %}
+  <div class="concept" style="margin-bottom:12px">El modelo de redacción recibe solo la tabla de al lado (categorías y agregados mensuales, ningún movimiento) y explica qué significa. Queda en la auditoría.</div>
+  {% endif %}
+  {% if not snapshot %}
+  <div class="actions" style="margin-top:12px">
+    <button class="btn {{ 'ghost' if reading else 'primary' }}" hx-post="/trends/interpret" hx-target="#job-panel" hx-swap="innerHTML" {% if offline or not has_llm or not tr.total %}disabled{% endif %}>{{ 'Volver a interpretar' if reading else 'Interpretar con el modelo' }}</button>
+  </div>
+  {% if offline or not has_llm %}<div class="flag" style="margin-top:12px">No disponible: {{ 'modo offline' if offline else 'falta configurar el modelo' }}. <a href="/settings">Ver en Ajustes →</a></div>{% endif %}
+  {% endif %}
+  <div id="job-panel" style="margin-top:var(--s2)"></div>
+</details>
+{# al terminar la lectura, la tarjeta se repinta sola (el listener de abajo la abre para ver el resultado) #}
 <div hidden hx-get="/trends" hx-trigger="job-finished from:body" hx-select="#trend-reading" hx-target="#trend-reading" hx-swap="outerHTML"></div>
 
-<div class="card section">
+{# Evolución por categoría: plegada por defecto; se abre sola cuando se llega pidiendo una categoría
+   (cat_pedida) o con su ancla, porque entonces es justo lo que se viene a ver. #}
+<details class="card section fold" id="evolucion"{{ ' open' if cat_pedida else '' }}>
+  <summary><h2>Evolución por categoría</h2><span class="concept">{{ category }}{% if cat_trend %} · {{ describe(cat_trend).split(';')[0] }}{% endif %}</span></summary>
   <div class="topbar" style="margin-bottom:12px;align-items:center">
-    <h2 style="margin:0">Evolución por categoría</h2>
     <div class="chips" style="margin:0">
       {% for c in categories[:8] %}<a class="chip {{ 'on' if c == category else 'ghost' }}" href="/trends?category={{ c|urlencode }}">{{ c }}</a>{% endfor %}
       {% if categories|length > 8 %}
@@ -100,9 +106,9 @@
       {% endif %}
     </div>
   </div>
-  <div class="concept" style="margin-bottom:12px">Barras: gasto del mes en <strong>{{ category }}</strong>. Línea: media móvil de 3 meses. Pulsa una barra para ver sus movimientos.{% if cat_trend %} Discontinua: previsión de 3 meses con su rango (más ancho cuanto más lejos). <strong>{{ describe(cat_trend)|capitalize }}.</strong>{% endif %}</div>
-  <div class="chart-box"><canvas id="chart-cat"></canvas></div>
-</div>
+  <div class="concept" style="margin-bottom:12px">Barras: gasto del mes en <strong>{{ category }}</strong>. Línea: media móvil de 3 meses. Discontinua: previsión con su rango. Pulsa una barra para ver sus movimientos.</div>
+  <div class="chart-box small"><canvas id="chart-cat"></canvas></div>
+</details>
 
 {# Referencia plegada: solvencia, reparto de 12 meses, entradas/salidas y mapa mes a mes. Sin JS todo se
    ve (details cerrado); el usuario abre lo que le interese. #}
@@ -156,6 +162,11 @@
   var d = el && el.closest ? el.closest('details') : null;
   if (d) d.open = true;
 })();
+// Al terminar de interpretar, la lectura se repinta plegada: se abre para no obligar a buscar el resultado.
+document.body.addEventListener('htmx:afterSwap', function (e) {
+  var t = e.detail && e.detail.target;
+  if (t && t.id === 'trend-reading') t.open = true;
+});
 </script>
 <script>
 // Ahorro e inversión: se repinta al cambiar la rentabilidad, los años o el valor actual (recordados en este navegador).

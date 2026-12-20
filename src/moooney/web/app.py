@@ -893,6 +893,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             runway=forecast_mod.runway_months(conn, as_of, first=first),
             balance=forecast_mod.last_balance(conn),
             track=forecast_mod.savings_track(conn, as_of, first=first),
+            cat_pedida=bool(request.query_params.get("category")),  # con categoría pedida, su gráfica se abre
         )
 
     @app.post("/trends/interpret", response_class=HTMLResponse)

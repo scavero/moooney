@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+- **Tendencias, menos texto y más plegables (divulgación progresiva)**: la página volvía a llenarse de
+  prosa y gráficas grandes. Inspirada en las guías de dashboards de finanzas (resumen de un vistazo,
+  detalle a petición): «Qué está cambiando» pasa a anchura completa con una sola frase de metodología
+  (el resto, en el tooltip de la cabecera); «Lectura del modelo» y «Evolución por categoría» son ahora
+  plegables (la evolución se abre sola cuando se llega con `?category=` o su ancla); la gráfica de
+  proyección baja a 240 px y su explicación larga («Cómo se proyecta esto») vive en un mini-plegable;
+  el intro de «Ahorro e inversión» se queda en tres cifras. Al terminar de interpretar, el plegable de
+  la lectura se abre solo. 7 secciones plegadas por defecto; `app.css?v=73`.
 - **El ritmo de la proyección ya no lo fija un mes atípico**: la media de los 12 últimos meses completos
   se calcula ahora recortada (se descartan los 2 meses más bajos y los 2 más altos de neto y de inversión,
   `_trimmed_avg`), de modo que una gran inversión o un gasto puntual no decide 10 años de proyección. Con
