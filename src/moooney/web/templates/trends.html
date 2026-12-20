@@ -100,14 +100,12 @@
   {% endif %}
   <div id="job-panel" style="margin-top:var(--s2)"></div>
 </details>
-{# al terminar la lectura, la tarjeta se repinta sola (el listener de abajo la abre para ver el resultado) #}
-<div hidden hx-get="/trends" hx-trigger="job-finished from:body" hx-select="#trend-reading" hx-target="#trend-reading" hx-swap="outerHTML"></div>
 
 {# Evolución por categoría: plegada por defecto; se abre sola cuando se llega pidiendo una categoría
    (cat_pedida) o con su ancla, porque entonces es justo lo que se viene a ver. #}
 <details class="card jump" id="evolucion"{{ ' open' if cat_pedida else '' }}>
   <summary>
-    <span class="jlabel">Evolución por categoría</span>
+    <span class="jlabel">Evolución</span>
     <strong class="jvalue">{{ ('%+d'|format(mayor.change_eur)) ~ ' €/mes' if mayor else '—' }}</strong>
     <span class="concept">{{ mayor.name if mayor else 'hacen falta 6 meses' }}</span>
   </summary>
@@ -130,7 +128,7 @@
 
 <details class="card jump">
   <summary>
-    <span class="jlabel">Dónde se ha ido el dinero</span>
+    <span class="jlabel">Dónde se ha ido</span>
     <strong class="jvalue">{{ share[0][0] if share else '—' }}</strong>
     <span class="concept">{{ ('%.0f'|format(share[0][2]) ~ ' % del gasto en 12 meses') if share else 'reparto por categoría' }}</span>
   </summary>
@@ -149,7 +147,7 @@
 
 <details class="card jump">
   <summary>
-    <span class="jlabel">Lo que entra y lo que sale</span>
+    <span class="jlabel">Entra y sale</span>
     <strong class="jvalue">{{ ((track.media_cuenta + track.media_inversion)|round(0))|eur }}</strong>
     <span class="concept">ahorro neto medio al mes</span>
   </summary>
@@ -159,7 +157,7 @@
 
 <details class="card jump" id="mapa">
   <summary>
-    <span class="jlabel">Todas las categorías, mes a mes</span>
+    <span class="jlabel">Mapa mes a mes</span>
     <strong class="jvalue">{{ ((share|map(attribute=1)|sum) / 12 if share else 0)|eur }}</strong>
     <span class="concept">gasto medio al mes en 12 meses</span>
   </summary>
@@ -178,6 +176,8 @@
   </div>
 </details>
 </div>
+{# al terminar la lectura, la tarjeta se repinta sola (el listener de abajo la abre para ver el resultado) #}
+<div hidden hx-get="/trends" hx-trigger="job-finished from:body" hx-select="#trend-reading" hx-target="#trend-reading" hx-swap="outerHTML"></div>
 
 <script>
 // Si la URL trae un ancla dentro de una sección plegada (los atajos de arriba, o /trends#solvencia desde
