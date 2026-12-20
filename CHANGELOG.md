@@ -2,6 +2,11 @@
 
 ## Sin publicar
 
+- **Fuera los atajos de Tendencias, que se repetían la tira**: la fila de chips («Ahorro e inversión», «Qué
+  está cambiando», «Evolución», «Solvencia», «Mapa mes a mes») quedaba pegada a la tira de métricas y tres de
+  sus cinco etiquetas repetían las de las tarjetas de encima. Con la tira ahora de primero, las secciones
+  plegadas ya no hay que «buscarlas»: se quita la fila y la tira gana aire antes de las KPI (32 px). Los
+  anclajes externos (#solvencia desde el Resumen) siguen abriendo su tarjeta.
 - **La tira de métricas de Tendencias, arriba del todo**: «Lectura del modelo», «Evolución», «Solvencia
   estimada», «Dónde se ha ido», «Entra y sale» y «Mapa mes a mes» —seis tarjetas con el dato útil de cada
   sección— suben de sitio: ahora son lo primero tras la cabecera, antes de los atajos y de las tres KPI de

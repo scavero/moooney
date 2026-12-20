@@ -111,15 +111,10 @@
 {# al terminar la lectura, la tarjeta se repinta sola (el listener de abajo la abre para ver el resultado) #}
 <div hidden hx-get="/trends" hx-trigger="job-finished from:body" hx-select="#trend-reading" hx-target="#trend-reading" hx-swap="outerHTML"></div>
 
-{# Atajos a las secciones: la página responde a dos preguntas («qué está cambiando» y «qué viene») y lo
-   demás es referencia plegada; estos enlaces evitan tener que buscarlas. #}
-<div class="filters" style="margin-bottom:var(--s2)">
-  <a class="chip ghost" href="#ahorro">Ahorro e inversión</a>
-  <a class="chip ghost" href="#cambiando">Qué está cambiando</a>
-  <a class="chip ghost" href="#evolucion">Evolución</a>
-  <a class="chip ghost" href="#solvencia">Solvencia</a>
-  <a class="chip ghost" href="#mapa">Mapa mes a mes</a>
-</div>
+{# Los atajos a las secciones plegadas se quitaron: la tira de métricas es ahora el primer bloque de la
+   página, así que sus tarjetas ya no hay que «buscarlas», y sus etiquetas (Evolución, Solvencia, Mapa mes a
+   mes) se repetirían justo debajo de las de la tira. Los anclajes externos (#solvencia desde el Resumen)
+   siguen funcionando: el script de abajo abre la tarjeta a la que llega. #}
 
 <div class="grid kpis section">
   <div class="card kpi"><div class="label">Gasto previsto fin de mes</div><div class="value neg">{{ fme.expenses|eur }}</div>
@@ -181,8 +176,8 @@
 </div>
 
 <script>
-// Si la URL trae un ancla dentro de una sección plegada (los atajos de arriba, o /trends#solvencia desde
-// el Resumen), se abre para que el destino se vea al llegar.
+// Si la URL trae un ancla dentro de una tarjeta plegada (por ejemplo /trends#solvencia desde el Resumen),
+// se abre para que el destino se vea al llegar.
 (function () {
   var id = location.hash.slice(1);
   if (!id) return;

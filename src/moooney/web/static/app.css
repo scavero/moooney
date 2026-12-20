@@ -822,7 +822,7 @@ details.mini-fold[open] > summary::before { transform: rotate(90deg); }
 details.mini-fold .concept { margin-top: var(--s1); }
 /* tarjetas de acceso de Tendencias: una fila con el dato útil de cada detalle; la abierta ocupa el
    ancho completo. La nota de solvencia es la grande: el número de un vistazo. */
-.jumps { display: grid; gap: var(--s2); margin-top: var(--s5); }
+.jumps { display: grid; gap: var(--s2); margin-top: var(--s5); margin-bottom: var(--s4); }
 .jumps > .card { margin-bottom: 0; }
 @media (min-width: 641px) { .jumps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1001px) { .jumps { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
