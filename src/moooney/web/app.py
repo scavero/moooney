@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urlencode, urlsplit
 
 import jinja2
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -1000,13 +1000,28 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             pg = queries.transactions_page(conn, page=page, **filters)
             groups = group_by_day(pg.rows)
         months = queries.months_available(conn)
+        month_val = p.key if p and p.kind != "range" else ""
+        start_val = (start or "") if not p or p.kind == "range" else ""
+        end_val = (end or "") if not p or p.kind == "range" else ""
+        base_params = {
+            "month": month_val, "start": start_val, "end": end_val,
+            "category": category or "", "flow": flow or "", "q": q or "",
+            "key": key or "", "account": account or "",
+            "group": "cat" if group_mode == "cat" else "",
+        }
+
+        def tx_url(path: str = "/transactions", **overrides) -> str:
+            params = {**base_params, **overrides}
+            qs = urlencode([(k, v) for k, v in params.items() if v != ""])
+            return f"{path}?{qs}" if qs else path
+
         return render(
             request, conn, "transactions.html", page=pg, groups=groups, group_mode=group_mode,
-            cat_colors=colors, category=category or "",
+            cat_colors=colors, category=category or "", tx_url=tx_url,
             deshecho=request.query_params.get("deshecho", ""),
-            month=p.key if p and p.kind != "range" else "", period=p,
-            start=(start or "") if not p or p.kind == "range" else "",
-            end=(end or "") if not p or p.kind == "range" else "",
+            month=month_val, period=p,
+            start=start_val,
+            end=end_val,
             quarters=list(dict.fromkeys(periods.period_containing("quarter", f"{m}-01").key for m in months)),
             years=list(dict.fromkeys(m[:4] for m in months)),
             next_url=str(request.url.path) + ("?" + request.url.query if request.url.query else ""),

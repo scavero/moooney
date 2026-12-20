@@ -177,7 +177,7 @@
   function panelNode() { return document.getElementById('jump-panel'); }
   function panelHome() {
     var p = panelNode();
-    if (p && panelCard) { while (p.firstChild) panelCard.appendChild(p.firstChild); }
+    if (p && panelCard && document.body.contains(panelCard)) { while (p.firstChild) panelCard.appendChild(p.firstChild); }
     panelCard = null;
     if (p) p.hidden = true;
   }
@@ -199,13 +199,30 @@
       }
     }
   }
-  function onToggle(e) { if (e.target.open) chosen = e.target; panelSync(); }
+  function onToggle(e) {
+    if (!e.target || !e.target.matches || !e.target.matches('details.jump')) return;
+    if (e.target.open) chosen = e.target;
+    panelSync();
+  }
   function initJumps() {
+    if (panelCard && !document.body.contains(panelCard)) { panelCard = null; chosen = null; }
     var jumps = document.querySelector('.jumps');
-    if (jumps) jumps.addEventListener('toggle', onToggle, true);
+    if (!jumps) { panelCard = null; chosen = null; return; }
+    if (!jumps.dataset.jumpsBound) {
+      jumps.dataset.jumpsBound = '1';
+      jumps.addEventListener('toggle', onToggle, true);
+    }
+    var id = location.hash.slice(1);
+    if (id) {
+      var el = document.getElementById(id);
+      var d = el && el.closest ? el.closest('details.jump') : null;
+      if (d) { d.open = true; chosen = d; }
+    }
     panelSync();  // estado inicial (p. ej. «Evolución» abierta al llegar pidiendo una categoría)
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initJumps); else initJumps();
+  document.addEventListener('htmx:afterSettle', initJumps);
+  document.addEventListener('htmx:historyRestore', initJumps);
 
   // Tras repintar las gráficas (cambio de tema o de paleta), si la tarjeta abierta tiene gráfica suya
   // (en el panel o en la tarjeta), se cierra: el repintado ya ocurrió y nada se queda en blanco.

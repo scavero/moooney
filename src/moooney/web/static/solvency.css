@@ -20,7 +20,7 @@
 .solv-val { font-weight: 500; color: var(--ink-2); }
 .solv-m { margin-top: 4px; white-space: nowrap; }
 .solv-aviso { margin: var(--s2) 0; }
-.solv details { margin-top: var(--s1); }
-/* «Cómo se calcula» (anidado): su summary con la altura de control de siempre. El summary de la tarjeta
-   plegada manda con la regla de details.fold (especificidad mayor). */
-.solv details details summary { cursor: pointer; min-height: var(--control); display: flex; align-items: center; font-weight: 500; }
+.solv-calc { margin-top: var(--s1); }
+/* «Cómo se calcula» (anidado): su summary con la altura de control de siempre, también al moverse al
+   panel #jump-panel. */
+.solv-calc > summary { cursor: pointer; min-height: var(--control); display: flex; align-items: center; font-weight: 500; }

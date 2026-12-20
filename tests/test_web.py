@@ -166,7 +166,7 @@ def test_elegir_periodo_aterriza_arriba(client):
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
-        assert "app.css?v=86" in r.text
+        assert "app.css?v=87" in r.text
         assert "resumen-top" in r.text  # el selector queda en la fila del título en todas las vistas
         for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
@@ -645,3 +645,64 @@ def test_tira_de_un_rango_solo_cuenta_su_parte(client):
     tira = html[html.index('class="mbars"'):]
     tira = tira[:tira.index("</nav>")]
     assert tira.count('class="mcol"') == 1 and "a medias" in tira
+
+
+def test_movimientos_por_categoria_enlaces_limpios_y_filtro_oculto(client):
+    r = client.get("/transactions?month=2026-09&group=cat")
+    assert r.status_code == 200
+    assert '<input type="hidden" name="group" value="cat">' in r.text
+    enlaces = re.findall(r'href="([^"]+)"[^>]*>Ver los \d+ →</a>', r.text)
+    assert enlaces
+    for href in enlaces:
+        assert "group=cat" not in href and "category=" in href
+    r2 = client.get("/transactions?month=2026-09&category=Alimentacion&group=cat")
+    enlaces2 = re.findall(r'href="([^"]+)"[^>]*>Ver los \d+ →</a>', r2.text)
+    assert enlaces2 and all("AlimentacionAlimentacion" not in h and "group=cat" not in h for h in enlaces2)
+    assert 'href="/transactions?month=2026-09"' in r.text  # «Por día» quita group=cat
+
+
+def test_resumen_delta_ingresos_usa_pos_al_subir(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    sp = build_demo(tmp_path / "inc_demo", source_config=REPO_CONFIG, months=3)
+    conn = sqlite3.connect(tmp_path / "inc_demo" / "moooney.db")
+    with conn:
+        conn.execute("INSERT INTO transactions (fingerprint, date, value_date, concept, concept_clean, amount,"
+                     " balance, account, flow_type, category, subcategory, confidence, import_id, created_at)"
+                     " VALUES ('extra-inc', '2026-10-05', '2026-10-05', 'INGRESO EXTRA', 'EXTRA', 1500.0,"
+                     " 5000.0, '****0000', 'income', 'Ingresos', 'otros ingresos', 1.0, 1, '2026-10-05T00:00:00')")
+    conn.close()
+    with TestClient(create_app(sp)) as c:
+        html = c.get("/").text
+    ficha = html[html.index('data-flow="in"'):]
+    ficha = ficha[:ficha.index("</button>")]
+    assert re.search(r'class="mom pos"[^>]*>\+\d+ % vs', ficha)
+    with TestClient(create_app(sp)) as c:
+        html_neg = c.get("/?month=2026-09").text  # en la demo base sin extra en sep, revisamos la plantilla directa
+    assert "bars.mom_inc >= 0" in (Path(__file__).resolve().parents[1] / "src" / "moooney" / "web" / "templates"
+                                   / "dashboard.html").read_text(encoding="utf-8")
+    assert html_neg
+
+
+def test_movimiento_sin_categoria_muestra_opcion_deshabilitada(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    sp = build_demo(tmp_path / "null_cat", source_config=REPO_CONFIG, months=2)
+    conn = sqlite3.connect(tmp_path / "null_cat" / "moooney.db")
+    with conn:
+        conn.execute("INSERT INTO transactions (fingerprint, date, value_date, concept, concept_clean, amount,"
+                     " balance, account, flow_type, category, subcategory, confidence, import_id, created_at)"
+                     " VALUES ('sin-cat', '2026-10-08', '2026-10-08', 'CARGO NUEVO', 'CARGO NUEVO', -12.0,"
+                     " 100.0, '****0000', 'expense', NULL, NULL, NULL, 1, '2026-10-08T00:00:00')")
+    conn.close()
+    with TestClient(create_app(sp)) as c:
+        html = c.get("/transactions?key=CARGO%20NUEVO").text
+    assert '<option value="" selected disabled>Sin categoría…</option>' in html
+
+
+def test_css_barras_y_acordeon_htmx():
+    static = Path(__file__).resolve().parents[1] / "src" / "moooney" / "web" / "static"
+    css = (static / "app.css").read_text(encoding="utf-8")
+    assert ".job .bar {" in css and ".job .bar > span {" in css
+    assert "\n.bar { height: 8px;" not in css
+    js = (static / "summary.js").read_text(encoding="utf-8")
+    assert "htmx:afterSettle" in js and "initJumps" in js
+    assert "htmx:historyRestore" in js

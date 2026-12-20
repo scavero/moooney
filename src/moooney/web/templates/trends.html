@@ -190,10 +190,16 @@
   if (d) d.open = true;
 })();
 // Al terminar de interpretar, la lectura se repinta plegada: se abre para no obligar a buscar el resultado.
-document.body.addEventListener('htmx:afterSwap', function (e) {
-  var t = e.detail && e.detail.target;
-  if (t && t.id === 'trend-reading') t.open = true;
-});
+if (!window.__moooneyTrends) {
+  window.__moooneyTrends = true;
+  document.body.addEventListener('htmx:afterSwap', function (e) {
+    var t = e.detail && e.detail.target;
+    if (t && t.id === 'trend-reading') {
+      var card = document.getElementById('trend-reading');
+      if (card) card.open = true;
+    }
+  });
+}
 </script>
 <script>
 // Ahorro e inversión: se repinta al cambiar la rentabilidad, los años o el valor actual (recordados en este navegador).

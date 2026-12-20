@@ -30,7 +30,7 @@
     <td class="when" title="{{ a.date }}">{{ a.date|fecha }}</td>
     <td><div class="concept">{{ ALERT_TYPE_LABEL.get(a.type, a.type)|capitalize }}</div><span style="font-weight:500">{{ subject }}</span>{{ rest }}
       {% if a.type.startswith('budget') %} <a href="/transactions?month={{ a.date[:7] }}&category={{ subject|urlencode }}" style="font-weight:700;white-space:nowrap">Ver movimientos →</a>
-      {% elif a.type in ('anomalous_amount', 'duplicate_charge', 'price_increase', 'new_recurring', 'missing_income') %} <a href="/transactions?key={{ subject|urlencode }}" style="font-weight:700;white-space:nowrap">Ver comercio →</a>
+      {% elif a.type in ('anomalous_amount', 'duplicate_charge', 'price_increase', 'bill_rising', 'new_recurring', 'missing_income') %} <a href="/transactions?key={{ subject|urlencode }}" style="font-weight:700;white-space:nowrap">Ver comercio →</a>
       {% elif a.type == 'bank_fee' %} <a href="/transactions?month={{ a.date[:7] }}&category=Comisiones%20bancarias" style="font-weight:700;white-space:nowrap">Ver comisiones →</a>{% endif %}</td>
     <td class="num">{% if not a.acknowledged %}<button class="btn small" hx-post="/alerts/{{ a.id }}/ack" hx-target="closest tr" hx-swap="outerHTML">Entendido</button>{% else %}<span class="concept">vista</span>{% endif %}</td>
   </tr>

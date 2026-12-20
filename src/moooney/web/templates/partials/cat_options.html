@@ -1,6 +1,7 @@
 {# Opciones de un único desplegable «Categoría → subcategoría». El valor es "Categoría|subcategoría";
    la categoría sola solo aparece si es lo que hay ahora (comercio sin subcategoría). #}
 {% macro cat_options(taxonomy, category, subcategory) %}
+{% if not category %}<option value="" selected disabled>Sin categoría…</option>{% endif %}
 {% for c, spec in taxonomy.categories.items() %}
 <optgroup label="{{ c }}">
   {% if c == category and subcategory not in spec.subcategories %}<option value="{{ c }}" selected>{{ c }} (sin subcategoría)</option>{% endif %}

@@ -79,7 +79,7 @@
 <div class="grid two section home-split">
   <div class="card" data-flow-part="out">
     <h2 style="margin-bottom:4px">En qué se va</h2>
-    <div class="concept" style="margin-bottom:8px">Gasto del periodo{% if pt %} frente a {{ prev_name }}{% endif %}. Pulsa una categoría, en el anillo o en la lista, para verla sola en el gasto mes a mes y en los comercios.</div>
+    <div class="concept" style="margin-bottom:8px">Gasto del periodo{% if pt %} frente a {{ prev_name }}{% endif %}. Pulsa una categoría, en el anillo o en la lista, para verla sola en el gasto mes a mes.</div>
     <div class="donut-box"><canvas id="chart-donut" role="img" aria-label="Reparto del gasto del periodo por categoría"></canvas>
       <div class="donut-center"><div class="label" id="donut-label">Gasto</div><div class="value" id="donut-value">{{ t.expenses|eur }}</div><div class="hint" id="donut-hint"></div></div></div>
     {# Mismo pliegue que en el mes: la dona ya da categoría, importe y % (hover en escritorio, toque en

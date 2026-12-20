@@ -2,6 +2,29 @@
 
 ## Sin publicar
 
+- **Revisión general del repo (seguridad, fiabilidad, analítica y web)**:
+  - **Seguridad y recursos**: `_same_origin` rechaza `Origin: null` (iframes sandboxed); `/login` y
+    `auth.valid_token` ya no fallan con 500 si `proxy_auth` está activo sin usuario/contraseña local;
+    `save_upload` valida la salud zip (`_xlsx_sano`) también cuando un `.xlsx` llega renombrado a
+    `.xls`; `envfile.MANAGED` incluye `MOOONEY_EQUIPO` para `data/.env` y `./.env`; `LLMClient`
+    protege su `httpx.Client` con un cerrojo, implementa `with LLMClient(...)`, convierte respuestas
+    HTTP 200 no JSON en `LLMError` registrando el fallo, y `service.py` cierra siempre el cliente.
+  - **Analítica y chat**: `gasto_en_comercio` incluye el mes en curso y acota `meses` (1–60);
+    `gasto_por_categoria` termina `ultimos_12_meses` en el mes pedido; `insights.py` codifica con
+    `quote` los enlaces de categorías y comercios (`&`, `+`, espacios); en `trends.py` se elimina
+    `_suavizado` sin uso, `_suavizado_n` suaviza solo desde el escalón y `_backtest` no filtra un
+    escalón futuro a prefijos anteriores.
+  - **Web, HTMX y CSS**: `transactions` genera todos sus enlaces con un único ayudante `tx_url`
+    (sin concatenar `category=` ni mantener `group=cat` en «Ver los N →»), y el formulario de filtros
+    conserva `group=cat`; el delta mensual de Ingresos en el Resumen pinta `pos` al subir; el acordeón
+    de Tendencias (`summary.js`) se reengancha en `htmx:afterSettle`/`htmx:historyRestore`, ignora
+    toggles anidados y respeta `location.hash`, mientras `trends.html` y el teclado de `merchants.html`
+    evitan listeners duplicados tras `hx-boost` (y `Ctrl+S` ya no salta la cola); `.job .bar` deja de
+    pisar la marca `.today` de las barras de presupuesto; `cat_options.html` añade la opción
+    «Sin categoría…» cuando falta categoría; `avisos.html` enlaza «Ver comercio →» en `bill_rising`;
+    `chat_turn.html` añade etiqueta para `ahorro`; `merchants.html` y `period.html` actualizan textos
+    desfasados. `app.css?v=87`, `solvency.css?v=4`, `summary.js?v=13`.
+
 - **Movimientos: un color por categoría y agrupación por categoría**: cada movimiento lleva un punto
   del color de su categoría (17 colores nuevos `--cat-1..17`, uno por categoría del taxonomy, 4,9:1
   sobre el papel claro y 6:1 sobre el oscuro —son marcas, no texto—). Y la lista se puede agrupar

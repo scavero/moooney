@@ -4,10 +4,9 @@
 {% block content %}
 <div class="topbar">
   <div><h1>Movimientos</h1><div class="subtitle">{{ totals.n }} movimientos · ingresos <strong class="pos">{{ totals.income|eur }}</strong> · gastos <strong class="neg">{{ totals.expenses|eur }}</strong> · neto <strong class="{{ 'pos' if totals.net >= 0 else 'neg' }}">{{ ('+' if totals.net > 0 else '') ~ (totals.net|eur) }}</strong></div></div>
-  {% set base = '/transactions?month=' ~ month ~ '&start=' ~ start ~ '&end=' ~ end ~ '&category=' ~ (category|urlencode) ~ '&flow=' ~ flow ~ '&q=' ~ (q|urlencode) ~ '&key=' ~ (key|urlencode) ~ '&account=' ~ (account|urlencode) ~ '&group=' ~ group_mode %}
-  <a class="btn ghost" href="{{ base|replace('/transactions?', '/transactions/export.csv?') }}" hx-boost="false" title="los {{ totals.n }} movimientos del filtro, para Excel">Exportar CSV</a>
-  <a class="btn ghost" href="{{ base|replace('/transactions?', '/transactions/export.qif?') }}" hx-boost="false" title="para Actual Budget u otra app de presupuestos">QIF</a>
-  <a class="btn ghost" href="{{ base|replace('/transactions?', '/transactions/export.ofx?') }}" hx-boost="false" title="para Actual Budget: reimportar no duplica">OFX</a>
+  <a class="btn ghost" href="{{ tx_url('/transactions/export.csv', group='') }}" hx-boost="false" title="los {{ totals.n }} movimientos del filtro, para Excel">Exportar CSV</a>
+  <a class="btn ghost" href="{{ tx_url('/transactions/export.qif', group='') }}" hx-boost="false" title="para Actual Budget u otra app de presupuestos">QIF</a>
+  <a class="btn ghost" href="{{ tx_url('/transactions/export.ofx', group='') }}" hx-boost="false" title="para Actual Budget: reimportar no duplica">OFX</a>
 </div>
 {% if dup_groups %}
 <div class="notice"><strong>{{ dup_groups }} {{ 'grupo de movimientos iguales y cercanos podría' if dup_groups == 1 else 'grupos de movimientos iguales y cercanos podrían' }}</strong> ser un cobro duplicado. <a href="/transactions/duplicates">Revisar →</a></div>
@@ -43,17 +42,18 @@
       <select id="f-acc" name="account" class="extra"><option value="">Todas las cuentas</option>
         {% for a in accounts %}<option value="{{ a.account }}" {{ 'selected' if a.account == account else '' }}>{{ a.account }}</option>{% endfor %}</select>{% endif %}
       {% if key %}<input type="hidden" name="key" value="{{ key }}">{% endif %}
+      {% if group_mode == 'cat' %}<input type="hidden" name="group" value="cat">{% endif %}
     </form>
   </div>
   {% if month or start or category or flow or q or key or account %}
   <div class="chips">
-    {% if account %}<a class="chip" href="{{ base|replace('account=' ~ (account|urlencode), 'account=') }}" title="quitar filtro">cuenta {{ account }} ×</a>{% endif %}
-    {% if period %}<a class="chip" href="{{ base|replace('month=' ~ month, 'month=')|replace('start=' ~ start, 'start=')|replace('end=' ~ end, 'end=') }}" title="quitar filtro" style="text-transform:capitalize">{{ period|periodo }} ×</a>{% endif %}
-    {% if category %}<a class="chip" href="{{ base|replace('category=' ~ (category|urlencode), 'category=') }}" title="quitar filtro">{{ category }} ×</a>{% endif %}
-    {% if flow %}<a class="chip" href="{{ base|replace('flow=' ~ flow, 'flow=') }}" title="quitar filtro">{{ FLOW_LABEL.get(flow, flow) }} ×</a>{% endif %}
-    {% if key %}<a class="chip" href="{{ base|replace('key=' ~ (key|urlencode), 'key=') }}" title="quitar filtro">comercio: {{ key }} ×</a>{% endif %}
-    {% if q %}<a class="chip" href="{{ base|replace('q=' ~ (q|urlencode), 'q=') }}" title="quitar filtro">“{{ q }}” ×</a>{% endif %}
-    <a class="link-btn" href="/transactions">Limpiar filtros</a>
+    {% if account %}<a class="chip" href="{{ tx_url(account='') }}" title="quitar filtro">cuenta {{ account }} ×</a>{% endif %}
+    {% if period %}<a class="chip" href="{{ tx_url(month='', start='', end='') }}" title="quitar filtro" style="text-transform:capitalize">{{ period|periodo }} ×</a>{% endif %}
+    {% if category %}<a class="chip" href="{{ tx_url(category='') }}" title="quitar filtro">{{ category }} ×</a>{% endif %}
+    {% if flow %}<a class="chip" href="{{ tx_url(flow='') }}" title="quitar filtro">{{ FLOW_LABEL.get(flow, flow) }} ×</a>{% endif %}
+    {% if key %}<a class="chip" href="{{ tx_url(key='') }}" title="quitar filtro">comercio: {{ key }} ×</a>{% endif %}
+    {% if q %}<a class="chip" href="{{ tx_url(q='') }}" title="quitar filtro">“{{ q }}” ×</a>{% endif %}
+    <a class="link-btn" href="{{ tx_url('/transactions', month='', start='', end='', category='', flow='', q='', key='', account='') }}">Limpiar filtros</a>
   </div>
   {% endif %}
   {# El conmutador de agrupación: por día (la de siempre) o por categoría (cabeceras de categoría con
@@ -61,8 +61,8 @@
   <div style="display:flex;justify-content:space-between;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-bottom:8px">
     <span class="concept">Cambiar la categoría de una fila corrige el comercio en todos sus movimientos.</span>
     <span class="chips" role="group" aria-label="Agrupar la lista">
-      <a class="chip {{ 'on' if group_mode != 'cat' else 'ghost' }}" href="{{ base|replace('group=cat', 'group=day') }}">Por día</a>
-      <a class="chip {{ 'on' if group_mode == 'cat' else 'ghost' }}" href="{{ base|replace('group=day', 'group=cat') }}">Por categoría</a>
+      <a class="chip {{ 'on' if group_mode != 'cat' else 'ghost' }}" href="{{ tx_url(group='') }}">Por día</a>
+      <a class="chip {{ 'on' if group_mode == 'cat' else 'ghost' }}" href="{{ tx_url(group='cat') }}">Por categoría</a>
     </span>
   </div>
   <div class="scroll-x tx-wrap">
@@ -73,7 +73,7 @@
     {# cabecera de categoría: su color, el total del grupo entero y el enlace a sus movimientos #}
     <tr class="day-row"><td colspan="5">
       <span class="day-name"><i class="cat-dot" style="--c:{% if g.color %}var(--cat-{{ g.color }}){% else %}var(--ink-3){% endif %}"></i>{{ g.cat }}</span>
-      <a class="link-btn" style="margin-left:12px" href="{{ base|replace('category=', 'category=' ~ g.cat|urlencode) }}">Ver los {{ g.count }} →</a>
+      <a class="link-btn" style="margin-left:12px" href="{{ tx_url(category=g.cat, group='') }}">Ver los {{ g.count }} →</a>
       <span class="day-sum">{{ g.total|eur }}</span>
     </td></tr>
     {% else %}
@@ -128,8 +128,8 @@
   {% if page %}
   <div class="pager">
     <span>Página {{ page.page }} de {{ page.pages }}</span>
-    {% if page.has_prev %}<a class="btn ghost" href="{{ base }}&page={{ page.page - 1 }}" aria-label="página anterior">‹ Anterior</a>{% endif %}
-    {% if page.has_next %}<a class="btn ghost" href="{{ base }}&page={{ page.page + 1 }}" aria-label="página siguiente">Siguiente ›</a>{% endif %}
+    {% if page.has_prev %}<a class="btn ghost" href="{{ tx_url(page=page.page - 1) }}" aria-label="página anterior">‹ Anterior</a>{% endif %}
+    {% if page.has_next %}<a class="btn ghost" href="{{ tx_url(page=page.page + 1) }}" aria-label="página siguiente">Siguiente ›</a>{% endif %}
   </div>
   {% endif %}
   {% if removed %}

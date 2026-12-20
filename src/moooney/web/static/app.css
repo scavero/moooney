@@ -200,7 +200,7 @@ tr.saved td { background: var(--dominant-soft); }
 
 /* ---------- barras y avisos ---------- */
 .bar { height: 6px; background: var(--dominant-soft); border-radius: 3px; overflow: hidden; min-width: 120px; }
-.bar > span { display: block; height: 100%; background: var(--dominant); }
+.bar > span { display: block; height: 100%; background: var(--dominant); border-radius: 3px; }
 .bar.warn > span { background: var(--warn); } .bar.crit > span { background: var(--accent); }
 .notice { padding: var(--s2) var(--s3); border-left: 3px solid var(--dominant); background: var(--dominant-soft); margin-bottom: var(--s3); font-weight: 400; }
 .notice.warn { border-left-color: var(--warn); background: var(--warn-bg); } .notice.crit { border-left-color: var(--accent); background: var(--accent-soft); }
@@ -448,8 +448,8 @@ td.num.exp { color: var(--ink); } td.num.inc { color: var(--dominant); font-weig
 .job-stages li.error .mark { background: var(--accent-soft); border-color: transparent; color: var(--accent-ink); }
 .job-now { display: flex; align-items: center; gap: 12px; font-size: 16px; color: var(--ink); min-height: 24px; }
 .job-now strong { font-weight: 500; font-variant-numeric: tabular-nums; }
-.bar { height: 8px; border-radius: 999px; background: var(--neutral-soft); margin-top: var(--s1); overflow: hidden; }
-.bar > span { display: block; height: 100%; background: var(--dominant); transition: width .4s ease-out; }
+.job .bar { height: 8px; border-radius: 999px; background: var(--neutral-soft); margin-top: var(--s1); overflow: hidden; }
+.job .bar > span { display: block; height: 100%; background: var(--dominant); transition: width .4s ease-out; }
 .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--dominant-soft); border-top-color: var(--dominant);
   animation: spin .8s linear infinite; flex: 0 0 auto; }
 .spinner.sm { display: inline-block; width: 10px; height: 10px; vertical-align: -1px; }

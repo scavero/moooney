@@ -52,13 +52,17 @@
 </div>
 <script>
   // Teclado en la cola: 1-3 eligen una sugerencia, Enter confirma, S salta.
-  document.addEventListener('keydown', (e) => {
-    const tag = (e.target.tagName || '').toLowerCase(); if (['input', 'select', 'textarea'].includes(tag)) return;
-    const form = document.getElementById('queue-form'); if (!form) return;
-    if (['1', '2', '3'].includes(e.key)) { const b = form.querySelectorAll('button.sug')[+e.key - 1]; if (b) b.click(); }
-    else if (e.key === 'Enter') { form.querySelector('.confirm').click(); }
-    else if (e.key.toLowerCase() === 's') { form.querySelector('.skip').click(); }
-  });
+  if (!window.__moooneyQueueKeys) {
+    window.__moooneyQueueKeys = true;
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target.tagName || '').toLowerCase(); if (['input', 'select', 'textarea'].includes(tag)) return;
+      const form = document.getElementById('queue-form'); if (!form) return;
+      if (['1', '2', '3'].includes(e.key)) { const b = form.querySelectorAll('button.sug')[+e.key - 1]; if (b) b.click(); }
+      else if (e.key === 'Enter') { form.querySelector('.confirm').click(); }
+      else if (e.key.toLowerCase() === 's') { form.querySelector('.skip').click(); }
+    });
+  }
 </script>
 {% elif queue_total == 0 and not tail_n %}
 <div class="notice ok"><strong>Sin dudosos.</strong> Todos los comercios tienen una categoría segura o los has corregido tú.</div>
@@ -145,7 +149,7 @@
     </tr>
     {% endfor %}
   </table>
-  <div class="concept" style="margin-top:8px">Quitar una regla no deshace lo que ya categorizó: esos comercios se quedan como están hasta que los corrijas.</div>
+  <div class="concept" style="margin-top:8px">Al quitar una regla, los comercios que solo categorizaba ella vuelven a pendientes para volver a categorizarlos; lo que corregiste a mano no se toca.</div>
   {% endif %}
 </div>
 </details>
