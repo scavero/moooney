@@ -32,7 +32,8 @@
 <div class="notice">No hay movimientos en este periodo.</div>
 {% else %}
 {% set t, pt = ps.totals, ps.prev_totals %}
-{# Ingresos / Gastos / Ambos y la tira de periodos vecinos, como en el resumen del mes (period_bars en app.py). #}
+{# Ingresos / Gastos (conmutables) y la inversión, con la tira de periodos vecinos, como en el resumen del mes
+   (period_bars en app.py). Sin ficha «Ambos»: tocar un botón activo vuelve a la vista por defecto. #}
 <div class="section home-flow">
   <div class="flow-strip" role="group" aria-label="Qué ver">
     <button type="button" class="flow-pick" data-flow="in" aria-pressed="false">
@@ -45,11 +46,6 @@
       <span class="value neg">{{ t.expenses|eur }}</span>
       <span class="hint">{{ delta(t.expenses, pt.expenses if pt else none, false) }}</span>
     </button>
-    <button type="button" class="flow-pick" data-flow="both" aria-pressed="true">
-      <span class="label">Ambos</span>
-      <span class="value {{ 'pos' if t.net >= 0 else 'neg' }}">{{ ('+' if t.net > 0 else '') ~ (t.net|eur) }}</span>
-      <span class="hint">ahorro{% if t.savings_rate is not none %} · {{ '%.0f'|format(t.savings_rate * 100) }} % de lo que entró{% endif %}</span>
-    </button>
     {# La inversión con el mismo lenguaje visual que los modos: ficha con su delta frente al periodo anterior. #}
     <a class="flow-pick flow-inv" href="/trends#ahorro">
       <span class="label"><i class="mark inv" aria-hidden="true"></i>Inversión</span>
@@ -57,7 +53,7 @@
       <span class="hint">{{ delta(t.investment, pt.investment if pt else none) }}</span>
     </a>
   </div>
-  <p class="flow-line" data-flow-line="both">{% if pt %}Ahorro de {{ prev_name }}: {{ pt.net|eur }}{% endif %}</p>
+  <p class="flow-line" data-flow-line="both">Ahorro del periodo {{ t.net|eur }}{% if pt %} · {{ prev_name }}: {{ pt.net|eur }}{% endif %}</p>
   <p class="sr-only" aria-live="polite" id="flow-live"></p>
   {% if bars %}{% include "partials/mbars.html" %}{% endif %}
 </div>

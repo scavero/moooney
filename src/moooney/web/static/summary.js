@@ -129,8 +129,9 @@
     draw();
   };
 
-  // Resumen: Ingresos / Gastos / Ambos. El modo vive en <html data-flow> (hx-boost no lo sustituye) y en
-  // sessionStorage; el CSS oculta lo que no toca. Sin JS no hay atributo y se ve todo.
+  // Resumen: Ingresos / Gastos (conmutables: tocar el activo vuelve a «ambos») y la ficha de Inversión.
+  // El modo vive en <html data-flow> (hx-boost no lo sustituye) y en sessionStorage; el CSS oculta lo que
+  // no toca. Sin JS no hay atributo y se ve todo.
   var FLOW_TEXT = { in: 'Viendo ingresos', out: 'Viendo gastos', both: 'Viendo ingresos y gastos' };
   function syncFlow() {
     var f = document.documentElement.dataset.flow || 'both';
@@ -149,7 +150,8 @@
     var mc = e.target.closest && e.target.closest('.mbars a.mcol');
     if (mc && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) { mc.parentElement.querySelectorAll('[aria-current]').forEach(function (x) { x.removeAttribute('aria-current'); }); mc.setAttribute('aria-current', 'date'); }
     var fp = e.target.closest && e.target.closest('.flow-pick[data-flow]');
-    if (fp) { setFlow(fp.dataset.flow); return; }
+    // Conmutables: tocar el botón ya activo vuelve a «ambos» (la vista por defecto, sin data-flow).
+    if (fp) { var cur = document.documentElement.dataset.flow || 'both'; setFlow(fp.dataset.flow === cur ? 'both' : fp.dataset.flow); return; }
     var b = e.target.closest && e.target.closest('.cat-pick');
     if (b && window.pickCategory) {
       var row = b.closest('[data-cat-row]');

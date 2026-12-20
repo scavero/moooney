@@ -7,7 +7,10 @@ Todo determinista y reproducible, sobre meses completos:
 - Estacionalidad: meses naturales que quedan claramente por encima de la media
   (solo con dos años, que es cuando un pico se ha repetido).
 - Previsión: tres métodos sencillos compiten prediciendo los últimos meses ya
-  conocidos (backtest); gana el que menos se equivoca y su error da la banda.
+  conocidos (backtest); gana el que menos se equivoca (RMSE: castiga los fallos
+  grandes, como la banda) y su error da la banda, que se ensancha con el horizonte
+  (√k: el error se acumula mes a mes). Tras un escalón, los métodos ven la serie en
+  su nivel actual (los meses anteriores al salto se elevan al nuevo nivel).
 - Escalón: los últimos 3-12 meses quedan todos por encima (o todos por debajo) de
   los 6 anteriores. Mes raro: uno de los 6 últimos muy por encima de lo normal.
 - De fondo: qué parte del gasto va a comercios a los que se vuelve casi todos los

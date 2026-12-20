@@ -154,7 +154,7 @@ def test_elegir_periodo_aterriza_arriba(client):
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
-        assert "app.css?v=71" in r.text
+        assert "app.css?v=72" in r.text
         assert "resumen-top" in r.text  # el selector queda en la fila del título en todas las vistas
         for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
@@ -532,11 +532,13 @@ def test_las_credenciales_tambien_valen_en_data_env(tmp_path, monkeypatch):
 
 
 def test_resumen_tira_de_12_meses_y_selector_de_flujo(client):
-    """El resumen trae Ingresos/Gastos/Ambos, la ficha de Inversión y 12 columnas: una marcada, alturas 0-100 %, meses sin datos sin enlace."""
+    """El resumen trae Ingresos/Gastos (conmutables), la ficha de Inversión y 12 columnas: una marcada,
+    alturas 0-100 %, meses sin datos sin enlace. Sin ficha «Ambos»: repetía la cifra grande del titular."""
     r = client.get("/?month=2026-09")
     html = r.text
     assert r.status_code == 200
-    assert html.count('class="flow-pick') == 4 and 'data-flow-part="out"' in html and 'data-flow-part="in"' in html
+    assert html.count('class="flow-pick') == 3 and 'data-flow-part="out"' in html and 'data-flow-part="in"' in html
+    assert 'data-flow="both"' not in html  # «Ambos» ya no es un botón: es la vista por defecto
     assert 'class="flow-pick flow-inv" href="/trends#ahorro"' in html  # la inversión es una ficha, enlazada a su sección
     assert 'id="period-select-pie"' in html and 'id="period-select"' in html
     tira = html[html.index('class="mbars"'):]
@@ -551,28 +553,26 @@ def test_resumen_tira_de_12_meses_y_selector_de_flujo(client):
         assert 0 <= float(v) <= 100
 
 
-def test_la_ficha_ambos_cuenta_la_misma_historia_que_la_cifra_grande(client):
-    """Con el mes en curso la cifra grande es la previsión de fin de mes (lo ahorrado hasta hoy engaña);
-    la ficha «Ambos» enseña antes el neto hasta hoy etiquetado de «ahorro», contradiciendo al titular.
-    Ahora la ficha refleja la misma cifra y la línea del modo completa con lo llevado hasta hoy."""
+def test_la_tira_no_repite_la_cifra_grande(client):
+    """La ficha «Ambos» repetía la cifra grande del titular (previsión a fin de mes en el mes en curso,
+    ahorro en mes cerrado) y se ha quitado: la tira queda con Ingresos, Gastos e Inversión, y la línea
+    del modo cuenta lo que el titular no dice — lo llevado hasta hoy o la tasa de ahorro."""
     html = client.get("/").text  # el mes en curso de la demo: con previsión
-    grande = re.search(r'class="verdict-figure[^"]*">([^<]+)<', html)
-    ficha = re.search(r'data-flow="both".*?class="value[^"]*">([^<]+)<', html, re.S)
-    assert grande and ficha and grande.group(1) == ficha.group(1)
-    assert "previsión a fin de mes" in html and "Hasta hoy llevas" in html
-    # mes cerrado: la ficha vuelve al ahorro del mes, sin previsión
+    assert 'data-flow="both"' not in html and html.count('class="flow-pick') == 3
+    assert 'Previsión a fin de mes' in html and "Hasta hoy llevas" in html
+    assert "a fin de mes," not in html  # la línea ya no repite la previsión del titular
+    # mes cerrado: el titular es el ahorro del mes y la línea añade la tasa, no el mismo número
     html = client.get("/?month=2026-09").text
-    grande = re.search(r'class="verdict-figure[^"]*">([^<]+)<', html)
-    ficha = re.search(r'data-flow="both".*?class="value[^"]*">([^<]+)<', html, re.S)
-    assert grande and ficha and grande.group(1) == ficha.group(1)
+    assert "Ahorro del mes" in html and "Tasa de ahorro" in html
 
 
 def test_trimestre_y_anio_tienen_su_tira_y_se_navega_sin_recargar(client):
-    """Trimestre y año traen Ingresos/Gastos/Ambos y su tira de barras; los enlaces de periodo y la tira solo
-    sustituyen #resumen (hx-select), y el mes trae «Lo que viene» con la previsión."""
+    """Trimestre y año traen Ingresos/Gastos (conmutables), la ficha de Inversión y su tira de barras; los
+    enlaces de periodo y la tira solo sustituyen #resumen (hx-select), y el mes trae «Lo que viene»."""
     for url, enlace in (("/?period=2026-Q3", r"\?period=\d{4}-Q[1-4]"), ("/?period=2026", r"\?period=\d{4}\"")):
         html = client.get(url).text
-        assert html.count('id="resumen"') == 1 and html.count('class="flow-pick') == 4
+        assert html.count('id="resumen"') == 1 and html.count('class="flow-pick') == 3
+        assert 'data-flow="both"' not in html and "Ahorro del periodo" in html  # el ahorro vive en la línea del modo
         tira = html[html.index('class="mbars"'):]
         tira = tira[:tira.index("</nav>")]
         assert tira.count('aria-current="date"') == 1 and re.search(enlace, tira), url
