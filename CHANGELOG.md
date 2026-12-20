@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+- **Las donas también en móvil**: el Resumen y las vistas de periodo ocultaban los anillos bajo 1001 px
+  («en móvil la dona se oculta y la tabla es el único desglose») y mostraban la tabla de desglose
+  abierta. La regla que las ocultaba se quita: ahora los rosquitos se ven en móvil igual que en
+  escritorio (el toque en un trozo enseña su categoría e importe en el centro), y la tabla del desglose
+  queda plegada en todas las vistas, al clic para «vs media», «fijo» y elegir categoría —en móvil ya no
+  se abre sola, porque la dona está.
 - **Estáticos cacheables de verdad (el bug del Ctrl+F5)**: los ficheros de `/static` se servían sin
   `Cache-Control` y con un ETag calculado solo del contenido, así que un «actualizar forzado»
   (Ctrl+F5) con un `If-None-Match` viejo recibía un 304 y el navegador se quedaba con el JS o CSS de

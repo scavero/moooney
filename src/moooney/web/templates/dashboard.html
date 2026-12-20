@@ -129,9 +129,9 @@
     <div class="concept" style="margin-bottom:12px">Pulsa una categoría para verla sola. «Vs media» compara con tu mes medio.</div>
     <div class="donut-box"><canvas id="chart-donut" role="img" aria-label="Reparto del gasto del mes por categoría"></canvas>
       <div class="donut-center"><div class="label" id="donut-label">Gasto</div><div class="value" id="donut-value">{{ s.expenses|eur }}</div><div class="hint" id="donut-hint"></div></div></div>
-    {# El desglose de abajo plegado en escritorio: el hover de la dona ya enseña categoría, importe y
-       % (y la tabla sigue al clic para «vs media», «fijo» y elegir categoría). En móvil la dona se
-       oculta y la tabla es el único desglose: summary.js lo deja abierto bajo 1001 px. #}
+    {# El desglose de abajo plegado en todas las vistas: la dona ya enseña categoría, importe y %
+       (hover en escritorio, toque en móvil) y la tabla sigue al clic para «vs media», «fijo» y elegir
+       categoría. #}
     <details class="mini-fold breakdown-fold">
       <summary>Ver el desglose</summary>
       <div class="scroll-x">

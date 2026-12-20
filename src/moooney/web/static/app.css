@@ -848,7 +848,6 @@ details.jump .concept { margin-top: auto; }
   .verdict-main { margin-bottom: var(--s2); gap: var(--s1); }
   .verdict-text { font-size: 16px; }
   .verdict-saldo-value { font-size: 28px; }
-  .home-split .donut-box { display: none; }
   .home-cats .chart-box.small { height: 160px; }
   /* Escala con el ancho (y con el tamaño de letra de Android): de 320 a 450 px nada se sale ni se esconde */
   .cat-legend { width: 100%; }

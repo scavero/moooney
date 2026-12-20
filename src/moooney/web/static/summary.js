@@ -146,9 +146,8 @@
     function pick(cat) { selected[d.id] = cat; draw(); }
     window.pickCategory = pick;
     if (window.matchMedia('(min-width: 1001px)').matches) document.querySelectorAll('details[data-fold]').forEach(function (x) { x.open = true; });
-    // El desglose de categorías/ingresos va plegado en escritorio (el hover de la dona ya lo enseña);
-    // en móvil la dona se oculta y la tabla es el único desglose: se abre sola.
-    if (window.matchMedia('(max-width: 1000px)').matches) document.querySelectorAll('details.breakdown-fold').forEach(function (x) { x.open = true; });
+    // El desglose de categorías/ingresos va plegado en todas las vistas: la dona (hover en escritorio,
+    // toque en móvil) ya enseña categoría, importe y %; la tabla queda al clic para «vs media», «fijo» y elegir.
     syncFlow();
     draw();
   };
