@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Inversiones{% endblock %}
+{% block content %}
+{% macro porc(v) %}{{ ('%+.1f'|format(v * 100))|replace('.', ',') }} %{% endmacro %}
+<div class="topbar">
+  <div><h1>Inversiones</h1><div class="subtitle">Lo que valen frente a lo que tendrían que valer para no perder contra el IPC.</div></div>
+  {% if inf and not snapshot %}<form method="post" action="/investments/refresh"><button class="btn ghost" type="submit" {% if offline %}disabled{% endif %}>Actualizar precios e IPC</button></form>{% endif %}
+</div>
+{% if notice %}<div class="notice {{ notice_kind or 'ok' }}">{{ notice }}</div>{% endif %}
+
+{% if inf %}
+{% set hoy = inf.meses[-1] %}
+<div class="card section">
+  {% if hoy.liston is not none %}{% set dif = hoy.valor - hoy.liston %}
+  <h2 style="margin-bottom:4px">{{ 'Vas ganando a la inflación' if dif >= 0 else 'La inflación te va ganando' }}</h2>
+  <p style="margin:0 0 var(--s2)">Tus inversiones valen unos <strong>{{ hoy.valor|eur }}</strong>. Para conservar el poder de compra de lo que has aportado ({{ hoy.aportado|eur }}) tendrían que valer <strong>{{ hoy.liston|eur }}</strong>: vas <strong class="{{ 'pos' if dif >= 0 else 'neg' }}">{{ dif|abs|eur }} {{ 'por encima' if dif >= 0 else 'por debajo' }}</strong>.
+  {% if inf.acumulado %}En los últimos {{ inf.acumulado[0] }} meses con IPC publicado: inversiones {{ porc(inf.acumulado[1]) }}, IPC {{ porc(inf.acumulado[2]) }}.{% endif %}</p>
+  {% else %}
+  <h2 style="margin-bottom:4px">Falta el IPC</h2>
+  <p style="margin:0 0 var(--s2)">Tus inversiones valen unos <strong>{{ hoy.valor|eur }}</strong> y has aportado {{ hoy.aportado|eur }}. Pulsa «Actualizar precios e IPC» para compararlo con la inflación.</p>
+  {% endif %}
+  <div class="chart-box small"><canvas id="chart-inv" role="img" aria-label="Valor de las inversiones, listón del IPC y lo aportado, mes a mes"></canvas></div>
+  <details class="mini-fold">
+    <summary>Cómo se calcula</summary>
+    <div class="concept">El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos. El listón es cada aportación actualizada con el IPC general del INE desde su mes. Los meses sin IPC publicado usan el último{% if inf.ultimo_ipc %} ({{ inf.ultimo_ipc|mes }}){% endif %}. No se ve lo que compraste antes de tu primer extracto ni los traspasos entre fondos.</div>
+  </details>
+</div>
+
+<div class="card section">
+  <h2 style="margin-bottom:4px">Mes a mes</h2>
+  <p class="concept" style="margin:0 0 var(--s2)">Un mes suelto es casi todo ruido: lo que cuenta es el acumulado.</p>
+  <div class="scroll-x"><table data-more="12">
+    <tr><th>Mes</th><th class="num">Valor</th><th class="num">Inversiones</th><th class="num">IPC</th><th class="num">Diferencia</th></tr>
+    {% for m in inf.meses|reverse %}
+    <tr><td>{{ m.month|mes }}{% if loop.first %} <span class="concept">en curso</span>{% endif %}</td><td class="num">{{ m.valor|eur }}</td>
+      <td class="num">{{ porc(m.rento) if m.rento is not none else '—' }}</td>
+      <td class="num">{{ porc(m.ipc) if m.ipc is not none else 'sin publicar' if inf.ultimo_ipc and m.month > inf.ultimo_ipc else '—' }}</td>
+      <td class="num">{% if m.rento is not none and m.ipc is not none %}<span class="{{ 'pos' if m.rento >= m.ipc else 'neg' }}">{{ porc(m.rento - m.ipc) }}</span>{% else %}—{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+
+<div class="card section">
+  <h2 style="margin-bottom:var(--s1)">Cada inversión</h2>
+  <div class="scroll-x"><table>
+    <tr><th>Inversión</th><th class="num">Aportado</th><th class="num">Vale</th><th class="num">Para empatar al IPC</th><th class="num">Un año, y el IPC</th></tr>
+    {% for f in inf.fondos %}
+    <tr><td><span style="font-weight:500">{{ f.name }}</span><div class="concept">{{ f.code }} · precio del {{ f.fecha_precio|fecha }} de {{ f.fecha_precio[:4] }}{% if f.sin_precio %} · {{ f.sin_precio }} aportaciones sin precio, no cuentan{% endif %}</div>
+      {% if f.incompleto %}<div class="flag">Has reembolsado más de lo que se ve entrar: faltan compras anteriores y el valor puede quedarse corto.</div>{% endif %}</td>
+      <td class="num">{{ f.aportado|eur }}</td><td class="num"><strong>{{ f.valor|eur }}</strong></td>
+      <td class="num">{{ f.liston|eur }}</td>
+      <td class="num">{% if f.un_anio %}{{ porc(f.un_anio[0]) }}<div class="concept">IPC {{ porc(f.un_anio[1]) }}</div>{% else %}—{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endif %}
+
+<div class="card section" id="inv-list">
+  <h2 style="margin-bottom:4px">Lo que mandas a inversión</h2>
+  <p class="concept" style="margin:0 0 var(--s2)">Movimientos marcados como «Ahorro e inversión». ¿Falta alguno? Cámbiale la categoría en <a href="/transactions">Movimientos</a> y aparecerá aquí.</p>
+  {% set nuevas = claves|selectattr('state', 'none')|list %}
+  {% if nuevas and not snapshot %}
+  <div class="notice">Hay {{ nuevas|length }} sin identificar. Para buscarlas se envía al Financial Times solo este texto, sin importes ni fechas:
+    {% for c in nuevas if c.query %}<strong>{{ c.query }}</strong>{{ ', ' if not loop.last }}{% else %}nada (los conceptos no dicen qué fondo es){% endfor %}.
+    <div class="actions" style="margin-top:8px"><button class="btn primary" hx-post="/investments/discover" hx-target="#job-panel" hx-swap="innerHTML" {% if offline %}disabled{% endif %}>Buscar qué inversiones son</button></div></div>
+  {% endif %}
+  {% if offline and not snapshot %}<div class="flag">Modo offline: no se pueden buscar fondos ni precios. <a href="/settings">Ver en Ajustes →</a></div>{% endif %}
+  {% for c in claves %}
+  <div style="padding:var(--s2) 0;border-top:1px solid var(--line-soft)">
+    <div style="display:flex;justify-content:space-between;gap:var(--s2);flex-wrap:wrap">
+      <div><strong>{{ c.key }}</strong>
+        <div class="concept">{% if c.state == 'confirmada' %}<span class="tag ok">identificada</span> {{ c.name }} · {{ c.code }}{% elif c.state == 'ignorada' %}<span class="tag info">no se sigue</span>{% elif c.state == 'propuesta' %}<span class="tag warn">{{ 'por confirmar' if c.candidatos else 'no encontrada' }}</span>{% else %}<span class="tag info">sin buscar</span>{% endif %}</div></div>
+      <div class="num"><strong>{{ c.aportado|eur }}</strong><div class="concept">{{ c.n }} movimiento{{ '' if c.n == 1 else 's' }}, el último el {{ c.ultimo|fecha }} de {{ c.ultimo[:4] }}</div></div>
+    </div>
+    <details class="mini-fold"><summary>Ver movimientos</summary>
+      <table data-more="12">{% for t in c.movimientos %}<tr><td>{{ t.date|fecha }} {{ t.date[:4] }}</td><td class="num">{{ t.amount|eur(2) }}</td></tr>{% endfor %}</table>
+      <a href="/transactions?key={{ c.key|urlencode }}">Abrir en Movimientos →</a></details>
+    {% if not snapshot %}
+    {% if c.state == 'propuesta' and c.candidatos %}
+    <form hx-boost="false" method="post" action="/investments/confirm" style="margin-top:var(--s1)">
+      <input type="hidden" name="key" value="{{ c.key }}">
+      <fieldset style="border:0;padding:0;margin:0"><legend>¿Es alguna de estas? Compara el ISIN con el de tu banco: hay clases casi iguales.</legend>
+      {% for o in c.candidatos %}<label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="radio" name="ref" value="{{ o.ref }}" required {% if loop.first %}checked{% endif %}> <span>{{ o.name }} <span class="concept">{{ o.code }}</span></span></label>{% endfor %}
+      </fieldset>
+      <button class="btn primary" type="submit" {% if offline %}disabled{% endif %}>Sí, es esta</button>
+    </form>
+    {% endif %}
+    <div class="actions" style="margin-top:var(--s1);align-items:center">
+      {% if c.state in ('confirmada', 'ignorada') %}
+      <form hx-boost="false" method="post" action="/investments/forget"><input type="hidden" name="key" value="{{ c.key }}"><button class="btn ghost" type="submit">{{ 'Cambiar' if c.state == 'confirmada' else 'Volver a seguirla' }}</button></form>
+      {% else %}
+      <form hx-boost="false" method="post" action="/investments/code" class="actions" style="align-items:center"><input type="hidden" name="key" value="{{ c.key }}">
+        <label for="code-{{ loop.index }}" class="concept">{{ 'No es ninguna, su código es' if c.candidatos else 'Código (ISIN, o N… si es un plan)' }}</label>
+        <input id="code-{{ loop.index }}" type="text" name="code" required maxlength="20" autocomplete="off" spellcheck="false" placeholder="ES0123456789" style="width:180px">
+        <button class="btn ghost" type="submit" {% if offline %}disabled{% endif %}>Buscar código</button></form>
+      <form hx-boost="false" method="post" action="/investments/ignore"><input type="hidden" name="key" value="{{ c.key }}"><button class="btn ghost" type="submit">No seguirla</button></form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+  {% else %}<p class="muted">Todavía no hay movimientos marcados como inversión.</p>{% endfor %}
+</div>
+<div id="job-panel"></div>
+<div hidden hx-get="/investments" hx-trigger="job-finished from:body" hx-select="#inv-list" hx-target="#inv-list" hx-swap="outerHTML"></div>
+
+<script>
+window.renderCharts = function () {
+  const el = document.getElementById('chart-inv'); if (!el) return; if (el._chart) el._chart.destroy();
+  const eur = v => new Intl.NumberFormat('es-ES', {style:'currency', currency:'EUR', maximumFractionDigits:0, useGrouping:'always'}).format(v);
+  const css = getComputedStyle(document.documentElement), color = i => css.getPropertyValue('--chart-' + i).trim();
+  Chart.defaults.font = { ...Chart.defaults.font, family: 'Work Sans', weight: 400, size: 13 }; Chart.defaults.color = css.getPropertyValue('--chart-text').trim();
+  const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"], d = {{ serie|tojson }};
+  const linea = (label, data, i, extra) => ({ label, data, borderColor: color(i), backgroundColor: color(i), borderWidth: 2, pointRadius: 0, tension: .2, ...extra });
+  el._chart = new Chart(el, { type: 'line', data: { labels: d.map(x => MES[+x[0].slice(5, 7) - 1] + ' ' + x[0].slice(2, 4)), datasets: [
+      linea('Lo que valen', d.map(x => x[1]), 1), linea('Para empatar al IPC', d.map(x => x[2]), 6, { borderDash: [6, 4] }),
+      linea('Lo aportado', d.map(x => x[3]), 3, { borderWidth: 1.5, borderDash: [2, 3] }) ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + eur(c.raw) } } },
+      scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { ticks: { callback: v => eur(v) }, grid: { color: css.getPropertyValue('--chart-grid').trim() } } } } });
+};
+</script>
+{% endblock %}

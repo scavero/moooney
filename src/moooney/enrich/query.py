@@ -52,6 +52,24 @@ def build_query(key: str, *, skip_patterns: list[str] | None = None) -> str | No
     return assert_safe_state(" ".join(tokens))
 
 
+# Palabras de la operación con un fondo, no de su nombre.
+_FUND_TOKENS = {
+    "SUSCRIPCION", "SUSCRIPCIONES", "APORTACION", "APORTACIONES", "PERIODICA", "REEMBOLSO", "TRASPASO", "COMPRA",
+    "VENTA", "VALORES", "CARTERA", "FONDO", "FONDOS", "INVERSION", "PLAN", "PLANES", "PENSIONES", "PP", "FI",
+    "TRANSFERENCIA", "INMEDIATA", "FAVOR", "RECIBO", "ADEUDO", "PARTICULAR", "DEVOLUCION", "DE", "DEL", "EN", "A",
+}
+
+
+def build_fund_query(key: str) -> str | None:
+    """Nombre del fondo para buscarlo fuera, o None si el concepto no lo dice o parece una persona."""
+    tokens = [t for t in _NON_LETTERS.sub(" ", key.upper()).split() if len(t) > 1 and t not in _FUND_TOKENS]
+    if len(tokens) > MIN_TOKENS and len(tokens[-1]) <= MAX_TRAILING_FRAGMENT:
+        tokens = tokens[:-1]
+    if len(tokens) < MIN_TOKENS or looks_like_person(tokens):
+        return None
+    return assert_safe_state(" ".join(tokens))
+
+
 _DIGIT_RUNS = re.compile(r"\d{4,}")
 _PHONE_LIKE = re.compile(r"(?:\+?\d[\d .-]{6,}\d)")
 

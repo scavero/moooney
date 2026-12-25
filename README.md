@@ -175,6 +175,8 @@ Diagramas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); diseño y decisiones 
 - A los modelos van claves de comercio limpias (sin IBAN, saldos, nombres de personas ni referencias) o
   agregados mensuales. Una barrera (`llm/anonymize.py`) rechaza cualquier texto con forma de IBAN, tarjeta o
   referencia larga antes de enviarlo. Todo queda en `llm_calls` y `web_calls`, visibles en *Importar*.
+- Para comparar tus inversiones con el IPC se consultan Financial Times, quefondos.com e INE: solo sale el nombre
+  del fondo o su código, cuando tú pulsas «Buscar» o lo has confirmado. Nunca importes ni fechas.
 - La web solo escucha en `127.0.0.1` por defecto. Si la expones en tu red (`--host 0.0.0.0`, Docker, un proxy),
   pon `MOOONEY_USER` y `MOOONEY_PASSWORD` en el entorno o en `data/.env` y reinicia: toda la web pedirá usuario
   y contraseña (sesión de 30 días; cambiar la contraseña las cierra todas). Sin esas dos variables no pide nada.

@@ -65,6 +65,7 @@ flowchart LR
     DB --> GUI --> DB
     METRICS --> INS --> GUI
     METRICS --> SCORE --> GUI
+    INV["investments.py · Inversiones frente al IPC<br/>precios (FT, quefondos) e IPC (INE) por enrich/markets.py"] --> GUI
     INS --> REPORT --> DB
     WATCH --> DETECT
 
@@ -175,7 +176,7 @@ flowchart TB
         ING["ingest/<br/>detect · parse_santander · banks<br/>load · upload · reset · watch"]
         CAT["categorize/<br/>normalize · keys · rules · web_rules · taxonomy<br/>embed · pipeline · evaluate"]
         ENRM["enrich/<br/>settings · query · providers · runner"]
-        ANA["analytics/<br/>periods · recurring · metrics · budgets · alerts<br/>insights · forecast · price_changes<br/>yearly · period_summary · goals · duplicates · score"]
+        ANA["analytics/<br/>periods · recurring · metrics · budgets · alerts<br/>insights · forecast · price_changes<br/>yearly · period_summary · goals · duplicates · score · investments"]
         REP["report/<br/>advice"]
         CHAT["chat/<br/>tools · agent"]
         WEB["web/<br/>app · queries · service · jobs<br/>templates · static"]

@@ -79,17 +79,23 @@ class _HttpProvider:
             )
         return self._client
 
-    def _get_json(self, url: str, params: dict | None = None, headers: dict | None = None):
+    def _get(self, url: str, params: dict | None = None, headers: dict | None = None) -> httpx.Response:
         if offline_enabled():
             raise ProviderError(f"modo offline ({OFFLINE_ENV}=1): no se permite red")
         self.limiter.wait()
         try:
             resp = self._http().get(url, params=params, headers=headers)
             resp.raise_for_status()
-            return resp.json()
+            return resp
         except httpx.HTTPStatusError as exc:
             raise ProviderError(f"{self.name}: HTTP {exc.response.status_code}") from exc
-        except (httpx.TransportError, ValueError) as exc:
+        except httpx.HTTPError as exc:
+            raise ProviderError(f"{self.name}: {exc.__class__.__name__}") from exc
+
+    def _get_json(self, url: str, params: dict | None = None, headers: dict | None = None):
+        try:
+            return self._get(url, params, headers).json()
+        except ValueError as exc:
             raise ProviderError(f"{self.name}: {exc.__class__.__name__}") from exc
 
     def close(self) -> None:

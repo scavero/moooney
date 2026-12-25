@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+- **Inversiones frente al IPC** (Tendencias → Inversiones): enseña los movimientos marcados como inversión, busca
+  por su nombre qué fondo es cada uno y lo propone para confirmarlo; si no acierta, se le da el ISIN o el código DGS
+  del plan. Con lo confirmado estima lo que vale y lo compara, mes a mes y acumulado, con lo que tendría que valer
+  para no perder contra el IPC del INE. La vigilancia actualiza precios e IPC una vez al día.
 - **Solvencia estimada: la deuda puntúa si declaras que se ve entera**: con `MOOONEY_DEBTS_COMPLETE=1` entra un
   sexto factor (20 %) con las cuotas de préstamo sobre los ingresos y, si pones `MOOONEY_CARD_LIMIT`, el uso
   medio del límite según las liquidaciones de la tarjeta. Las dos se ponen en Ajustes. Sin la variable, la nota no cambia.

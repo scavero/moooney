@@ -65,9 +65,11 @@ def remind_days() -> int:
 
 def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None) -> list[str]:
     """Lo que la vigilancia hace una vez al día. Devuelve qué ha hecho (para el registro y los tests)."""
-    from moooney.analytics import periods
+    from moooney.analytics import investments, periods
     from moooney.categorize.pipeline import pending_jobs
     from moooney.db import repo
+    from moooney.enrich import markets
+    from moooney.llm.client import offline_enabled
     from moooney.report import advice
     from moooney.web import service
 
@@ -93,6 +95,16 @@ def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None)
         service.job_report(settings, paths, log, month=prev, use_model=True)
         hecho.append("informe")
         notify(f"informe de {prev} listo", "Está en la página Informe.", prioridad="baja")
+    if not offline_enabled():
+        conn = repo.connect(settings.paths.db_path)
+        try:
+            if conn.execute("SELECT 1 FROM investments WHERE state = 'confirmada' LIMIT 1").fetchone():
+                with markets.Mercados(conn) as web:
+                    for fallo in investments.refresca(conn, web, hoy=today):
+                        log(f"inversiones: {fallo}")
+                hecho.append("precios e IPC")
+        finally:
+            conn.close()
     return hecho
 
 

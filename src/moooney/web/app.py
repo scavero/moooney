@@ -35,6 +35,7 @@ from moooney.analytics import duplicates as duplicates_mod
 from moooney.analytics import forecast as forecast_mod
 from moooney.analytics import goals as goals_mod
 from moooney.analytics import insights as insights_mod
+from moooney.analytics import investments as inv_mod
 from moooney.analytics import period_summary as period_mod
 from moooney.analytics import periods
 from moooney.analytics import score as score_mod
@@ -52,6 +53,8 @@ from moooney.chat import followups as chat_followups
 from moooney.config import Settings, load_settings
 from moooney.db import repo
 from moooney.db.backup import list_backups
+from moooney.enrich import markets
+from moooney.enrich.providers import ProviderError
 from moooney.export import export_filename, transactions_csv
 from moooney.ingest.reset import CONFIRM_WORD
 from moooney.ingest.upload import MAX_BYTES, excel_name, save_upload
@@ -245,7 +248,7 @@ def period_url(p: Period, path: str = "/") -> str:
 SECTIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("Resumen", "/", [("Resumen", "/"), ("Avisos", "/alerts")]),  # alertas y recurrentes; /recurring redirige ahí
     ("Movimientos", "/transactions", []),
-    ("Tendencias", "/trends", []),
+    ("Tendencias", "/trends", [("Tendencias", "/trends"), ("Inversiones", "/investments")]),
     ("Plan", "/budgets", []),  # presupuestos y metas, en una página; /goals redirige aquí
     ("Pregunta", "/chat", [("Asistente", "/chat"), ("Informe mensual", "/report")]),
     ("Datos", "/pipeline", [("Importar", "/pipeline"), ("Comercios", "/merchants"), ("Ajustes", "/settings")]),
@@ -948,6 +951,82 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             track=forecast_mod.savings_track(conn, as_of, first=first),
             cat_pedida=bool(request.query_params.get("category")),  # con categoría pedida, su gráfica se abre
         )
+
+    # ---------- inversiones ----------
+
+    @app.get("/investments", response_class=HTMLResponse)
+    def investments_page(request: Request, conn: DB, notice: str | None = None, kind: str | None = None):
+        # la demo acaba en una fecha fija: su «hoy» es su último movimiento
+        hoy = (periods.as_of_date(conn) if active().demo else None) or date.today().isoformat()
+        inf = inv_mod.informe(conn, hoy)
+        return render(request, conn, "investments.html", inf=inf, claves=inv_mod.claves(conn), notice=notice,
+                      notice_kind=kind, serie=[(m.month, m.valor, m.liston, m.aportado) for m in inf.meses] if inf else [])
+
+    def inv_back(texto: str, kind: str = "ok") -> RedirectResponse:
+        return RedirectResponse(f"/investments?{urlencode({'notice': texto, 'kind': kind})}", status_code=303)
+
+    def inv_refresh(conn: sqlite3.Connection, hecho: str) -> RedirectResponse:
+        with markets.Mercados(conn) as web:
+            fallos = inv_mod.refresca(conn, web)
+        if fallos:
+            return inv_back(f"{hecho} Pero no se ha podido bajar todo: {'; '.join(fallos)}.", "warn")
+        return inv_back(hecho)
+
+    @app.post("/investments/discover", response_class=HTMLResponse)
+    def investments_discover(request: Request):
+        db_path = active().settings.paths.db_path
+
+        def busca(log) -> None:
+            conn = repo.connect(db_path)
+            try:
+                with markets.Mercados(conn) as web:
+                    inv_mod.descubre(conn, log, web)
+            finally:
+                conn.close()
+        try:
+            job = state.jobs.start("Buscar qué inversiones son", busca)
+        except RuntimeError as e:
+            return HTMLResponse(f'<div class="notice warn">{html.escape(str(e))}. Espera a que termine.</div>')
+        return job_panel(request, job, started=True)
+
+    @app.post("/investments/confirm")
+    def investments_confirm(conn: DB, key: Annotated[str, Form()], ref: Annotated[str, Form()]):
+        if not inv_mod.confirma(conn, key, ref):
+            raise HTTPException(status_code=404)
+        return inv_refresh(conn, "Inversión confirmada.")
+
+    @app.post("/investments/code")
+    def investments_code(conn: DB, key: Annotated[str, Form()], code: Annotated[str, Form()]):
+        if key not in {c.key for c in inv_mod.claves(conn)}:
+            raise HTTPException(status_code=404)
+        limpio = markets.normaliza_codigo(code)
+        if limpio is None:
+            return inv_back("Eso no parece un código: un ISIN tiene 12 caracteres (ES0123456789) y un plan de"
+                            " pensiones es una N con números (N1234).", "warn")
+        try:
+            with markets.Mercados(conn) as web:
+                n = inv_mod.propone_codigo(conn, key, limpio, web)
+        except ProviderError as e:
+            return inv_back(f"No se ha podido buscar {limpio}: {e}.", "warn")
+        if not n:
+            return inv_back(f"No aparece {limpio} con precio en euros. Revisa el código.", "warn")
+        return inv_back("Encontrada: confirma abajo que es la tuya.")
+
+    @app.post("/investments/ignore")
+    def investments_ignore(conn: DB, key: Annotated[str, Form()]):
+        if key not in {c.key for c in inv_mod.claves(conn)}:
+            raise HTTPException(status_code=404)
+        inv_mod.ignora(conn, key)
+        return RedirectResponse("/investments", status_code=303)
+
+    @app.post("/investments/forget")
+    def investments_forget(conn: DB, key: Annotated[str, Form()]):
+        inv_mod.olvida(conn, key)
+        return RedirectResponse("/investments", status_code=303)
+
+    @app.post("/investments/refresh")
+    def investments_refresh(conn: DB):
+        return inv_refresh(conn, "Precios e IPC al día.")
 
     @app.post("/trends/interpret", response_class=HTMLResponse)
     def trends_interpret(request: Request):

@@ -151,6 +151,20 @@ def build_demo(target: Path, *, source_config: Path = Path("config"), months: in
     return settings_path
 
 
+def _demo_inversion(conn: sqlite3.Connection, first: str, last: str, now: str) -> None:
+    """El fondo de la demo ya identificado, con precios e IPC inventados: la demo no sale a Internet."""
+    y, m = int(first[:4]) - 1, int(first[5:7])
+    meses = [f"{a}-{b:02d}" for a, b in _month_iter(date(y, m, 1), 60) if f"{a}-{b:02d}" <= last[:7]]
+    with conn:
+        conn.execute("INSERT INTO investments (key, state, ref, code, name, candidates, updated_at) VALUES"
+                     " (?, 'confirmada', 'demo:1', 'ES0000000000', 'Fondo Indexado Global (inventado)', '[]', ?)",
+                     (clean_concept("SUSCRIPCION FONDO INDEXADO GLOBAL"), now))
+        conn.executemany("INSERT INTO investment_prices (ref, date, price) VALUES ('demo:1', ?, ?)",
+                         [(f"{x}-01", round(10 * 1.006**i + (0.25 if i % 4 == 0 else 0), 4)) for i, x in enumerate(meses)])
+        conn.executemany("INSERT INTO cpi (month, value) VALUES (?, ?)",
+                         [(x, round(100 * 1.0022**i, 3)) for i, x in enumerate(meses[:-1])])
+
+
 def _populate(conn: sqlite3.Connection, rows: list[dict]) -> None:
     now = "2026-10-10T12:00:00"
     with conn:
@@ -191,4 +205,5 @@ def _populate(conn: sqlite3.Connection, rows: list[dict]) -> None:
             " VALUES (?, 'clef-flash', 'categorize', 480, 0, 'x')",
             (now,),
         )
+    _demo_inversion(conn, rows[0]["date"], rows[-1]["date"], now)
     store_recurring(conn, detect_recurring(conn, rows[-1]["date"]), now)

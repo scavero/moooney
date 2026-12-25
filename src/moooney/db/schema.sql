@@ -145,6 +145,28 @@ CREATE TABLE IF NOT EXISTS goals (
     created_at  TEXT NOT NULL
 );
 
+-- Inversiones: qué fondo o plan es cada clave de movimiento marcada como inversión (la elige el usuario
+-- entre lo encontrado), sus precios públicos y el IPC. `candidates`: JSON con lo propuesto.
+CREATE TABLE IF NOT EXISTS investments (
+    key        TEXT PRIMARY KEY,
+    state      TEXT NOT NULL,  -- propuesta, confirmada o ignorada
+    ref        TEXT,           -- de dónde salen los precios (ver enrich/markets.py)
+    code       TEXT,
+    name       TEXT,
+    candidates TEXT,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS investment_prices (
+    ref   TEXT NOT NULL,
+    date  TEXT NOT NULL,
+    price REAL NOT NULL,
+    PRIMARY KEY (ref, date)
+);
+CREATE TABLE IF NOT EXISTS cpi (
+    month TEXT PRIMARY KEY,
+    value REAL NOT NULL
+);
+
 -- Conversación con el asistente (página Pregunta). Solo preguntas del usuario y respuestas del
 -- modelo, que se redactan a partir de agregados. Empezar de cero la borra.
 CREATE TABLE IF NOT EXISTS chat_messages (

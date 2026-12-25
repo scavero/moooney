@@ -138,7 +138,7 @@
     ({{ cuenta|eur }} sin invertir, {{ invertido|eur }} a inversión). Saldo real en la cuenta:
     <strong>{% if balance is not none %}{{ balance|eur }}{% else %}—{% endif %}</strong>.
     {% if track.meses_media %}Ritmo medio de los {{ track.meses_media }} últimos meses completos:
-    <strong>{{ track.media_cuenta|eur }} al mes</strong> a la cuenta y <strong>{{ track.media_inversion|eur }} al mes</strong> a inversión.{% endif %}</p>
+    <strong>{{ track.media_cuenta|eur }} al mes</strong> a la cuenta y <strong>{{ track.media_inversion|eur }} al mes</strong> a inversión.{% endif %} <a href="/investments">Cuánto valen y si ganan al IPC →</a></p>
   <div class="filters" style="margin-bottom:var(--s2)">
     <label class="date-field">Rentabilidad anual supuesta (%) <input id="save-rate" type="number" min="-20" max="30" step="0.5" value="4" style="width:80px"></label>
     <label class="date-field">Mirar a <select id="save-years"><option value="5">5 años</option><option value="10" selected>10 años</option><option value="20">20 años</option><option value="30">30 años</option></select></label>
