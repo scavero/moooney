@@ -44,7 +44,7 @@ flowchart LR
     subgraph f45["Fases 4-5"]
         GUI["Fase 4 · web/ (FastAPI + HTMX)<br/>resumen, movimientos, comercios,<br/>presupuestos, alertas, pipeline"]
         INS["Fase 4.5 · insights.py + forecast.py + trends.py<br/>diagnóstico, tendencias, previsión con banda<br/>(lectura de Qwen sobre agregados)"]
-        SCORE["score.py · Solvencia estimada<br/>nota propia 0-100, 5 factores y topes<br/>(determinista, sin modelos, no escribe)"]
+        SCORE["score.py · Solvencia estimada<br/>nota propia 0-100, 5 factores (6 con la deuda declarada) y topes<br/>(determinista, sin modelos, no escribe)"]
         REPORT["Fase 5 · report/advice.py<br/>informe con consejos<br/>(Qwen sobre agregados)"]
         WATCH["Fase 5 · ingest/watch.py<br/>vigilancia de la carpeta"]
     end

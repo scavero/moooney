@@ -706,3 +706,28 @@ def test_css_barras_y_acordeon_htmx():
     js = (static / "summary.js").read_text(encoding="utf-8")
     assert "htmx:afterSettle" in js and "initJumps" in js
     assert "htmx:historyRestore" in js
+
+
+def test_ajustes_deuda_y_limite_de_la_tarjeta(client, monkeypatch):
+    import os
+
+    for n in ("MOOONEY_DEBTS_COMPLETE", "MOOONEY_CARD_LIMIT"):
+        monkeypatch.setenv(n, "")  # para que monkeypatch deshaga lo que guarde la web
+    st = client.app.state.moooney
+    st.env_sources = {}
+    env_path = st.settings.paths.db_path.parent / ".env"
+    assert "<strong>Deuda</strong>" not in client.get("/trends").text
+    r = client.post("/settings/debt", data={"complete": "1", "limit": "12345"}, follow_redirects=True)
+    assert "guardadas" in r.text and 'value="12345"' in r.text and "checked" in r.text
+    assert "MOOONEY_CARD_LIMIT=12345" in env_path.read_text(encoding="utf-8")
+    html = client.get("/trends").text
+    assert "<strong>Deuda</strong>" in html and "de su límite" in html  # se aplica sin reiniciar
+    for malo in ("abc", "-5", "nan", "inf"):
+        r = client.post("/settings/debt", data={"complete": "1", "limit": malo}, follow_redirects=True)
+        assert "mayor que cero" in r.text and os.environ["MOOONEY_CARD_LIMIT"] == "12345"
+    client.post("/settings/debt", data={"limit": ""})  # casilla sin marcar y límite vacío
+    assert os.environ["MOOONEY_DEBTS_COMPLETE"] == "0"
+    assert "<strong>Deuda</strong>" not in client.get("/trends").text
+    st.env_sources = {"MOOONEY_CARD_LIMIT": "entorno"}
+    r = client.post("/settings/debt", data={"limit": "500"}, follow_redirects=True)
+    assert "sigue mandando" in r.text and os.environ["MOOONEY_CARD_LIMIT"] == "0"

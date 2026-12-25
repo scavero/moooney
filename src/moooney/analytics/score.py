@@ -2,10 +2,12 @@
 
 No es la puntuación de ningún banco ni agencia. Determinista y local: no llama a modelos, no escribe en la
 base y toda entrada sale de transactions con fecha <= as_of, así que la nota de una fecha pasada se puede
-reproducir. Cinco factores con pesos fijos, curvas lineales a tramos y dos topes; los umbrales son
+reproducir (salvo el límite de la tarjeta y la declaración de deudas, que son los de hoy y vienen del entorno).
+Cinco factores con pesos fijos, seis si el usuario declara que se ven todas sus deudas, curvas lineales a tramos y dos topes; los umbrales son
 referencias internas de moooney (ver «Decisiones tomadas» en docs/DESIGN.md), no normativa.
 """
 
+import os
 import re
 import sqlite3
 import statistics
@@ -22,6 +24,8 @@ CURVAS: dict[str, list[tuple[float, float]]] = {
     "colchon": [(0, 0), (1, 35), (3, 75), (6, 100)],  # meses de gasto que cubre el saldo
     "estabilidad": [(0.10, 100), (0.30, 50), (0.50, 0)],  # coeficiente de variación de los ingresos
     "carga_fija": [(0.35, 100), (0.70, 0)],  # gastos fijos / ingresos
+    "cuotas": [(0.20, 100), (0.50, 0)],  # cuotas de préstamo / ingresos
+    "uso_tarjeta": [(0.10, 100), (0.30, 80), (1.0, 0)],  # liquidación mensual media / límite
 }
 UMBRALES = {
     "min_meses": 3,  # meses completos sin hueco para dar nota
@@ -32,11 +36,14 @@ UMBRALES = {
     "resta_incidencia": 25,  # puntos de «rojos» por mes con incidencia
     "cuota_nomina": 0.5,  # nómina en al menos la mitad de los meses
     "max_mes_sin_ingreso": 50,  # estabilidad máxima si algún mes no entra nada
-    "deuda_alta": 0.35,  # solo informativo: la deuda no puntúa
+    "deuda_alta": 0.35,  # solo para la línea informativa, cuando la deuda no puntúa
+    "peso_cuotas": 0.6,  # dentro de la deuda; el resto, el uso de la tarjeta
     "perdida_consejo": 2,  # puntos perdidos mínimos para dar consejo
     "max_consejos": 3,
 }
 PESOS = {"ahorro": 25, "colchon": 25, "estabilidad": 20, "rojos": 20, "carga_fija": 10}
+# Con la deuda declarada completa. Los fijos bajan más: las cuotas ya cuentan dentro de ellos.
+PESOS_DEUDA = {"ahorro": 20, "colchon": 20, "estabilidad": 15, "rojos": 20, "carga_fija": 5, "deuda": 20}
 BANDAS = [(80, "Sólida"), (65, "Estable"), (45, "Ajustada"), (0, "Frágil")]
 NIVELES = ["baja", "media", "alta"]
 # Comisiones que delatan un descubierto o un impago (términos bancarios genéricos; el mantenimiento no cuenta).
@@ -51,6 +58,15 @@ class Factor:
     points: float | None
     value: float | None
     detail: str
+
+
+@dataclass
+class Deuda:
+    """Lo que se debe al mes. Solo existe si el usuario declara que se ven todas sus deudas."""
+
+    cuotas: dict[str, float]
+    tarjeta: dict[str, float]  # liquidaciones de la tarjeta
+    limite: float | None
 
 
 @dataclass
@@ -135,10 +151,12 @@ def _ganancia(s: Solvencia, nueva: Solvencia | None) -> str | None:
 
 def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_months: set[str],
               penalty_fee_months: set[str], nomina_by_month: dict[str, float] | None, has_balance_accounts: bool,
-              bizum_by_month: dict[str, float] | None, objetivo: dict[str, float]) -> tuple[list[Factor], dict]:
-    """Los cinco factores y lo que hace falta después (tope, consejos, confianza)."""
+              bizum_by_month: dict[str, float] | None, objetivo: dict[str, float],
+              deuda: Deuda | None = None) -> tuple[list[Factor], dict]:
+    """Los factores y lo que hace falta después (tope, consejos, confianza)."""
     ms, n = summaries, len(summaries)
     ctx: dict = {}
+    pesos = PESOS_DEUDA if deuda else PESOS
 
     # a) Capacidad de ahorro: mediana de la tasa; un mes sin ingresos cuenta como -100 %.
     tasas = [h.savings_rate if h.income > 0 else -1.0 for h in ms]
@@ -150,7 +168,7 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
         det = f"Gastas un {_pct(-r)} más de lo que ingresas (mediana de {n} meses)"
     else:
         det = f"Ahorras el {_pct(r)} de lo que ingresas (mediana de {n} meses)"
-    f_ahorro = Factor("ahorro", "Capacidad de ahorro", PESOS["ahorro"], _curve(r, CURVAS["ahorro"]), r, det)
+    f_ahorro = Factor("ahorro", "Capacidad de ahorro", pesos["ahorro"], _curve(r, CURVAS["ahorro"]), r, det)
 
     # b) Colchón: saldo de las cuentas válidas entre el gasto medio de los 3 últimos meses (si esos meses
     # no hubo gasto, el de toda la ventana).
@@ -159,14 +177,14 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
         gasto = sum(h.expenses for h in ms) / n
     ctx["gasto3"] = gasto
     if not has_balance_accounts or balance is None:
-        f_colchon = Factor("colchon", "Colchón", PESOS["colchon"], None, None,
+        f_colchon = Factor("colchon", "Colchón", pesos["colchon"], None, None,
                            "Tu banco no exporta saldo: no se puede medir el colchón")
     elif gasto <= 0:
-        f_colchon = Factor("colchon", "Colchón", PESOS["colchon"], None, None,
+        f_colchon = Factor("colchon", "Colchón", pesos["colchon"], None, None,
                            "No hay gastos en estos meses: no se puede medir el colchón")
     else:
         m = objetivo.get("colchon", max(0.0, balance) / gasto)
-        f_colchon = Factor("colchon", "Colchón", PESOS["colchon"], _curve(m, CURVAS["colchon"]), m,
+        f_colchon = Factor("colchon", "Colchón", pesos["colchon"], _curve(m, CURVAS["colchon"]), m,
                            f"Tu saldo cubre {_num(m)} meses de gasto")
 
     # c) Estabilidad de ingresos: nómina si la hay en la mitad de los meses; si no, ingresos sin bizums.
@@ -177,7 +195,7 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
     serie = [nom.get(h.month, 0.0) if con_nomina else h.income - biz.get(h.month, 0.0) for h in ms]
     media = sum(serie) / n
     if media <= 0:
-        f_estab = Factor("estabilidad", "Estabilidad de ingresos", PESOS["estabilidad"], 0.0, None,
+        f_estab = Factor("estabilidad", "Estabilidad de ingresos", pesos["estabilidad"], 0.0, None,
                          "No hay ingresos regulares en estos meses")
     else:
         cv = objetivo.get("estabilidad", statistics.pstdev(serie) / media)
@@ -186,7 +204,7 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
         if any(h.income - biz.get(h.month, 0.0) <= 0 for h in ms):  # sin ningún ingreso, no solo sin nómina
             p = min(p, UMBRALES["max_mes_sin_ingreso"])
             det += "; algún mes no entró nada"
-        f_estab = Factor("estabilidad", "Estabilidad de ingresos", PESOS["estabilidad"], p, cv, det)
+        f_estab = Factor("estabilidad", "Estabilidad de ingresos", pesos["estabilidad"], p, cv, det)
 
     # d) Meses en rojo e incidencias (cierre diario negativo o comisión de penalización).
     meses = {h.month for h in ms}
@@ -200,29 +218,45 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
         det += f"; {len(incid)} {'mes' if len(incid) == 1 else 'meses'} con descubierto o comisión de penalización"
     if not has_balance_accounts:
         det += " · descubiertos: sin saldo, no comprobados"
-    f_rojos = Factor("rojos", "Meses en rojo e incidencias", PESOS["rojos"], p_rojos, float(len(rojos)), det)
+    f_rojos = Factor("rojos", "Meses en rojo e incidencias", pesos["rojos"], p_rojos, float(len(rojos)), det)
 
     # e) Peso de los gastos fijos sobre los ingresos (sustituye al esfuerzo de deuda, que no se ve entero).
     if all(h.fixed_expenses == 0 for h in ms):
-        f_fija = Factor("carga_fija", "Peso de los gastos fijos", PESOS["carga_fija"], None, None,
+        f_fija = Factor("carga_fija", "Peso de los gastos fijos", pesos["carga_fija"], None, None,
                         "Aún no hay gastos fijos detectados")
     else:
         ratios = [h.fixed_expenses / h.income for h in ms if h.income > 0]
         if not ratios:
-            f_fija = Factor("carga_fija", "Peso de los gastos fijos", PESOS["carga_fija"], 0.0, None,
+            f_fija = Factor("carga_fija", "Peso de los gastos fijos", pesos["carga_fija"], 0.0, None,
                             "Hay gastos fijos pero ningún ingreso")
         else:
             f = objetivo.get("carga_fija", statistics.median(ratios))
-            f_fija = Factor("carga_fija", "Peso de los gastos fijos", PESOS["carga_fija"],
+            f_fija = Factor("carga_fija", "Peso de los gastos fijos", pesos["carga_fija"],
                             _curve(f, CURVAS["carga_fija"]), f, f"Los gastos fijos se llevan el {_pct(f)} de tus ingresos")
-    return [f_ahorro, f_colchon, f_estab, f_rojos, f_fija], ctx
+    out = [f_ahorro, f_colchon, f_estab, f_rojos, f_fija]
+
+    # f) Deuda: cuotas sobre ingresos y, si hay límite y liquidaciones, uso de la tarjeta.
+    if deuda:
+        cuotas, ingresos = sum(deuda.cuotas.get(m, 0.0) for m in meses), sum(h.income for h in ms)
+        dti = max(0.0, cuotas) / ingresos if ingresos > 0 else float(cuotas > 0)
+        p = _curve(dti, CURVAS["cuotas"])
+        det = f"Las cuotas se llevan el {_pct(dti)} de tus ingresos" if cuotas > 0 else "No se ven cuotas de préstamo"
+        usado = sum(deuda.tarjeta.get(m, 0.0) for m in meses) / n
+        if deuda.limite and usado > 0:
+            uso = usado / deuda.limite
+            p = UMBRALES["peso_cuotas"] * p + (1 - UMBRALES["peso_cuotas"]) * _curve(uso, CURVAS["uso_tarjeta"])
+            det += f"; la tarjeta usa de media el {_pct(uso)} de su límite"
+        elif deuda.limite:
+            det += "; sin liquidaciones de tarjeta, su uso no se mide"
+        out.append(Factor("deuda", "Deuda", pesos["deuda"], p, dti, det))
+    return out, ctx
 
 
 def score_from(summaries: list[MonthSummary], balance: float | None, neg_close_months: set[str],
                penalty_fee_months: set[str], nomina_by_month: dict[str, float] | None, has_balance_accounts: bool,
                *, bizum_by_month: dict[str, float] | None = None, loan_by_month: dict[str, float] | None = None,
                incidents: list[tuple[str, str]] | None = None, null_balance_accounts: int = 0,
-               objetivo: dict[str, float] | None = None, ancla: str | None = None,
+               objetivo: dict[str, float] | None = None, ancla: str | None = None, deuda: Deuda | None = None,
                _consejos: bool = True) -> Solvencia | None:
     """La nota a partir de los agregados. Pura: sin base de datos.
 
@@ -234,7 +268,7 @@ def score_from(summaries: list[MonthSummary], balance: float | None, neg_close_m
     if n < UMBRALES["min_meses"]:
         return None
     factores, ctx = _factores(ms, balance, neg_close_months, penalty_fee_months, nomina_by_month,
-                              has_balance_accounts, bizum_by_month, objetivo or {})
+                              has_balance_accounts, bizum_by_month, objetivo or {}, deuda)
     presentes = [f for f in factores if f.points is not None]
     peso = sum(f.weight for f in presentes)
     if 100 - peso > UMBRALES["max_peso_faltante"]:
@@ -277,19 +311,20 @@ def score_from(summaries: list[MonthSummary], balance: float | None, neg_close_m
         motivos.append(f"{null_balance_accounts} {'cuenta' if null_balance_accounts == 1 else 'cuentas'} sin saldo"
                        " en los últimos 90 días")
 
-    deuda = None
+    nota_deuda = None
     cuotas, ingresos = sum((loan_by_month or {}).get(h.month, 0.0) for h in ms), sum(h.income for h in ms)
-    if cuotas > 0 and ingresos > 0:
-        deuda = (f"Tus cuotas de préstamo suponen el {_pct(cuotas / ingresos)} de tus ingresos (moooney marca alto"
-                 f" a partir del {_pct(UMBRALES['deuda_alta'])}, referencia interna)")
+    if deuda is None and cuotas > 0 and ingresos > 0:
+        nota_deuda = (f"Tus cuotas de préstamo suponen el {_pct(cuotas / ingresos)} de tus ingresos (moooney marca alto"
+                      f" a partir del {_pct(UMBRALES['deuda_alta'])}, referencia interna)")
 
     s = Solvencia(total=total, band=_band(total), confidence=NIVELES[max(0, nivel)], confidence_reasons=motivos,
                   months=[h.month for h in ms], factors=factores, cap_reason=tope[1] if tope else None, tips=[],
-                  delta=None, raw_total=raw, debt_note=deuda,
+                  delta=None, raw_total=raw, debt_note=nota_deuda,
                   missing=[f"{f.label}: {f.detail}" for f in factores if f.points is None])
     if _consejos:
         args = (ms, balance, neg_close_months, penalty_fee_months, nomina_by_month, has_balance_accounts)
-        kw = {"bizum_by_month": bizum_by_month, "incidents": incidents, "ancla": ancla, "_consejos": False}
+        kw = {"bizum_by_month": bizum_by_month, "incidents": incidents, "ancla": ancla, "deuda": deuda,
+              "_consejos": False}
         s.tips = _tips(s, ctx, tope[2] if tope else None, ultimo if tope else None, args, kw)
     return s
 
@@ -349,9 +384,20 @@ def _tips(s: Solvencia, ctx: dict, clave_tope: str | None, ultimo: tuple[str, st
             out.append((f"Tus ingresos varían un {_pct(f.value)}: un colchón mayor compensa esa variación", None))
         elif k == "carga_fija" and f.value is not None:
             out.append((f"Tus fijos se llevan el {_pct(f.value)} de tus ingresos; revisa los recurrentes", "/recurring"))
+        elif k == "deuda":
+            out.append((f"{f.detail}: bajarlo mejora la nota", None))
         if len(out) == UMBRALES["max_consejos"]:
             break
     return out or [("Vas bien: mantén el ahorro y el colchón como hasta ahora", None)]
+
+
+def leer_limite(texto: str) -> float | None:
+    """El límite de la tarjeta en euros, o None si no es un número positivo."""
+    try:
+        x = float(texto)
+    except ValueError:
+        return None
+    return x if 0 < x < float("inf") else None
 
 
 def _entradas(conn: sqlite3.Connection, as_of: str, first: str | None) -> tuple[list[MonthSummary], dict]:
@@ -390,6 +436,13 @@ def _entradas(conn: sqlite3.Connection, as_of: str, first: str | None) -> tuple[
             f"SELECT substr(date, 1, 7) AS m, SUM(amount) AS s FROM transactions WHERE {where}"
             " AND date BETWEEN ? AND ? GROUP BY m", (lo, hi))}
 
+    cuotas = por_mes("subcategory = 'hipoteca y prestamo'", -1)
+    deuda = None
+    if os.environ.get("MOOONEY_DEBTS_COMPLETE") == "1":
+        # shortcut: la liquidación es lo facturado, no lo pendiente; si se aplaza el pago (revolving) se queda
+        # corta. Pedir el saldo dispuesto si algún día el banco lo exporta.
+        deuda = Deuda(cuotas, por_mes("flow_type IN ('card_settlement', 'card_settlement_covered')", -1),
+                      leer_limite(os.environ.get("MOOONEY_CARD_LIMIT", "")))
     nulos = 0
     if validas:
         ph = ",".join("?" for _ in validas)
@@ -400,7 +453,7 @@ def _entradas(conn: sqlite3.Connection, as_of: str, first: str | None) -> tuple[
         "balance": balance, "neg_close_months": neg, "penalty_fee_months": pen,
         "nomina_by_month": por_mes("subcategory = 'nomina'", +1), "has_balance_accounts": bool(validas),
         "bizum_by_month": por_mes("subcategory = 'bizum recibido' AND flow_type = 'income'", +1),
-        "loan_by_month": por_mes("subcategory = 'hipoteca y prestamo'", -1),
+        "loan_by_month": cuotas, "deuda": deuda,
         "incidents": incid, "null_balance_accounts": nulos, "ancla": ancla,
     }
 
@@ -429,7 +482,7 @@ def faltan(conn: sqlite3.Connection, as_of: str, first: str | None) -> list[str]
     if not kw:
         return [f"Faltan datos: hacen falta al menos {UMBRALES['min_meses']} meses completos (hay {len(ms)})"]
     factores, _ = _factores(ms, kw["balance"], kw["neg_close_months"], kw["penalty_fee_months"],
-                            kw["nomina_by_month"], kw["has_balance_accounts"], kw["bizum_by_month"], {})
+                            kw["nomina_by_month"], kw["has_balance_accounts"], kw["bizum_by_month"], {}, kw["deuda"])
     return ["Datos insuficientes", *[f"{f.label}: {f.detail}" for f in factores if f.points is None]]
 
 

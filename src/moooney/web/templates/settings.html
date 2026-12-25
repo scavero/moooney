@@ -2,7 +2,7 @@
 {% block title %}Ajustes{% endblock %}
 {% block content %}
 <div class="topbar">
-  <div><h1>Ajustes</h1><div class="subtitle">Claves del proxy y modo offline. Se guardan en <code>{{ env_path }}</code>, nunca en git ni en la imagen.</div></div>
+  <div><h1>Ajustes</h1><div class="subtitle">Claves del proxy, modo offline y límite de la tarjeta. Se guardan en <code>{{ env_path }}</code>, nunca en git ni en la imagen.</div></div>
 </div>
 
 {% if notice %}<div class="notice {{ notice_kind or 'ok' }}">{{ notice }}</div>{% endif %}
@@ -59,6 +59,20 @@
       {% if g.set and g.removable %}</form><form method="post" action="/settings/key/remove" style="display:inline"><input type="hidden" name="name" value="GOOGLE_PLACES_API_KEY"><button class="btn danger" type="submit">Quitar</button>{% endif %}
     </form>
   </div>
+</div>
+
+<div class="card section" id="deuda">
+  <h2 style="margin-bottom:4px">Deuda y tarjeta de crédito</h2>
+  <div class="concept" style="margin-bottom:12px">Para la <a href="/trends#solvencia">solvencia estimada</a>. La deuda solo puntúa si marcas la casilla; el límite sirve para medir cuánto usas la tarjeta.</div>
+  <form method="post" action="/settings/debt">
+    <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" name="complete" value="1" {% if debts_complete %}checked{% endif %}> Pago todas mis deudas desde cuentas que importo en moooney</label>
+    <div class="actions" style="align-items:center;margin-top:8px">
+      <label for="card-limit">Límite de la tarjeta (€)</label>
+      <input id="card-limit" type="number" name="limit" min="1" step="any" value="{{ '%.10g'|format(card_limit) if card_limit else '' }}" placeholder="3000" style="width:120px">
+      <button class="btn primary" type="submit">Guardar</button>
+    </div>
+    <p class="concept" style="margin:8px 0 0">Si tienes varias tarjetas, pon la suma. Vacío: no se mide el uso.</p>
+  </form>
 </div>
 
 <div class="card section">

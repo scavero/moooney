@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+- **Solvencia estimada: la deuda puntúa si declaras que se ve entera**: con `MOOONEY_DEBTS_COMPLETE=1` entra un
+  sexto factor (20 %) con las cuotas de préstamo sobre los ingresos y, si pones `MOOONEY_CARD_LIMIT`, el uso
+  medio del límite según las liquidaciones de la tarjeta. Las dos se ponen en Ajustes. Sin la variable, la nota no cambia.
 - **Revisión general del repo (seguridad, fiabilidad, analítica y web)**:
   - **Seguridad y recursos**: `_same_origin` rechaza `Origin: null` (iframes sandboxed); `/login` y
     `auth.valid_token` ya no fallan con 500 si `proxy_auth` está activo sin usuario/contraseña local;

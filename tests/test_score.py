@@ -334,3 +334,60 @@ def test_r8_colchon_sin_gasto_reciente():
     cero = [MonthSummary(month=m, income=2000.0, expenses=0.0) for m in MESES8]
     col = score._factores(cero, 1000.0, set(), set(), None, True, None, {})[0][1]
     assert col.points is None and "No hay gastos" in col.detail
+
+
+# --- Deuda (2026-12-25): solo puntúa si el usuario declara que se ve entera ---
+
+def _con_deuda(cuota=700.0, liquidacion=800.0):
+    filas = _perfil(ingreso=3000.0)
+    for m in MESES8:
+        filas.append((f"{m}-05", "PRESTAMO X", -cuota, "expense", "Vivienda", "hipoteca y prestamo"))
+        # cubierta: las compras ya cuentan por su cuenta, pero la liquidación sigue midiendo el uso
+        filas.append((f"{m}-06", "LIQUIDACION X", -liquidacion, "card_settlement_covered", "Tarjeta de credito", "l"))
+    return filas
+
+
+def test_deuda_no_puntua_sin_declararla(tmp_path, monkeypatch):
+    monkeypatch.delenv("MOOONEY_DEBTS_COMPLETE", raising=False)
+    monkeypatch.setenv("MOOONEY_CARD_LIMIT", "2000")
+    s = score.score(_carga(tmp_path, _con_deuda()), AS_OF, FIRST)
+    assert [f.key for f in s.factors] == list(score.PESOS) and s.debt_note
+
+
+@pytest.mark.parametrize(("limite", "puntos"), [
+    ("2000", 0.6 * 100 * (0.5 - 700 / 3000) / 0.3 + 0.4 * 80 * (1 - 0.1 / 0.7)),  # uso: 40 %
+    ("", 100 * (0.5 - 700 / 3000) / 0.3), ("ocho mil", 100 * (0.5 - 700 / 3000) / 0.3)])
+def test_deuda_declarada_puntua(tmp_path, monkeypatch, limite, puntos):
+    monkeypatch.setenv("MOOONEY_DEBTS_COMPLETE", "1")
+    monkeypatch.setenv("MOOONEY_CARD_LIMIT", limite)
+    s = score.score(_carga(tmp_path, _con_deuda()), AS_OF, FIRST)
+    f = s.factors[-1]
+    assert f.key == "deuda" and f.points == pytest.approx(puntos) and s.debt_note is None
+    assert ("40 % de su límite" in f.detail) == (limite == "2000")
+    assert sum(x.weight for x in s.factors) == 100 == sum(score.PESOS.values())
+
+
+def test_deuda_sin_liquidaciones_no_regala_el_uso_y_se_pinta(demo, tmp_path, monkeypatch):
+    from moooney.web import app as webapp
+
+    monkeypatch.setenv("MOOONEY_DEBTS_COMPLETE", "1")
+    monkeypatch.setenv("MOOONEY_CARD_LIMIT", "2000")
+    sin = score.score(_carga(tmp_path, _perfil()), AS_OF, FIRST).factors[-1]
+    assert sin.points == 100 and "su uso no se mide" in sin.detail  # solo por no tener cuotas
+    conn, as_of, first = demo
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader(Path(webapp.__file__).parent / "templates"),
+                             autoescape=True)
+    env.filters.update(eur=webapp.eur, mes=webapp.mes)
+    s = score.score(conn, as_of, first)
+    html = env.get_template("partials/solvency.html").render(solv=s, solv_hist=[])
+    for f in s.factors:  # los pesos de «Cómo se calcula» son los del código
+        assert f"{f.label} ({f.weight} %)" in html
+    assert "Las deudas no puntúan" not in html
+
+
+def test_consejo_de_ahorro_promete_lo_mismo_con_deuda():
+    ms = _ms(expenses=1760.0)
+    d = score.Deuda({h.month: 800.0 for h in ms}, {}, None)
+    s = _pura(ms, 20000.0, deuda=d)
+    gana = _pura(ms, 20000.0, deuda=d, objetivo={"ahorro": 0.20}).total - s.total
+    assert any(t.startswith("Ahorrar") and f"~{gana} puntos" in t for t, _ in s.tips)

@@ -1723,6 +1723,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             llm=service.llm_settings_or_none(state.paths), env_path=env_path,
             keys={n: key_info(n) for n in envfile.SECRET_NAMES},
             offline_source_label=source_label("MOOONEY_OFFLINE"),
+            debts_complete=os.environ.get("MOOONEY_DEBTS_COMPLETE") == "1",
+            card_limit=score_mod.leer_limite(os.environ.get("MOOONEY_CARD_LIMIT", "")),
             egress=queries.egress_stats(conn), notice=notice, notice_kind=kind,
         )
 
@@ -1764,6 +1766,27 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         os.environ["MOOONEY_OFFLINE"] = valor
         state.env_sources = {**(state.env_sources or {}), "MOOONEY_OFFLINE": str(env_path)}
         return RedirectResponse("/settings", status_code=303)
+
+    @app.post("/settings/debt")
+    def settings_debt(complete: Annotated[int, Form()] = 0, limit: Annotated[str, Form()] = ""):
+        limit = limit.strip()
+        if limit and score_mod.leer_limite(limit) is None:
+            return RedirectResponse("/settings?notice=El+límite+tiene+que+ser+un+número+mayor+que+cero&kind=warn#deuda",
+                                    status_code=303)
+        manda_entorno = False
+        # vacío se guarda como 0 (sin límite): quitar la línea dejaría pasar la del .env de la raíz
+        for name, valor in (("MOOONEY_DEBTS_COMPLETE", "1" if complete else "0"), ("MOOONEY_CARD_LIMIT", limit or "0")):
+            envfile.save_env_value(env_path, name, valor)
+            if (state.env_sources or {}).get(name) == envfile.SOURCE_ENV:
+                manda_entorno = True
+                continue
+            os.environ[name] = valor
+            state.env_sources = {**(state.env_sources or {}), name: str(env_path)}
+        if manda_entorno:
+            return RedirectResponse(
+                "/settings?notice=Guardado+en+el+fichero,+pero+la+variable+de+entorno+sigue+mandando&kind=warn#deuda",
+                status_code=303)
+        return RedirectResponse("/settings?notice=Deuda+y+tarjeta+guardadas#deuda", status_code=303)
 
     @app.post("/settings/test", response_class=HTMLResponse)
     def settings_test(request: Request, conn: DB):
