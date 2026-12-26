@@ -9,6 +9,7 @@
   La rentabilidad no depende de cuándo se aporta (con un solo fondo es la de sus precios) y en el móvil las tablas
   caben sin deslizar.
 - **Gráficas**: se repintan cuando termina de cargar la tipografía; en la primera visita salían cortadas las cifras del eje.
+- **Demo pública**: ya no pide `/sw.js`, que allí no existe (404); la app instalada lo sigue registrando.
 - **Solvencia estimada: la deuda puntúa si declaras que se ve entera**: con `MOOONEY_DEBTS_COMPLETE=1` entra un
   sexto factor (20 %) con las cuotas de préstamo sobre los ingresos y, si pones `MOOONEY_CARD_LIMIT`, el uso
   medio del límite según las liquidaciones de la tarjeta. Las dos se ponen en Ajustes. Sin la variable, la nota no cambia.
