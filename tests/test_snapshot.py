@@ -38,7 +38,7 @@ def test_snapshot_relativo_y_sin_nada_del_entorno(tmp_path, monkeypatch):
     for f in out.glob("*.html"):
         text = f.read_text(encoding="utf-8")
         assert not re.search(r'(href|src)="/', text), f.name  # todo relativo: vale en /moooney/
-        assert "/sw.js" not in text, f.name
+        assert "/sw.js" not in text and 'rel="manifest"' not in text, f.name
         assert "secreto" not in text and str(tmp_path) not in text
     assert "tu-proxy.example.com" in (out / "settings.html").read_text(encoding="utf-8")
     pipeline = (out / "pipeline.html").read_text(encoding="utf-8")
