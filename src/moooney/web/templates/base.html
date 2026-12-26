@@ -47,8 +47,8 @@
   {# La demo estática no se instala: vive en una subcarpeta y el manifiesto y /sw.js apuntan a la raíz (404). #}
   {% if not snapshot %}<link rel="manifest" href="/static/manifest.webmanifest">{% endif %}
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/vendor/fonts/fonts.css">
-  <link rel="stylesheet" href="/static/app.css?v=87">
+  <link rel="stylesheet" href="/static/vendor/fonts/fonts.css?v=2">
+  <link rel="stylesheet" href="/static/app.css?v=88">
   <link rel="stylesheet" href="/static/solvency.css?v=4">
   <script>{% if not snapshot %}if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(function () {}); {% endif %}window.addEventListener('beforeinstallprompt', function (e) { window.moooneyInstall = e; });</script>
   <script src="/static/vendor/htmx.min.js" defer></script>

@@ -186,7 +186,7 @@ Diagramas en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md); diseño y decisiones 
   Tras 5 intentos fallidos en 15 minutos desde una IP hay que esperar. Para cerrar todas las sesiones, borra la
   línea `MOOONEY_SESSION_SECRET` de `data/.env` y reinicia.
 - `MOOONEY_OFFLINE=1` bloquea toda llamada a modelos y a Internet; todo lo demás sigue funcionando.
-- Las librerías y las fuentes de la web (htmx, Chart.js, Fraunces, Work Sans) se sirven desde el propio repo:
+- Las librerías y las fuentes de la web (htmx, Chart.js, Fraunces, Work Sans y los símbolos de DejaVu Sans) se sirven desde el propio repo:
   la web no hace ninguna petición externa.
 
 ## Docker

@@ -166,7 +166,7 @@ def test_elegir_periodo_aterriza_arriba(client):
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
-        assert "app.css?v=87" in r.text
+        assert "app.css?v=88" in r.text
         assert "resumen-top" in r.text  # el selector queda en la fila del título en todas las vistas
         for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
@@ -731,3 +731,15 @@ def test_ajustes_deuda_y_limite_de_la_tarjeta(client, monkeypatch):
     st.env_sources = {"MOOONEY_CARD_LIMIT": "entorno"}
     r = client.post("/settings/debt", data={"limit": "500"}, follow_redirects=True)
     assert "sigue mandando" in r.text and os.environ["MOOONEY_CARD_LIMIT"] == "0"
+
+
+def test_los_simbolos_de_la_interfaz_tienen_fuente_propia():
+    """Un símbolo nuevo sin fuente saldría como un cuadrado donde el sistema no lo tenga."""
+    web = Path(__file__).resolve().parents[1] / "src" / "moooney" / "web"
+    fuentes = (web / "static" / "vendor" / "fonts" / "fonts.css").read_text(encoding="utf-8")
+    propios = {int(a, 16) for r in re.findall(r"simbolos\.woff2.*?unicode-range:([^;]+);", fuentes, re.S)
+               for a in re.findall(r"U\+(\w+)", r)}
+    ficheros = [*web.rglob("templates/**/*.html"), *(web / "static").glob("*.css"), *(web / "static").glob("*.js")]
+    usados = {c for f in ficheros for c in f.read_text(encoding="utf-8") if ord(c) >= 0x2190}
+    # Work Sans trae ↑ ↓ −; → ≈ ≥ están en cualquier fuente del sistema
+    assert {c for c in usados if ord(c) not in propios} <= set("↑↓−→≈≥")

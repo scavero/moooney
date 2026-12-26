@@ -9,6 +9,8 @@
   La rentabilidad no depende de cuándo se aporta (con un solo fondo es la de sus precios) y en el móvil las tablas
   caben sin deslizar.
 - **Gráficas**: se repintan cuando termina de cargar la tipografía; en la primera visita salían cortadas las cifras del eje.
+- **Iconos**: los símbolos de la interfaz (actualizar, tema, plegables, «tu media»…) van en una fuente propia; en equipos sin
+  fuente de símbolos salían como cuadrados. `app.css?v=88`.
 - **Demo pública**: ya no pide `/sw.js` ni el manifiesto de instalación, que allí daban 404; la app los conserva.
 - **Solvencia estimada: la deuda puntúa si declaras que se ve entera**: con `MOOONEY_DEBTS_COMPLETE=1` entra un
   sexto factor (20 %) con las cuotas de préstamo sobre los ingresos y, si pones `MOOONEY_CARD_LIMIT`, el uso

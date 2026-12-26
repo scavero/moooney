@@ -31,8 +31,8 @@
   --cat-6: #8453c6; --cat-7: #a33fbe; --cat-8: #b03ba1; --cat-9: #b83d7d; --cat-10: #bc3f54;
   --cat-11: #ae4f3a; --cat-12: #906330; --cat-13: #766d28; --cat-14: #627326; --cat-15: #497828;
   --cat-16: #2f7b29; --cat-17: #297a41;
-  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
-  --font-body: "Work Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Fraunces", "Simbolos", "Iowan Old Style", Georgia, serif;
+  --font-body: "Work Sans", "Simbolos", "Helvetica Neue", Arial, sans-serif;
   --s1: 8px; --s2: 16px; --s3: 24px; --s4: 32px; --s5: 40px; --s6: 48px; --s8: 64px;
   --control: 40px;          /* alto mínimo de botones, selects y campos */
   /* derivados: lo que cambia con el tema */
