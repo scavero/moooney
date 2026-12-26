@@ -83,7 +83,7 @@ def test_calculo_a_mano():
     assert f.liston == pytest.approx(1000 * 1.1 + 360)  # marzo sin publicar: vale el de febrero
     ene, feb, mar = r.meses
     assert (ene.rento, ene.ipc) == (None, 0.0) and mar.rento == 0 and mar.ipc is None
-    assert feb.rento == pytest.approx((1560 - 1000 - 360) / 1180) and feb.ipc == pytest.approx(0.1)
+    assert feb.rento == pytest.approx(12 / 10 - 1) and feb.ipc == pytest.approx(0.1)
     assert mar.valor == f.valor and mar.liston == pytest.approx(f.liston)
     assert r.acumulado == pytest.approx((1, feb.rento, 0.1))  # solo meses con las dos cifras
 
@@ -92,6 +92,13 @@ def test_aportar_mas_no_es_rentabilidad():
     r = inv.calcula([("a", "C", "F", [("2026-01-01", 10.0)], [("2026-01-01", 100.0), ("2026-02-01", 900.0)])],
                     [("2026-01", 100.0), ("2026-02", 100.0)], "2026-02-28")
     assert r.meses[-1].rento == 0 and r.meses[-1].valor == r.meses[-1].liston == 1000
+
+
+def test_con_un_solo_fondo_la_rentabilidad_es_la_de_sus_precios():
+    precios = [("2026-01-31", 10.0), ("2026-02-03", 11.0), ("2026-02-20", 9.0), ("2026-02-28", 12.0)]
+    aportes = [("2026-01-31", 100.0), ("2026-02-03", 5000.0), ("2026-02-20", -900.0), ("2026-02-20", 300.0)]
+    r = inv.calcula([("a", "C", "F", precios, aportes)], [("2026-01", 100.0), ("2026-02", 100.0)], "2026-02-28")
+    assert r.meses[-1].rento == pytest.approx(0.2) and r.acumulado == pytest.approx((1, 0.2, 0.0))
 
 
 def test_precio_y_casos_raros():

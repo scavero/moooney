@@ -36,6 +36,8 @@
         if (window.afterRepaint) window.afterRepaint();
       };
       media.addEventListener('change', window.applyTheme);
+      // las gráficas miden sus textos al pintarse: si la tipografía llega después, los del eje salen cortados
+      if (document.fonts) document.fonts.addEventListener('loadingdone', function () { if (window.renderCharts) window.renderCharts(); });
       window.applyTheme();
       window.applyPalette();
       // Resumen: ver ingresos, gastos o ambos (summary.js). Se restaura antes de pintar para que no parpadee.

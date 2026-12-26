@@ -9,6 +9,15 @@
 {% if notice %}<div class="notice {{ notice_kind or 'ok' }}">{{ notice }}</div>{% endif %}
 
 {% if inf %}
+<style>
+  .inv-movil { display: none; }
+  @media (max-width: 600px) {  /* en el móvil, las cifras secundarias van bajo el nombre para que quepa lo importante */
+    .inv-movil { display: block; }
+    .inv-tabla .inv-ancho { display: none; }
+    .inv-tabla :is(th, td) { white-space: normal; padding-right: 4px; }
+    .inv-tabla th { letter-spacing: 0; font-size: 12px; }
+  }
+</style>
 {% set hoy = inf.meses[-1] %}
 <div class="card section">
   {% if hoy.liston is not none %}{% set dif = hoy.valor - hoy.liston %}
@@ -29,10 +38,10 @@
 <div class="card section">
   <h2 style="margin-bottom:4px">Mes a mes</h2>
   <p class="concept" style="margin:0 0 var(--s2)">Un mes suelto es casi todo ruido: lo que cuenta es el acumulado.</p>
-  <div class="scroll-x"><table data-more="12">
-    <tr><th>Mes</th><th class="num">Valor</th><th class="num">Inversiones</th><th class="num">IPC</th><th class="num">Diferencia</th></tr>
+  <div class="scroll-x"><table class="inv-tabla" data-more="12">
+    <tr><th>Mes</th><th class="num inv-ancho">Valor</th><th class="num">Inversiones</th><th class="num">IPC</th><th class="num">Diferencia</th></tr>
     {% for m in inf.meses|reverse %}
-    <tr><td>{{ m.month|mes }}{% if loop.first %} <span class="concept">en curso</span>{% endif %}</td><td class="num">{{ m.valor|eur }}</td>
+    <tr><td>{{ m.month|mes }}{% if loop.first %} <span class="concept">en curso</span>{% endif %}<div class="concept inv-movil">{{ m.valor|eur }}</div></td><td class="num inv-ancho">{{ m.valor|eur }}</td>
       <td class="num">{{ porc(m.rento) if m.rento is not none else '—' }}</td>
       <td class="num">{{ porc(m.ipc) if m.ipc is not none else 'sin publicar' if inf.ultimo_ipc and m.month > inf.ultimo_ipc else '—' }}</td>
       <td class="num">{% if m.rento is not none and m.ipc is not none %}<span class="{{ 'pos' if m.rento >= m.ipc else 'neg' }}">{{ porc(m.rento - m.ipc) }}</span>{% else %}—{% endif %}</td></tr>
@@ -42,13 +51,14 @@
 
 <div class="card section">
   <h2 style="margin-bottom:var(--s1)">Cada inversión</h2>
-  <div class="scroll-x"><table>
-    <tr><th>Inversión</th><th class="num">Aportado</th><th class="num">Vale</th><th class="num">Para empatar al IPC</th><th class="num">Un año, y el IPC</th></tr>
+  <div class="scroll-x"><table class="inv-tabla">
+    <tr><th>Inversión</th><th class="num inv-ancho">Aportado</th><th class="num">Vale</th><th class="num inv-ancho">Para empatar al IPC</th><th class="num">Un año, y el IPC</th></tr>
     {% for f in inf.fondos %}
     <tr><td><span style="font-weight:500">{{ f.name }}</span><div class="concept">{{ f.code }} · precio del {{ f.fecha_precio|fecha }} de {{ f.fecha_precio[:4] }}{% if f.sin_precio %} · {{ f.sin_precio }} aportaciones sin precio, no cuentan{% endif %}</div>
+      <div class="concept inv-movil">Aportado {{ f.aportado|eur }}{% if f.liston is not none %} · para empatar al IPC, {{ f.liston|eur }}{% endif %}</div>
       {% if f.incompleto %}<div class="flag">Has reembolsado más de lo que se ve entrar: faltan compras anteriores y el valor puede quedarse corto.</div>{% endif %}</td>
-      <td class="num">{{ f.aportado|eur }}</td><td class="num"><strong>{{ f.valor|eur }}</strong></td>
-      <td class="num">{{ f.liston|eur }}</td>
+      <td class="num inv-ancho">{{ f.aportado|eur }}</td><td class="num"><strong>{{ f.valor|eur }}</strong></td>
+      <td class="num inv-ancho">{{ f.liston|eur }}</td>
       <td class="num">{% if f.un_anio %}{{ porc(f.un_anio[0]) }}<div class="concept">IPC {{ porc(f.un_anio[1]) }}</div>{% else %}—{% endif %}</td></tr>
     {% endfor %}
   </table></div>
@@ -115,7 +125,7 @@ window.renderCharts = function () {
       linea('Lo que valen', d.map(x => x[1]), 1), linea('Para empatar al IPC', d.map(x => x[2]), 6, { borderDash: [6, 4] }),
       linea('Lo aportado', d.map(x => x[3]), 3, { borderWidth: 1.5, borderDash: [2, 3] }) ] },
     options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10 } }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + eur(c.raw) } } },
+      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'line' } }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + eur(c.raw) } } },
       scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { ticks: { callback: v => eur(v) }, grid: { color: css.getPropertyValue('--chart-grid').trim() } } } } });
 };
 </script>

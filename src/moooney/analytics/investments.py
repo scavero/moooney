@@ -131,23 +131,34 @@ def calcula(fondos: list[tuple[str, str, str, Serie, Serie]], ipc: Serie, hoy: s
     if not out:
         return None
 
+    def valor_en(dia: str, con_ese_dia: bool) -> float:
+        total = 0.0
+        for precios, tramos in vivos:
+            hasta = [t for t in tramos if t[0] < dia or (con_ese_dia and t[0] == dia)]
+            if hasta:
+                total += hasta[-1][2] * (precio_en(precios, dia) or 0.0)
+        return total
+
     meses: list[Mes] = []
     m, fin = min(t[0][0] for _, t in vivos)[:7], hoy[:7]
     while m <= fin:
         dia = min(periods.month_bounds(m)[1], hoy)
-        valor = aportado = liston = 0.0
-        for precios, tramos in vivos:
+        valor = valor_en(dia, True)
+        aportado = liston = 0.0
+        for _, tramos in vivos:
             hasta = [t for t in tramos if t[0] <= dia]
             if hasta:
-                valor += hasta[-1][2] * (precio_en(precios, dia) or 0.0)
                 aportado += sum(a for _, a, _ in hasta)
                 if ipc:
                     liston += sum(a * _ipc_en(ipc, m) / _ipc_en(ipc, d[:7]) for d, a, _ in hasta)
         rento = None
-        if meses and meses[-1].valor > 0:  # Dietz: lo aportado en el mes cuenta como invertido medio mes
-            flujo = aportado - meses[-1].aportado
-            base = meses[-1].valor + flujo / 2
-            rento = (valor - meses[-1].valor - flujo) / base if base > 0 else None
+        if meses and meses[-1].valor > 0:  # encadena tramos entre aportaciones: aportar más no cuenta como ganar
+            factor, previo = 1.0, meses[-1].valor
+            for d in sorted({t[0] for _, tramos in vivos for t in tramos if m <= t[0][:7] and t[0] <= dia} | {dia}):
+                if previo > 0:
+                    factor *= valor_en(d, False) / previo
+                previo = valor_en(d, True)
+            rento = factor - 1
         prev = periods.prev_month(m)
         meses.append(Mes(m, valor, aportado, liston if ipc else None, rento,
                          tabla[m] / tabla[prev] - 1 if m in tabla and prev in tabla else None))
