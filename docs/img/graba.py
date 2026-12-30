@@ -211,17 +211,20 @@ def tendencias(page: Page, clip: Clip) -> None:
 def solvencia(page: Page, clip: Clip) -> None:
     page.goto(f"{page.url_app}/trends")
     page.wait_for_timeout(1000)
+    page.click("#solvencia > summary")
+    baja(page, ".solv-head", margen=32)
+    page.wait_for_timeout(600)
+    clip.fija()
     with clip:
-        page.wait_for_timeout(700)
-        ve(page, "#solvencia > summary", pulsa=True)
-        page.wait_for_timeout(600)
-        baja(page, ".solv-head", margen=32)
-        clip.fija()
-        page.wait_for_timeout(1400)
+        page.wait_for_timeout(900)
+        for fila in (2, 5):
+            c = page.locator(f"#jump-panel .solv-row:nth-child({fila})").bounding_box()
+            mira(page, c["x"] + c["width"] * 0.9, c["y"] + c["height"] * 0.4, 0.8)
+            page.wait_for_timeout(400)
         como = "#jump-panel details.mini-fold summary"
         baja(page, como, margen=140)
-        ve(page, como, pulsa=True, segundos=0.5)
-        page.wait_for_timeout(2200)
+        ve(page, como, pulsa=True, segundos=0.6)
+        page.wait_for_timeout(2600)
 
 
 def inversiones(page: Page, clip: Clip) -> None:
