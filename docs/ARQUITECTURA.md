@@ -23,8 +23,9 @@ flowchart LR
     end
 
     subgraph f2["Categorización"]
-        NORM["normalize.py<br/>concepto → clave de comercio"]
+        NORM["normalize.py<br/>concepto → clave de comercio<br/>(un Bizum, con el tema de su nota)"]
         CASCADE["pipeline.py<br/>reglas → parecidos → modelo"]
+        ONE["overrides<br/>corrección de un solo movimiento"]
         REVIEW["review<br/>corrección manual (source=user)"]
     end
 
@@ -57,6 +58,7 @@ flowchart LR
     LOAD --> DB
     DB --> NORM --> CASCADE --> DB
     DB --> REVIEW --> DB
+    DB --> ONE --> DB
     CASCADE -. "confianza < 0,6<br/>o categoría Otros" .-> QUERY --> PROV --> ROUND2 --> DB
     DB --> RECUR --> DB
     DB --> METRICS
@@ -77,17 +79,28 @@ Con varias monedas, este recorrido se repite entero para cada una, con su base y
 `espacios.py` da los `Settings` de cada una, y quien los recibe no sabe que hay más. En la web los elige el middleware en cada petición (`elige_moneda` y
 `aqui()`, en `web/app.py`); en la terminal, `--moneda`; en `watch`, una vuelta por moneda. Todas comparten el cerrojo de la primera (`Settings.cerrojo`).
 
+Cada base lleva su moneda (`meta.moneda`, en `monedas.py`) y su país (`meta.pais`, en `pais.py`), que decide las reglas de comercios y el IPC.
+
+**Versión de la base.** `repo.connect` mira `PRAGMA user_version` contra `ESQUEMA` (`db/repo.py`). Si la base es anterior, la copia en
+`backups/` y después aplica `schema.sql` y `_migrate`; si no puede copiarla o es más nueva que el programa, no la abre ni la toca.
+
 ## 2. Cascada de categorización
 
 Cada **clave de comercio** (no cada transacción) baja por esta cascada una sola vez. El
 resultado se guarda en la tabla `merchants` con su fuente, y la fuente manda al recategorizar:
-`user > rule > embedding > clef_web > clef > llm`. Lo que el usuario pone a un solo movimiento va en `overrides`, por su huella, y manda sobre todo.
+`user > rule > embedding > clef_web > clef > llm`.
+
+**Temas de Bizum.** `normalize.py` busca en la nota palabras de una lista cerrada y añade el tema a la clave (`BIZUM RECIBIDO RESTAURANTES`); del resto de la
+nota no queda nada en ella. `categorize/bizum.yaml` dice qué categoría es cada tema. Con dudas, va sin tema.
+
+**Un solo movimiento.** Lo que el usuario corrige en un movimiento suelto, o en todos los Bizum con la misma nota, va en `overrides`, por su huella. Los
+disparadores de `schema.sql` lo aplican y manda sobre lo del comercio.
 
 ```mermaid
 flowchart TD
     KEY["Clave de comercio nueva<br/>(p. ej. CAFETERIA GATO AZUL)"]
     MEM{"¿Ya está en<br/>merchants?"}
-    RULES{"¿Casa con una regla<br/>del país?<br/>(España: config/rules.yaml;<br/>otro: categorize/paises/;<br/>Bizum: categorize/bizum.yaml)"}
+    RULES{"¿Casa con una regla<br/>del país?<br/>(propias: rules.local y rules.web;<br/>Bizum: categorize/bizum.yaml;<br/>España: config/rules.yaml;<br/>otro: categorize/paises/)"}
     EMB{"¿Se parece (≥ 0,92)<br/>a una clave user/rule?<br/>(si hay embeddings)"}
     CLEF["Modelo<br/>state: clave + importe medio redondeado<br/>+ nº apariciones + intervalo<br/>preguntas: category, flow_type, is_recurring"]
     CONF{"¿confianza ≥ 0,6<br/>y no es Otros?"}
@@ -134,8 +147,11 @@ flowchart LR
 
     subgraph internet["Internet (opcional, apagado de serie)"]
         NOM["Nominatim (OSM)"]
+        SX["SearXNG<br/>(el tuyo)"]
         DDG["DuckDuckGo"]
         GP["Google Places<br/>(solo con clave)"]
+        MKT["Precios de fondos (FT, quefondos)<br/>e IPC (INE, Eurostat, ONS, BLS)"]
+        NTFY["Avisos al móvil (ntfy o Gotify)<br/>solo si pones la dirección"]
     end
 
     RAW -- "claves de comercio +<br/>importe medio redondeado a decenas<br/>+ nº apariciones" --> ANON
@@ -144,8 +160,13 @@ flowchart LR
     RAW -- "asistente: la pregunta y el resultado<br/>de cada consulta (totales por mes,<br/>categoría o comercio; JSON ≤ 6k chars)" --> ANON
     TXT --> LOG1
     ANON -- "solo la clave de comercio limpia<br/>(sin importes, fechas, personas)" --> NOM
+    ANON --> SX
     ANON --> DDG
     ANON --> GP
+    RAW -- "ISIN o nombre del fondo confirmado;<br/>código del país" --> MKT
+    RAW -- "textos genéricos, sin cifras<br/>ni comercios" --> NTFY
+    SX --> LOG2
+    MKT --> LOG2
     EMB --> LOG1
     NOM --> LOG2
     DDG --> LOG2
@@ -164,6 +185,9 @@ las dos fronteras a la vez.
 La demo pública de GitHub Pages no cruza ninguna de estas fronteras: la genera `moooney snapshot` en
 GitHub Actions a partir de la base sintética de `demo.py`, con solo los YAML versionados y sin claves
 ni servidor de modelos en el entorno. Ningún dato de esta máquina entra en ella.
+
+En *Ajustes*, sin dirección escrita, *Probar* busca un servidor en el propio equipo (Ollama, Ollama visto desde Docker o LM Studio; `web/service.py`)
+y comprueba que el modelo elegido sepa usar herramientas y que Ollama le deje leer bastante texto. Las monedas comparten esta configuración.
 
 ## 4. Idiomas
 
@@ -205,18 +229,20 @@ flowchart TB
     subgraph cli["cli.py (typer)"]
         C1[inspect] --- C2[ingest] --- C3[status] --- C4[merchants] --- C5[categorize] --- C6[enrich] --- C7[review] --- C8[eval-modelo]
         C9[metrics] --- C10[recurring] --- C11[budget] --- C12[alerts] --- C13[web] --- C14[demo] --- C15[report] --- C16[watch] --- C17[backup] --- C18[reset] --- C19[ask]
+        C20[dedupe] --- C21[snapshot] --- C22[export] --- C23[totp-secret]
     end
 
     subgraph src["src/moooney/"]
-        ING["ingest/<br/>detect · leer · tablas · formatos · valores<br/>perfil · operaciones · parse_santander · parse_pdf · banks<br/>load · upload · reset · watch"]
-        CAT["categorize/<br/>normalize · keys · rules · web_rules · taxonomy<br/>embed · pipeline · evaluate"]
-        ENRM["enrich/<br/>settings · query · providers · runner"]
-        ANA["analytics/<br/>periods · recurring · metrics · budgets · alerts<br/>insights · forecast · price_changes<br/>yearly · period_summary · goals · duplicates · score · investments"]
+        BASE["raíz<br/>config · envfile · espacios · monedas · pais<br/>idioma · dinero · nombres<br/>automation · export · demo"]
+        ING["ingest/<br/>detect · leer · tablas · columnas · formatos · valores<br/>perfil · operaciones · parse_santander · parse_pdf · banks<br/>load · upload · reset · watch"]
+        CAT["categorize/<br/>normalize · keys · rules · web_rules · taxonomy<br/>embed · pipeline · reask · second_opinion · evaluate<br/>bizum.yaml · paises/"]
+        ENRM["enrich/<br/>settings · query · providers · runner · markets"]
+        ANA["analytics/<br/>periods · recurring · metrics · budgets · alerts<br/>insights · trends · forecast · price_changes<br/>yearly · period_summary · goals · duplicates · score · investments"]
         REP["report/<br/>advice"]
-        CHAT["chat/<br/>tools · agent"]
-        WEB["web/<br/>app · queries · graficos · service · jobs<br/>templates · static"]
-        LLM["llm/<br/>client · anonymize · decide"]
-        DBM["db/<br/>schema.sql · repo · memoria · backup"]
+        CHAT["chat/<br/>tools · agent · followups"]
+        WEB["web/<br/>app · auth · queries · graficos · service · jobs<br/>snapshot · templates · static"]
+        LLM["llm/<br/>client · anonymize · decide · ocultos"]
+        DBM["db/<br/>schema.sql · repo · memoria · backup · lock"]
     end
 
     subgraph tablas["SQLite · data/moooney.db (una por moneda)"]
@@ -236,6 +262,12 @@ flowchart TB
         T15[(chat_messages)]
         T16[(transactions_removed)]
         T18[(duplicate_reviews)]
+        T20[(bank_profiles)]
+        T21[(import_profiles)]
+        T22[(investments)]
+        T23[(investment_prices)]
+        T24[(cpi)]
+        T25[(meta)]
     end
 
     BK[("data/backups/<br/>copias de la base")]
