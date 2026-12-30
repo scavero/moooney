@@ -14,11 +14,11 @@ leaving home.
 
 ## Language and currency: in progress
 
-- [x] One currency per installation, out of 67
+- [x] 67 currencies; a statement in another one gets its own accounts
 - [x] All app pages in English
-- [ ] Category names, demo and user guide in English
-- [ ] Shop rules per country, and inflation beyond Spain
-- [ ] Accounts in several currencies
+- [x] Category names, demo and [user guide](GUIDE.md) in English
+- [x] Shop rules per country, and inflation beyond Spain
+- [x] Accounts in several currencies, never mixed or converted
 
 Done when someone who does not read Spanish imports a statement and can explain what the summary says.
 
@@ -26,7 +26,7 @@ Done when someone who does not read Spanish imports a statement and can explain 
 
 - [x] Run with `uv` or `docker compose` (the image is built on your machine)
 - [ ] Published images and a PyPI package
-- [ ] Guided first start, and upgrades tested from earlier versions
+- [x] Guided first start, and upgrades tested from earlier versions
 - [x] Templates for [CasaOS](catalogos/casaos.yml) and [Unraid](catalogos/unraid.xml), to be tried on the real systems
 - [ ] Home server catalogues
 
