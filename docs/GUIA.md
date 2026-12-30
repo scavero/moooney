@@ -97,7 +97,8 @@ En «Más modelos» puedes añadir otros tres, todos opcionales:
 último `config/llm.yaml`. Las variables se llaman `LITELLM_*` por compatibilidad y valen para cualquier servidor.
 
 A los modelos de Ollama que razonan antes de responder, moooney les pide que no lo hagan. En otro servidor, si deja respuestas en
-blanco, mira `chat_extra` en `config/llm.yaml`.
+blanco, mira `chat_extra` en `config/llm.yaml`. Al clasificar, cada respuesta tiene un tope de 4.000 tokens: da para un razonamiento corto,
+y uno que no acaba nunca se corta y se dice.
 
 Si el servidor está en tu equipo, moooney pregunta de una en una y espera hasta 5 minutos cada respuesta, para dar tiempo a cargar
 el modelo. Si está fuera, hace hasta 8 preguntas a la vez y espera 30 segundos. Para cambiarlo, pon `timeout_s` y `max_concurrency` en

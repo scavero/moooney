@@ -98,7 +98,8 @@ Under *More models, optional* you can add three more:
 last `config/llm.yaml`. The variables are called `LITELLM_*` for compatibility and work with any server.
 
 moooney asks Ollama models that think before they answer not to do it. With another server, if the model leaves empty replies, look at
-`chat_extra` in `config/llm.yaml`.
+`chat_extra` in `config/llm.yaml`. When classifying, each answer is limited to 4,000 tokens: enough for some short thinking, and one that
+never ends is cut off and you are told.
 
 If the server is on your computer, moooney asks one question at a time and waits up to 5 minutes for each answer, so the model has time to
 load. If it is elsewhere, it asks up to 8 at once and waits 30 seconds. To change that, set `timeout_s` and `max_concurrency` in

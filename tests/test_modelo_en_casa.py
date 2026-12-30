@@ -13,6 +13,7 @@ from moooney.llm.client import (
     es_local,
     load_llm_settings,
 )
+from moooney.llm.decide import ChatJsonDecider
 from moooney.web import service
 from moooney.web.jobs import Job
 from tests.servidor_falso import ServidorFalso
@@ -101,3 +102,41 @@ def test_en_casa_no_se_repite_lo_que_ya_ha_agotado_la_espera(monkeypatch):
         with LLMClient(LLMSettings(base_url=f.url, timeout_s=0.2, backoff_s=0)) as cli, pytest.raises(LLMError, match="más pequeño"):
             cli.embed(model="parecidos", texts=["TIENDA"], purpose="embedding")
         assert len(f.peticiones) == 1
+
+
+def _pregunta(cli) -> dict:
+    pregunta = {"category": {"type": "choice", "criteria": {"Ocio": "x", "Otros": "y"}}}
+    return ChatJsonDecider(cli, "chat").decide("Concepto de un apunte: ZUTANERIA.", pregunta)
+
+
+def test_la_respuesta_que_no_acaba_se_corta_y_se_dice(monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "0")
+    with ServidorFalso(razona=True, tokens_s=1e6) as f:
+        with LLMClient(LLMSettings(base_url=f.url, timeout_s=2)) as cli, pytest.raises(LLMError, match="sin terminar de responder"):
+            _pregunta(cli)
+        assert [p["max_tokens"] for p in f.peticiones] == [4000]
+
+
+@pytest.mark.parametrize("motivo", [
+    "'max_tokens' or 'max_completion_tokens' is too large: 4000. This model's maximum context length is 4096 tokens",
+    "This model's maximum context length is 4096 tokens. However, you requested 5090 tokens (1090 in the messages, 4000 in the completion).",
+])
+def test_si_el_tope_no_cabe_se_pregunta_sin_el(monkeypatch, motivo):
+    """Un modelo con poco contexto contestaba antes de haber tope: tiene que seguir contestando."""
+    monkeypatch.setenv("MOOONEY_OFFLINE", "0")
+    con_tope = {"max_tokens", "max_completion_tokens"}
+    with ServidorFalso(rechaza=lambda c, _h: (400, {"error": {"message": motivo}}) if con_tope & c.keys() else None) as f, LLMClient(LLMSettings(base_url=f.url)) as cli:
+        assert _pregunta(cli)["category"].choice == "Ocio"
+        assert not con_tope & f.peticiones[-1].keys()
+
+
+@pytest.mark.parametrize(("texto", "vale"), [('{"answers": {"category": {"choice": "Ocio"}}}\n\n\n', True), ('{"answers": {"category": {"cho', False)])
+def test_cortada_con_el_json_entero_vale(monkeypatch, texto, vale):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "0")
+    dato = {"choices": [{"message": {"content": texto}, "finish_reason": "length"}]}
+    with ServidorFalso(rechaza=lambda _c, _h: (200, dato)) as f, LLMClient(LLMSettings(base_url=f.url)) as cli:
+        if vale:
+            assert _pregunta(cli)["category"].choice == "Ocio"
+        else:
+            with pytest.raises(LLMError, match="sin terminar de responder"):
+                _pregunta(cli)

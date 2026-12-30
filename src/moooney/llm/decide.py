@@ -56,13 +56,17 @@ def parse_clef_response(text: str) -> dict[str, Answer]:
     return out
 
 
+# Una respuesta buena ocupa unos cientos de tokens; el resto es sitio para los que razonan en servidores que no dejan apagarlo.
+MAX_TOKENS = 4000
+
+
 def _ask_json(client: LLMClient, *, model: str, state: str, questions: dict, purpose: str,
               response_format: dict | None = None, system: str | None = None) -> dict[str, Answer]:
     assert_safe_state(state)
     content = json.dumps({"state": state, "questions": questions}, ensure_ascii=False)
     messages = [*([{"role": "system", "content": system}] if system else []), {"role": "user", "content": content}]
     raw = client.chat(model=model, messages=messages, purpose=purpose,
-                      response_format=response_format)
+                      response_format=response_format, max_tokens=MAX_TOKENS)
     return parse_clef_response(raw)
 
 

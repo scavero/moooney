@@ -68,6 +68,9 @@ def _adapta(payload: dict, error: str) -> dict | None:
     lo que lo provoca, así que no se repite."""
     if "max_tokens" in payload and "max_completion_tokens" in error:
         return {k: v for k, v in payload.items() if k != "max_tokens"} | {"max_completion_tokens": payload["max_tokens"]}
+    for k in ("max_tokens", "max_completion_tokens"):  # el tope no cabe en lo que lee el modelo, o no lo admite
+        if k in payload and (k in error or "context length" in error):
+            return {c: v for c, v in payload.items() if c != k}
     if "response_format" in payload and "response_format" in error:
         return {k: v for k, v in payload.items() if k != "response_format"}
     for k in ("temperature", "reasoning_effort"):
@@ -241,6 +244,10 @@ class LLMClient:
             raise _fallo(_ILEGIBLE, "sin choices[0].message.content") from exc
         if isinstance(content, list):  # partes de contenido estilo OpenAI
             content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
+        # con todo el JSON escrito no importa: hay modelos que siguen soltando espacios hasta el tope
+        if choice.get("finish_reason") == "length" and not str(content or "").rstrip(" \n\t`").endswith(("}", "]")):
+            raise _fallo("el modelo gasta todo el texto que se le deja sin terminar de responder. Les pasa a los que razonan antes: prueba otro en Ajustes",
+                         f"finish_reason=length, max_tokens={max_tokens}")
         if not isinstance(content, str) or not content.strip():
             raise _fallo("el modelo ha dejado la respuesta en blanco. Vuelve a intentarlo",
                          f"content vacío, finish_reason={choice.get('finish_reason')}")
