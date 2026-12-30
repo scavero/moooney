@@ -29,7 +29,7 @@ en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): actualízalos si cambia una eta
 - `uv run ruff check .` y `uv run pytest` en verde antes de cada commit. Un tema por commit.
 - Las pruebas crean sus datos en `tmp_path`. Un fallo corregido deja una prueba que falla sin el arreglo.
 - Arregla la causa en el código común, no cada página por su lado.
-- El esquema de la base está en `src/moooney/db/schema.sql`. Los cambios de versión van en `CHANGELOG.md`.
+- El esquema de la base está en `src/moooney/db/schema.sql`. Si lo cambias, sube `ESQUEMA` en `db/repo.py`: así se copia la base antes de tocarla. Los cambios de versión van en `CHANGELOG.md`.
 
 ## Interfaz
 

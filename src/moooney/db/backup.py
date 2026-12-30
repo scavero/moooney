@@ -6,19 +6,23 @@ a medias. Cada copia es una base SQLite normal que se abre tal cual.
 
 Nombre: `moooney-AAAAMMDD-HHMMSS[-motivo].db` en `paths.backups_dir`. La vigilancia hace una al
 día, sin motivo, y se conservan las `keep` más recientes. Las demás (`manual`, y las de antes de
-borrar o restaurar) llevan motivo: ni cuentan como la del día ni se podan.
+actualizar, borrar o restaurar) llevan motivo: ni cuentan como la del día ni se podan.
 """
 
 from __future__ import annotations
 
 import hashlib
+import logging
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from moooney.config import carpeta_de_copias
+
 KEEP = 14
 PREFIX = "moooney-"
+ANTES_DE_ACTUALIZAR = "antes-de-actualizar"
 
 
 @dataclass
@@ -51,8 +55,8 @@ def make_backup(db_path: Path, dest_dir: Path, *, reason: str = "", keep: int = 
     """Copia coherente de la base y poda de las antiguas. Devuelve la ruta de la copia."""
     now = now or datetime.now()
     dest_dir.mkdir(parents=True, exist_ok=True)
-    name = f"{PREFIX}{now:%Y%m%d-%H%M%S}{'-' + reason if reason else ''}.db"
-    target = dest_dir / name
+    while (target := dest_dir / f"{PREFIX}{now:%Y%m%d-%H%M%S}{'-' + reason if reason else ''}.db").exists():
+        now += timedelta(seconds=1)  # dos en el mismo segundo: la segunda no pisa la primera
     tmp = target.with_suffix(".part")
     src = sqlite3.connect(db_path)
     try:
@@ -61,6 +65,9 @@ def make_backup(db_path: Path, dest_dir: Path, *, reason: str = "", keep: int = 
             src.backup(dst)
         finally:
             dst.close()
+    except BaseException:  # sin sitio en el disco, media copia solo estorba
+        tmp.unlink(missing_ok=True)
+        raise
     finally:
         src.close()
     tmp.replace(target)
@@ -68,6 +75,17 @@ def make_backup(db_path: Path, dest_dir: Path, *, reason: str = "", keep: int = 
     for old in [b for b in list_backups(dest_dir) if not b.reason][keep:]:
         old.path.unlink(missing_ok=True)
     return target
+
+
+def antes_de_actualizar(conn: sqlite3.Connection) -> Path | None:
+    """Copia de la base justo antes de que una versión nueva le cambie el esquema o los nombres de los comercios, y dónde queda.
+    None si aún no es una base de moooney (nueva) o no está en un fichero."""
+    db_path = conn.execute("PRAGMA database_list").fetchone()[2]
+    if not db_path or not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'transactions'").fetchone():
+        return None
+    copia = make_backup(Path(db_path), carpeta_de_copias(Path(db_path)), reason=ANTES_DE_ACTUALIZAR)
+    logging.getLogger(__name__).warning("moooney se ha actualizado: antes de tocar tu base he guardado una copia en %s", copia)
+    return copia
 
 
 def backup_if_due(db_path: Path, dest_dir: Path, *, every: timedelta = timedelta(days=1),
@@ -86,18 +104,23 @@ def restore_backup(backup: Path, db_path: Path, dest_dir: Path) -> Path:
     """Vuelve a una copia. Antes guarda la base actual como copia «antes-de-restaurar»,
     así restaurar tampoco pierde nada. Devuelve la ruta de esa copia previa. ValueError si el
     fichero está dañado o no es de moooney: en ese caso no se toca nada."""
+    from moooney.db import repo
+
     if not backup.exists():
         raise FileNotFoundError(backup)
     check = sqlite3.connect(backup)
     try:
         sana = (check.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
                 and check.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'transactions'").fetchone())
+        nueva = sana and repo.version(check) > repo.ESQUEMA
     except sqlite3.DatabaseError:
-        sana = False
+        sana = nueva = False
     finally:
         check.close()
     if not sana:
         raise ValueError(f"{backup.name} está dañado o no es una copia de moooney")
+    if nueva:
+        raise ValueError(f"{backup.name} es de una versión de moooney más nueva que esta; actualiza moooney para volver a ella")
     previa = make_backup(db_path, dest_dir, reason="antes-de-restaurar") if db_path.exists() else None
     src = sqlite3.connect(backup)
     try:
@@ -168,5 +191,5 @@ def decrypt_backup(encrypted: Path, out: Path, passphrase: str) -> Path:
     return out
 
 
-__all__ = ["BackupInfo", "backup_if_due", "decrypt_backup", "encrypt_backup", "list_backups", "make_backup",
+__all__ = ["BackupInfo", "antes_de_actualizar", "backup_if_due", "decrypt_backup", "encrypt_backup", "list_backups", "make_backup",
            "restore_backup"]

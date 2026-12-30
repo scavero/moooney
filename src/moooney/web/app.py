@@ -59,7 +59,7 @@ from moooney.chat import agent as chat_agent
 from moooney.chat import followups as chat_followups
 from moooney.config import Settings, config_dir, load_settings
 from moooney.db import memoria, repo
-from moooney.db.backup import list_backups
+from moooney.db.backup import ANTES_DE_ACTUALIZAR, list_backups
 from moooney.dinero import eur, miles, redondea, variacion
 from moooney.enrich import markets
 from moooney.enrich.providers import ProviderError
@@ -125,7 +125,7 @@ PURPOSE_LABEL = {"categorize": N_("categorizar"), "embedding": N_("buscar pareci
 WEB_LABEL = {"ft": ("Financial Times", N_("fondos y precios")), "quefondos": ("QueFondos", N_("fondos y precios")), "ine": ("INE", N_("inflación")),
              "eurostat": ("Eurostat", N_("inflación")), "ons": ("ONS", N_("inflación")), "bls": ("BLS", N_("inflación"))}
 WEB_STATUS_LABEL = {"hit": N_("encontrado"), "miss": N_("sin resultado")}
-MOTIVOS_COPIA = {"manual": N_("manual"), "antes-de-borrar": N_("antes de borrar"), "antes-de-restaurar": N_("antes de restaurar"),
+MOTIVOS_COPIA = {"manual": N_("manual"), ANTES_DE_ACTUALIZAR: N_("antes de actualizar"), "antes-de-borrar": N_("antes de borrar"), "antes-de-restaurar": N_("antes de restaurar"),
                  "antes-de-deshacer": N_("antes de deshacer"), "antes-de-quitar-repetidos": N_("antes de quitar repetidos")}
 SEVERITY_LABEL = {"critical": N_("Importante"), "warning": N_("Aviso"), "info": N_("Dato")}
 ALERT_TYPE_LABEL = {
@@ -788,6 +788,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     env_sources = envfile.load_env_files(settings.paths.db_path.parent)
     state = AppState(settings=settings, paths=Paths(carpeta_config), jobs=JobRegistry(settings.paths.db_path), force_demo=force_demo,
                      env_sources=env_sources)
+
+    if settings.paths.db_path.exists():  # al arrancar y no en la primera visita: si hay que actualizarla, o es más nueva, se sabe ya
+        repo.connect(settings.paths.db_path).close()
 
     app = FastAPI(title="moooney", docs_url=None, redoc_url=None)
     app.state.moooney = state
@@ -1898,7 +1901,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             "historial": sorted([*((hora_local(i["imported_at"]), i, None) for i in queries.imports_history(conn)),
                                  *((j.started_at, None, j) for j in state.jobs.recent())], key=lambda h: h[0], reverse=True),
             "excel_dir": state.settings.paths.excel_dir, "demo": a.demo, "reset_word": _(CONFIRM_WORD),
-            "backups": list_backups(state.settings.paths.backups_dir),
+            "backups": (copias := list_backups(state.settings.paths.backups_dir)),
+            "antes_de_actualizar": next((c for c in copias if c.reason == ANTES_DE_ACTUALIZAR), None),
             "bancos": [(h, p.banco or _("Banco sin nombre"), perfiles.compartible(p)) for h, p in (
                 (r[0], perfiles.Perfil.model_validate_json(r[1])) for r in conn.execute("SELECT header, profile FROM bank_profiles"))],
             "repetidos": len(find_overlap_duplicates(conn)), "huecos": balance_gaps(conn),

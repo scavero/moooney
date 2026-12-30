@@ -140,6 +140,13 @@ class Settings(BaseModel):
         return [self.parser, *self.banks]
 
 
+_copias: dict[Path, Path] = {}  # {base: su carpeta de copias}, para quien solo tiene la conexión (db/backup.py)
+
+
+def carpeta_de_copias(db_path: Path) -> Path:
+    return _copias.get(db_path.resolve(), db_path.parent / "backups")
+
+
 def load_settings(path: Path | None = None) -> Settings:
     """Carga settings.yaml. Sin `path`, el de `config_dir()`, y sus rutas relativas cuelgan de `raiz()`."""
     base = Path() if path else raiz()
@@ -150,4 +157,5 @@ def load_settings(path: Path | None = None) -> Settings:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     settings = Settings.model_validate(data)
     settings.paths = PathsSettings(**{nombre: base / ruta for nombre, ruta in settings.paths})
+    _copias[settings.paths.db_path.resolve()] = settings.paths.backups_dir
     return settings

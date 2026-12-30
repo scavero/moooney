@@ -4,6 +4,7 @@ import sqlite3
 
 from moooney.categorize.normalize import FALLBACK_KEY, clean_concept, con_tema, keys_version
 from moooney.db import repo
+from moooney.db.backup import antes_de_actualizar
 
 
 def backfill_clean_keys(conn: sqlite3.Connection) -> int:
@@ -84,6 +85,8 @@ def rebuild_clean_keys(conn: sqlite3.Connection) -> tuple[int, int]:
             elif r["concept_clean"]:
                 renombres.setdefault(r["concept_clean"], set()).add(nueva)
     migradas = 0
+    if cambios:
+        antes_de_actualizar(conn)
     with conn:
         conn.executemany("UPDATE transactions SET concept_clean = ? WHERE id = ?", cambios)
         conn.executemany("UPDATE transactions SET category = NULL, subcategory = NULL, flow_type = NULL,"

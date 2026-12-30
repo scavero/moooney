@@ -2,7 +2,7 @@
 
 Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inventados basta con el [README](../README.es.md).
 
-[Con tus datos](#con-tus-datos) | [Modelos](#modelos) | [Las páginas](#las-páginas) | [Privacidad](#privacidad) | [Docker](#docker) |
+[Con tus datos](#con-tus-datos) | [Modelos](#modelos) | [Las páginas](#las-páginas) | [Privacidad](#privacidad) | [Docker](#docker) | [Actualizar](#actualizar) |
 [Automatizar](#automatizar-en-windows) | [Conexiones](#automatización-y-conexiones-opcionales) | [CLI](#cli) | [Configuración](#configuración)
 
 ## Con tus datos
@@ -221,6 +221,13 @@ El puerto solo se publica en `127.0.0.1`. Si la sirves a otros equipos, pon ante
 **En un servidor doméstico.** Hay una ficha para [CasaOS y ZimaOS](catalogos/casaos.yml) (*App Store → Custom install → Import*) y otra
 para [Unraid](catalogos/unraid.xml) (cópiala en `/boot/config/plugins/dockerMan/templates-user/`). Las dos piden contraseña, porque
 ahí la página se ve desde toda la red. No están en sus tiendas ni probadas en esos sistemas: solo con Docker y sus mismas opciones.
+
+## Actualizar
+
+Con uv, `uvx moooney@latest web`; con Docker, `docker compose pull` y `docker compose up -d`; desde un clon, `git pull` (y `docker compose up -d --build`
+si usas Docker). Tu base se pone al día sola al arrancar. Antes de cambiarle nada se guarda una copia en `data/backups/`, y el sitio exacto sale en el
+registro y en *Importar → Avanzado → Copias de seguridad*. Para volver a ella, `moooney backup --restore <fichero>`. Una base que ya haya abierto una
+versión más nueva no se abre con una anterior: lo dice y no toca nada (desde la primera versión posterior a la 2.7.0; las de antes no lo miran).
 
 ## Automatizar en Windows
 

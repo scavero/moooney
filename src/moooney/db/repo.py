@@ -9,8 +9,21 @@ from itertools import accumulate, product
 from pathlib import Path
 
 from moooney import monedas
+from moooney.db.backup import antes_de_actualizar
+from moooney.db.lock import pipeline_lock
+from moooney.idioma import _
 
+# Versión de la base (`PRAGMA user_version`): se sube con cada cambio de schema.sql o de `_migrate`. Hasta la 2.7.0 todas llevan un 0.
+ESQUEMA = 1
 _SCHEMA_OK: set[str] = set()
+
+
+class BaseInservible(sqlite3.DatabaseError):
+    """La base está bien, pero abrirla con esta versión podría estropearla: no se toca."""
+
+
+def version(conn: sqlite3.Connection) -> int:
+    return conn.execute("PRAGMA user_version").fetchone()[0]
 
 
 def connect(db_path: Path, *, check_same_thread: bool = True, factory: type[sqlite3.Connection] = sqlite3.Connection) -> sqlite3.Connection:
@@ -18,16 +31,42 @@ def connect(db_path: Path, *, check_same_thread: bool = True, factory: type[sqli
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(db_path, check_same_thread=check_same_thread, timeout=30, factory=factory)
+    try:
+        _prepara(conn, db_path)
+    except BaseException:
+        conn.close()
+        raise
+    monedas.al_abrir(conn)
+    return conn
+
+
+def _prepara(conn: sqlite3.Connection, db_path: Path) -> None:
     conn.row_factory = sqlite3.Row
+    if (v := version(conn)) > ESQUEMA:
+        raise BaseInservible(_("{base} es de una versión de moooney más nueva que esta. Actualiza moooney para abrirla; no se ha tocado nada.", base=db_path))
     conn.execute("PRAGMA foreign_keys = ON")
     # WAL: quien lee no bloquea a quien escribe (web y vigilancia a la vez); timeout=30 espera al otro
     conn.execute("PRAGMA journal_mode = WAL")
     key = str(db_path.resolve())
     # el esquema se aplica una vez por proceso y base (la web abre una conexión por petición); si la base se
-    # ha borrado y recreado (reset) falta la tabla meta y se vuelve a aplicar
-    if key in _SCHEMA_OK and conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").fetchone():
-        monedas.al_abrir(conn)
-        return conn
+    # ha cambiado por otra (borrada, o restaurada de una copia antigua) no lleva la versión y se vuelve a aplicar
+    if v == ESQUEMA:
+        if key not in _SCHEMA_OK:
+            _aplica_esquema(conn)
+    else:
+        # con cerrojo propio (el de los trabajos puede tenerlo quien abre): la web y la vigilancia arrancan a la vez, y la copia tiene que
+        # ser de antes de que cualquiera de las dos cambie nada
+        with pipeline_lock(db_path.with_name(db_path.name + ".esquema")):
+            if version(conn) != ESQUEMA:
+                try:
+                    antes_de_actualizar(conn)
+                except (OSError, sqlite3.Error) as e:
+                    raise BaseInservible(_("No he podido guardar una copia de {base} antes de actualizarla ({motivo}). No se ha tocado nada.", base=db_path, motivo=e)) from e
+                _aplica_esquema(conn)
+    _SCHEMA_OK.add(key)
+
+
+def _aplica_esquema(conn: sqlite3.Connection) -> None:
     # El esquema es todo CREATE ... IF NOT EXISTS: aplicarlo siempre añade
     # tablas nuevas (p. ej. merchant_embeddings) a bases de datos ya creadas.
     # La caché de embeddings cambió de definición (se quito la FK); es datos
@@ -40,10 +79,8 @@ def connect(db_path: Path, *, check_same_thread: bool = True, factory: type[sqli
     schema = files("moooney.db").joinpath("schema.sql").read_text(encoding="utf-8")
     conn.executescript(schema)
     _migrate(conn)
+    conn.execute(f"PRAGMA user_version = {ESQUEMA}")
     conn.commit()
-    _SCHEMA_OK.add(key)
-    monedas.al_abrir(conn)
-    return conn
 
 
 def _migrate(conn: sqlite3.Connection) -> None:

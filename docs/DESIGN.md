@@ -183,6 +183,13 @@ de los fondos que confirmas y el IPC del país (INE, Eurostat, ONS o BLS), del q
 - **Seguridad.** Escucha en `127.0.0.1`. Sin usuario ni contraseña solo responde por IP o `localhost`. Rechaza formularios de
   otro origen, y la política de contenido impide cargar o enviar nada fuera. Lo que escribe un modelo se enseña como texto.
 
+### Actualizar
+
+- **La base lleva su versión** (`PRAGMA user_version`, `ESQUEMA` en `db/repo.py`). Si es anterior, se copia y después se cambia; si no se puede copiar, no
+  se abre. Si es posterior, tampoco: el programa viejo no sabe qué hay dentro. Lo mismo antes de recalcular los nombres de los comercios.
+- **Cada versión publicada deja una base inventada** en `tests/bases/`, con las cifras que daba. `test_actualizar.py` las abre todas y exige las mismas
+  cifras, al céntimo, y las mismas filas.
+
 ### Idioma
 
 - **Uno por instalación**, como la moneda: vale igual para la página, los trabajos y los avisos que se guardan, sin pasar el idioma de función en función.

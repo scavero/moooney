@@ -158,9 +158,10 @@
   </div>
 
   <h3 style="margin:24px 0 8px">{{ _('Copias de seguridad') }}</h3>
-  <div class="concept" style="margin-bottom:8px">{{ _('La vigilancia guarda una copia de la base al día y se conservan las 14 más recientes. Las que haces tú, y las de antes de borrar o restaurar, no se borran solas.') }}
+  <div class="concept" style="margin-bottom:8px">{{ _('La vigilancia guarda una copia de la base al día y se conservan las 14 más recientes. Las que haces tú, y las de antes de actualizar, borrar o restaurar, no se borran solas.') }}
     {% if backups %}{{ _('Última: <strong>{cuándo}</strong>', cuándo=backups[0].created.isoformat()|fecha_hora) }}{% if backups[0].reason %} ({{ _(MOTIVOS_COPIA.get(backups[0].reason, backups[0].reason|replace('-', ' '))) }}){% endif %} · {{ ngettext('{n} copia', '{n} copias', backups|length) }}.{% else %}{{ _('Todavía no hay ninguna.') }}{% endif %}
-    {{ _('Para volver a una: <code>moooney backup --list</code> y <code>moooney backup --restore &lt;fichero&gt;</code>.') }}</div>
+    {{ _('Para volver a una: <code>moooney backup --list</code> y <code>moooney backup --restore &lt;fichero&gt;</code>.') }}
+    {% if antes_de_actualizar %}<br>{{ _('Antes de la última actualización, tu base se guardó en <code>{copia}</code>.', copia=antes_de_actualizar.path) }}{% endif %}</div>
   <div class="actions">
     {% if snapshot %}
     <button class="btn ghost" type="button" disabled aria-describedby="backup-demo-note">{{ _('Hacer copia ahora') }}</button>

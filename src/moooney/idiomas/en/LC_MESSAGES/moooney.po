@@ -7512,3 +7512,38 @@ msgstr "likely range"
 msgid "Ahorro"
 msgstr "Savings"
 
+#: src/moooney/db/repo.py
+#, python-brace-format
+msgid "{base} es de una versión de moooney más nueva que esta. Actualiza moooney para abrirla; no se ha tocado nada."
+msgstr "{base} belongs to a newer version of moooney than this one. Update moooney to open it; nothing has been touched."
+
+#: src/moooney/db/repo.py
+#, python-brace-format
+msgid "No he podido guardar una copia de {base} antes de actualizarla ({motivo}). No se ha tocado nada."
+msgstr "I could not back up {base} before updating it ({motivo}). Nothing has been touched."
+
+#: src/moooney/web/app.py
+msgid "antes de actualizar"
+msgstr "before updating"
+
+#: src/moooney/web/service.py
+msgid "Los que usa moooney están."
+msgstr "The ones moooney uses are there."
+
+#: src/moooney/web/templates/pipeline.html
+msgid "La vigilancia guarda una copia de la base al día y se conservan las 14 más recientes. Las que haces tú, y las de antes de actualizar, borrar o restaurar, no se borran solas."
+msgstr "The watcher makes one backup a day and the 14 most recent are kept. The ones you make, and those from before updating, deleting or restoring, are never deleted automatically."
+
+#: src/moooney/web/templates/pipeline.html
+#, python-brace-format
+msgid "Antes de la última actualización, tu base se guardó en <code>{copia}</code>."
+msgstr "Before the last update, your data was backed up to <code>{copia}</code>."
+
+#: src/moooney/web/templates/settings.html
+msgid "Prueba la conexión y te propone los que ofrece el servidor."
+msgstr "Test the connection and it suggests the ones the server offers."
+
+#: src/moooney/web/templates/transactions.html
+msgid "Cambiar la categoría de una fila corrige el comercio en todos sus movimientos."
+msgstr "Changing the category of a row corrects that merchant in all its transactions."
+

@@ -40,7 +40,17 @@ from moooney.llm.decide import build_decider
 from moooney.monedas import actual
 from moooney.web import service
 
-app = typer.Typer(help="Pipeline local de finanzas personales.")
+
+class _Ordenes(typer.core.TyperGroup):
+    def invoke(self, ctx):
+        try:
+            return super().invoke(ctx)
+        except repo.BaseInservible as e:
+            console.print(str(e), style="red", markup=False, soft_wrap=True)
+            raise typer.Exit(code=1) from None
+
+
+app = typer.Typer(cls=_Ordenes, help="Pipeline local de finanzas personales.")
 console = Console()
 
 CONFIG_OPTION = typer.Option(None, "--config", help="Ruta a settings.yaml.")

@@ -252,7 +252,7 @@ flowchart TB
     CAT --> LLM
     ENRM --> LLM
     ING & CAT & ENRM & ANA & LLM --> DBM --> tablas
-    DBM -- "watch una al día · antes de borrar" --> BK
+    DBM -- "watch una al día · antes de actualizar o borrar" --> BK
     Y1 --> ING
     Y2 & Y3 --> CAT
     Y4 --> LLM

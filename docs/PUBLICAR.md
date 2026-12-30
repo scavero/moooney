@@ -28,7 +28,8 @@
 
 ## Cada versión
 
-1. Sube `version` en `pyproject.toml`, ejecuta `uv lock` y escribe `CHANGELOG.md`.
+1. Sube `version` en `pyproject.toml`, ejecuta `uv lock` y escribe `CHANGELOG.md`. Tras etiquetarla, añádela en
+   `tests/bases/genera.py` y ejecútalo: así se comprueba que desde ella se puede subir a las siguientes.
 2. `git tag v2.8.0 && git push origin v2.8.0`. Si la etiqueta y `pyproject.toml` no dicen lo mismo, no se publica nada.
 3. Comprueba la firma: `gh attestation verify oci://ghcr.io/scavero/moooney:2.8.0 --owner scavero`.
 
