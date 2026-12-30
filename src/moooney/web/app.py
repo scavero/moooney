@@ -722,6 +722,7 @@ CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; sty
 MONEDA = "moooney_moneda"  # cookie: las cuentas que se están viendo, si hay de varias monedas (clave de espacios.py)
 VE_DEMO = "moooney_demo"  # cookie: quien aún no tiene datos ha pedido ver la demo
 LOGIN_MAX_FAILS = 5  # intentos fallidos por IP ...
+LOGIN_MAX_BYTES = 16 * 1024  # usuario, contraseña, código y a dónde volver
 LOGIN_WINDOW = 15 * 60  # ... en esta ventana (segundos); después, a esperar
 
 
@@ -935,6 +936,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         @app.middleware("http")
         async def require_login(request: Request, call_next):
             path = request.url.path
+            if path == "/login" and request.method == "POST" and not 0 <= int(request.headers.get("content-length", -1)) <= LOGIN_MAX_BYTES:
+                # antes de leerlo: sin contraseña, un fichero de varios GB aquí llenaba el disco
+                return Response("Petición demasiado grande", status_code=413, media_type="text/plain")
             if (path in ("/login", "/health", "/sw.js") or path.startswith(("/static/", "/api/"))
                     or con_sesion(request)
                     or (proxy_auth and auth.forwarded_user(request.headers,

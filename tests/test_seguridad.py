@@ -206,3 +206,12 @@ def test_vaciar_el_servidor_no_deja_la_clave_para_el_siguiente(tmp_path, monkeyp
             c.post("/settings/llm", data={"url": url, "key": clave, "redaccion": "m"})
     guardado = envfile.parse_env(datos.read_text(encoding="utf-8"))
     assert guardado["LITELLM_BASE_URL"] == "https://dos.example/v1" and not guardado["LITELLM_API_KEY"]
+
+
+def test_sin_sesion_no_se_puede_mandar_un_fichero_a_la_entrada(app_con_clave):
+    datos = {"user": "ana", "password": "clave-de-prueba"}
+    with TestClient(app_con_clave, follow_redirects=False) as c:
+        assert c.post("/login", data=datos, files={"x": b"0" * 100_000}).status_code == 413
+        assert c.post("/login", content=iter([b"user=ana&password=clave-de-prueba"]),  # a trozos, sin decir cuánto ocupa
+                      headers={"Content-Type": "application/x-www-form-urlencoded"}).status_code == 413
+        assert c.post("/login", data=datos).status_code == 303
