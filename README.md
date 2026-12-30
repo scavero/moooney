@@ -15,7 +15,7 @@
 Personal finance on your own computer. Give it your bank statement and it tells you where the money goes, how your
 month will end and which bills have gone up. Nothing leaves your computer unless you decide to send it.
 
-<img src="docs/img/portada-en.svg" width="100%" alt="moooney in numbers. 140 of 145 public bank statements read correctly: 114 first time and 26 more after fixing the reader. 67 currencies, and two different ones are never added up. More than 900 tests on every change.">
+<img src="docs/img/portada-en.svg" width="100%" alt="moooney: your money made clear, your bank data at home. It reads your bank statement and tells you where the money goes, forecasts how your month ends and answers questions with an AI that runs on your own computer. Free and open source.">
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro-en-fija.jpg">
@@ -87,6 +87,8 @@ getting alerts on your phone and every other option.
 <img src="docs/img/tira-dos-veces.svg" width="100%" alt="">
 
 ## Why trust the numbers
+
+<img src="docs/img/cifras-en.svg" width="100%" alt="moooney in numbers. 140 of 145 public bank statements read correctly: 114 first time and 26 more after fixing the reader. 67 currencies, and two different ones are never added up. More than 900 tests on every change.">
 
 A money app that gets it wrong is worse than none. Amounts, forecasts and any sentence with a figure in it come from
 ordinary code, not from a model, and the tests check them like this:

@@ -16,7 +16,7 @@ Finanzas personales en tu ordenador. Le das el extracto del banco y te dice a d�
 acabarás el mes y qué recibos te han subido. Nada sale de tu ordenador, salvo lo que tú
 decidas enviar.
 
-<img src="docs/img/portada.svg" width="100%" alt="moooney en cifras. 140 de 145 extractos públicos de bancos, bien leídos: 114 a la primera y 26 más tras corregir el lector. 67 monedas, y dos distintas nunca se suman. Más de 900 pruebas en cada cambio.">
+<img src="docs/img/portada.svg" width="100%" alt="moooney: tus cuentas, claras, y tus datos en casa. Lee el extracto del banco y dice en qué se va el dinero, prevé cómo acabará el mes y contesta preguntas con una IA que funciona en tu ordenador. Gratis y de código abierto.">
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro-fija.jpg">
@@ -83,6 +83,8 @@ avisos en el móvil y el resto de opciones.
 <img src="docs/img/tira-dos-veces.svg" width="100%" alt="">
 
 ## Por qué fiarse de las cifras
+
+<img src="docs/img/cifras.svg" width="100%" alt="moooney en cifras. 140 de 145 extractos públicos de bancos, bien leídos: 114 a la primera y 26 más tras corregir el lector. 67 monedas, y dos distintas nunca se suman. Más de 900 pruebas en cada cambio.">
 
 Una app de dinero que se equivoca es peor que no tenerla. Los importes, las previsiones y los textos con cifras salen
 de código normal, no de un modelo, y las pruebas los comprueban así:

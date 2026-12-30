@@ -314,9 +314,9 @@ def test_web_un_banco_conocido_que_ahora_pone_un_simbolo_dudoso_se_pregunta(web)
     assert "Mira la moneda" in c.get(r.headers["HX-Redirect"]).text
 
 
-@pytest.mark.parametrize("svg, readme, palabra", [("portada.svg", "README.es.md", "monedas"), ("portada-en.svg", "README.md", "currencies")])
-def test_la_portada_enseña_las_monedas_que_hay(svg, readme, palabra):
-    # si falla: uv run docs/img/portada.py, y el número en el README
+@pytest.mark.parametrize("svg, readme, palabra", [("cifras.svg", "README.es.md", "monedas"), ("cifras-en.svg", "README.md", "currencies")])
+def test_las_cifras_enseñan_las_monedas_que_hay(svg, readme, palabra):
+    # si falla: uv run docs/img/cifras.py, y el número en el README
     raiz, n = Path(__file__).parents[1], len(monedas.MONEDAS)
     assert f"{n} {palabra}: {' '.join(monedas.MONEDAS)};" in (raiz / "docs/img" / svg).read_text("utf-8")
     assert f"{n} {palabra}" in (raiz / readme).read_text("utf-8")

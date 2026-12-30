@@ -53,7 +53,7 @@ en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): actualízalos si cambia una eta
 | `db/` | Esquema, consultas, memoria de cálculos y copias |
 | `config.py`, `defecto/` | Dónde están la configuración y los datos. `defecto/` son enlaces a `config/`, para que el paquete la lleve dentro: un fichero nuevo allí pide su enlace aquí |
 
-Lo que se mueve en el README se genera: `docs/img/portada.py` (cifras), `tiras.py` (separadores con la «o») y `graba.py` (la app en uso, con la demo).
+Lo que se mueve en el README se genera: `docs/img/portada.py` (qué es moooney), `cifras.py`, `tiras.py` (separadores con la «o») y `graba.py` (la app en uso, con la demo).
 Si cambia una pantalla que sale en los clips, se vuelve a grabar.
 
 Para probar sin datos propios: `uv run moooney demo` y `uv run moooney web --demo --reload`.
