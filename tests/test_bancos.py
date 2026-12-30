@@ -246,6 +246,8 @@ def test_el_siguiente_extracto_del_mismo_banco_ya_se_reconoce(conn, settings):
     with pytest.raises(HeaderError):
         leer_extracto(IRLANDES, settings.profiles, conn)
     assert _confirma(conn, settings, "feb.csv", IRLANDES)["feb.csv"].rows_new == 3
+    # el nombre del comercio está desde que entra: sin él, el Resumen fallaba tras `moooney ingest`
+    assert not conn.execute("SELECT COUNT(*) FROM transactions WHERE concept_clean IS NULL").fetchone()[0]
     marzo = IRLANDES.replace(b"/02/2026", b"/03/2026")
     (settings.paths.excel_dir / "mar.csv").write_bytes(marzo)
     o = {o.filename: o for o in ingest_directory(settings.paths.excel_dir, conn, settings)}

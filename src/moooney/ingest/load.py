@@ -25,6 +25,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from moooney import monedas
+from moooney.categorize.keys import backfill_clean_keys
 from moooney.config import Settings
 from moooney.db import repo
 from moooney.idioma import _
@@ -215,6 +216,7 @@ def _insert(conn, path: Path, sha256: str, movs: list[dict], now: str, rows_tota
     rows_new = repo.insert_transactions(conn, select_new_rows(conn, tx_rows), import_id)
     conn.execute("UPDATE imports SET rows_new = ? WHERE id = ?", (rows_new, import_id))
     conn.commit()
+    backfill_clean_keys(conn)  # las páginas cuentan con el nombre del comercio, aunque luego no se categorice
     return IngestOutcome(path.name, sha256, rows_total, rows_new, date_min, date_max, csv_path)
 
 
