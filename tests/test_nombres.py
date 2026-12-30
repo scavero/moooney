@@ -2,7 +2,8 @@
 
 import pytest
 
-from moooney.categorize.normalize import repite
+from moooney import idioma
+from moooney.categorize.normalize import clean_concept, repite
 from moooney.nombres import legible, legible_al_principio
 
 
@@ -21,6 +22,36 @@ from moooney.nombres import legible, legible_al_principio
 ])
 def test_legible(clave, se_lee):
     assert legible(clave) == se_lee
+
+
+@pytest.mark.parametrize(("clave", "se_lee"), [
+    ("NOMINA", "Salary"),
+    ("BIZUM ENVIADO", "Bizum sent"),
+    ("BIZUM ENVIADO PIZZERIA LUNA", "Bizum sent Pizzería Luna"),
+    ("DEVOLUCION PIZZERIA LUNA", "Pizzería Luna (refund)"),
+    ("DEVOLUCION BIZUM ENVIADO", "Bizum sent (refund)"),
+    ("LIQUIDACION DE TARJETAS DE CREDITO", "Credit card bill"),
+    ("TRANSFERENCIA DE PARTICULAR NOMI GASTOS", "Transfer from a person NOMI expenses"),
+    ("PARTICULAR ABCD", "Person ABCD"),
+    ("PARTICULAR MODAS SOL", "Particular Modas Sol"),  # un comercio que se llama así
+    ("EFECTIVO LUNA", "Efectivo Luna"),
+    (None, ""),
+])
+def test_las_claves_de_la_propia_app_se_traducen_y_los_comercios_no(clave, se_lee, monkeypatch):
+    en_castellano = legible(clave)
+    monkeypatch.setenv(idioma.VARIABLE, "en")
+    assert legible(clave) == se_lee
+    monkeypatch.setenv(idioma.VARIABLE, "es")
+    assert legible(clave) == en_castellano
+
+
+def test_en_ingles_no_queda_ninguna_clave_propia_sin_traducir(monkeypatch):
+    conceptos = ["NOMINA EMPRESA", "TRASPASO A HUCHA", "TRASPASO", "BIZUM DE LUIS", "BIZUM A FAVOR DE LUIS", "TRANSFERENCIA DE LUIS", "TRANSFERENCIA A FAVOR DE LUIS",
+                 "PAGO A LUIS PEREZ", "ABONO DE LUIS PEREZ", "RECIBO LUIS PEREZ", "LIQUIDACION DE LAS TARJETAS DE CREDITO DEL CONTRATO 1", "CARGO TARJETA VISA 1234", "REINTEGRO",
+                 "INGRESO EN CAJERO", "COMPRA EN ALDEA -VILLA NUEVA 10:00", "1234", "DEVOLUCION COMPRA EN ZARA", "COMPRA 7,00 AC.EMPRESA,S.A. CONTRATO 1"]
+    antes = {c: legible(clean_concept(c)) for c in conceptos}
+    monkeypatch.setenv(idioma.VARIABLE, "en")
+    assert not {c: antes[c] for c in conceptos if legible(clean_concept(c)) == antes[c]}
 
 
 def test_en_un_aviso_solo_cambia_el_nombre():

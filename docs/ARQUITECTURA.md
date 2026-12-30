@@ -176,6 +176,9 @@ formularios, las direcciones, los ficheros exportados y lo que lee un modelo. `n
 es el filtro `categoria`, la traduce allí donde se pinta. No se cambian palabras en el HTML ya escrito: un comercio puede llamarse «Ocio». Una
 categoría que añada el usuario se enseña tal cual. A *Pregunta* se le da la lista de claves con el nombre que ve el usuario.
 
+**Comercios.** Su nombre no se traduce. Las claves que escribe la propia app («Nómina», «Bizum enviado», «Transferencia a particular»…) sí, y solo
+al enseñarlas: `legible`, en `nombres.py`. El buscador de *Comercios* sigue buscando por la clave.
+
 **Demo.** En otro idioma los importes son los mismos y cambian los nombres inventados (`EN_INGLES`, en `demo.py`). `moooney snapshot` deja el
 castellano en la raíz y cada otro idioma en su carpeta (`en/`), con un enlace entre las dos copias de cada página.
 

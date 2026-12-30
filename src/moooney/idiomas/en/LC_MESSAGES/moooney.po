@@ -7340,3 +7340,106 @@ msgstr "likely range"
 msgid "Ahorro"
 msgstr "Savings"
 
+#: src/moooney/nombres.py
+msgid "Nómina"
+msgstr "Salary"
+
+#: src/moooney/nombres.py
+msgid "Traspaso a la hucha"
+msgstr "To your savings pot"
+
+#: src/moooney/nombres.py
+msgid "Traspaso interno"
+msgstr "Between own accounts"
+
+#: src/moooney/nombres.py
+msgid "Liquidación de tarjetas de crédito"
+msgstr "Credit card bill"
+
+#: src/moooney/nombres.py
+msgid "Liquidación de telepeaje"
+msgstr "Toll tag bill"
+
+#: src/moooney/nombres.py
+msgid "Retirada de efectivo en cajero"
+msgstr "Cash withdrawal"
+
+#: src/moooney/nombres.py
+msgid "Ingreso en cajero"
+msgstr "Cash deposit"
+
+#: src/moooney/nombres.py
+msgid "Peaje de autopista"
+msgstr "Motorway toll"
+
+#: src/moooney/nombres.py
+msgid "Sin clave"
+msgstr "No name"
+
+#: src/moooney/nombres.py
+msgid "Bizum enviado"
+msgstr "Bizum sent"
+
+#: src/moooney/nombres.py
+msgid "Bizum recibido"
+msgstr "Bizum received"
+
+#: src/moooney/nombres.py
+msgid "Transferencia a particular"
+msgstr "Transfer to a person"
+
+#: src/moooney/nombres.py
+msgid "Transferencia de particular"
+msgstr "Transfer from a person"
+
+#: src/moooney/nombres.py
+msgid "Pago a particular"
+msgstr "Payment to a person"
+
+#: src/moooney/nombres.py
+msgid "Abono de particular"
+msgstr "Payment from a person"
+
+#: src/moooney/nombres.py
+msgid "Particular"
+msgstr "Person"
+
+#: src/moooney/nombres.py
+#, python-brace-format
+msgid "Devolución de {comercio}"
+msgstr "{comercio} (refund)"
+
+#: src/moooney/nombres.py
+#, python-brace-format
+msgid "Acciones de {comercio}"
+msgstr "{comercio} (shares)"
+
+#: src/moooney/nombres.py
+msgid "gastos adelantados"
+msgstr "expenses"
+
+#: src/moooney/nombres.py
+msgid "factura"
+msgstr "invoice"
+
+#: src/moooney/web/app.py
+#, python-brace-format
+msgid "No aparece {código} con precio en euros. Revisa el código."
+msgstr "{código} doesn’t show up with a price in euros. Check the code."
+
+#: src/moooney/web/templates/investments.html
+msgid "El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos. El listón es cada aportación actualizada con el IPC general del INE desde su mes. Los meses sin IPC publicado usan el último"
+msgstr "The statement doesn’t say how many units you bought: they’re estimated from the price on the day of each contribution, so the value is approximate and doesn’t take off purchase fees or taxes. The benchmark is each contribution updated with Spain’s general CPI (from its statistics office, INE) from its month onwards. Months with no published CPI use the latest one"
+
+#: src/moooney/web/templates/investments.html
+msgid "moooney solo busca precios de fondos e inflación en euros. Apunta <a href=\"#inv-banco\">lo que valen hoy</a> y desde ahí suma y resta lo que muevas."
+msgstr "moooney only looks up fund prices and inflation in euros. Enter <a href=\"#inv-banco\">what they’re worth today</a>, and from there it adds and subtracts what you move."
+
+#: src/moooney/web/templates/settings.html
+msgid "Idioma, modelos de IA, modo offline y límite de la tarjeta."
+msgstr "Language, AI models, offline mode and card limit."
+
+#: src/moooney/web/templates/transactions.html
+msgid "Cambiar la categoría de una fila corrige el comercio en todos sus movimientos."
+msgstr "Changing the category of a row corrects that merchant in all its transactions."
+
