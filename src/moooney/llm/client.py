@@ -1,0 +1,330 @@
+"""Cliente HTTP del servidor de modelos (API de OpenAI): reintentos con backoff, modo offline y registro.
+
+Toda llamada a un modelo pasa por aquí. Cada intento de chat/embedding queda
+registrado en la tabla llm_calls (model, purpose, tokens, payload_hash).
+El modo offline (MOOONEY_OFFLINE=1) bloquea cualquier petición de red.
+"""
+
+import hashlib
+import json
+import logging
+import os
+import re
+import threading
+import time
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+
+import httpx
+import yaml
+from pydantic import BaseModel
+
+from moooney.db import repo
+
+OFFLINE_ENV = "MOOONEY_OFFLINE"
+_RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
+_registro = logging.getLogger(__name__)
+_OFFLINE = "el modo offline está activado y no se llama a ningún modelo. Se quita en Ajustes"
+_ILEGIBLE = "el modelo ha respondido algo que no se entiende. Vuelve a intentarlo"
+
+
+BASE_URL_ENV = "LITELLM_BASE_URL"
+# El modelo de cada papel, si se ha elegido en Ajustes. NINGUNO: se dejó vacío a propósito, aunque llm.yaml ponga uno.
+MODEL_ENV = {"redaccion": "MOOONEY_LLM_MODEL", "embeddings": "MOOONEY_LLM_EMBEDDINGS",
+             "sugerencias": "MOOONEY_LLM_FAST", "clef": "MOOONEY_LLM_CLEF"}
+NINGUNO = "-"
+
+
+class LLMError(RuntimeError):
+    """Fallo al hablar con el servidor de modelos (red, HTTP o respuesta malformada). El texto sale en pantalla: dice
+    qué pasa y qué hacer; el detalle técnico va al registro."""
+
+
+def _fallo(texto: str, detalle: object) -> LLMError:
+    _registro.warning("%s [%s]", texto, re.sub(r"Bearer [^'\"]+", "Bearer …", str(detalle)))  # httpx puede citar la cabecera
+    return LLMError(texto)
+
+
+def _adapta(payload: dict, error: str) -> dict | None:
+    """La misma petición como la entiende un servidor que rechaza un parámetro, o None si no es por eso. Cada cambio quita
+    lo que lo provoca, así que no se repite."""
+    if "max_tokens" in payload and "max_completion_tokens" in error:
+        return {k: v for k, v in payload.items() if k != "max_tokens"} | {"max_completion_tokens": payload["max_tokens"]}
+    if "response_format" in payload and "response_format" in error:
+        return {k: v for k, v in payload.items() if k != "response_format"}
+    if "temperature" in payload and "temperature" in error:
+        return {k: v for k, v in payload.items() if k != "temperature"}
+    return None
+
+
+class LLMSettings(BaseModel):
+    base_url: str = ""
+    api_key_env: str = "LITELLM_API_KEY"
+    models: dict[str, str] = {}
+    timeout_s: float = 30.0
+    max_retries: int = 3
+    backoff_s: float = 1.0
+    max_concurrency: int = 8
+    chat_extra: dict = {}  # parámetros extra para el modelo de redacción (ver config/llm.yaml)
+
+    @property
+    def listo(self) -> bool:
+        return bool(self.base_url and self.models.get("redaccion"))
+
+
+def load_llm_settings(path: Path | None = None) -> LLMSettings:
+    if path is None:
+        path = Path("config/llm.yaml")
+    if not path.exists():
+        raise FileNotFoundError(f"no se encuentra la configuracion LLM: {path}")
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    # lo elegido en Ajustes (data/.env) o en el entorno manda sobre el YAML
+    if url := os.environ.get(BASE_URL_ENV):
+        data["base_url"] = "" if url == NINGUNO else url
+    elegidos = {papel: os.environ[env] for papel, env in MODEL_ENV.items() if os.environ.get(env)}
+    data["models"] = (data.get("models") or {}) | {p: "" if m == NINGUNO else m for p, m in elegidos.items()}
+    return LLMSettings.model_validate(data)
+
+
+def offline_enabled() -> bool:
+    return os.environ.get(OFFLINE_ENV) == "1"
+
+
+class CallRecorder:
+    """Registra llamadas en llm_calls.
+
+    Los hilos que hacen la peticion solo encolan el asiento; la escritura a la
+    base de datos ocurre en ``flush()``, que debe llamarse desde el hilo
+    principal. Una conexion sqlite no admite transacciones concurrentes entre
+    hilos, y asi evitamos mezclar al grabador con las escrituras de la
+    propagacion.
+    """
+
+    def __init__(self, conn) -> None:  # sqlite3.Connection
+        self._conn = conn
+        self._lock = threading.Lock()
+        self._pending: list[dict] = []
+
+    def record(
+        self,
+        *,
+        model: str,
+        purpose: str,
+        payload_hash: str | None,
+        input_tokens: int | None = None,
+        output_tokens: int | None = None,
+    ) -> None:
+        ts = datetime.now().isoformat(timespec="seconds")
+        with self._lock:
+            self._pending.append(
+                {
+                    "ts": ts,
+                    "model": model,
+                    "purpose": purpose,
+                    "payload_hash": payload_hash,
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                }
+            )
+
+    def flush(self) -> int:
+        """Vuelca lo encolado (hilo principal) y devuelve el numero de asientos."""
+        with self._lock:
+            pendings, self._pending = self._pending, []
+        for item in pendings:
+            repo.insert_llm_call(self._conn, **item)
+        if pendings:
+            self._conn.commit()
+        return len(pendings)
+
+
+class LLMClient:
+    def __init__(
+        self,
+        settings: LLMSettings,
+        *,
+        recorder: CallRecorder | None = None,
+        transport: httpx.BaseTransport | None = None,
+        sleeper: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self.settings = settings
+        self.recorder = recorder
+        self._transport = transport
+        self._sleeper = sleeper
+        self._client: httpx.Client | None = None
+        self._http_lock = threading.Lock()
+
+    def __enter__(self) -> "LLMClient":
+        return self
+
+    def __exit__(self, *args) -> None:
+        self.close()
+
+    def close(self) -> None:
+        with self._http_lock:
+            if self._client is not None:
+                self._client.close()
+                self._client = None
+
+    # ---- API pública ----
+
+    def chat(
+        self,
+        *,
+        model: str,
+        messages: list[dict],
+        purpose: str,
+        response_format: dict | None = None,
+        max_tokens: int | None = None,
+        extra: dict | None = None,
+    ) -> str:
+        """Chat completion. Devuelve el content del primer choice."""
+        payload: dict = {"model": model, "messages": messages}
+        if response_format is not None:
+            payload["response_format"] = response_format
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
+        if extra:
+            payload.update(extra)
+        data = self._post("/chat/completions", payload, model=model, purpose=purpose)
+        try:
+            choice = data["choices"][0]
+            content = choice["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise _fallo(_ILEGIBLE, "sin choices[0].message.content") from exc
+        if isinstance(content, list):  # partes de contenido estilo OpenAI
+            content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
+        if not isinstance(content, str) or not content.strip():
+            raise _fallo("el modelo ha dejado la respuesta en blanco. Vuelve a intentarlo",
+                         f"content vacío, finish_reason={choice.get('finish_reason')}")
+        return content
+
+    def complete(
+        self,
+        *,
+        model: str,
+        messages: list[dict],
+        purpose: str,
+        tools: list[dict] | None = None,
+        max_tokens: int | None = None,
+        extra: dict | None = None,
+    ) -> dict:
+        """Chat completion con herramientas. Devuelve el message entero (content y tool_calls)."""
+        payload: dict = {"model": model, "messages": messages}
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
+        if max_tokens is not None:
+            payload["max_tokens"] = max_tokens
+        if extra:
+            payload.update(extra)
+        data = self._post("/chat/completions", payload, model=model, purpose=purpose)
+        try:
+            message = data["choices"][0]["message"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise _fallo(_ILEGIBLE, "sin choices[0].message") from exc
+        if not isinstance(message, dict):
+            raise _fallo(_ILEGIBLE, "message no es un objeto")
+        return message
+
+    def embed(self, *, model: str, texts: list[str], purpose: str) -> list[list[float]]:
+        data = self._post("/embeddings", {"model": model, "input": texts}, model=model, purpose=purpose)
+        try:
+            items = sorted(data["data"], key=lambda d: d.get("index", 0))
+            return [item["embedding"] for item in items]
+        except (KeyError, TypeError) as exc:
+            raise _fallo(_ILEGIBLE, "embeddings sin data[].embedding") from exc
+
+    def list_models(self) -> list[str]:
+        """Identificadores de modelo que el servidor ofrece a esta clave. Sirve de prueba de conexión."""
+        if offline_enabled():
+            raise LLMError(_OFFLINE)
+        try:
+            resp = self._http().get("/models", headers=self._auth())
+        except httpx.HTTPError as exc:
+            raise _fallo("no se llega al servidor. Revisa la dirección y la conexión", repr(exc)) from exc
+        if self.recorder is not None:  # también la prueba de conexión queda registrada (sin datos)
+            self.recorder.record(model="-", purpose="connection_test", payload_hash=None)
+        if resp.status_code in (401, 403):
+            raise _fallo("el servidor no acepta la clave. Revísala", f"HTTP {resp.status_code}")
+        if resp.status_code == 404:
+            raise _fallo("en esa dirección no está la lista de modelos. Suele faltar /v1 al final", "HTTP 404")
+        if resp.status_code >= 400:
+            raise _fallo("el servidor responde con un error. Vuelve a intentarlo en un rato", f"HTTP {resp.status_code}")
+        try:
+            return [str(m["id"]) for m in resp.json().get("data", [])]
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise _fallo("el servidor responde, pero no como uno de modelos. Revisa la dirección", repr(exc)) from exc
+
+    # ---- interno ----
+
+    def _http(self) -> httpx.Client:
+        if not self.settings.base_url:
+            raise LLMError("no hay servidor de modelos. Ponlo en Ajustes")
+        with self._http_lock:
+            if self._client is None:
+                self._client = httpx.Client(
+                    base_url=self.settings.base_url,
+                    timeout=self.settings.timeout_s,
+                    transport=self._transport,
+                )
+            return self._client
+
+    def _auth(self) -> dict[str, str]:
+        """Sin clave no se manda cabecera: un servidor en casa (Ollama, vLLM) no la pide."""
+        key = os.environ.get(self.settings.api_key_env)
+        return {"Authorization": f"Bearer {key}"} if key else {}
+
+    def _post(self, path: str, payload: dict, *, model: str, purpose: str) -> dict:
+        if offline_enabled():
+            raise LLMError(_OFFLINE)
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        ph = hashlib.sha256(body).hexdigest()
+        headers = {**self._auth(), "Content-Type": "application/json; charset=utf-8"}
+        last_error: Exception | None = None
+        for attempt in range(self.settings.max_retries + 1):
+            try:
+                resp = self._http().post(path, content=body, headers=headers)
+                resp.raise_for_status()
+                try:
+                    data = resp.json()
+                except ValueError as exc:
+                    self._record(model, purpose, ph, None)
+                    raise _fallo(_ILEGIBLE, f"{path}: no es JSON") from exc
+                self._record(model, purpose, ph, data)
+                return data
+            except httpx.HTTPStatusError as exc:
+                status = exc.response.status_code
+                if status == 400 and (otro := _adapta(payload, exc.response.text)) is not None:
+                    return self._post(path, otro, model=model, purpose=purpose)
+                if status not in _RETRYABLE_STATUS:
+                    self._record(model, purpose, ph, None)
+                    texto = ("el servidor no acepta la clave. Revísala en Ajustes" if status in (401, 403)
+                             else "el servidor de modelos rechaza la petición. Prueba la conexión en Ajustes")
+                    raise _fallo(texto, f"{path}: HTTP {status}") from exc
+                last_error = exc
+            except httpx.TransportError as exc:  # incluye timeouts
+                last_error = exc
+            if attempt < self.settings.max_retries:
+                self._sleeper(self.settings.backoff_s * (2**attempt))
+        self._record(model, purpose, ph, None)
+        if isinstance(last_error, httpx.HTTPStatusError):
+            texto = "el servidor de modelos no puede atender ahora. Vuelve a intentarlo en un rato"
+        elif isinstance(last_error, httpx.ReadTimeout):
+            texto = "el modelo tarda demasiado en responder. Vuelve a intentarlo en un rato"
+        else:
+            texto = "no se llega al servidor de modelos. Revisa la conexión en Ajustes"
+        raise _fallo(texto, f"{path}, tras {self.settings.max_retries + 1} intentos: {last_error!r}")
+
+    def _record(self, model: str, purpose: str, ph: str, data: dict | None) -> None:
+        if self.recorder is None:
+            return
+        usage = (data or {}).get("usage") or {}
+        self.recorder.record(
+            model=model,
+            purpose=purpose,
+            payload_hash=ph,
+            input_tokens=usage.get("prompt_tokens"),
+            output_tokens=usage.get("completion_tokens"),
+        )

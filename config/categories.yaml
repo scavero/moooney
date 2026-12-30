@@ -1,0 +1,81 @@
+# Taxonomia cerrada de moooney.
+# La descripcion de cada categoria se envia literalmente al modelo como criterio
+# de la pregunta "category": escribir frases discriminantes, no sinonimos.
+
+categories:
+  Ingresos:
+    flow_type: income
+    description: "Dinero que entra: nomina, prestaciones, devoluciones de Hacienda. Un abono de la administracion (AEAT, Hacienda) es una devolucion, no una transferencia. La devolucion de una compra en un comercio no es un ingreso: va a la categoria de ese comercio"
+    subcategories: [nomina, prestaciones, reembolsos, otros ingresos]
+  Vivienda:
+    flow_type: expense
+    description: "Gastos de vivir en tu casa: hipoteca, alquiler, luz, agua, gas, comunidad, telefono e internet"
+    subcategories: [hipoteca y prestamo, alquiler, suministros, telefonia e internet, comunidad]
+  Alimentacion:
+    flow_type: expense
+    description: "Comida: compra de supermercado (cadenas grandes o regionales, aunque el nombre este truncado) y comida y bebida fuera de casa (bares, restaurantes, cadenas de comida rapida, cafeterias, sidrerias, comida a domicilio como Glovo), sea gran cadena o negocio local"
+    subcategories: [supermercado, restaurantes]
+  Transporte:
+    flow_type: expense
+    description: "Moverse: combustible y recarga de vehiculos, peajes y telepeaje con dispositivo (Via-T), parking, lavado de vehiculos, tren, autobus, avion, taxi"
+    subcategories: [combustible, peajes, parking, transporte publico]
+  Salud:
+    flow_type: expense
+    description: "Gastos medicos no cubiertos por el seguro: farmacia, consultas, dentist, optica, veterinarias y productos para mascotas"
+    subcategories: [farmacia, medicina, mascotas]
+  Ocio:
+    flow_type: expense
+    description: "Disfrute: viajes y hoteles, deporte (instalaciones, clases y eventos, no material deportivo), conciertos, cultura, regalos"
+    subcategories: [viajes, deporte, cultura, regalos]
+  Suscripciones:
+    flow_type: expense
+    description: "Cuotas periodicas de servicios digitales que reconoces (streaming, musica, software, nube, IA): un nombre que no reconoces no es una suscripcion, es Otros. La palabra SUSCRIPCION con un fondo o plan del banco es Ahorro e inversion"
+    subcategories: [streaming, software y cloud, otras]
+  Compras:
+    flow_type: expense
+    description: "Compra de productos no perecederos: ropa, tecnologia, hogar, bricolaje, compras online y marketplaces (Amazon y variantes AMZN), conceptos que incluyen RETAIL, articulos deportivos (Decathlon es tienda de productos, no Ocio)"
+    subcategories: [online, ropa y calzado, hogar y bricolaje, tecnologia]
+  Educacion:
+    flow_type: expense
+    description: "Formacion: cursos, matrículas, libros, material escolar"
+    subcategories: [formacion, material]
+  Seguros:
+    flow_type: expense
+    description: "Primas de seguros: salud, hogar, coche, vida"
+    subcategories: [salud, hogar, coche, vida, otros]
+  Impuestos y tasas:
+    flow_type: expense
+    description: "Hacienda, ayuntamiento, IBI, tasas de trafico y tributos locales"
+    subcategories: [hacienda, tasas locales, trafico]
+  Transferencias:
+    flow_type: transfer_internal
+    description: "Dinero que solo se mueve: traspasos entre cuentas y huchas propias, bizum y transferencias a otras personas; cargar saldo en tu propia cartera de PayPal (PAYPAL ADD TO BAL) es un traspaso propio. Si el destinatario de un bizum es una empresa desconocida, es un gasto: Otros"
+    subcategories: [traspaso interno, bizum enviado, bizum recibido, a particular, desde particular]
+  Ahorro e inversion:
+    flow_type: investment
+    description: "Aportar dinero a ahorro o inversion: poner dinero en fondos, tambien los del propio banco (un concepto como SUSCRIPCION FONDO GLOBAL o RENTA VARIABLE es una aportacion a un fondo, jamas una comision), planes de pensiones, acciones; tambien sus rendimientos"
+    subcategories: [fondos, planes de pensiones, valores, rendimientos de inversion, cuenta de ahorro o efectivo]
+  Tarjeta de credito:
+    flow_type: card_settlement
+    description: "Pago mensual que liquida las compras hechas con la tarjeta de credito"
+    subcategories: [liquidacion]
+  Comisiones bancarias:
+    flow_type: expense
+    description: "Lo que cobra el banco por mantenerte la cuenta. SOLO si el concepto dice literalmente comision, mantenimiento, tarifa o cuota. Ningun otro concepto es Comisiones: las aportaciones a fondos son Ahorro e inversion y los nombres desconocidos son Otros"
+    subcategories: [comisiones, mantenimiento]
+  Efectivo:
+    flow_type: expense
+    description: "Retiradas e ingresos de dinero en cajeros automaticos"
+    subcategories: [retiradas, ingresos]
+  Otros:
+    flow_type: expense
+    description: "No se sabe quien es el origen ni que se pago: nombre comercial desconocido, nombre de persona o codigo ininteligible, incluidos los cargos de PAYPAL EUROPE cuyo comercio final no se ve. Ante la duda, mejor esto que adivinar"
+    subcategories: [otros]
+
+# Opciones de flow_type con su descripcion para el modelo
+flow_types:
+  expense: "Gasto: dinero que se gasta en consumir, incluidos siempre los bizum enviados; un pago cuyo comercio no conoces sigue siendo un gasto"
+  income: "Ingreso: dinero que entra como ganancia o devolucion, incluidos los bizum recibidos"
+  transfer_internal: "Traspaso entre cuentas o huchas propias y transferencias bancarias a otras personas: no es ni gasto ni ingreso. Los bizum nunca son traspasos"
+  investment: "Aportacion a inversion (fondo, plan, acciones): es ahorro, no gasto"
+  card_settlement: "Liquidacion mensual de la tarjeta de credito del propio banco (concepto LIQUIDACION DE TARJETAS): las compras ya se contaron por su cuenta"

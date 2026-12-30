@@ -1,0 +1,23 @@
+# Nada de datos ni secretos entra en la imagen: se montan como volúmenes.
+data/
+reports/
+config/budgets.yaml
+config/rules.local.yaml
+config/enrichment.local.yaml
+config/rules.web.yaml
+.env
+.env.*
+!.env.example
+
+.git/
+.venv/
+.claude/
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.pyc
+tests/
+docs/
+
+# web estática de la demo (moooney snapshot), se genera en CI
+site/

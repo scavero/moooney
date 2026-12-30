@@ -1,0 +1,2126 @@
+"""Aplicación web local de moooney: FastAPI + Jinja + HTMX.
+
+Toda la funcionalidad de la CLI, desde el navegador y en local (127.0.0.1).
+Las páginas leen la misma base SQLite; las acciones largas corren como trabajos
+en segundo plano (ver jobs.py) y las ediciones (categoría, presupuesto, alerta
+vista) responden con fragmentos HTML que HTMX intercambia en la página.
+"""
+
+import html
+import http
+import importlib.metadata
+import ipaddress
+import os
+import re
+import sqlite3
+import threading
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+from typing import Annotated
+from urllib.parse import quote, urlencode, urlsplit
+
+import jinja2
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
+from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.staticfiles import StaticFiles
+
+from moooney import envfile
+from moooney.analytics import alerts as alerts_mod
+from moooney.analytics import budgets as budgets_mod
+from moooney.analytics import duplicates as duplicates_mod
+from moooney.analytics import forecast as forecast_mod
+from moooney.analytics import goals as goals_mod
+from moooney.analytics import insights as insights_mod
+from moooney.analytics import investments as inv_mod
+from moooney.analytics import period_summary as period_mod
+from moooney.analytics import periods
+from moooney.analytics import score as score_mod
+from moooney.analytics import trends as trends_mod
+from moooney.analytics.metrics import build_report, monthly_series, monthly_summary
+from moooney.analytics.periods import Period
+from moooney.analytics.price_changes import detect_price_changes
+from moooney.analytics.recurring import gastos_fijos, load_recurring
+from moooney.analytics.yearly import _totals as period_totals
+from moooney.categorize import web_rules
+from moooney.categorize.normalize import repite
+from moooney.categorize.rules import Rule
+from moooney.categorize.taxonomy import TILDES, con_tildes
+from moooney.chat import agent as chat_agent
+from moooney.chat import followups as chat_followups
+from moooney.config import Settings, load_settings
+from moooney.db import memoria, repo
+from moooney.db.backup import list_backups
+from moooney.dinero import cuantos, eur, miles, redondea, variacion
+from moooney.enrich import markets
+from moooney.enrich.providers import ProviderError
+from moooney.export import export_filename, transactions_csv
+from moooney.ingest.load import balance_gaps, find_overlap_duplicates
+from moooney.ingest.reset import CONFIRM_WORD
+from moooney.ingest.upload import MAX_BYTES, excel_name, save_upload
+from moooney.llm.client import (
+    BASE_URL_ENV,
+    MODEL_ENV,
+    NINGUNO,
+    LLMSettings,
+    load_llm_settings,
+    offline_enabled,
+)
+from moooney.llm.ocultos import visible
+from moooney.nombres import legible, legible_al_principio
+from moooney.report import advice
+from moooney.web import auth, graficos, queries, service
+from moooney.web.jobs import JobRegistry, stage
+from moooney.web.service import Paths
+
+HERE = Path(__file__).resolve().parent
+
+
+class CachedStaticFiles(StaticFiles):
+    """Estáticos cacheables: la version los hace inmutables por un año (el ?v= de las plantillas los
+    cambia al modificarlos) y sin ETag, para que un Ctrl+F5 con un If-None-Match viejo no devuelva un
+    304 que deje al navegador con el JS o CSS de otra versión."""
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        # sin ETag: StaticFiles lo compara con el If-None-Match del cliente y un 304 dejaría al
+        # navegador con una versión vieja tras un Ctrl+F5; con el buster (?v=) la URL ya versiona.
+        if "etag" in response.headers:
+            del response.headers["etag"]
+        return response
+
+# Etiquetas humanas para los identificadores internos. La interfaz está en castellano:
+# nunca se enseña `card_settlement`, `clef_web` ni `anomalous_amount` al usuario.
+FLOW_LABEL = {"expense": "gasto", "income": "ingreso", "transfer_internal": "traspaso",
+              "investment": "inversión", "card_settlement": "tarjeta",
+              "card_settlement_covered": "tarjeta (compras ya contadas)"}
+SOURCE_LABEL = {"user": "corregido por ti", "rule": "regla", "clef": "modelo", "clef_web": "modelo + web",
+                "embedding": "parecido", "llm": "segunda opinión"}
+PURPOSE_LABEL = {"categorize": "categorizar", "embedding": "buscar parecidos", "second_opinion": "segunda opinión",
+                 "report": "informe", "trends": "lectura de tendencias", "chat": "pregunta", "chat_followups": "ideas de Pregunta",
+                 "chat_complete": "ideas de Pregunta", "connection_test": "probar conexión", "duplicates": "posibles duplicados"}
+WEB_LABEL = {"ft": ("Financial Times", "fondos y precios"), "quefondos": ("QueFondos", "fondos y precios"), "ine": ("INE", "inflación")}
+WEB_STATUS_LABEL = {"hit": "encontrado", "miss": "sin resultado"}
+SEVERITY_LABEL = {"critical": "Importante", "warning": "Aviso", "info": "Dato"}
+ALERT_TYPE_LABEL = {
+    "budget_80": "cerca del límite", "budget_100": "presupuesto superado", "anomalous_amount": "importe anómalo",
+    "duplicate_charge": "cargo duplicado", "new_recurring": "recurrente nuevo", "price_increase": "subida de precio",
+    "bill_rising": "recibo al alza",
+    "missing_income": "ingreso que no llega", "negative_balance": "saldo en negativo", "bank_fee": "comisión bancaria",
+}
+ALERT_EXPLAIN = {
+    "budget_80": "Una categoría ha consumido el 80 % de su límite mensual antes de acabar el mes.",
+    "budget_100": "Una categoría ha superado su límite mensual.",
+    "anomalous_amount": "Un cargo muy por encima de lo que sueles pagar en ese comercio.",
+    "duplicate_charge": "Mismo comercio e importe en menos de dos días: puede ser un cobro repetido.",
+    "price_increase": "Una cuota fija que ha pasado a cobrarse más cara, con lo que supone al año.",
+    "bill_rising": "Un recibo variable (luz, agua…) cuyos últimos cargos salen claramente más caros que los anteriores.",
+    "new_recurring": "Un cargo que empezó a repetirse hace menos de 90 días.",
+    "missing_income": "Un ingreso recurrente que no llegó cuando tocaba.",
+    "negative_balance": "Con los recurrentes previstos y lo que te falta por pagar de las tarjetas, el saldo quedaría en negativo algún día de los próximos 30.",
+    "bank_fee": "Comisiones cobradas por el banco en los últimos 30 días.",
+}
+MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+         "noviembre", "diciembre"]
+
+
+@dataclass
+class AppState:
+    settings: Settings
+    paths: Paths
+    jobs: JobRegistry
+    force_demo: bool = False
+    env_sources: dict[str, str] | None = None  # de dónde salió cada clave (entorno o fichero)
+    # Lo que decía cada comercio antes de corregirlo, para «Deshacer»: {(demo, clave): fila de merchants}.
+    # shortcut: en memoria, porque el aviso dura segundos; si se quiere deshacer tras un reinicio, a una tabla.
+    antes: dict[tuple[bool, str], dict] = field(default_factory=dict)
+    compartido: str = ""  # lo que contestó la última subida con «Compartir», para enseñarlo una vez en Importar
+
+
+@dataclass
+class Active:
+    """Lo que la petición actual usa de verdad: los datos del usuario o la demo."""
+
+    settings: Settings
+    paths: Paths
+    demo: bool
+
+
+def _real_is_empty(settings: Settings) -> bool:
+    conn = repo.connect(settings.paths.db_path)
+    try:
+        return conn.execute("SELECT COUNT(*) AS n FROM transactions").fetchone()["n"] == 0
+    finally:
+        conn.close()
+
+
+def demo_settings_path(settings: Settings, config_dir: Path) -> Path:
+    """Ruta del settings.yaml de la demo, construyéndola si aún no existe."""
+    from moooney.demo import build_demo
+
+    target = settings.paths.db_path.parent / "demo"
+    settings_path = target / "config" / "settings.yaml"
+    if not (target / "moooney.db").exists() or not settings_path.exists():
+        build_demo(target, source_config=config_dir)
+    return settings_path
+
+
+def pct(value: float | None, decimals: int = 0) -> str:
+    return "—" if value is None else f"{value * 100:z.{decimals}f}\u00a0%"
+
+
+def eur_cts(value: float) -> Markup:
+    """«1.234,56 €» con los céntimos en pequeño (`.cts` en app.css): para las cifras destacadas, no para el texto corrido."""
+    euros, cts = eur(value, 2).split(",")
+    return Markup(f'{euros.replace("-", "−")}<small class="cts">,{cts[:2]}</small>{cts[2:]}')
+
+
+def fecha(value: str | None, con_anio: bool | None = None) -> str:
+    """'2026-10-06' → '6 oct', y con el año si no es el actual (`con_anio` lo pone siempre o nunca). La fecha ISO va en el title."""
+    if not value or len(value) < 10:
+        return value or "—"
+    anio = f" {value[:4]}" if (value[:4] != f"{date.today():%Y}" if con_anio is None else con_anio) else ""
+    return f"{int(value[8:10])} {MESES[int(value[5:7]) - 1][:3]}{anio}"
+
+
+def fecha_aviso(a: sqlite3.Row) -> str:
+    """La fecha de un aviso; en los de presupuesto, que son del mes entero, el mes («dic», no «1 dic»)."""
+    return fecha(a["date"]).split(" ", 1)[1] if a["type"].startswith("budget") else fecha(a["date"])
+
+
+def fecha_hora(value: str | None) -> str:
+    """'2026-12-28T10:07:31' → '28 dic 10:07'. Si no cabe se parte entre el día y la hora, nunca dentro de la fecha."""
+    value = hora_local(value) if value else None
+    return f"{fecha(value).replace(' ', '\u00a0')} {value[11:16]}" if value else "—"
+
+
+def hora_local(value: str) -> str:
+    """Las importaciones se guardan en UTC («…+00:00») y los trabajos en la hora de aquí: todo a la de aquí."""
+    d = datetime.fromisoformat(value)
+    return d.astimezone().replace(tzinfo=None).isoformat() if d.tzinfo else value
+
+
+def mayuscula(texto: str) -> str:
+    """Solo la primera letra: `capitalize` pasa a minúsculas el resto, y «IBAN» salía «iban»."""
+    return texto[:1].upper() + texto[1:]
+
+
+DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+
+
+def fecha_larga(value: str | None) -> str:
+    """'2026-10-10' → 'Sábado 10 de octubre', y con el año si no es el actual, como `fecha`. Cabecera de día en Movimientos."""
+    if not value or len(value) < 10:
+        return value or "—"
+    d = date.fromisoformat(value[:10])
+    anio = f" de {d.year}" if d.year != date.today().year else ""
+    return f"{DIAS[d.weekday()].capitalize()} {d.day} de {MESES[d.month - 1]}{anio}"
+
+
+def group_by_day(rows: list, days: dict[str, float]) -> list[dict]:
+    """Agrupa filas ya ordenadas por fecha en bloques {date, rows, total} para la cabecera de día. `days` trae la suma de cada
+    día entero (`queries.day_totals`): la página puede llevar solo una parte."""
+    groups: list[dict] = []
+    for t in rows:
+        if not groups or groups[-1]["date"] != t["date"]:
+            groups.append({"date": t["date"], "rows": [], "total": days.get(t["date"])})
+        groups[-1]["rows"].append(t)
+    return groups
+
+
+CAT_SHOW_ROWS = 12  # movimientos que se ven por grupo en la vista «por categoría» (el resto, en su filtro)
+
+
+def cat_colors(tax) -> dict[str, int]:
+    """Un número de color (--cat-1..17) por categoría, en el orden del taxonomy: estable entre páginas."""
+    return {c: i + 1 for i, c in enumerate(tax.categories)}
+
+
+def group_by_category(rows: list, colors: dict) -> list[dict]:
+    """Agrupa todas las filas del filtro por categoría: {cat, color, count, total, rows}.
+    Orden por movimiento absoluto (lo que más se mueve primero); `rows` es el avance visible y
+    `count`/`total` los del grupo entero (la plantilla enlaza al filtro de la categoría para verlos)."""
+    groups: dict[str, dict] = {}
+    for t in rows:
+        c = t["category"] or "(sin categoría)"
+        g = groups.setdefault(c, {"cat": c, "color": colors.get(c, 0), "count": 0, "total": 0.0,
+                                  "gross": 0.0, "rows": []})
+        amount = float(t["amount"] or 0)
+        g["count"] += 1
+        g["total"] += amount
+        g["gross"] += abs(amount)
+        if len(g["rows"]) < CAT_SHOW_ROWS:
+            g["rows"].append(t)
+    return sorted(groups.values(), key=lambda g: -g["gross"])
+
+
+def mes(value: str | None, short: bool = False) -> str:
+    """'2026-10' → 'octubre 2026' (o 'oct 26')."""
+    if not value or len(value) < 7:
+        return value or "—"
+    name = MESES[int(value[5:7]) - 1]
+    return f"{name[:3]} {value[2:4]}" if short else f"{name} {value[:4]}"
+
+
+def periodo(p: Period, short: bool = False) -> str:
+    """Nombre de un periodo: 'octubre 2026', 'T4 2026', '2026' o '15 ene 2026 – 10 mar 2026'."""
+    if p.kind == "month":
+        return mes(p.key, short)
+    if p.kind == "quarter":
+        return f"T{p.key[-1]} {p.key[:4]}"
+    if p.kind == "year":
+        return p.key
+    return f"{fecha(p.start, True)} – {fecha(p.end, True)}"
+
+
+def period_url(p: Period, path: str = "/") -> str:
+    if p.kind == "month":
+        return f"{path}?month={p.key}"
+    if p.kind == "range":
+        return f"{path}?start={p.start}&end={p.end}"
+    return f"{path}?period={p.key}"
+
+
+# Cinco secciones y «Datos» aparte. Las páginas de siempre siguen en su dirección; las que
+# comparten sección se enseñan como pestañas dentro de ella. (nombre, destino, pestañas)
+SECTIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
+    ("Resumen", "/", [("Resumen", "/"), ("Avisos", "/alerts")]),  # alertas y recurrentes; /recurring redirige ahí
+    ("Movimientos", "/transactions", []),
+    ("Tendencias", "/trends", [("Tendencias", "/trends"), ("Inversiones", "/investments")]),
+    ("Plan", "/budgets", []),  # presupuestos y metas, en una página; /goals redirige aquí
+    ("Pregunta", "/chat", [("Pregunta", "/chat"), ("Informe mensual", "/report")]),
+    ("Datos", "/pipeline", [("Importar", "/pipeline"), ("Comercios", "/merchants"), ("Ajustes", "/settings")]),
+]
+
+# Direcciones que pertenecen a una sección sin ser una pestaña suya.
+EXTRA_PATHS = {"Plan": ["/goals"], "Resumen": ["/recurring"]}
+
+
+def section_of(path: str) -> tuple[str, list[tuple[str, str]]]:
+    """Sección a la que pertenece una ruta y sus pestañas (vacías si la sección es una sola página)."""
+    for name, href, tabs in SECTIONS:
+        for target in [href, *(h for _, h in tabs), *(EXTRA_PATHS.get(name, []))]:
+            if path == target or (target != "/" and path.startswith(target)):
+                return name, tabs
+    return "Resumen", []
+
+
+def month_explorer(conn: sqlite3.Connection, month: str, as_of: str) -> dict:
+    """Datos del explorador del Resumen mensual: gasto de cada día por categoría, este mes y el anterior."""
+    first_date = periods.first_date(conn) or as_of
+    a, b = periods.month_bounds(month)
+    cut = min(b, as_of)
+    days = periods.days_in_month(month)
+
+    def per_day(start: str, n: int, raw: dict[str, dict[str, float]]) -> dict[str, list[float]]:
+        return {c: [d.get(f"{start[:8]}{i:02d}", 0.0) for i in range(1, n + 1)] for c, d in raw.items()}
+
+    prev = periods.last_n_months(month, 1)[0]
+    pa, pb = periods.month_bounds(prev)
+    has_prev = prev in periods.full_months(conn, as_of, first_date)  # con uno a medias no se compara
+    comun = periods.conocido(conn, as_of)
+    return {
+        "kind": "month", "id": month, "tx": f"month={month}",
+        "days": days, "cutoff": int(cut[8:10]), "partial": cut < b,
+        "comparable": int(min(cut, comun)[8:10]) if comun >= a else 0,  # hasta qué día se conoce todo: con un extracto atrasado, antes que cutoff
+        "daily": per_day(a, days, queries.spend_by_day(conn, a, cut)),
+        "prev": per_day(pa, periods.days_in_month(prev), queries.spend_by_day(conn, pa, pb)) if has_prev else None,
+        "prev_days": periods.days_in_month(prev), "label": mes(month).split(" ")[0],
+        "prev_label": mes(prev).split(" ")[0],
+    }
+
+
+def period_explorer(conn: sqlite3.Connection, p: periods.Period, ps) -> dict:
+    """Datos del explorador de un trimestre, un año o un rango: gasto de cada mes por categoría."""
+    by_day = queries.spend_by_day(conn, ps.start, ps.cutoff)
+    months = [m.month for m in ps.months]
+    idx = {m: i for i, m in enumerate(months)}
+    by_month: dict[str, list[float]] = {}
+    for c, d in by_day.items():
+        row = by_month.setdefault(c, [0.0] * len(months))
+        for day, g in d.items():
+            if day[:7] in idx:
+                row[idx[day[:7]]] += g
+    return {
+        "kind": "period", "id": p.key,
+        "tx": f"start={p.start}&end={p.end}" if p.kind == "range" else f"month={p.key}",
+        "cats": [c.category for c in ps.categories if c.amount > 0],
+        "months": months, "by_month": {c: [round(v, 2) for v in row] for c, row in by_month.items()},
+        "income": [round(m.income, 2) for m in ps.months],
+    }
+
+
+def month_bars(conn: sqlite3.Connection, month: str, report, fme, as_of: str, first: str | None) -> dict:
+    """Tira de 12 meses del Resumen: ingresos y gastos por mes (barras HTML que son enlaces al mes), con lo
+    previsto del mes en curso apilado y la media de los meses completos anteriores al elegido (hasta 6).
+    La ventana acaba en el último mes con datos si el elegido cae dentro; si no, en el elegido."""
+    last = periods.month_of(as_of)
+    end = last if month in [*periods.last_n_months(last, 11), last] else month
+    series = report.series[-12:] if end == report.month and len(report.series) >= 12 else \
+        monthly_series(conn, end, 12, as_of=as_of, first=first)
+    first_month = periods.month_of(first) if first else None
+    fc = {"inc": 0.0, "exp": 0.0}
+    if fme is not None and fme.month in [s.month for s in series]:
+        cur = next(s for s in series if s.month == fme.month)
+        fc = {"inc": max(fme.income - cur.income, 0.0), "exp": max(fme.expenses - cur.expenses, 0.0)}
+    con_fc = bool(fc["inc"] or fc["exp"])
+    # una escala para «Ambos» (ingresos y gastos comparables) y otra por serie para los modos Ingresos y Gastos
+    peak_inc = max([s.income for s in series] + ([fme.income] if con_fc else [])) or 1.0
+    peak_exp = max([s.expenses for s in series] + ([fme.expenses] if con_fc else [])) or 1.0
+    peak = max(peak_inc, peak_exp)
+
+    def pct(v: float, top: float | None = None) -> float:
+        return round(max(v, 0.0) / (top or peak) * 100, 1)
+
+    prev = forecast_mod.full_months_before(conn, month, 6, as_of=as_of, first=first)
+    n = len(prev)
+    avg_inc = sum(s.income for s in prev) / n if n else 0.0
+    avg_exp = sum(s.expenses for s in prev) / n if n else 0.0
+    sel = next((s for s in report.series if s.month == month), None)
+    # sparklines de los KPI y delta contra el mes anterior (tendencia con signo y palabra, no solo color)
+    idx = next((i for i, s in enumerate(series) if s.month == month), None)
+    prev_s = series[idx - 1] if idx and series[idx - 1].full_month else None
+    prev_label = prev_title = None
+    cur_s, comun = sel, periods.conocido(conn, as_of)
+    if sel and prev_s:
+        prev_label, prev_title = mes(prev_s.month)[:3], mes(prev_s.month)
+        if month == last and not sel.full_month:
+            # a medias: los mismos días de los dos, hasta el último que se conoce de todas las cuentas; si no, siempre salía «gastas menos»
+            dia = min(int(comun[8:10]), periods.days_in_month(prev_s.month))
+            cur_s, prev_s = (period_totals(conn, f"{m}-01", f"{m}-{dia:02d}") for m in (month, prev_s.month))
+            dias = f"1–{dia}" if dia > 1 else "1"
+            prev_label, prev_title = f"{dias} {prev_label}", f"{dias} de {prev_title}" + (", hasta donde llegan todos tus extractos" if comun < as_of else "")
+            if comun[:7] != month:  # alguna cuenta no tiene nada de este mes
+                prev_label = None
+
+    def spark(vals: list[float]) -> str:
+        low = min(0.0, *vals)  # lo apartado es negativo el mes que se saca más de lo que se mete
+        top = (max(vals) - low) or 1.0
+        return " ".join(f"{round(i / max(len(vals) - 1, 1) * 96, 1)},{round(19 - (v - low) / top * 17, 1)}"
+                        for i, v in enumerate(vals))
+
+    def mom(cur_v: float | None, prev_v: float | None) -> int | None:
+        v = variacion(cur_v, prev_v) if prev_label and cur_v >= 0 else None
+        return None if v is None else round(v)
+
+    cols = []
+    for s in series:
+        is_fc = fme is not None and s.month == fme.month
+        name = mes(s.month)
+        aria = f"{name}: ingresos {eur(s.income, 2)}, gastos {eur(s.expenses, 2)}, ahorro {eur(s.net, 2)}"
+        if is_fc and (fc["inc"] or fc["exp"]):
+            aria += f"; parcial, previsto ingresos {eur(fme.income)} y gastos {eur(fme.expenses)}"
+        cols.append({
+            "month": s.month, "initial": "EFMAMJJASOND"[int(s.month[5:7]) - 1], "aria": aria,
+            "url": None if first_month and s.month < first_month else f"/?month={s.month}",
+            "inc_pct": pct(s.income), "exp_pct": pct(s.expenses),
+            "inc_fc_pct": pct(fc["inc"]) if is_fc else 0.0, "exp_fc_pct": pct(fc["exp"]) if is_fc else 0.0,
+            "inc_solo": pct(s.income, peak_inc), "exp_solo": pct(s.expenses, peak_exp),
+            "inc_fc_solo": pct(fc["inc"], peak_inc) if is_fc else 0.0,
+            "exp_fc_solo": pct(fc["exp"], peak_exp) if is_fc else 0.0,
+            "selected": s.month == month, "partial": not s.full_month,
+        })
+    return {
+        "cols": cols, "n_avg": n, "avg_income": avg_inc, "avg_expenses": avg_exp,
+        "avg_inc_pct": pct(avg_inc, peak_inc), "avg_exp_pct": pct(avg_exp, peak_exp),  # la línea solo sale en esos modos
+        "delta_inc": round((sel.income - avg_inc) / avg_inc * 100) if n and sel and avg_inc > 0 else None,
+        "delta_exp": round((sel.expenses - avg_exp) / avg_exp * 100) if n and sel and avg_exp > 0 else None,
+        "spark_inc": spark([s.income for s in series]), "spark_exp": spark([s.expenses for s in series]),
+        "mom_inc": mom(cur_s.income if sel else None, prev_s.income if prev_s else None),
+        "mom_exp": mom(cur_s.expenses if sel else None, prev_s.expenses if prev_s else None),
+        "spark_inv": spark([s.investment for s in series]) if any(s.investment > 0 for s in series) else "",
+        "mom_inv": mom(cur_s.investment if sel else None, prev_s.investment if prev_s else None),
+        "prev_label": prev_label, "prev_title": prev_title,
+        "range_label": f"{mes(series[0].month)} – {mes(series[-1].month)}",
+    }
+
+
+def curva_saldo(conn: sqlite3.Connection, desde: str, hasta: str, as_of: str | None = None, first: str | None = None) -> dict:
+    """La gráfica del saldo y su frase, para la plantilla: de `desde` a `hasta` o, con `as_of`, las seis últimas semanas y los 30 días
+    que vienen."""
+    # desde el cierre del día anterior, con lo que se empezó; antes del primer dato no se sabe nada
+    desde = periods.add_days(max(periods.add_days(as_of, -44) if as_of else desde, first or ""), -1)
+    real = forecast_mod.saldos_diarios(conn, desde, as_of or hasta)
+    previsto, proximos = (forecast_mod.saldo_previsto(conn, as_of, first=first), forecast_mod.proximos(conn, as_of)) if as_of else ([], [])
+    curva = graficos.saldo(real, previsto, proximos)
+    if curva is None:
+        return {"curva": None}
+    bajo = curva["bajo"]
+    dia = fecha(bajo["dia"], curva["salto"] > 1)  # en más de un año, de cuál es
+    # sin ingresos con los que contar no se inventa ninguno, y se dice
+    entra = any(r["flow_type"] == "income" for r in proximos) or (previsto and previsto[-1]["otros"] > 0)
+    ritmo = "Si cobras y gastas como siempre" if entra else "Si gastas como siempre y no entra nada"
+    if not previsto:
+        frase = f"Empezaste con {eur(real[0][1])} y {'acabaste' if hasta < periods.as_of_date(conn) else 'tienes'} con {eur(real[-1][1])}."
+        frase = frase.replace("tienes con", "tienes") + f" Lo más bajo fueron {eur(bajo['saldo'])}, el {dia}."
+    elif bajo["hoy"]:
+        frase = (f"Estás en negativo: te faltan {eur(-bajo['saldo'])}. {ritmo}, no irá a más." if bajo["saldo"] < 0
+                 else f"{ritmo}, en 30 días no bajarás de lo que tienes hoy.")
+    elif bajo["saldo"] < 0 and real[-1][1] < 0:
+        frase = f"Estás en negativo. {ritmo}, llegarían a faltarte unos {eur(-bajo['saldo'])}, hacia el {dia}."
+    elif bajo["saldo"] < 0:
+        agota = next(p["date"] for p in previsto if p["saldo"] < 0)
+        frase = f"{ritmo}, te quedas sin saldo hacia el {fecha(agota, False)}: llegarían a faltarte unos {eur(-bajo['saldo'])}."
+    elif bajo["ultimo"]:
+        frase = f"{ritmo}, dentro de 30 días te quedarán unos {eur(bajo['saldo'])}."
+    else:
+        frase = f"{ritmo}, no bajarás de unos {eur(bajo['saldo'])}, hacia el {dia}."
+    return {"curva": curva, "frase_saldo": frase}
+
+
+def lo_que_viene(conn: sqlite3.Connection, as_of: str, fme, first: str | None) -> dict | None:
+    """Bloque «Lo que viene» del Resumen: gasto previsto del mes en curso y de los tres siguientes (con su rango del
+    80 %), y lo que más está cambiando. Todo lo calculan analytics/; aquí solo se elige y se escala. Va
+    siempre con los datos de hoy, aunque se esté viendo otro mes: no recibe el mes elegido."""
+    hoy = periods.month_of(as_of)
+    meses = forecast_mod.full_months_before(conn, hoy, 6, as_of=as_of, first=first)  # los de la media de month_bars()
+    avg_expenses = sum(s.expenses for s in meses) / len(meses) if meses else 0.0
+    tr = queries.trends_analysis(conn, as_of, first)
+    total = tr["total"]
+    pts = [(fme.month, fme.expenses, fme.expenses, fme.expenses, True)] if fme is not None else []
+    pts += [(m, v, lo, hi, False) for m, v, lo, hi in (total.forecast if total else [])]
+    # puntos y no barras: lo que importa es si se apartan de tu media, y desde cero saldrían todos iguales
+    valores = [v for p in pts for v in p[1:4]] + [avg_expenses] * bool(meses)
+    base, ancho = min(valores, default=0.0), (max(valores, default=0.0) - min(valores, default=0.0)) or 1.0
+
+    def pct(v: float) -> float:
+        return round((v - base) / ancho * 100, 1)
+
+    cols = [{
+        "initial": mes(m)[:3], "mid": mid, "now": now, "mid_pct": pct(mid), "lo_pct": pct(lo), "hi_pct": pct(hi),
+        "aria": f"{mes(m)}: {'previsto a fin de mes' if now else 'previsto'} {eur(mid)}"
+                + ("" if now else f", entre {eur(lo)} y {eur(hi)}"),
+    } for m, mid, lo, hi, now in pts]
+    cambios = [{"name": con_tildes(t.name), "text": trends_mod.describe(t), "url": f"/trends?category={quote(t.name)}"}
+               for t in trends_mod.cambian(tr["trends"])[:2]]
+    if not cols and not cambios:
+        return None
+    return {"cols": cols, "avg_pct": pct(avg_expenses) if avg_expenses else None,
+            "avg": avg_expenses, "avg_n": len(meses), "cambios": cambios,
+            "total_text": trends_mod.describe(total) if total else None}
+
+
+def period_bars(conn: sqlite3.Connection, p: Period, as_of: str, first: str) -> dict:
+    """Tira de barras de un trimestre, un año o un rango, con el mismo formato que month_bars(): periodos vecinos
+    del mismo tipo (8 trimestres, hasta 8 años) o los meses del rango (hasta 12), cada uno enlace a su resumen.
+    La media son los periodos completos anteriores al elegido (hasta 4)."""
+    if p.kind == "range":
+        pts = [periods.month_period(m) for m in p.months][-12:]
+        first, as_of = max(first, p.start), min(as_of, p.end)  # los meses del borde cuentan solo su parte del rango
+    else:
+        last = periods.period_containing(p.kind, as_of)
+        n = 8
+        tail = [periods.shift_period(last, -i) for i in range(n - 1, -1, -1)]
+        end = last if p.key in [x.key for x in tail] else p
+        pts = [periods.shift_period(end, -i) for i in range(n - 1, -1, -1)]
+        pts = [x for x in pts if x.end >= first] or [p]  # sin columnas vacías antes del primer dato
+    rows, completos = [], periods.full_months(conn, periods.as_of_date(conn), periods.first_date(conn))
+    for x in pts:
+        t = period_totals(conn, max(x.start, first), min(x.end, as_of)) if x.end >= first and x.start <= as_of else None
+        rows.append((x, t.income if t else 0.0, t.expenses if t else 0.0, t.net if t else 0.0,
+                     x.start >= first and x.end <= as_of and completos.issuperset(x.months)))
+    peak_inc = max(r[1] for r in rows) or 1.0
+    peak_exp = max(r[2] for r in rows) or 1.0
+    peak = max(peak_inc, peak_exp)
+
+    def pct(v: float, top: float) -> float:
+        return round(max(v, 0.0) / top * 100, 1)
+
+    prev = [r for r in rows if r[4] and r[0].end < p.start][-4:]
+    n_avg = len(prev)
+    avg_inc = sum(r[1] for r in prev) / n_avg if n_avg else 0.0
+    avg_exp = sum(r[2] for r in prev) / n_avg if n_avg else 0.0
+    sel = next((r for r in rows if r[0].key == p.key), None)
+    cols = []
+    for x, inc, exp, net, full in rows:
+        label = (f"T{x.key[-1]}" if x.kind == "quarter" else x.key if x.kind == "year"
+                 else "EFMAMJJASOND"[int(x.key[5:7]) - 1])
+        cols.append({
+            "month": x.key, "initial": label,
+            "aria": f"{periodo(x)}: ingresos {eur(inc, 2)}, gastos {eur(exp, 2)}, ahorro {eur(net, 2)}" + ("" if full else "; a medias"),
+            "url": None if x.end < first or x.start > as_of else period_url(x),
+            "inc_pct": pct(inc, peak), "exp_pct": pct(exp, peak), "inc_fc_pct": 0.0, "exp_fc_pct": 0.0,
+            "inc_solo": pct(inc, peak_inc), "exp_solo": pct(exp, peak_exp), "inc_fc_solo": 0.0, "exp_fc_solo": 0.0,
+            "selected": x.key == p.key, "partial": not full,
+        })
+    # una barra corta puede ser un año barato o un año con cuatro meses: se dice cuál es
+    a_medias = [] if p.kind == "range" else [f"{periodo(x)} empieza el {fecha(first, False)}" for x in pts if x.start < first <= x.end]
+    a_medias += [] if p.kind == "range" else [f"{periodo(x)} va hasta el {fecha(as_of, False)}" for x in pts if x.start <= as_of < x.end]
+    title = {"quarter": "Último trimestre" if len(cols) == 1 else f"Últimos {len(cols)} trimestres", "year": "Por año",
+             "range": "Últimos 12 meses del rango" if len(p.months) > 12 else "Meses del rango"}[p.kind]
+    return {
+        "cols": cols, "n_avg": n_avg, "avg_income": avg_inc, "avg_expenses": avg_exp,
+        "avg_inc_pct": pct(avg_inc, peak_inc), "avg_exp_pct": pct(avg_exp, peak_exp),
+        "delta_inc": round((sel[1] - avg_inc) / avg_inc * 100) if n_avg and sel and avg_inc > 0 else None,
+        "delta_exp": round((sel[2] - avg_exp) / avg_exp * 100) if n_avg and sel and avg_exp > 0 else None,
+        "range_label": f"{periodo(pts[0])} – {periodo(pts[-1])}", "title": title, "nota": " y ".join(a_medias),
+        "avg_label": {"quarter": "trimestres", "year": "años", "range": "meses"}[p.kind],
+    }
+
+
+def lo_que_mas_sube(report, cambios: dict[str, int]) -> tuple[str, int] | None:
+    """(categoría, euros) que más se aparta de lo normal, si pesa: al menos 30 € y un 5 % de lo que se gasta en un mes."""
+    normal = sum(c.avg_prev or 0.0 for c in report.categories)
+    con_nombre = [(c, v) for c, v in cambios.items() if c not in ("Transferencias", "(sin categoría)")]
+    nombre, mas = max(con_nombre, key=lambda x: x[1], default=("", 0))
+    return (nombre, mas) if mas >= max(30.0, 0.05 * normal) else None
+
+
+def build_verdict(summary, sube: tuple[str, int] | None = None, *, day: int | None = None, forecast=None) -> str:
+    """Una frase en castellano que responde a la pregunta del mes y dice por qué: la categoría que más se sale (`sube`). Determinista.
+
+    Con el mes en curso y previsión (`forecast`) dice cómo va a acabar: el día 10, con la nómina
+    cobrada y medio mes por pagar, lo ahorrado hasta hoy siempre parece mejor de lo que es."""
+    prefix = f"A día {day}, " if day and summary.ongoing else ""
+    if forecast is not None:
+        prefix = ""
+        base = (f"vas camino de ahorrar {eur(forecast.net)} este mes" if forecast.net >= 0
+                else f"vas camino de gastar {eur(-forecast.net)} más de lo que entra este mes")
+    elif summary.income > 0 and summary.net >= 0:
+        base = f"has ahorrado el {summary.savings_rate * 100:.0f} % de lo que entró"
+    elif summary.income > 0:
+        base = f"has gastado {eur(-summary.net, 2)} más de lo que entró"
+    else:
+        base = f"sin ingresos, has gastado {eur(summary.expenses, 2)}"
+    frase = (prefix + base) if prefix else base[0].upper() + base[1:]
+    if sube:
+        frase += f"; {'llevas' if summary.ongoing else 'gastaste'} {eur(sube[1])} más de lo normal en {sube[0]}"
+    return frase + "."
+
+
+# Etiquetas enteras (con sus atributos entre comillas, que pueden llevar «>»), y <script>/<style> completos.
+_VISIBLES = re.compile(r'(?<=\s)(?:title|label|aria-label)="[^"]*"')  # al pasar el ratón, en los grupos de un desplegable o con un lector de pantalla
+_HTML_TAG = re.compile(r"""<script\b.*?</script>|<style\b.*?</style>|<[a-zA-Z/!](?:"[^"]*"|'[^']*'|[^>"'])*>""", re.S)
+
+
+_MENOS = re.compile(r"""(?<![^\s(«"])-(?=[\d.]+(?:,\d+)?\s?[€%])""")  # solo en importes y porcentajes: «PARKING -2» es un concepto del banco
+
+
+def _escribe(texto: str) -> str:
+    """Tildes de las categorías, el menos de verdad («−82 €»), tan ancho como el «+», y el «%» pegado a su cifra, que no salte de línea. Solo
+    al pintar: los datos llevan guion y espacio."""
+    return _MENOS.sub("−", con_tildes(texto)).replace(" %", "\u00a0%")
+
+
+def html_con_tildes(html_text: str) -> str:
+    """Pone las tildes y los menos en lo que se lee de una página (texto, `title`, `label` y `aria-label`) y deja intactos los
+    demás atributos (value, href, data-…) y los scripts, que siguen llevando la clave sin tilde."""
+    out, pos = [], 0
+    for m in _HTML_TAG.finditer(html_text):
+        tag = m.group(0)
+        out += [_escribe(html_text[pos:m.start()]),
+                tag if tag.startswith(("<script", "<style")) else _VISIBLES.sub(lambda a: _escribe(a.group(0)), tag)]
+        pos = m.end()
+    return "".join(out) + _escribe(html_text[pos:])
+
+
+class _ConTildes(jinja2.Template):
+    def render(self, *args, **kwargs) -> str:
+        return html_con_tildes(super().render(*args, **kwargs))
+
+
+def recordatorio(as_of: str | None, *, demo: bool = False) -> list[dict]:
+    """«Exporta el extracto» cuando los datos se han quedado viejos (MOOONEY_REMIND_DAYS, 35 por defecto)."""
+    from moooney import automation
+
+    dias = automation.stale_days(as_of)
+    if demo or dias is None or dias <= automation.remind_days():
+        return []
+    return [{"tone": "warn", "title": f"Hace {dias} días que no cargas un extracto",
+             "detail": "Exporta el último del banco y súbelo, o déjalo en la carpeta de entrada.",
+             "link": "/pipeline", "go": "Subir extracto"}]
+
+
+def para_mirar(pending, insights, dudosas: int) -> list[dict]:
+    """Lo pendiente del Resumen en una sola lista, lo más serio primero: alertas sin ver, comercios por
+    revisar y los hallazgos serios del diagnóstico que no repiten una alerta ni la cifra de cabecera."""
+    tone = {"critical": "crit", "warning": "warn"}
+    items = [{"tone": tone.get(a["severity"], "info"), "title": legible_al_principio(a["message"]),
+              "detail": f"{ALERT_TYPE_LABEL.get(a['type'], a['type'])} · {fecha_aviso(a)}".capitalize(),
+              "link": "/alerts", "go": "Ver en Avisos"} for a in pending]
+    if dudosas:
+        items.append({"tone": "warn", "title": f"{dudosas} comercio{'s' if dudosas != 1 else ''} por revisar",
+                      "detail": f"No está claro a qué categoría {'van' if dudosas != 1 else 'va'}; hasta entonces el reparto del gasto no es exacto.",
+                      "link": "/merchants?mode=dudosas", "go": "Revisar"})
+    con_presupuesto = [a["message"].split(":")[0] for a in pending if a["type"].startswith("budget")]
+    for i in insights:
+        if i.severity not in ("bad", "warn") or i.kind == "month_end":  # la previsión ya es la cifra de cabecera
+            continue
+        if i.kind == "category_up" and any(i.title.startswith(c) for c in con_presupuesto):
+            continue  # ya lo dice la alerta de presupuesto
+        if i.kind == "fees" and any(a["type"] == "bank_fee" for a in pending):
+            continue  # ya lo dice la alerta de comisión
+        # gastar de más varios meses pesa más que pasarse en una categoría, y la lista solo enseña dos sin desplegar
+        items.insert(0 if i.kind == "negative_months" else len(items),
+                     {"tone": i.tone, "title": i.title, "detail": i.detail, "link": i.link, "go": "Ver"})
+    return sorted(items, key=lambda x: ("crit", "warn", "info").index(x["tone"]))
+
+
+def md_html(text: str, extensions: tuple[str, ...] = ()) -> str:
+    """Lo que escribe un modelo se pinta como Markdown, nunca como HTML suyo y sin enlaces ni imágenes: un concepto bancario lo
+    escribe quien envía el dinero y podría colarle un `javascript:` o una imagen que se llevara tus cifras en la dirección."""
+    import markdown
+
+    m = markdown.Markdown(extensions=list(extensions))
+    for p in ("reference", "link", "image_link", "image_reference", "short_reference", "short_image_ref"):
+        m.inlinePatterns.deregister(p)
+    return m.convert(text.replace("&", "&amp;").replace("<", "&lt;"))
+
+
+# La página solo carga y envía a esta web. Las plantillas llevan guiones y atributos hx-on, que htmx evalúa: de ahí los dos «unsafe».
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; "
+       "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+LOGIN_MAX_FAILS = 5  # intentos fallidos por IP ...
+LOGIN_WINDOW = 15 * 60  # ... en esta ventana (segundos); después, a esperar
+
+
+def _client_ip(request: Request) -> str:
+    # la última dirección es la que añade el proxy; las anteriores las escribe quien llama, que con la primera se saltaría el límite
+    # shortcut: si el puerto de la web queda abierto sin proxy, se puede falsear entera (cerrar el puerto directo lo evita)
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[-1].strip() or (request.client.host if request.client else "?")
+
+
+def _host_allowed(host: str) -> bool:
+    """Sin contraseña solo se sirve por IP o localhost, o por los nombres de MOOONEY_ALLOWED_HOSTS."""
+    name = host.lower()
+    name = name[1:].split("]")[0] if name.startswith("[") else name.split(":")[0]
+    extra = {h.strip().lower() for h in os.environ.get("MOOONEY_ALLOWED_HOSTS", "").split(",") if h.strip()}
+    if name in extra or name == "localhost" or name.endswith(".localhost"):
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
+try:
+    APP_VERSION = importlib.metadata.version("moooney")
+except importlib.metadata.PackageNotFoundError:
+    APP_VERSION = "dev"
+
+def _same_origin(request: Request) -> bool:
+    host = request.headers.get("host", "")
+    origin = request.headers.get("origin")
+    if origin is not None:
+        return origin != "null" and urlsplit(origin).netloc == host
+    if request.headers.get("sec-fetch-site") in ("cross-site", "same-site"):
+        return False
+    referer = request.headers.get("referer")
+    return not referer or urlsplit(referer).netloc == host
+
+
+def direccion_valida(url: str) -> bool:
+    """http(s) con nombre de servidor y sin usuario ni contraseña: la clave va aparte y nunca se enseña."""
+    try:
+        u = urlsplit(url)
+        return u.scheme in ("http", "https") and bool(u.hostname) and "@" not in u.netloc and u.port != 0 and not re.search(r"\s", url)
+    except ValueError:
+        return False
+
+
+def cabecera(texto: str) -> str:
+    """Las cabeceras van en latin-1; el aviso emergente se pinta como HTML, así que lo demás pasa a entidades."""
+    return texto.encode("ascii", "xmlcharrefreplace").decode("ascii")
+
+
+def _undo_toast(key: str, n: int) -> str:
+    """El toast de una corrección con su botón «Deshacer»: vuelve a la página de movimientos de la
+    clave con `undo=1`, que deshace la corrección y avisa. HTML escapado (el toast se pinta como HTML)."""
+    return (f"{html.escape(key)} corregido para {cuantos(n, 'movimiento')}. "
+            f'<a href="/transactions?key={quote(key)}&amp;undo=1">Deshacer</a>')
+
+
+def create_app(config_path: Path | None = None, *, force_demo: bool = False, snapshot: bool = False) -> FastAPI:
+    """App web. `snapshot` marca las páginas para la copia estática de la demo (ver web/snapshot.py)."""
+    settings = load_settings(config_path)
+    config_dir = config_path.parent if config_path else Path("config")
+    # Claves: variable de entorno > data/.env (lo que se guarda en Ajustes) > ./.env
+    env_path = envfile.data_env_path(settings.paths.db_path.parent)
+    env_sources = envfile.load_env_files(settings.paths.db_path.parent)
+    state = AppState(settings=settings, paths=Paths(config_dir), jobs=JobRegistry(settings.paths.db_path), force_demo=force_demo,
+                     env_sources=env_sources)
+
+    app = FastAPI(title="moooney", docs_url=None, redoc_url=None)
+    app.state.moooney = state
+    app.mount("/static", CachedStaticFiles(directory=HERE / "static"), name="static")
+    templates = Jinja2Templates(directory=HERE / "templates")
+    templates.env.template_class = _ConTildes  # toda página y parcial sale con las tildes de las categorías
+    templates.env.filters["tildes"] = con_tildes  # para lo que pinta el JavaScript (rótulos de los gráficos)
+    templates.env.globals["TILDES"] = TILDES
+    templates.env.globals["APP_VERSION"] = APP_VERSION
+    templates.env.filters["eur"] = eur
+    templates.env.filters["eur_cts"] = eur_cts
+    templates.env.filters["pct"] = pct
+    templates.env.filters["miles"] = miles
+    templates.env.filters["cuantos"] = cuantos
+    templates.env.filters["fecha"] = fecha
+    templates.env.globals["redondea"] = redondea  # para restar las cifras tal como se enseñan
+    templates.env.filters["fecha_aviso"] = fecha_aviso
+    templates.env.filters["fecha_hora"] = fecha_hora
+    templates.env.filters["fecha_larga"] = fecha_larga
+    templates.env.filters["mes"] = mes
+    templates.env.filters["mayuscula"] = mayuscula
+    templates.env.filters["nombre"] = legible
+    templates.env.globals["repite"] = repite
+    templates.env.filters["periodo"] = periodo
+    templates.env.globals.update(
+        FLOW_LABEL=FLOW_LABEL, SOURCE_LABEL=SOURCE_LABEL, PURPOSE_LABEL=PURPOSE_LABEL,
+        WEB_LABEL=WEB_LABEL, WEB_STATUS_LABEL=WEB_STATUS_LABEL, SEVERITY_LABEL=SEVERITY_LABEL,
+        ALERT_TYPE_LABEL=ALERT_TYPE_LABEL, ALERT_EXPLAIN=ALERT_EXPLAIN, snapshot=snapshot,
+        SECTIONS=SECTIONS, period_url=period_url, variacion=variacion,
+    )
+
+    # Acceso con usuario y contraseña, solo si están configurados (ver web/auth.py). La copia estática no lo lleva.
+    creds = [] if snapshot else auth.accounts()
+    proxy_auth = not snapshot and auth.proxy_auth_on()  # Authelia/Authentik delante (ver web/auth.py)
+    templates.env.globals["auth_on"] = bool(creds)
+
+    @app.get("/health", include_in_schema=False)
+    def health() -> Response:
+        """Para vigilar que la web responde sin sesión: abre la base y hace SELECT 1, sin leer datos."""
+        try:
+            c = repo.connect(state.settings.paths.db_path)
+            try:
+                c.execute("SELECT 1").fetchone()
+            finally:
+                c.close()
+        except sqlite3.Error:
+            return Response("base de datos no disponible", status_code=503, media_type="text/plain")
+        return Response("ok", media_type="text/plain")
+
+    @app.middleware("http")
+    async def same_origin_and_headers(request: Request, call_next):
+        # CSRF: lo que cambia algo solo se acepta desde la propia web. El navegador manda Origin (o al
+        # menos Sec-Fetch-Site) en los POST; sin ninguno es un cliente que no es un navegador.
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
+            return Response("Petición de otro sitio rechazada", status_code=403, media_type="text/plain")
+        if not creds and not snapshot and not _host_allowed(request.headers.get("host", "")):
+            # sin contraseña, un nombre de dominio ajeno apuntando a 127.0.0.1 (DNS rebinding) leería todo
+            return Response("Host no permitido: pon MOOONEY_ALLOWED_HOSTS o usuario y contraseña",
+                            status_code=400, media_type="text/plain")
+        resp = await call_next(request)
+        resp.headers.setdefault("Content-Security-Policy", CSP)
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        resp.headers["X-Moooney-Version"] = APP_VERSION  # la app abierta en el móvil se recarga sola tras un despliegue
+        if not request.url.path.startswith("/static/"):
+            resp.headers.setdefault("Cache-Control", "no-store")  # tras «Salir», el botón atrás enseñaba la última página
+        return resp
+
+    def pagina_error(request: Request, status: int, titulo: str, mensaje: str, detail, headers=None) -> Response:
+        """El mismo fallo según quién pregunta: aviso emergente (HTMX), página con salida (navegador) o JSON (/api/ y programas)."""
+        if request.headers.get("hx-request"):
+            return Response(status_code=status, headers={**(headers or {}), "X-Toast": cabecera(html.escape(f"{titulo}. {mensaje}")), "X-Toast-Ms": "8000"})
+        if "text/html" in request.headers.get("accept", "") and not request.url.path.startswith("/api/"):
+            return templates.TemplateResponse(request, "error.html", {"titulo": titulo, "mensaje": mensaje}, status_code=status, headers=headers)
+        return JSONResponse({"detail": detail}, status_code=status, headers=headers)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def error_http(request: Request, e: StarletteHTTPException) -> Response:
+        propio = "" if e.detail == http.HTTPStatus(e.status_code).phrase else f"{e.detail[:1].upper()}{e.detail[1:]}."  # el de serie va en inglés
+        titulo, mensaje = "No se ha podido completar", propio or "Vuelve atrás e inténtalo de nuevo."
+        if e.status_code in (404, 405) and not propio:
+            titulo, mensaje = "Esta página no existe", "Puede que la dirección esté mal escrita o que eso ya no esté."
+        return pagina_error(request, e.status_code, titulo, mensaje, e.detail, e.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def error_datos(request: Request, e: RequestValidationError) -> Response:
+        return pagina_error(request, 422, "Algo no es válido", "Falta algún dato o no tiene el formato que toca.", jsonable_encoder(e.errors()))
+
+    @app.exception_handler(Exception)
+    async def error_interno(request: Request, e: Exception) -> Response:  # la traza va al registro igual que antes
+        return pagina_error(request, 500, "Algo ha fallado", "Es un error de moooney, no tuyo: el detalle está en el registro.", "Internal Server Error")
+
+    if creds or proxy_auth:
+        fallos: dict[str, list[float]] = {}
+        fallos_lock = threading.Lock()
+
+        def bloqueado(ip: str, now: float) -> bool:
+            with fallos_lock:
+                recientes = [t for t in fallos.get(ip, []) if now - t < LOGIN_WINDOW]
+                if recientes:
+                    fallos[ip] = recientes
+                else:
+                    fallos.pop(ip, None)
+                return len(recientes) >= LOGIN_MAX_FAILS
+
+        def con_sesion(request: Request) -> bool:
+            return any(auth.valid_token(c, request.cookies.get(auth.COOKIE)) for c in creds)
+
+        @app.middleware("http")
+        async def require_login(request: Request, call_next):
+            path = request.url.path
+            if (path in ("/login", "/health", "/sw.js") or path.startswith(("/static/", "/api/"))
+                    or con_sesion(request)
+                    or (proxy_auth and auth.forwarded_user(request.headers,
+                                                           request.client.host if request.client else ""))):
+                return await call_next(request)  # /api/ exige su propio token en la ruta
+            if not creds:
+                return Response("Entra por el proxy de inicio de sesión", status_code=401, media_type="text/plain")
+            hx = request.headers.get("hx-request")
+            # tras entrar se vuelve a la página pedida; si htmx solo pedía un trozo, a la que se estaba viendo
+            vuelta = urlsplit(request.headers.get("hx-current-url", "")) if hx and not request.headers.get("hx-boosted") else request.url
+            target = "/login"
+            if (hx or request.method == "GET") and vuelta.path not in ("", "/"):
+                target += "?next=" + quote(vuelta.path + ("?" + vuelta.query if vuelta.query else ""), safe="")
+            if hx:  # htmx no sigue un 303 fuera del trozo que pidió: se le manda ir
+                return Response(status_code=401, headers={"HX-Redirect": target})
+            return RedirectResponse(target, status_code=303)
+
+        @app.get("/login", response_class=HTMLResponse)
+        def login_page(request: Request, next: str = "/") -> Response:
+            if not creds:
+                return Response("Entra por el proxy de inicio de sesión", status_code=401, media_type="text/plain")
+            if con_sesion(request):
+                return RedirectResponse(auth.safe_next(next), status_code=303)
+            return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next), "error": False,
+                                                                      "totp": auth.totp_secret() is not None})
+
+        @app.post("/login")
+        def login(request: Request, user: Annotated[str, Form()], password: Annotated[str, Form()],
+                  next: Annotated[str, Form()] = "/", code: Annotated[str, Form()] = "") -> Response:
+            totp = auth.totp_secret()
+            ip, now = _client_ip(request), time.monotonic()
+            if bloqueado(ip, now):
+                return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next),
+                                                  "error": "Demasiados intentos. Espera 15 minutos.", "user": user,
+                                                  "totp": totp is not None}, status_code=429)
+            cuenta = [c for c in creds if auth.check(c, user, password)]  # se prueban todas: no se filtra cuál existe
+            if not cuenta or (totp and not auth.totp_ok(totp, code)):
+                with fallos_lock:
+                    fallos.setdefault(ip, []).append(now)
+                return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next), "error": True, "user": user,
+                                                                          "totp": totp is not None}, status_code=401)
+            with fallos_lock:
+                fallos.pop(ip, None)
+            resp = RedirectResponse(auth.safe_next(next), status_code=303)
+            resp.set_cookie(auth.COOKIE, auth.make_token(cuenta[0]), max_age=auth.DAYS * 86400, httponly=True,
+                            samesite="lax",
+                            secure=request.headers.get("x-forwarded-proto", request.url.scheme) == "https")
+            return resp
+
+        @app.post("/logout")
+        def logout() -> Response:
+            resp = RedirectResponse("/login", status_code=303)
+            resp.delete_cookie(auth.COOKIE)
+            return resp
+
+    _demo_cache: dict[str, Active] = {}
+    _vacia: list = [0.0, True]  # [hasta cuándo vale, resultado]
+
+    def real_is_empty() -> bool:
+        # una petición del resumen preguntaba tres veces (abrir la base y contar). «Hay datos» se recuerda 2 s;
+        # «vacía» no, para que al importar desaparezca la demo en la siguiente página.
+        if time.monotonic() >= _vacia[0]:
+            vacia = _real_is_empty(state.settings)
+            _vacia[:] = [0.0 if vacia else time.monotonic() + 2.0, vacia]
+        return _vacia[1]
+
+    def deshacer(conn: sqlite3.Connection, key: str) -> None:
+        a = active()
+        service.undo_merchant_category(conn, taxonomy(), key, "", paths=a.paths, antes=state.antes.pop((a.demo, key), None))
+
+    def active() -> Active:
+        """Datos del usuario si existen; si la base real está vacía, la demo (marcada como tal)."""
+        if not state.force_demo and not real_is_empty():
+            return Active(state.settings, state.paths, demo=False)
+        if "demo" not in _demo_cache:
+            sp = demo_settings_path(state.settings, state.paths.config_dir)
+            _demo_cache["demo"] = Active(load_settings(sp), Paths(sp.parent), demo=True)
+        return _demo_cache["demo"]
+
+    def get_db() -> Iterator[sqlite3.Connection]:
+        conn = memoria.abre(active().settings.paths.db_path)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    DB = Annotated[sqlite3.Connection, Depends(get_db)]
+
+    def render(request: Request, conn: sqlite3.Connection, template: str, **ctx) -> HTMLResponse:
+        section, section_tabs = section_of(request.url.path)
+        base = {
+            "request": request,
+            "path": request.url.path,
+            "section": section,
+            "section_tabs": section_tabs,
+            "months": queries.months_available(conn),
+            "alerts_counts": queries.alerts_counts(conn),
+            "merchants_counts": queries.merchants_summary(conn),
+            "as_of": periods.as_of_date(conn),
+            "job_running": state.jobs.current(),
+            "job_latest": state.jobs.latest(),
+            "offline": offline_enabled(),
+            "demo_mode": active().demo,
+            "excel_dir": state.settings.paths.excel_dir,
+        }
+        return templates.TemplateResponse(request, template, {**base, **ctx})
+
+    def taxonomy():
+        return service.taxonomy_for(active().paths)
+
+    def resolve_month(conn: sqlite3.Connection, month: str | None) -> str | None:
+        as_of = periods.as_of_date(conn)
+        if as_of is None:
+            return None
+        if not month or not re.fullmatch(r"\d{4}-\d{2}", month):
+            return periods.month_of(as_of)
+        # solo meses con datos: ni antes del primer movimiento ni después del último
+        first = periods.first_date(conn) or as_of
+        return min(max(month, periods.month_of(first)), periods.month_of(as_of))
+
+    def month_nav(conn: sqlite3.Connection, month: str) -> dict:
+        """Mes anterior y siguiente para las flechas; None donde ya no hay datos."""
+        as_of = periods.as_of_date(conn)
+        first = periods.first_date(conn) or as_of
+        prev, nxt = periods.prev_month(month), periods.next_month(month)
+        return {"prev_month": prev if prev >= periods.month_of(first) else None,
+                "next_month": nxt if nxt <= periods.month_of(as_of) else None}
+
+    def resolve_period(conn: sqlite3.Connection, *, period: str | None = None, month: str | None = None,
+                       start: str | None = None, end: str | None = None) -> Period | None:
+        """Periodo pedido en la URL, llevado a donde hay datos. Sin nada (o con basura), el último mes."""
+        as_of = periods.as_of_date(conn)
+        if as_of is None:
+            return None
+        first = periods.first_date(conn) or as_of
+        p = periods.range_period(start, end) if start and end else periods.parse_period(period or month)
+        if p is None or p.kind == "month":
+            return periods.month_period(resolve_month(conn, p.key if p else None))
+        if p.kind == "range":
+            a, b = max(p.start, first), min(p.end, as_of)
+            return periods.range_period(a, b) if a <= b else periods.month_period(periods.month_of(as_of))
+        if p.end < first:
+            return periods.period_containing(p.kind, first)
+        return periods.period_containing(p.kind, as_of) if p.start > as_of else p
+
+    def period_nav(conn: sqlite3.Connection, p: Period) -> dict:
+        """Lo que pinta el selector de periodo: tipos, anterior y siguiente (None sin datos) y opciones."""
+        as_of = periods.as_of_date(conn)
+        first = periods.first_date(conn) or as_of
+
+        def con_datos(x: Period) -> Period | None:
+            return x if x.start <= as_of and x.end >= first else None
+
+        anchor = min(p.end, as_of)
+        months = queries.months_available(conn)
+        options: list[Period] = []
+        if p.kind != "range":
+            keys = dict.fromkeys(periods.period_containing(p.kind, f"{m}-01").key for m in months)
+            options = [periods.parse_period(k) for k in keys]
+        libre = periods.range_period(max(p.start, first), anchor)
+        return {
+            "period": p, "kind": p.kind, "options": options, "first": first, "as_of": as_of,
+            "prev": con_datos(periods.shift_period(p, -1)), "next": con_datos(periods.shift_period(p, 1)),
+            "kinds": [("month", "Mes", period_url(periods.period_containing("month", anchor))),
+                      ("quarter", "Trimestre", period_url(periods.period_containing("quarter", anchor))),
+                      ("year", "Año", period_url(periods.period_containing("year", anchor))),
+                      ("range", "Rango", period_url(libre))],
+        }
+
+    def today_pct(conn: sqlite3.Connection, month: str) -> float:
+        """Porcentaje del mes transcurrido (100 si el mes ya está cerrado)."""
+        as_of = periods.as_of_date(conn)
+        if not as_of or periods.month_of(as_of) != month:
+            return 100.0
+        return int(as_of[8:10]) / periods.days_in_month(month) * 100.0
+
+    # ---------- resumen ----------
+
+    @app.get("/", response_class=HTMLResponse)
+    def dashboard(request: Request, conn: DB, month: str | None = None, period: str | None = None,
+                  start: str | None = None, end: str | None = None):
+        p = resolve_period(conn, period=period, month=month, start=start, end=end)
+        if p is None:
+            return render(request, conn, "empty.html")
+        if p.kind != "month":  # trimestre, año o rango: totales del periodo frente al anterior
+            ps = period_mod.period_summary(conn, p)
+            pnav = period_nav(conn, p)
+            caro = build_report(conn, ps.costliest.month) if ps and ps.costliest else None  # lo mismo que dice el Resumen de ese mes
+            return render(request, conn, "period.html", p=p, pnav=pnav, ps=ps,
+                          bars=period_bars(conn, p, pnav["as_of"], pnav["first"]) if ps else None,
+                          explorer=period_explorer(conn, p, ps) if ps else None,
+                          encarece=caro and lo_que_mas_sube(caro, queries.cambio_del_mes(conn, caro)[0]),
+                          sin_comparar=ps and any(c.moved for c in ps.categories),
+                          flujo=ps and graficos.flujo(
+                              queries.income_sources(conn, ps.start, ps.cutoff),
+                              [{"nombre": c.category, "importe": c.amount, "antes": c.prev,
+                                "cambio": None if c.prev is None else redondea(c.amount) - redondea(c.prev)} for c in ps.categories],
+                              ps.totals.investment),
+                          **(curva_saldo(conn, ps.start, ps.cutoff) if ps else {}))
+        m = p.key
+        service.refresh_alerts(conn, active().paths)  # también los recurrentes
+        insights, report = insights_mod.build_insights(conn, m)
+        first, hoy = periods.first_date(conn), periods.month_of(report.as_of)
+        pendientes = alerts_mod.pending_alerts(conn)
+        if m != hoy:  # un mes pasado enseña solo lo suyo: lo de ahora va en «Lo que viene» y en Avisos
+            insights = [i for i in insights if i.kind not in advice.DE_HOY]
+            pendientes = [a for a in pendientes if a["date"][:7] == m]
+        fme_bars = forecast_mod.forecast_month_end(conn, report.as_of, first=first)  # en las barras, aunque se esté viendo otro mes
+        fme = fme_bars if m == hoy else None
+        start, end = periods.month_bounds(m)
+        bars = month_bars(conn, m, report, fme_bars, report.as_of, first)
+        cambios, frente_a = queries.cambio_del_mes(conn, report)
+        return render(
+            request, conn, "dashboard.html",
+            month=m, pnav=period_nav(conn, p),
+            viene=lo_que_viene(conn, report.as_of, fme_bars, first),
+            report=report,
+            explorer={**month_explorer(conn, m, report.as_of),
+                      "cats": [c.category for c in report.categories if c.amount > 0]},
+            flujo=graficos.flujo(
+                queries.income_sources(conn, start, end),
+                [{"nombre": c.category, "importe": c.amount, "fijo": redondea(c.fixed_amount), "cambio": cambios.get(c.category)}
+                 for c in report.categories],
+                report.summary.investment),
+            frente_a=f"vs {frente_a}" if frente_a else "",
+            sin_comparar=frente_a and any(c.category not in cambios for c in report.categories),
+            mirar=recordatorio(report.as_of, demo=active().demo)
+            + para_mirar(pendientes, insights, queries.merchants_summary(conn)["dudosas"]),
+            fme=fme, es_actual=m == hoy, balance=forecast_mod.last_balance(conn),
+            saldos=[(a["account"], v) for a in repo.accounts(conn)
+                    if (v := forecast_mod.account_balance(conn, a["account"])) is not None],  # las tarjetas no traen saldo
+            **curva_saldo(conn, start, end, report.as_of if m == hoy else None, first),
+            verdict=build_verdict(report.summary, lo_que_mas_sube(report, cambios), day=int(report.as_of[8:10]), forecast=fme),
+            day=int(report.as_of[8:10]), days_in_month=periods.days_in_month(m),
+            bars=bars,
+        )
+
+    # ---------- tendencias y previsión ----------
+
+    @app.get("/year")
+    def year_page(conn: DB, year: int | None = None):
+        """Dirección antigua de la página «Año»: ahora es un periodo más del resumen."""
+        p = resolve_period(conn, period=str(year) if year else (periods.as_of_date(conn) or "")[:4])
+        return RedirectResponse(period_url(p) if p else "/", status_code=307)
+
+    @app.get("/trends", response_class=HTMLResponse)
+    def trends(request: Request, conn: DB, category: str | None = None):
+        as_of = periods.as_of_date(conn)
+        if as_of is None:
+            return render(request, conn, "empty.html")
+        service.refresh_recurring(conn)
+        first = periods.first_date(conn)
+        month = periods.month_of(as_of)
+        months12 = [*periods.last_n_months(month, 11), month]
+        series = queries.category_series(conn, months12)
+        categories = list(series) or ["Otros"]
+        tr = queries.trends_analysis(conn, as_of, first)
+        if category not in series:  # sin pedir ninguna, la que más está cambiando: la del titular de la tarjeta
+            category = next((t.name for t in trends_mod.cambian(tr["trends"]) if t.name in series), categories[0])
+        values = series.get(category, [0.0] * 12)
+        # las medias van con los 12 últimos completos (el mes en curso, a medias, las bajaba); el mapa enseña esos y, marcado, el que esté a medias
+        meses_mapa = [mm for mm in periods.last_n_months(periods.next_month(month), 13) if mm >= periods.month_of(first)]
+        llenos = periods.full_months(conn, as_of, first)
+        # media de 3 meses, solo donde los tres están completos: con el mes a medias caía, y los dos primeros eran de uno y de dos
+        meses14 = [*periods.last_n_months(month, 13), month]
+        v14 = queries.category_series(conn, meses14).get(category, [0.0] * 14)
+        avg = [sum(v14[i - 2: i + 1]) / 3 if llenos.issuperset(meses14[i - 2: i + 1]) else None for i in range(2, 14)]
+        completos = [mm for mm in meses_mapa if mm in llenos][-12:]
+        if month in completos:
+            meses_mapa = meses_mapa[-12:]
+        table = []
+        for c, vals in queries.category_series(conn, meses_mapa).items():
+            last3 = [v for mm, v in zip(meses_mapa, vals, strict=True) if mm in completos][-3:]
+            table.append((c, vals, sum(last3) / len(last3) if last3 else 0.0))
+        max_cell = max((v for _, vals, _ in table for v in vals), default=1.0) or 1.0
+        flows = monthly_series(conn, month, 12, as_of=as_of, first=first)
+        solv = score_mod.score(conn, as_of, first)
+        track = forecast_mod.savings_track(conn, as_of, first=first)
+        return render(
+            request, conn, "trends.html", as_of=as_of, category=category, categories=categories,
+            solv=solv, solv_hist=score_mod.history(conn, as_of, first),
+            solv_faltan=None if solv else score_mod.faltan(conn, as_of, first),
+            tr=tr, cat_trend=next((t for t in tr["trends"] if t.name == category), None), describe=trends_mod.describe, mini=graficos.mini,
+            lectura=md_html(trends_mod.en_markdown(trends_mod.frases(tr["total"], tr["trends"]))) if tr["total"] else "",
+            months12=months12, meses_mapa=meses_mapa, completos=completos, cat_values=values, cat_avg=avg, table=table, max_cell=max_cell,
+            share=insights_mod.spend_share(conn, completos),
+            fme=forecast_mod.forecast_month_end(conn, as_of, first=first),
+            flows={"months": [s.month for s in flows], "ingresos": [round(s.income, 2) for s in flows],
+                   "gastos": [round(s.expenses, 2) for s in flows], "ahorro": [round(s.net, 2) for s in flows]},
+            runway=forecast_mod.runway_months(conn, as_of, first=first),
+            balance=forecast_mod.last_balance(conn),
+            track=track, frase_ahorro=trends_mod.frase_ahorro(track),
+            cat_pedida=bool(request.query_params.get("category")),  # con categoría pedida, su gráfica se abre
+        )
+
+    # ---------- inversiones ----------
+
+    @app.get("/investments", response_class=HTMLResponse)
+    def investments_page(request: Request, conn: DB, notice: str | None = None, kind: str | None = None):
+        as_of = periods.as_of_date(conn)
+        inf = inv_mod.informe(conn, inv_mod.dia_valor(conn, as_of)) if as_of else None
+        track = forecast_mod.savings_track(conn, as_of, first=periods.first_date(conn), inf=inf) if as_of else None
+        return render(request, conn, "investments.html", inf=inf, claves=inv_mod.claves(conn), notice=notice,
+                      notice_kind=kind, track=track, balance=forecast_mod.last_balance(conn), redondea=redondea)
+
+    def inv_back(texto: str, kind: str = "ok") -> RedirectResponse:
+        return RedirectResponse(f"/investments?{urlencode({'notice': texto, 'kind': kind})}", status_code=303)
+
+    def inv_refresh(conn: sqlite3.Connection, hecho: str) -> RedirectResponse:
+        with markets.Mercados(conn) as web:
+            fallos = inv_mod.refresca(conn, web)
+        if fallos:
+            return inv_back(f"{hecho} No se han podido bajar {' ni '.join(fallos)}: prueba más tarde.", "warn")
+        return inv_back(hecho)
+
+    @app.post("/investments/discover", response_class=HTMLResponse)
+    def investments_discover(request: Request):
+        db_path = active().settings.paths.db_path
+
+        def busca(log) -> None:
+            conn = repo.connect(db_path)
+            try:
+                with markets.Mercados(conn) as web:
+                    n = inv_mod.descubre(conn, log, web)
+                if n:
+                    log.fin = "Confirma en la lista cuál es la tuya."
+                elif any(c.state is None and not c.ahorro for c in inv_mod.claves(conn)):
+                    log.fin = "Pero no se ha podido consultar todo: vuelve a intentarlo más tarde."
+                else:
+                    log.fin = "No ha aparecido ninguna por su nombre: pon su código en la lista."
+            finally:
+                conn.close()
+        try:
+            job = state.jobs.start("Buscar qué inversiones son", busca, seguir=("Ver la lista", "/investments#inv-list"))
+        except RuntimeError as e:
+            return HTMLResponse(f'<div class="notice warn">{html.escape(mayuscula(str(e)))}. Espera a que termine.</div>')
+        return job_panel(request, job, started=True)
+
+    @app.post("/investments/confirm")
+    def investments_confirm(conn: DB, key: Annotated[str, Form()], ref: Annotated[str, Form()]):
+        if not inv_mod.confirma(conn, key, ref):
+            raise HTTPException(status_code=404)
+        return inv_refresh(conn, "Inversión confirmada.")
+
+    @app.post("/investments/code")
+    def investments_code(conn: DB, key: Annotated[str, Form()], code: Annotated[str, Form()]):
+        if key not in {c.key for c in inv_mod.claves(conn)}:
+            raise HTTPException(status_code=404)
+        limpio = markets.normaliza_codigo(code)
+        if limpio is None:
+            return inv_back("Eso no parece un código: revisa que no baile ninguna cifra. Un ISIN tiene 12 caracteres"
+                            " (ES0123456784) y un plan de pensiones es una N con números (N1234).", "warn")
+        try:
+            with markets.Mercados(conn) as web:
+                n = inv_mod.propone_codigo(conn, key, limpio, web)
+        except ProviderError:  # el detalle queda en web_calls
+            return inv_back(f"No se ha podido buscar {limpio}: la web de fondos no responde. Prueba más tarde.", "warn")
+        if not n:
+            return inv_back(f"No aparece {limpio} con precio en euros. Revisa el código.", "warn")
+        return inv_back("Encontrada: confirma abajo que es la tuya.")
+
+    @app.post("/investments/ignore")
+    def investments_ignore(conn: DB, key: Annotated[str, Form()]):
+        if key not in {c.key for c in inv_mod.claves(conn)}:
+            raise HTTPException(status_code=404)
+        inv_mod.ignora(conn, key)
+        return RedirectResponse("/investments", status_code=303)
+
+    @app.post("/investments/kind")
+    def investments_kind(conn: DB, key: Annotated[str, Form()], ahorro: Annotated[bool, Form()]):
+        if key not in {c.key for c in inv_mod.claves(conn)}:
+            raise HTTPException(status_code=404)
+        inv_mod.olvida(conn, key)
+        service.set_merchant_category(conn, taxonomy(), key, "Ahorro e inversion", "investment",
+                                      inv_mod.AHORRO if ahorro else "fondos")
+        return inv_back("Apuntado como ahorro: no cuenta como rentabilidad." if ahorro else "Vuelve a contar como inversión.")
+
+    @app.post("/investments/today")
+    def investments_today(conn: DB, aparte: Annotated[str, Form()] = "", sin_precio: Annotated[str, Form()] = "",
+                          ref: Annotated[list[str], Form()] = [], vale: Annotated[list[str], Form()] = []):  # noqa: B006
+        """`ref` y `vale` van por parejas: cada fondo y lo que dice el banco que vale."""
+        try:
+            v = [float(x) if x.strip() else None for x in (aparte, sin_precio, *vale)]
+        except ValueError:
+            v = [-1.0]
+        conocidos = {r[0] for r in conn.execute("SELECT ref FROM investments WHERE state = 'confirmada'")}
+        if len(ref) != len(vale) or not conocidos.issuperset(ref):
+            raise HTTPException(status_code=400)
+        if any(x is not None and not 0 <= x < float("inf") for x in v):
+            return inv_back("Tiene que ser una cantidad en euros, cero o más.", "warn")
+        inv_mod.apunta(conn, "aparte", v[0])
+        inv_mod.apunta(conn, "sin_precio", v[1])
+        for f, euros in zip(ref, v[2:], strict=True):
+            inv_mod.apunta_valor(conn, f, euros)
+        return inv_back("Apuntado. Lo que se mueva desde mañana suma y resta solo.")
+
+    @app.post("/investments/forget")
+    def investments_forget(conn: DB, key: Annotated[str, Form()]):
+        inv_mod.olvida(conn, key)
+        return RedirectResponse("/investments", status_code=303)
+
+    @app.post("/investments/refresh")
+    def investments_refresh(conn: DB):
+        return inv_refresh(conn, "Precios e IPC al día.")
+
+    # ---------- movimientos ----------
+
+    def tx_period(conn: sqlite3.Connection, period: str | None, month: str | None, start: str | None,
+                  end: str | None) -> Period | None:
+        """Filtro de fechas de Movimientos: un rango (desde, hasta o los dos) o la clave de un mes, trimestre o año.
+        `month` admite cualquier clave de periodo: es el nombre que ya llevan los enlaces de toda la web."""
+        if start or end:  # con un solo extremo, desde el primer movimiento o hasta hoy
+            hoy = date.today().isoformat()
+            return periods.range_period(start or min(periods.first_date(conn) or end, end), end or max(hoy, start))
+        return periods.parse_period(period or month)
+
+    def tx_dates(p: Period | None) -> tuple[str, str] | None:
+        return (p.start, p.end) if p and p.kind != "month" else None
+
+    @app.get("/transactions", response_class=HTMLResponse)
+    def transactions(request: Request, conn: DB, month: str | None = None, category: str | None = None,
+                     flow: str | None = None, key: str | None = None, q: str | None = None,
+                     account: str | None = None, page: int = 1, undo: int = 0,
+                     period: str | None = None, start: str | None = None, end: str | None = None,
+                     group: str | None = None):
+        # «Deshacer» del toast de una corrección: vuelve la clasificación de la clave y se avisa.
+        # La redirección (303) evita que un F5 del aviso vuelva a deshacer.
+        if undo and key:
+            try:
+                deshacer(conn, key)
+                return RedirectResponse(f"/transactions?key={quote(key)}&deshecho=1", status_code=303)
+            except ValueError:
+                return RedirectResponse(f"/transactions?key={quote(key)}", status_code=303)
+        p = tx_period(conn, period, month, start, end)
+        filters = {"month": p.key if p and p.kind == "month" else None, "dates": tx_dates(p),
+                   "category": category or None, "flow": flow or None,
+                   "key": key or None, "q": q or None, "account": account or None}
+        # «por día» (la de siempre, paginada por filas) o «por categoría»: esta agrupa el conjunto
+        # entero del filtro, con un avance de filas por grupo y enlace al filtro de cada categoría.
+        group_mode = "cat" if group == "cat" and not category else "day"  # con una sola categoría no hay nada que agrupar
+        colors = cat_colors(taxonomy())
+        if group_mode == "cat":
+            pg = None
+            groups = group_by_category(queries.transactions_all(conn, desc=True, **filters), colors)
+        else:
+            pg = queries.transactions_page(conn, page=page, **filters)
+            groups = group_by_day(pg.rows, queries.day_totals(conn, pg.rows, **filters))
+        months = queries.months_available(conn)
+        aqui = request.url.remove_query_params("deshecho")  # al repintar tras otra corrección, ese aviso ya no es verdad
+        month_val = p.key if p and p.kind != "range" else ""
+        start_val = (start or "") if not p or p.kind == "range" else ""
+        end_val = (end or "") if not p or p.kind == "range" else ""
+        base_params = {
+            "month": month_val, "start": start_val, "end": end_val,
+            "category": category or "", "flow": flow or "", "q": q or "",
+            "key": key or "", "account": account or "",
+            "group": "cat" if group_mode == "cat" else "",
+        }
+
+        def tx_url(path: str = "/transactions", **overrides) -> str:
+            params = {**base_params, **overrides}
+            qs = urlencode([(k, v) for k, v in params.items() if v != ""])
+            return f"{path}?{qs}" if qs else path
+
+        return render(
+            request, conn, "transactions.html", page=pg, groups=groups, group_mode=group_mode,
+            cat_colors=colors, category=category or "", tx_url=tx_url,
+            deshecho=request.query_params.get("deshecho", ""),
+            month=month_val, period=p,
+            start=start_val,
+            end=end_val,
+            quarters=list(dict.fromkeys(periods.period_containing("quarter", f"{m}-01").key for m in months)),
+            years=list(dict.fromkeys(m[:4] for m in months)),
+            next_url=aqui.path + ("?" + aqui.query if aqui.query else ""),
+            flow=flow or "", key=key or "", q=q or "", account=account or "",
+            totals=queries.transactions_totals(conn, **filters), taxonomy=taxonomy(),
+            accounts=repo.accounts(conn),
+            removed=repo.removed_transactions(conn),
+            dup_groups=queries.duplicados_por_ver(conn),
+        )
+
+    # Lo que cambia movimientos avisa con este evento y la página vuelve a pedir su lista y su cabecera (el elemento
+    # oculto de transactions.html y duplicates.html). Va al body: la fila que lo pidió puede haberse repintado ya.
+    TX_CHANGED = {"HX-Trigger": '{"tx-changed": {"target": "body"}}'}
+
+    def tx_changed(aviso: str) -> Response:
+        return Response(status_code=204, headers={**TX_CHANGED, "X-Toast": aviso})
+
+    @app.get("/transactions/duplicates", response_class=HTMLResponse)
+    def duplicates_page(request: Request, conn: DB):
+        """Posibles duplicados: grupos de movimientos iguales y cercanos, con el veredicto del modelo."""
+        groups = duplicates_mod.candidates(conn)
+        return render(
+            request, conn, "duplicates.html", groups=groups, window=duplicates_mod.WINDOW_DAYS,
+            likely=[g for g in groups if g.verdict in ("duplicado", "dudoso")],
+            unreviewed=[g for g in groups if g.verdict is None],
+            normal=[g for g in groups if g.verdict == "normal"],
+            pending=sum(g.verdict is None for g in groups), **chat_ctx())
+
+    @app.post("/transactions/duplicates/dismiss")
+    def duplicates_dismiss(conn: DB, ids: Annotated[str, Form()] = ""):
+        if not duplicates_mod.dismiss(conn, ids, now=datetime.now().isoformat(timespec="seconds")):
+            raise HTTPException(status_code=404, detail="grupo no encontrado")
+        return tx_changed("Descartado: no es un duplicado.")
+
+    @app.post("/transactions/{tx_id}/remove")
+    def tx_remove(conn: DB, tx_id: int, reason: Annotated[str, Form()] = ""):
+        """Aparta un movimiento (borrado o duplicado): deja de contar y no vuelve al reimportar."""
+        if reason not in repo.REMOVE_REASONS:
+            raise HTTPException(status_code=400, detail="motivo no válido")
+        if not repo.remove_transaction(conn, tx_id, reason, now=datetime.now().isoformat(timespec="seconds")):
+            raise HTTPException(status_code=404, detail="movimiento no encontrado")
+        return tx_changed("Apartado: ya no cuenta. Se puede restaurar al final de Movimientos.")
+
+    @app.post("/transactions/removed/{removed_id}/restore")
+    def tx_restore(conn: DB, removed_id: int):
+        if not repo.restore_transaction(conn, removed_id):
+            raise HTTPException(status_code=404, detail="movimiento no encontrado")
+        return tx_changed("Restaurado: vuelve a contar.")
+
+    @app.get("/transactions/firefly-importer.json")
+    def firefly_importer():
+        """Configuraci\u00f3n del Firefly III Data Importer para el CSV exportado (ver export.py)."""
+        import json
+
+        from moooney.export import FIREFLY_IMPORTER
+
+        return Response(json.dumps(FIREFLY_IMPORTER, indent=1), media_type="application/json",
+                        headers={"Content-Disposition": 'attachment; filename="moooney-firefly-importer.json"'})
+
+    @app.get("/transactions/export.{fmt}")
+    def transactions_export(conn: DB, fmt: str, month: str | None = None, category: str | None = None,
+                            flow: str | None = None, key: str | None = None, q: str | None = None,
+                            account: str | None = None, period: str | None = None,
+                            start: str | None = None, end: str | None = None):
+        """Movimientos del filtro actual: CSV (separador ;, UTF-8 con BOM para Excel), QIF u OFX."""
+        from moooney.export import transactions_ofx, transactions_qif
+
+        formatos = {"csv": (transactions_csv, "text/csv", "\ufeff"), "qif": (transactions_qif, "application/qif", ""),
+                    "ofx": (transactions_ofx, "application/x-ofx", "")}
+        if fmt not in formatos:
+            raise HTTPException(status_code=404)
+        fn, media, bom = formatos[fmt]
+        p = tx_period(conn, period, month, start, end)
+        texto, _n = fn(
+            conn, month=p.key if p and p.kind == "month" else None, dates=tx_dates(p),
+            category=category or None, flow=flow or None,
+            key=key or None, q=q or None, account=account or None,
+        )
+        nombre = export_filename(month=p.key.replace("..", "-a-") if p else None, category=category or None)
+        return Response(
+            content=bom + texto, media_type=f"{media}; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{nombre.removesuffix(".csv")}.{fmt}"'},
+        )
+
+    # ---------- comercios ----------
+
+    @app.get("/merchants", response_class=HTMLResponse)
+    def merchants(request: Request, conn: DB, mode: str = "dudosas", q: str | None = None,
+                  category: str | None = None, page: int = 1, skip: str = "", queue: str = ""):
+        pg = queries.merchants_page(conn, mode=mode, q=q or None, category=category or None, page=page)
+        skipped = [s for s in skip.split("|") if s]
+        todas = queries.merchants_page(conn, mode="dudosas", per_page=500).rows
+        # La cola enseña por defecto solo las que importan: ≥ 2 movimientos o ≥ 30 €. La cola larga
+        # de claves de un solo cargo pequeño se resume en euros y se puede abrir con ?queue=all.
+        importantes, cola_larga = queries.split_queue(todas)
+        queue_rows = todas if queue == "all" else importantes
+        pending = [r for r in queue_rows if r["key"] not in skipped]
+        sin_cat = conn.execute("SELECT COUNT(*) FROM transactions WHERE category IS NULL").fetchone()[0]
+        tx = taxonomy()
+        current = pending[0] if pending else None
+        suggestions: list[str] = []
+        if current:
+            # la categoría actual (si no es Otros) y después las más frecuentes en tu memoria de comercios
+            base = [current["category"]] if current["category"] != "Otros" else []
+            frecuentes = [r["category"] for r in queries.frequent_categories(conn, limit=6)]
+            suggestions = [c for c in [*base, *frecuentes] if c in tx.categories and c != "Otros"]
+            suggestions = list(dict.fromkeys(suggestions))[:3]
+        return render(
+            request, conn, "merchants.html", page=pg, mode=mode, q=q or "", category=category or "",
+            summary=queries.merchants_summary(conn), taxonomy=tx,
+            recent=queries.recent_for_key(conn, current["key"], limit=3) if current else [],
+            open_table=bool(mode != "dudosas" or q or category or page > 1 or current is None),
+            queue_current=current, queue_pos=len(queue_rows) - len(pending) + 1, queue_total=len(queue_rows),
+            queue_suggestions=suggestions, skip=skip, queue_mode=queue,
+            sin_cat=sin_cat, tail_n=len(cola_larga), tail_total=sum(abs(float(r["total"])) for r in cola_larga),
+            web_rules=[{"rule": r, "how": how, "text": text} for r in web_rules.read(web_rules.path_for(active().paths.rules))
+                       for how, text in [web_rules.describe(r.pattern)]],
+            rule_msg=request.query_params.get("regla_ok", ""), rule_error=request.query_params.get("regla_error", ""),
+        )
+
+    @app.get("/merchants/rules/preview", response_class=HTMLResponse)
+    def rule_preview(request: Request, conn: DB, text: str = "", mode: str = "empieza"):
+        ctx: dict = {"request": request, "text": text}
+        try:
+            ctx["pv"] = web_rules.preview(conn, web_rules.build_pattern(text, mode))
+        except ValueError as e:
+            ctx["error"] = mayuscula(str(e)) + "."
+        return templates.TemplateResponse(request, "partials/rule_preview.html", ctx)
+
+    @app.post("/merchants/rules")
+    def rule_add(conn: DB, text: Annotated[str, Form()], mode: Annotated[str, Form()],
+                 target: Annotated[str, Form()]):
+        tx = taxonomy()
+        category, _, sub = target.partition("|")
+        try:
+            if category not in tx.categories or sub not in tx.categories[category].subcategories:
+                raise ValueError("elige una categoría de la lista")
+            rule = Rule(pattern=web_rules.build_pattern(text, mode), category=category, subcategory=sub,
+                        flow_type=tx.default_flow_type(category))
+        except ValueError as e:
+            return RedirectResponse(f"/merchants?regla_error={quote(mayuscula(str(e)))}#tus-reglas", status_code=303)
+        p = active().paths
+        web_rules.add(web_rules.path_for(p.rules), rule)
+        n = service.reapply_all_rules(conn, p)
+        how, txt = web_rules.describe(rule.pattern)
+        msg = (f"Regla guardada: {how} {txt} → {category}. "
+               f"{cuantos(n, 'comercio actualizado', 'comercios actualizados')} al repasar todas tus reglas; "
+               "los nuevos se categorizarán así al importar.")
+        return RedirectResponse(f"/merchants?regla_ok={quote(msg)}#tus-reglas", status_code=303)
+
+    @app.post("/merchants/rules/delete")
+    def rule_delete(conn: DB, pattern: Annotated[str, Form()]):
+        ok = web_rules.remove(web_rules.path_for(active().paths.rules), pattern)
+        how, txt = web_rules.describe(pattern)
+        msg = f"Regla quitada: {how} {txt}." if ok else "Esa regla ya no estaba."
+        n = service.unrule(conn, active().paths, pattern) if ok else 0
+        if n:
+            msg += (f" {cuantos(n, 'comercio')} que solo categorizaba ella {'queda' if n == 1 else 'quedan'} sin categoría: "
+                    f"para volver a categorizar{'lo' if n == 1 else 'los'}, «Categorizar» en Importar.")
+        return RedirectResponse(f"/merchants?regla_ok={quote(msg)}#tus-reglas", status_code=303)
+
+    @app.post("/merchants/{key:path}/category", response_class=HTMLResponse)
+    def merchant_set_category(request: Request, conn: DB, key: str,
+                              category: Annotated[list[str], Form()], flow_type: Annotated[str, Form()] = "",
+                              subcategory: Annotated[str, Form()] = ""):
+        # La cola de dudosas manda un hidden vacío y el botón pulsado: vale el último valor no vacío.
+        chosen = next((c for c in reversed(category) if c), "")
+        antes = repo.get_merchant(conn, key)
+        try:
+            n = service.set_merchant_category(conn, taxonomy(), key, chosen, flow_type or None, subcategory or None)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from None
+        if antes is not None:
+            state.antes[active().demo, key] = dict(antes)
+        row = queries.merchant_row(conn, key)
+        resp = templates.TemplateResponse(
+            request, "partials/merchant_row.html",
+            {"request": request, "m": row, "taxonomy": taxonomy(), "saved": n},
+        )
+        # El toast ofrece deshacer: la corrección se puede quitar desde el mismo aviso.
+        resp.headers.update({**TX_CHANGED, "X-Toast": _undo_toast(key, n)})
+        return resp
+
+    @app.post("/merchants/{key:path}/category/undo", response_class=HTMLResponse)
+    def merchant_undo_category(request: Request, conn: DB, key: str):
+        """Deshace la corrección manual de una clave (el aviso «Deshacer» del toast)."""
+        try:
+            deshacer(conn, key)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from None
+        row = queries.merchant_row(conn, key)
+        resp = templates.TemplateResponse(
+            request, "partials/merchant_row.html",
+            {"request": request, "m": row, "taxonomy": taxonomy(), "saved": 0},
+        )
+        resp.headers["X-Toast"] = f"{html.escape(key)}: corrección deshecha"
+        return resp
+
+    # ---------- asistente ----------
+
+    def chat_html(text: str) -> str:
+        """Markdown del modelo a HTML, sin dejar pasar HTML propio de la respuesta."""
+        # el modelo pega las listas al párrafo anterior y Markdown exige una línea en blanco antes
+        text = re.sub(r"(?m)^(?!\s*(?:[-*+]|\d+\.) )(\S.*)\n(?=\s*(?:[-*+]|\d+\.) )", r"\1\n\n", visible(text))
+        return md_html(text)
+
+    def chat_ctx() -> dict:
+        llm = service.llm_settings_or_none(active().paths)
+        return {"has_llm": llm is not None and not offline_enabled(),
+                "model_name": llm.models.get("redaccion", "—") if llm else "—"}
+
+    @app.get("/chat", response_class=HTMLResponse)
+    def chat_page(request: Request, conn: DB):
+        msgs = [{"role": r["role"], "html": chat_html(r["content"]) if r["role"] == "assistant" and not r["error"]
+                 else "", "text": r["content"], "error": bool(r["error"]),
+                 "tools": (r["tools"] or "").split(",") if r["tools"] else []}
+                for r in chat_agent.history(conn)]
+        return render(request, conn, "chat.html", messages=msgs, suggestions=chat_agent.SUGGESTIONS,
+                      followups=chat_next_for(conn, ask=False), **chat_ctx())
+
+    def chat_next(conn: sqlite3.Connection) -> list[str]:
+        rows = chat_agent.history(conn)
+        asked = [r["content"] for r in rows if r["role"] == "user"]
+        # si la última respuesta no consultó nada, sigue valiendo el hilo de la última que sí
+        tools = next((r["tools"].split(",") for r in reversed(rows) if r["role"] == "assistant" and r["tools"]), [])
+        return chat_followups.followups(conn, tools, asked)
+
+    # Sugerencias del modelo ligero para la última respuesta: se guardan para que recargar la página o
+    # borrar lo escrito las recupere sin volver a llamar al modelo. Solo la última: la clave la identifica.
+    next_cache: dict[tuple, list[str]] = {}
+
+    def chat_next_for(conn: sqlite3.Connection, *, ask: bool) -> list[str]:
+        rows = chat_agent.history(conn)
+        last = rows[-1] if rows else None
+        if last is None or last["role"] != "assistant" or last["error"]:
+            return []
+        key = (last["id"], last["created_at"])
+        if key not in next_cache and ask:
+            got = service.chat_suggest(conn, active().paths)
+            if got:  # un fallo no se guarda: la próxima vez se vuelve a intentar
+                next_cache.clear()
+                next_cache[key] = got
+        return next_cache.get(key) or chat_next(conn)
+
+    @app.get("/chat/next", response_class=HTMLResponse)
+    def chat_next_model(request: Request, conn: DB):
+        """Las sugerencias del modelo ligero; si no responde, se quedan las deterministas."""
+        return templates.TemplateResponse(request, "partials/chat_next.html", {
+            "followups": chat_next_for(conn, ask=True), **chat_ctx()})
+
+    @app.post("/chat/complete", response_class=HTMLResponse)
+    def chat_complete(request: Request, conn: DB, question: Annotated[str, Form()] = ""):
+        """Formas de terminar lo que se está escribiendo, como botones bajo el chat. Sin propuestas (o con el
+        campo vacío) vuelven las sugerencias para seguir la conversación."""
+        opts = service.chat_complete(conn, active().paths, question)
+        return templates.TemplateResponse(request, "partials/chat_next.html", {
+            "followups": opts or chat_next_for(conn, ask=False), "typing": bool(opts), **chat_ctx()})
+
+    @app.post("/chat", response_class=HTMLResponse)
+    def chat_post(request: Request, conn: DB, question: Annotated[str, Form()] = ""):
+        try:
+            answer = service.chat_ask(conn, active().paths, question)
+        except ValueError as e:
+            return templates.TemplateResponse(request, "partials/chat_turn.html", {
+                "question": None, "reply": {"error": True, "text": mayuscula(str(e)) + ".", "tools": []}})
+        # si el modelo falla, se dejan las sugerencias que había: sirven para reintentar
+        reply = {"error": bool(answer.error), "text": answer.error or answer.content,
+                 "html": "" if answer.error else chat_html(answer.content),
+                 "tools": list(dict.fromkeys(answer.tools_used))}
+        return templates.TemplateResponse(request, "partials/chat_turn.html", {
+            "question": " ".join(question.split()), "reply": reply, "oob": not answer.error,
+            "followups": [] if answer.error else chat_next(conn), **chat_ctx()})
+
+    @app.post("/chat/clear")
+    def chat_clear(conn: DB):
+        chat_agent.clear(conn)
+        return RedirectResponse("/chat", status_code=303)
+
+    # ---------- metas ----------
+
+    def goals_context(request: Request, conn: sqlite3.Connection) -> dict:
+        """Metas y simulador, la segunda mitad de la página Plan."""
+        service.refresh_recurring(conn)
+        base = goals_mod.baseline(conn)
+        today = periods.as_of_date(conn) or date.today().isoformat()  # desde los datos, como el resto de la página
+        goals = goals_mod.list_goals(conn)
+        net = base.net if base else 0.0
+        planned = [(g, goals_mod.plan(g, net, today)) for g in goals]
+        sim = {"net": round(net, 2), "month": today[:7],
+               "goals": [{"name": g.name, "missing": round(g.missing, 2)} for g in goals]}
+        cut = [c for c in (base.categories if base else []) if c.variable >= 5]
+        return dict(base=base, base_net=net, goals=planned, sim=sim, cut_categories=cut, this_month=f"{date.today():%Y-%m}", max_amount=goals_mod.MAX_AMOUNT,
+                    goal_error=request.query_params.get("error", ""))
+
+    @app.get("/goals")
+    def goals_page():
+        return RedirectResponse("/budgets#metas", status_code=303)
+
+    def _goal_error(e: ValueError) -> RedirectResponse:
+        return RedirectResponse(f"/budgets?error={quote(mayuscula(str(e)) + '.')}#metas", status_code=303)
+
+    @app.post("/goals")
+    def goal_add(conn: DB, name: Annotated[str, Form()], target: Annotated[float, Form()],
+                 saved: Annotated[float, Form()] = 0.0, deadline: Annotated[str, Form()] = ""):
+        try:
+            goals_mod.add_goal(conn, name, target, saved, deadline or None)
+        except ValueError as e:
+            return _goal_error(e)
+        return RedirectResponse("/budgets#metas", status_code=303)
+
+    @app.post("/goals/{goal_id}/saved")
+    def goal_saved(conn: DB, goal_id: int, saved: Annotated[float, Form()]):
+        try:
+            goals_mod.set_saved(conn, goal_id, saved)
+        except ValueError as e:
+            return _goal_error(e)
+        return RedirectResponse("/budgets#metas", status_code=303)
+
+    @app.post("/goals/{goal_id}/delete")
+    def goal_delete(conn: DB, goal_id: int):
+        goals_mod.delete_goal(conn, goal_id)
+        return RedirectResponse("/budgets#metas", status_code=303)
+
+    # ---------- recurrentes ----------
+
+    @app.get("/api/summary")
+    def api_summary(request: Request, conn: DB):
+        """Agregados del mes para Home Assistant u otro panel, con `Authorization: Bearer MOOONEY_API_TOKEN`.
+        Sin token configurado no existe. Solo totales: nada de movimientos, comercios ni saldo."""
+        if not os.environ.get("MOOONEY_API_TOKEN"):
+            raise HTTPException(status_code=404)
+        if not auth.api_token_ok(request.headers.get("authorization")):
+            return Response(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+        as_of = periods.as_of_date(conn)
+        if as_of is None:
+            return {"datos": False}
+        m, first = periods.month_of(as_of), periods.first_date(conn)
+        s = monthly_summary(conn, m, as_of=as_of, first=first)
+        f = forecast_mod.forecast_month_end(conn, as_of, first=first)
+        return {"datos": True, "mes": m, "datos_hasta": as_of, "ingresos": round(s.income, 2),
+                "gastos": round(s.expenses, 2), "ahorro": round(s.net, 2),
+                "prevision_gastos_fin_de_mes": round(f.expenses, 2) if f else round(s.expenses, 2) if s.full_month else None,
+                "avisos_pendientes": len(alerts_mod.pending_alerts(conn))}
+
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker():
+        # en la raíz para que su alcance sea toda la web (instalable en el móvil); no guarda nada en caché
+        return Response((HERE / "static" / "sw.js").read_text(encoding="utf-8"), media_type="text/javascript")
+
+    @app.post("/share")
+    async def share_target(request: Request, files: Annotated[list[UploadFile] | None, File()] = None):
+        """«Compartir» desde el móvil con moooney instalado: el Excel va a la carpeta y se importa."""
+        for f in files or []:
+            f.filename = excel_name(f.filename or "", await f.read(8))
+            await f.seek(0)
+        # lo que contestaría la subida normal (el trabajo en marcha o por qué no vale) se enseña al abrir Importar
+        state.compartido = bytes((await pipeline_upload(request, files)).body).decode()
+        return RedirectResponse("/pipeline", status_code=303)
+
+    @app.get("/recurring.ics")
+    def recurring_ics(conn: DB):
+        """Próximos cargos e ingresos recurrentes como calendario: solo clave, importe y fecha prevista."""
+        service.refresh_recurring(conn)
+        body = service.recurring_calendar(load_recurring(conn, active_only=True), periods.as_of_date(conn))
+        return Response(body, media_type="text/calendar; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="moooney-recurrentes.ics"'})
+
+    @app.get("/recurring")
+    def recurring(all: int = 0):
+        """Dirección antigua de «Recurrentes»: ahora es la segunda mitad de Avisos."""
+        return RedirectResponse(f"/alerts{'?inactive=1' if all else ''}#recurrentes", status_code=303)
+
+    def recurring_context(conn: sqlite3.Connection, inactive: int) -> dict:
+        rows = load_recurring(conn, active_only=not inactive)
+        as_of = periods.as_of_date(conn)
+        calendar = forecast_mod.proximos(conn, as_of) if as_of else []
+        balance = forecast_mod.last_balance(conn)  # None si el banco no exporta el saldo
+        cargos = [r for r in calendar if r["flow_type"] != "income"]
+        charges_total = -sum(r["amount_avg"] for r in cargos)
+        return dict(rows_rec=rows, inactive=inactive, calendar=calendar, horizon=periods.add_days(as_of, 30) if as_of else None,
+                    charges_total=charges_total, charges_n=sum(r.get("faltan", 1) for r in cargos), ya_tocaban=sum(r.get("faltan", 0) for r in cargos),
+                    balance=balance, fijos=gastos_fijos(conn), as_of=as_of, price_up={p.key: p for p in detect_price_changes(conn)})
+
+    # ---------- presupuestos ----------
+
+    def budget_context(conn: sqlite3.Connection, m: str) -> dict:
+        """Lo que pinta `partials/budgets.html`: cifras, tabla y formularios de los límites de un mes."""
+        as_of = periods.as_of_date(conn)
+        limits_cfg = budgets_mod.load_budgets_config(active().paths.budgets)
+        rows = budgets_mod.budget_status(conn, m, budgets_mod.limits_for_month(conn, m, limits_cfg), as_of=as_of)
+        return dict(
+            month=m, rows=rows, has_config=bool(limits_cfg), open_month=periods.month_of(as_of), is_current=periods.month_of(as_of) == m,
+            own_limits=bool(budgets_mod.limits_for_month(conn, m, {})),
+            sin_limite=[c for c, spec in taxonomy().categories.items()
+                        if spec.flow_type in ("expense", "card_settlement") and c not in limits_cfg],
+            total_limit=sum(r.limit for r in rows), total_spent=sum(r.spent for r in rows),
+            total_projected=sum(r.projected for r in rows) if rows and rows[0].projected is not None else None,  # todas o ninguna
+            hay_meses=bool(periods.full_months(conn, as_of, periods.first_date(conn))),
+            over_count=sum(1 for r in rows if (r.over_by or 0) > 0),
+            today_pct=today_pct(conn, m), day=int(as_of[8:10]), days_in_month=periods.days_in_month(m),
+        )
+
+    @app.get("/budgets", response_class=HTMLResponse)
+    def budgets(request: Request, conn: DB, month: str | None = None):
+        m = resolve_month(conn, month)
+        if m is None:
+            return render(request, conn, "empty.html")
+        return render(request, conn, "plan.html", **goals_context(request, conn), **month_nav(conn, m), **budget_context(conn, m))
+
+    @app.post("/budgets/propose")
+    def budgets_propose(conn: DB, months: Annotated[int, Form()] = 6, cut: Annotated[float, Form()] = 10.0):
+        # el formulario pide el recorte en % (10); la analítica lo quiere en tanto por uno (0.10)
+        service.propose_and_save_budgets(conn, active().paths, months=months, cut=cut / 100.0)
+        return RedirectResponse("/budgets", status_code=303)
+
+    @app.post("/budgets/{category}", response_class=HTMLResponse)
+    def budget_set(request: Request, conn: DB, category: str, amount: Annotated[str, Form()] = "", month: Annotated[str, Form()] = ""):
+        """Devuelve el bloque entero: un límite cambia también las cifras de arriba, el orden y la lista de «Añadir»."""
+        m = resolve_month(conn, None)
+        try:
+            valor = float(amount)
+        except ValueError:
+            valor = float("nan")  # vacío no es 0: set_budget lo rechaza con su mensaje
+        try:
+            if m is None or (month and month != m):
+                raise ValueError("ese mes ya está cerrado: solo se cambian los límites del mes en curso")
+            service.set_budget(conn, active().paths, category, valor)
+        except ValueError as e:
+            error = f"{mayuscula(str(e))}."
+            return HTMLResponse(html.escape(error), status_code=400,
+                                headers={"X-Toast": cabecera(error)})
+        return templates.TemplateResponse(request, "partials/budgets.html", {"saved": category, **budget_context(conn, m)})
+
+    # ---------- alertas ----------
+
+    @app.get("/alerts", response_class=HTMLResponse)
+    def alerts(request: Request, conn: DB, all: int = 0, severity: str = "", inactive: int = 0):
+        service.refresh_alerts(conn, active().paths)  # también los recurrentes
+        if all:
+            rows = conn.execute(
+                "SELECT * FROM alerts ORDER BY acknowledged, CASE severity WHEN 'critical' THEN 0"
+                " WHEN 'warning' THEN 1 ELSE 2 END, date DESC"
+            ).fetchall()
+        else:
+            rows = alerts_mod.pending_alerts(conn)
+        counts = {s: sum(1 for a in rows if a["severity"] == s) for s in ("critical", "warning", "info")}
+        if severity:
+            rows = [a for a in rows if a["severity"] == severity]
+        groups: dict[str, list] = {}
+        for a in rows:
+            groups.setdefault(a["type"], []).append(a)
+        return render(request, conn, "avisos.html", rows=rows, groups=groups, all=all, severity=severity,
+                      counts=counts, total=sum(counts.values()), **recurring_context(conn, inactive))
+
+    @app.post("/alerts/ack-all")
+    def alerts_ack_all(conn: DB):
+        alerts_mod.acknowledge(conn)
+        return RedirectResponse("/alerts", status_code=303)
+
+    @app.post("/alerts/{alert_id}/ack")
+    def alert_ack(conn: DB, alert_id: int, all: int = 0, severity: str = "", inactive: int = 0):
+        """Vuelve a la misma vista entera: cambian la lista, los contadores del menú y el «Nada pendiente»."""
+        alerts_mod.acknowledge(conn, alert_id)
+        return RedirectResponse("/alerts?" + urlencode({"all": all, "severity": severity, "inactive": inactive}), status_code=303)
+
+    # ---------- informe ----------
+
+    @app.get("/report", response_class=HTMLResponse)
+    def report_page(request: Request, conn: DB, month: str | None = None):
+        m = resolve_month(conn, month)
+        if m is None:
+            return render(request, conn, "empty.html")
+        service.refresh_recurring(conn)
+        return render(request, conn, "report.html", month=m, **month_nav(conn, m), informe=md_html(advice.informe(conn, m)))
+
+    # ---------- pipeline ----------
+
+    def pipeline_ctx(conn: sqlite3.Connection) -> dict:
+        a = active()
+        enr = service.enrichment_settings_or_none(a.paths)
+        llm = service.llm_settings_or_none(a.paths)
+        status = repo.get_status(conn)
+        files = queries.excel_files(conn, state.settings.paths.excel_dir)
+        merchants = queries.merchants_summary(conn)
+        return {
+            "status": status, "files": files, "merchants": merchants, "enrichment": enr, "llm": llm,
+            # importaciones y trabajos en una sola lista, lo último primero
+            "historial": sorted([*((hora_local(i["imported_at"]), i, None) for i in queries.imports_history(conn)),
+                                 *((j.started_at, None, j) for j in state.jobs.recent())], key=lambda h: h[0], reverse=True),
+            "excel_dir": state.settings.paths.excel_dir, "demo": a.demo, "reset_word": CONFIRM_WORD,
+            "backups": list_backups(state.settings.paths.backups_dir),
+            "repetidos": len(find_overlap_duplicates(conn)), "huecos": balance_gaps(conn),
+        }
+
+    @app.get("/pipeline", response_class=HTMLResponse)
+    def pipeline(request: Request, conn: DB):
+        compartido, state.compartido = state.compartido, ""
+        return render(request, conn, "pipeline.html", compartido=compartido, **pipeline_ctx(conn))
+
+    JOB_NAMES = {
+        "ingest": "Importar extractos nuevos",
+        "categorize": "Categorizar pendientes",
+        "categorize-refresh": "Reaplicar reglas",
+        "categorize-rebuild": "Reconstruir claves",
+        "categorize-retry": "Reintentar dudosos con el modelo de decisión",
+        "second-opinion": "Segunda opinión del modelo de texto",
+        "fill-subcategories": "Rellenar subcategorías",
+        "review-duplicates": "Revisar posibles duplicados",
+        "enrich": "Consultar dudosos en Internet",
+        "alerts": "Recalcular recurrentes y avisos",
+        "repair": "Revisar extractos solapados",
+        "reset": "Empezar de cero",
+        "backup": "Copia de seguridad",
+    }
+
+    DUDOSOS = ("Revisar dudosos", "/merchants?mode=dudosas")  # a dónde seguir tras un trabajo que clasifica comercios
+    CLASIFICAN = {"categorize", "categorize-refresh", "categorize-rebuild", "categorize-retry", "second-opinion", "enrich"}
+
+    def job_panel(request: Request, job, *, started: bool = False) -> HTMLResponse:
+        """Tarjeta del trabajo. Avisa a la página por HX-Trigger: `job-started` al lanzarlo
+        (aparece el indicador de la barra lateral) y `job-finished` en cuanto termina (la página
+        recarga sus cifras sola, sin pulsar F5)."""
+        resp = templates.TemplateResponse(request, "partials/job.html", {"request": request, "job": job})
+        # uno muy corto puede haber terminado ya al lanzarlo: si no se dice aquí, la página no se entera
+        if avisos := ["job-started"] * started + ["job-finished"] * (not job.running):
+            resp.headers["HX-Trigger"] = ", ".join(avisos)
+        return resp
+
+    @app.post("/pipeline/jobs/{name}", response_class=HTMLResponse)
+    def job_start(request: Request, name: str):
+        if name not in JOB_NAMES:
+            raise HTTPException(status_code=404)
+        a = active()
+        s, p = a.settings, a.paths
+        real = state.settings  # la ingesta siempre carga los Excel del usuario en SU base
+        fns = {
+            "ingest": lambda log: service.job_ingest(real, log),
+            "categorize": lambda log: service.job_categorize(s, p, log),
+            "categorize-refresh": lambda log: service.job_categorize(s, p, log, refresh=True),
+            "categorize-rebuild": lambda log: service.job_categorize(s, p, log, rebuild=True, refresh=True),
+            "categorize-retry": lambda log: service.job_categorize(s, p, log, retry=True),
+            "second-opinion": lambda log: service.job_categorize(s, p, log, second_opinion=True),
+            "fill-subcategories": lambda log: service.job_categorize(s, p, log, fill_subs=True),
+            "review-duplicates": lambda log: service.job_duplicates(s, p, log),
+            "enrich": lambda log: service.job_enrich(s, p, log),
+            "alerts": lambda log: service.job_alerts(s, p, log),
+            "repair": lambda log: service.job_repair(real, s, p, log),
+            "reset": lambda log: (service.job_reset(real, log), _vacia.__setitem__(0, 0.0)),  # que salga la demo ya
+            "backup": lambda log: service.job_backup(real, log),
+        }
+        if name == "reset" and request.headers.get("HX-Prompt", "").strip().upper() != CONFIRM_WORD:
+            # Borrado sin vuelta atrás: hay que escribir la palabra, no basta con un clic.
+            return HTMLResponse(f'<div class="notice warn">No se ha borrado nada: para confirmarlo hay que '
+                                f'escribir {CONFIRM_WORD}.</div>')
+        try:
+            job = state.jobs.start(JOB_NAMES[name], fns[name], seguir=DUDOSOS if name in CLASIFICAN else None)
+        except RuntimeError as e:
+            return HTMLResponse(f'<div class="notice warn">{html.escape(mayuscula(str(e)))}. Espera a que termine.</div>')
+        return job_panel(request, job, started=True)
+
+    @app.post("/pipeline/upload", response_class=HTMLResponse)
+    async def pipeline_upload(request: Request, files: Annotated[list[UploadFile] | None, File()] = None):
+        """Excel subidos desde el navegador: van a la carpeta de entrada y se importan en el acto."""
+        real = state.settings  # como la ingesta: siempre a la carpeta y la base del usuario
+        results = []
+        for f in files or []:
+            content = await f.read(MAX_BYTES + 1)
+            # leer y validar el Excel es trabajo de CPU: en un hilo, para no parar el resto de la web
+            results.append(await run_in_threadpool(save_upload, real.paths.excel_dir, f.filename or "", content,
+                                                   real.profiles))
+        if not results:
+            return HTMLResponse('<div class="notice warn">No ha llegado ningún fichero.</div>')
+        lines = [f"{r.filename}: {r.message}" for r in results]
+        rechazados = [f"{r.filename}: {r.message}" for r in results if not r.ok]
+        titulo = ("No se ha guardado nada." if len(rechazados) == len(results) else
+                  "Un fichero no se ha guardado:" if len(rechazados) == 1 else f"{len(rechazados)} ficheros no se han guardado:")
+        items = "".join(f"<li>{html.escape(line)}</li>" for line in rechazados)
+        aviso = f'<div class="notice crit"><strong>{titulo}</strong><ul>{items}</ul></div>' if rechazados else ""
+        if len(rechazados) == len(results):
+            return HTMLResponse(aviso)
+        a = active()
+        s, p = a.settings, a.paths
+
+        stages = ["Subir", "Importar movimientos"] + ([] if a.demo else ["Categorizar", "Recalcular avisos"])
+
+        def run(log):
+            for line in lines:
+                log(line)
+            stage(log, "Importar movimientos")
+            service.job_ingest(real, log)
+            if not a.demo:  # en la demo se importa a tu base, pero no se categoriza la de la demo
+                stage(log, "Categorizar")
+                service.job_categorize(s, p, log)
+                stage(log, "Recalcular avisos")
+                service.job_alerts(s, p, log)
+
+        try:
+            job = state.jobs.start("Importar extractos subidos", run, stages=stages, seguir=DUDOSOS)
+            job.aviso = aviso
+        except RuntimeError as e:
+            return HTMLResponse(f'{aviso}<div class="notice warn">Ficheros guardados en la carpeta, pero {html.escape(str(e))}. '
+                                'Cuando termine, pulsa «Importar».</div>')
+        return job_panel(request, job, started=True)
+
+    @app.get("/pipeline/jobs/current", response_class=HTMLResponse)
+    def job_indicator(request: Request, was: str | None = None):
+        """Indicador de la barra lateral: se ve en todas las páginas mientras hay un trabajo. Si
+        termina mientras miras otra página, avisa con un toast que lleva a Importar."""
+        job = state.jobs.latest()
+        resp = templates.TemplateResponse(request, "partials/job_indicator.html", {"request": request, "job": job})
+        on_pipeline = "/pipeline" in request.headers.get("HX-Current-URL", "")
+        if was == "running" and job is not None and not job.running and not on_pipeline:
+            estado = "terminado" if job.status == "done" else "con error"
+            msg = f'{html.escape(job.name)}: {estado}. <a href="/pipeline">Ver resultado</a>'
+            resp.headers["X-Toast"] = cabecera(msg)
+            resp.headers["X-Toast-Ms"] = "8000"
+        return resp
+
+    @app.get("/pipeline/jobs/{job_id}", response_class=HTMLResponse)
+    def job_status(request: Request, job_id: str):
+        job = state.jobs.get(job_id)
+        if job is None:
+            raise HTTPException(status_code=404)
+        return job_panel(request, job)
+
+    @app.get("/pipeline/enrich/preview", response_class=HTMLResponse)
+    def enrich_preview(request: Request, conn: DB):
+        items = service.enrich_preview(conn, active().paths)
+        return templates.TemplateResponse(
+            request, "partials/enrich_preview.html", {"request": request, "items": items}
+        )
+
+    @app.post("/pipeline/enrichment/toggle")
+    def enrichment_toggle(enabled: Annotated[int, Form()] = 0):
+        service.set_enrichment_enabled(active().paths, bool(enabled))
+        return RedirectResponse("/pipeline", status_code=303)
+
+    # ---------- ajustes (claves y modo offline) ----------
+
+    def source_label(name: str) -> str:
+        src = (state.env_sources or {}).get(name)
+        if src is None:
+            return "—"
+        if src == envfile.SOURCE_ENV:
+            return "variable de entorno (Windows o docker compose): se cambia donde está definida"
+        return f"fichero {src}"
+
+    def key_info(name: str) -> dict:
+        value = os.environ.get(name)
+        src = (state.env_sources or {}).get(name)
+        return {"set": bool(value), "hint": envfile.hint(value), "source_label": source_label(name),
+                "removable": src is not None and src != envfile.SOURCE_ENV}
+
+    def desde_entorno(name: str) -> bool:
+        return (state.env_sources or {}).get(name) == envfile.SOURCE_ENV
+
+    def llm_actual() -> LLMSettings:
+        """Lo configurado, aunque esté a medias."""
+        try:
+            return load_llm_settings(state.paths.llm)
+        except FileNotFoundError:
+            return LLMSettings()
+
+    def guarda_ajuste(name: str, valor: str) -> None:
+        envfile.save_env_value(env_path, name, valor)
+        os.environ[name] = valor
+        state.env_sources = {**(state.env_sources or {}), name: str(env_path)}
+
+    @app.get("/settings", response_class=HTMLResponse)
+    def settings_page(request: Request, conn: DB, notice: str | None = None, kind: str | None = None):
+        return render(
+            request, conn, "settings.html",
+            llm=llm_actual(), env_path=env_path,
+            llm_fijos={n for n in (BASE_URL_ENV, *MODEL_ENV.values()) if desde_entorno(n)},
+            keys={n: key_info(n) for n in envfile.SECRET_NAMES},
+            offline_source_label=source_label("MOOONEY_OFFLINE"),
+            debts_complete=os.environ.get("MOOONEY_DEBTS_COMPLETE") == "1",
+            card_limit=score_mod.leer_limite(os.environ.get("MOOONEY_CARD_LIMIT", "")),
+            egress=queries.egress_stats(conn), notice=notice, notice_kind=kind,
+        )
+
+    @app.post("/settings/llm")
+    def settings_llm(url: Annotated[str, Form()] = "", key: Annotated[str, Form()] = "",
+                     redaccion: Annotated[str, Form()] = "", embeddings: Annotated[str, Form()] = "",
+                     sugerencias: Annotated[str, Form()] = "", clef: Annotated[str, Form()] = ""):
+        """Servidor de modelos. Lo que fija una variable de entorno no se toca: se cambia donde está."""
+        def vuelve(texto: str, clase: str = "ok") -> RedirectResponse:
+            return RedirectResponse("/settings?" + urlencode({"notice": texto, "kind": clase}), status_code=303)
+
+        key_env = "LITELLM_API_KEY"
+        antes, key = llm_actual().base_url, key.strip()
+        url = antes if desde_entorno(BASE_URL_ENV) else url.strip().rstrip("/")
+        elegidos = {env: v.strip() or NINGUNO for env, v in zip(
+            MODEL_ENV.values(), (redaccion, embeddings, sugerencias, clef), strict=True) if not desde_entorno(env)}
+        if any(not c.isprintable() for v in (url, key, *elegidos.values()) for c in v):
+            return vuelve("Hay un carácter que no vale. Escríbelo sin saltos de línea", "warn")
+        if url and url != antes and not direccion_valida(url):
+            return vuelve("La dirección tiene que ser como http://localhost:11434/v1", "warn")
+        # la clave es de un servidor: al cambiar de servidor no se manda al nuevo la del anterior
+        otro = bool(antes and url) and urlsplit(antes)[:2] != urlsplit(url)[:2]
+        if (otro or key) and desde_entorno(key_env) and os.environ.get(key_env):
+            return vuelve("La clave viene de una variable de entorno: cámbiala o quítala donde está definida", "warn")
+        quitada = otro and not key and bool(os.environ.get(key_env))
+        if quitada:
+            guarda_ajuste(key_env, "")
+        if key:
+            guarda_ajuste(key_env, key)
+        if not desde_entorno(BASE_URL_ENV):
+            guarda_ajuste(BASE_URL_ENV, url or NINGUNO)
+        for env, valor in elegidos.items():
+            guarda_ajuste(env, valor)
+        if quitada:
+            return vuelve("Guardado. La clave era del servidor anterior y se ha quitado: pon la del nuevo si la pide", "warn")
+        if url and not llm_actual().listo:
+            return vuelve("Servidor guardado. Falta elegir el modelo principal", "warn")
+        return vuelve("Modelos guardados")
+
+    @app.post("/settings/key")
+    def settings_key_save(name: Annotated[str, Form()], value: Annotated[str, Form()] = ""):
+        if name not in envfile.SECRET_NAMES:
+            raise HTTPException(status_code=404)
+        value = value.strip()
+        if not value:
+            return RedirectResponse("/settings?notice=La+clave+estaba+vacía&kind=warn", status_code=303)
+        try:
+            envfile.save_env_value(env_path, name, value)
+        except ValueError:
+            return RedirectResponse("/settings?notice=La+clave+no+puede+llevar+saltos+de+línea&kind=warn",
+                                    status_code=303)
+        if (state.env_sources or {}).get(name) == envfile.SOURCE_ENV:
+            # La variable del sistema seguirá mandando en el próximo arranque; se avisa.
+            return RedirectResponse(
+                "/settings?notice=Guardada+en+el+fichero,+pero+la+variable+de+entorno+sigue+mandando&kind=warn",
+                status_code=303)
+        os.environ[name] = value
+        state.env_sources = {**(state.env_sources or {}), name: str(env_path)}
+        return RedirectResponse("/settings?notice=Clave+guardada", status_code=303)
+
+    @app.post("/settings/key/remove")
+    def settings_key_remove(name: Annotated[str, Form()]):
+        if name not in envfile.SECRET_NAMES:
+            raise HTTPException(status_code=404)
+        envfile.remove_env_value(env_path, name)
+        if (state.env_sources or {}).get(name) != envfile.SOURCE_ENV:
+            os.environ.pop(name, None)
+            state.env_sources = {k: v for k, v in (state.env_sources or {}).items() if k != name}
+        return RedirectResponse("/settings?notice=Clave+quitada", status_code=303)
+
+    @app.post("/settings/offline")
+    def settings_offline(enabled: Annotated[int, Form()] = 0):
+        valor = "1" if enabled else "0"
+        envfile.save_env_value(env_path, "MOOONEY_OFFLINE", valor)
+        os.environ["MOOONEY_OFFLINE"] = valor
+        state.env_sources = {**(state.env_sources or {}), "MOOONEY_OFFLINE": str(env_path)}
+        return RedirectResponse("/settings", status_code=303)
+
+    @app.post("/settings/debt")
+    def settings_debt(complete: Annotated[int, Form()] = 0, limit: Annotated[str, Form()] = ""):
+        limit = limit.strip()
+        if limit and score_mod.leer_limite(limit) is None:
+            return RedirectResponse("/settings?notice=El+límite+tiene+que+ser+un+número+mayor+que+cero&kind=warn#deuda",
+                                    status_code=303)
+        manda_entorno = False
+        # vacío se guarda como 0 (sin límite): quitar la línea dejaría pasar la del .env de la raíz
+        for name, valor in (("MOOONEY_DEBTS_COMPLETE", "1" if complete else "0"), ("MOOONEY_CARD_LIMIT", limit or "0")):
+            envfile.save_env_value(env_path, name, valor)
+            if (state.env_sources or {}).get(name) == envfile.SOURCE_ENV:
+                manda_entorno = True
+                continue
+            os.environ[name] = valor
+            state.env_sources = {**(state.env_sources or {}), name: str(env_path)}
+        if manda_entorno:
+            return RedirectResponse(
+                "/settings?notice=Guardado+en+el+fichero,+pero+la+variable+de+entorno+sigue+mandando&kind=warn#deuda",
+                status_code=303)
+        return RedirectResponse("/settings?notice=Deuda+y+tarjeta+guardadas#deuda", status_code=303)
+
+    @app.post("/settings/test", response_class=HTMLResponse)
+    def settings_test(request: Request, conn: DB):
+        result = service.test_llm_connection(state.paths, conn=conn)
+        return templates.TemplateResponse(request, "partials/llm_test.html", {"request": request, "result": result})
+
+    return app
+
+
+def app_from_env() -> FastAPI:
+    """Fábrica para `uvicorn --factory` (modo --reload): lee MOOONEY_CONFIG si existe."""
+    import os
+
+    cfg = os.environ.get("MOOONEY_CONFIG")
+    return create_app(Path(cfg) if cfg else None, force_demo=os.environ.get("MOOONEY_FORCE_DEMO") == "1")

@@ -1,0 +1,30 @@
+{# El color dice cómo vas a acabar, igual que el texto de debajo; sin previsión, cuánto llevas. #}
+{% set tone = r.tone if r.tone == 'crit' or r.over_by is none else 'warn' if r.over_by > 0 else '' %}
+<tr class="{{ 'saved' if saved == r.category else '' }}">
+  <td style="white-space:nowrap;font-weight:500">{{ r.category }}</td>
+  <td>
+    <div class="bar {{ tone }}"><span style="width:{{ [[r.pct, 0]|max, 100]|min }}%"></span>{% if r.mark_pct is not none %}<i class="today" style="left:calc({{ r.mark_pct }}% - {{ r.mark_pct / 50 }}px)"></i>{% endif %}</div>
+    <div class="bar-text">{% if r.spent < 0 %}<span>Te han devuelto {{ (-r.spent)|eur }}</span>{% else %}<span>{{ r.spent|eur }} de {{ r.limit|eur }}</span><span class="{{ 'flag ' ~ tone if tone else '' }}">{{ '%.0f'|format(r.pct) }} %</span>{% endif %}</div>
+    {% if r.over_by is not none %}
+    <div class="pace {{ 'neg' if r.over_by > 0 else 'pos' }}">
+      {# La proyección, en palabras; la barra pasa de la marca cuando te pasas. #}
+      {% if r.over_by > 0 %}Con tu gasto habitual te pasas {{ r.over_by|eur }}
+      {% elif r.over_by < 0 %}Con tu gasto habitual te sobran {{ (-r.over_by)|eur }}
+      {% else %}Con tu gasto habitual acabas justo en el límite{% endif %}
+    </div>
+    {% endif %}
+  </td>
+  <td class="num {{ 'neg' if r.remaining < 0 else '' }}">{{ r.remaining|eur }}</td>
+  <td class="num {{ 'neg' if (r.over_by or 0) > 0 else 'muted' }}">{{ r.projected|eur if r.projected is not none else '—' }}</td>
+  <td class="num">
+    {% if is_current %}
+    {# Se guarda al salir del campo o con Enter; sin botón. `novalidate`: si no, htmx se calla ante un importe que no le vale. #}
+    <form class="inline-form" novalidate hx-post="/budgets/{{ r.category|urlencode }}" hx-trigger="change" hx-target="#budgets" hx-swap="outerHTML">
+      <input type="hidden" name="month" value="{{ month }}">
+      <label for="lim-{{ r.category|replace(' ', '_') }}" style="position:absolute;left:-9999px">Límite de {{ r.category }}</label>
+      <input id="lim-{{ r.category|replace(' ', '_') }}" type="number" name="amount" value="{{ '%.0f'|format(r.limit) }}" min="0" step="5" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();}">
+      {% if saved == r.category %}<span style="color:var(--dominant);font-weight:800" title="guardado">✓</span>{% endif %}
+    </form>
+    {% else %}{{ r.limit|eur }}{% endif %}
+  </td>
+</tr>

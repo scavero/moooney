@@ -1,0 +1,2 @@
+#!/bin/sh
+exec "$(command -v python3 || command -v python)" "$(dirname "$0")/anonimiza.py" --mensaje "$1"

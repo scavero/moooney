@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="es" translate="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="google" content="notranslate">{# sin esto Chrome ofrece traducir, y al aceptar la página puede ir a Google #}
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" id="theme-color" content="#0e3b2e">
+  <title>{% block title %}moooney{% endblock %} · moooney</title>
+  <script>
+    // Tema antes de pintar, para que no parpadee: preferencia guardada (auto, claro, oscuro) o la del sistema.
+    (function () {
+      var media = window.matchMedia('(prefers-color-scheme: dark)');
+      window.themePref = function () { try { return localStorage.getItem('moooney-theme') || 'auto'; } catch (e) { return 'auto'; } };
+      window.applyTheme = function () {
+        var p = window.themePref();
+        document.documentElement.dataset.theme = (p === 'dark' || (p === 'auto' && media.matches)) ? 'dark' : 'light';
+        var b = document.getElementById('theme-toggle');
+        if (b) { var t = { auto: ['◐', 'Tema automático'], dark: ['☾', 'Tema oscuro'], light: ['☀', 'Tema claro'] }[p];
+                 b.innerHTML = '<span aria-hidden="true">' + t[0] + '</span> <span class="tt-label">' + t[1] + '</span>';
+                 b.setAttribute('aria-label', t[1] + '. Cambiar tema'); b.title = 'Cambiar tema (automático sigue al sistema)'; }
+        // barras del sistema (estado y navegación) del color de la cabecera y la barra inferior
+        var bg = getComputedStyle(document.documentElement).getPropertyValue('--side-bg').trim(), m = document.getElementById('theme-color');
+        if (bg && m) m.content = bg;
+        if (window.renderCharts) window.renderCharts();
+      };
+      window.cycleTheme = function () {
+        var next = { auto: 'dark', dark: 'light', light: 'auto' }[window.themePref()];
+        try { localStorage.setItem('moooney-theme', next); } catch (e) {}
+        window.applyTheme();
+      };
+      // Paleta de las gráficas (Ajustes): «moooney» (verdes + coral, la de siempre) u «okabe» (Okabe–Ito).
+      window.palettePref = function () { try { return localStorage.getItem('moooney-palette') || 'moooney'; } catch (e) { return 'moooney'; } };
+      window.applyPalette = function () {
+        document.documentElement.dataset.palette = window.palettePref();
+        if (window.renderCharts) window.renderCharts();
+      };
+      media.addEventListener('change', window.applyTheme);
+      // En papel, el tema claro también en las gráficas, que ya están pintadas; sin animación, o saldrían a medias.
+      window.addEventListener('beforeprint', function () {
+        document.documentElement.dataset.theme = 'light';
+        if (window.Chart) { var anima = Chart.defaults.animation; Chart.defaults.animation = false; window.addEventListener('afterprint', function () { Chart.defaults.animation = anima; }, { once: true }); }
+        if (window.renderCharts) window.renderCharts();
+      });
+      window.addEventListener('afterprint', window.applyTheme);
+      window.applyTheme();
+      window.applyPalette();
+      // Resumen: ver ingresos, gastos o ambos (summary.js). Se restaura antes de pintar para que no parpadee.
+      try { var f = sessionStorage.getItem('moooney-flujo'); if (f === 'in' || f === 'out') document.documentElement.dataset.flow = f; } catch (e) {}
+    })();
+  </script>
+  {# La demo estática no se instala: vive en una subcarpeta y el manifiesto y /sw.js apuntan a la raíz (404). #}
+  {% if not snapshot %}<link rel="manifest" href="/static/manifest.webmanifest">{% endif %}
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/vendor/fonts/fonts.css?v=2">
+  <link rel="stylesheet" href="/static/app.css?v=121">
+  <link rel="stylesheet" href="/static/solvency.css?v=5">
+  <script>{% if not snapshot %}if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(function () {}); {% endif %}window.addEventListener('beforeinstallprompt', function (e) { window.moooneyInstall = e; });</script>
+  <script src="/static/vendor/htmx.min.js" defer></script>
+  <script src="/static/vendor/chart.umd.min.js"></script>
+  <script src="/static/summary.js?v=27"></script>
+  {# Sin caché de historial en localStorage: guardaría el HTML con importes de las últimas páginas; al volver atrás se pide al servidor. #}
+  <meta name="htmx-config" content='{"historyCacheSize":0}'>
+  <script>
+    // Navegar desde JavaScript (selector de periodo, barras de las gráficas): dentro del Resumen solo se cambia #resumen.
+    // Por defecto aterriza arriba del nuevo resumen (show:window:top), como los enlaces: cada vista cambia
+    // de alto y conservar el scroll reacomodaba todo el contenido bajo el lector.
+    window.go = function (url, swap) {
+      if (window.htmx && document.getElementById('resumen') && /^\/(\?|$)/.test(url)) {
+        history.replaceState({ htmx: true }, document.title, location.href);  // sin esto, «atrás» cambia la URL pero no la página
+        document.body.addEventListener('htmx:afterRequest', function (e) {
+          if (e.detail.successful) history.pushState({ htmx: true }, '', url);
+          else document.querySelectorAll('.period-nav option').forEach(function (o) { o.selected = o.defaultSelected; });  // con un error no hay cambio: ni la URL ni el selector
+        }, { once: true });
+        htmx.ajax('GET', url, { target: '#resumen', select: '#resumen', swap: swap || 'outerHTML show:window:top' });
+      } else window.location = url;
+    };
+  </script>
+  {% if snapshot %}<script src="/static/pages.js"></script>
+  <script src="/static/snapshot.js" defer></script>{% endif %}
+</head>
+<body hx-boost="{{ 'false' if snapshot else 'true' }}">
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<div class="layout">
+  <aside class="sidebar">
+    <a class="brand" href="/">moooney</a>
+    <nav id="side-nav" aria-label="Secciones">
+      {# Cinco secciones y «Datos» aparte (SECTIONS en app.py); las páginas que comparten sección son pestañas dentro. #}
+      {% for name, href, tabs in SECTIONS %}
+      <a href="{{ href }}" class="{{ 'active' if section == name else '' }}{{ ' in-tabbar' if name in ('Resumen', 'Tendencias', 'Movimientos', 'Pregunta') else '' }}{{ ' apart' if name == 'Datos' else '' }}"{% if section == name %} aria-current="page"{% endif %}>
+        {{ name }}
+        {% if name == 'Resumen' and alerts_counts.total %}<span class="pill {{ 'crit' if alerts_counts.critical else 'soft' }}" title="avisos pendientes">{{ alerts_counts.total }}</span>{% endif %}
+        {% if name == 'Datos' %}{% if merchants_counts.dudosas %}<span class="pill soft" title="comercios dudosos por revisar">{{ merchants_counts.dudosas }}</span>{% endif %}
+        {% if not snapshot %}{% with job=job_latest %}{% include "partials/job_indicator.html" %}{% endwith %}{% endif %}{% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+    <div class="sidebar-foot">
+      {% if as_of %}<div><span class="asof-label">datos hasta</span> <strong title="{{ as_of }}">{{ as_of|fecha(true) }}</strong></div>{% endif %}
+      <div class="foot-tags">
+        {% if offline and not snapshot %}<span class="tag warn">offline</span>{% endif %}
+        {% if demo_mode %}<span class="tag crit">demo</span>{% endif %}
+        {% if snapshot %}<span class="muted">demo estática</span>{% endif %}
+      </div>
+      <button type="button" class="theme-toggle" onclick="location.reload()" title="Vuelve a pedir esta página (por si hay datos nuevos)"><span aria-hidden="true">⟳</span> <span class="tt-label">Actualizar</span></button>
+      <button type="button" id="theme-toggle" class="theme-toggle" onclick="cycleTheme()"><span aria-hidden="true">◐</span> <span class="tt-label">Tema automático</span></button>
+      {% if auth_on %}<form class="logout-form" method="post" action="/logout" hx-boost="false"><button type="submit" class="theme-toggle">Salir</button></form>{% endif %}
+    </div>
+  </aside>
+  {# Móvil: cuatro accesos fijos abajo y «Más», que abre el menú completo (el mismo #side-nav). #}
+  <nav class="tabbar" aria-label="Accesos principales">
+    <a href="/" class="{{ 'active' if section == 'Resumen' else '' }}" {% if section == 'Resumen' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Resumen</a>
+    <a href="/transactions" class="{{ 'active' if section == 'Movimientos' else '' }}" {% if section == 'Movimientos' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Movimientos</a>
+    <a href="/trends" class="{{ 'active' if section == 'Tendencias' else '' }}" {% if section == 'Tendencias' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M4 21h16"/></svg>Tendencias</a>
+    <a href="/chat" class="{{ 'active' if section == 'Pregunta' else '' }}" {% if section == 'Pregunta' %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H10l-5 4v-4H4z"/></svg>Pregunta</a>
+    <button type="button" id="more-btn" class="{{ '' if section in ('Resumen', 'Tendencias', 'Movimientos', 'Pregunta') else 'active' }}" aria-expanded="false" aria-controls="side-nav" onclick="toggleNav()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Más{% if merchants_counts.dudosas or alerts_counts.total %}<span class="dot" title="hay comercios o avisos por revisar"></span>{% endif %}</button>
+  </nav>
+  <main class="content" id="contenido" tabindex="-1">
+    {% if snapshot %}
+    <div class="demo-bar"><span><strong>Demo de solo lectura.</strong> Dos años de movimientos inventados; los cambios no se guardan.</span><a href="https://github.com/scavero/moooney">Úsalo con tus datos</a></div>
+    {% elif demo_mode %}
+    <div class="demo-bar"><span><strong>Datos de demostración.</strong> Dos años de movimientos inventados; nada sale de tu equipo.</span><a href="/pipeline">Importar mis movimientos</a></div>
+    {% endif %}
+    <div class="page">
+    {% if section_tabs %}
+    <nav class="section-tabs" id="section-tabs" aria-label="{{ section }}">
+      {% for label, href in section_tabs %}
+      {% set here = path == href if href == '/' else path.startswith(href) %}
+      <a href="{{ href }}" class="{{ 'on' if here else '' }}"{% if here %} aria-current="page"{% endif %}>{{ label }}
+        {%- if href == '/alerts' and alerts_counts.total %} <span class="pill {{ 'crit' if alerts_counts.critical else 'soft' }}">{{ alerts_counts.total }}</span>{% endif %}
+        {%- if href == '/merchants' and merchants_counts.dudosas %} <span class="pill soft" title="comercios dudosos por revisar">{{ merchants_counts.dudosas }}</span>{% endif %}</a>
+      {% endfor %}
+    </nav>
+    {% endif %}
+    {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="nav-progress" aria-hidden="true"></div>
+<script>
+// hx-boost vuelve a ejecutar este script en cada navegación: solo la primera vez (si no, los oyentes se duplican
+// y las const de arriba dan «already declared»).
+(function () {
+  if (window.__moooneyBase) return;
+  window.__moooneyBase = true;
+  // Etiqueta del botón y gráficas. Las gráficas miden sus textos al pintarse: antes de que llegue la tipografía saldrían cortados.
+  window.addEventListener('DOMContentLoaded', () => document.fonts.load('13px "Work Sans"').then(window.applyTheme, window.applyTheme));
+  document.body.addEventListener('htmx:afterSettle', () => { window.applyTheme(); window.syncJobButtons(); });
+  // Al elegir periodo, el Resumen se sustituye entero y cambia de alto: si el lector está a mitad de
+  // página, el contenido nuevo aparece bajo su cursor y todo se reacomoda un instante antes de aterrizar
+  // arriba (show:window:top, que htmx aplica tras el asentamiento). Subir ANTES de insertar el contenido
+  // quita ese parpadeo: el cambio ocurre con la vista ya arriba y nada se desplaza bajo el lector.
+  document.body.addEventListener('htmx:beforeSwap', (e) => {
+    const d = e.detail || {};
+    if (d.shouldSwap === false) return;  // con un error no se toca el scroll
+    if (d.target && d.target.id === 'resumen') window.scrollTo(0, 0);  // toda elección de periodo va a #resumen
+  });
+  // Menú del móvil: «Más» lo abre; se cierra al elegir, al tocar fuera, con Escape o al cambiar de página.
+  window.toggleNav = function (open) {
+    const root = document.documentElement, on = open === undefined ? !root.classList.contains('nav-open') : open;
+    root.classList.toggle('nav-open', on);
+    const b = document.getElementById('more-btn'); if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    // con teclado, el menú está antes que el botón en la página: sin llevar el foco, el siguiente Tab salta a lo de detrás
+    if (on) { const a = [...document.querySelectorAll('#side-nav a')].find((x) => x.checkVisibility()); if (a) a.focus(); }
+  };
+  document.addEventListener('click', (e) => {
+    if (!document.documentElement.classList.contains('nav-open') || e.target.closest('#more-btn')) return;
+    if (e.target.closest('#side-nav a') || !e.target.closest('#side-nav')) window.toggleNav(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !document.documentElement.classList.contains('nav-open')) return;
+    window.toggleNav(false); document.getElementById('more-btn').focus();
+  });
+  // M3: tocar de nuevo la pestaña activa lleva el scroll arriba (en móvil es el gesto esperado).
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('.tabbar a');
+    if (a && a.classList.contains('active')) window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+  document.body.addEventListener('htmx:beforeSwap', (e) => { if (e.detail.target === document.body) window.toggleNav(false); });
+  // Barra de carga: solo cuando la respuesta sustituye toda la página (hx-boost y filtros que van al body),
+  // no en los intercambios en línea (una fila, una tarjeta). El documento conserva los oyentes entre
+  // navegación y navegación; el elemento se vuelve a consultar porque cada página trae el suyo.
+  const progStart = () => {
+    const p = document.getElementById('nav-progress'); if (!p) return;
+    p.classList.remove('done'); p.style.width = '0';
+    void p.offsetWidth; // reinicia la transición
+    p.classList.add('on');
+    requestAnimationFrame(() => { p.style.width = '75%'; });
+  };
+  const progEnd = () => {
+    const p = document.getElementById('nav-progress');
+    if (!p || !p.classList.contains('on')) return;
+    p.style.width = '100%'; p.classList.add('done');
+    setTimeout(() => { p.classList.remove('on', 'done'); p.style.width = '0'; }, 300);
+  };
+  document.addEventListener('htmx:beforeRequest', (e) => {
+    const t = e.detail && e.detail.target;
+    if (t && t.tagName === 'BODY') progStart();
+  });
+  ['htmx:afterRequest', 'htmx:sendError', 'htmx:responseError', 'htmx:timeout'].forEach((ev) =>
+    document.addEventListener(ev, progEnd));
+  // Botones que lanzan trabajos: desactivados mientras uno corre, para que no choquen.
+  window.syncJobButtons = function () {
+    const running = !!document.querySelector('.job[data-job-status="running"], #job-ind .pill.run');
+    document.querySelectorAll('[hx-post^="/pipeline/jobs/"]').forEach(b => {
+      if (!('t' in b.dataset)) b.dataset.t = b.title || '';
+      b.disabled = running; b.title = running ? 'Hay un trabajo en marcha; espera a que termine' : b.dataset.t;
+    });
+    const up = document.getElementById('upload-form'); if (up) up.classList.toggle('busy', running);
+  };
+  window.addEventListener('DOMContentLoaded', () => window.syncJobButtons());
+  // Tildes de las categorías para lo que pinta el JavaScript (el HTML ya sale con ellas del servidor).
+  window.TILDES = {{ TILDES|tojson }};
+  window.tildes = s => String(s).replace(/[A-Za-zñ]+/g, w => window.TILDES[w] || w);
+  // «Mostrar más»: data-more="N" deja a la vista N filas (o hijos) de una tabla o lista y pliega el resto tras un botón.
+  window.clampLists = function () {
+    document.querySelectorAll('[data-more]:not([data-more-done])').forEach(el => {
+      el.dataset.moreDone = 1;
+      const items = el.tagName === 'TABLE' ? [...el.rows].filter(r => !r.querySelector('th')) : [...el.children];
+      const extra = items.slice(+el.dataset.more);
+      if (extra.length < 3) return;  // por una o dos filas no merece botón
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'link-btn show-more';
+      const set = (hide) => { extra.forEach(i => { i.hidden = hide; }); b.textContent = hide ? 'Mostrar ' + extra.length + ' más' : 'Mostrar menos'; b.setAttribute('aria-expanded', !hide); };
+      b.onclick = () => set(!extra[0].hidden); set(true); (el.parentElement.classList.contains('scroll-x') ? el.parentElement : el).after(b);
+    });
+  };
+  window.addEventListener('DOMContentLoaded', window.clampLists);
+  document.body.addEventListener('htmx:afterSettle', window.clampLists);
+  // Los desplegables de categoría llegan solo con la suya: la lista entera (una por página) se copia dentro al ir a usarlos,
+  // antes de que se abran, con lo puesto aún marcado para que form.reset() vuelva a ello.
+  const llenaCategorias = (s) => {
+    const lista = document.getElementById('cat-lista');
+    if (!s || !lista || s.options.length > 1) return;
+    const puesta = s.options[0], todas = lista.content.cloneNode(true);
+    const igual = [...todas.querySelectorAll('option')].find((o) => o.value === puesta.value);
+    if (igual) igual.replaceWith(puesta);
+    else ([...todas.querySelectorAll('optgroup')].find((g) => g.dataset.cat === puesta.value) || todas).prepend(puesta);
+    s.replaceChildren(todas);
+  };
+  ['pointerover', 'pointerdown', 'focusin'].forEach((ev) => document.addEventListener(ev, (e) => llenaCategorias(e.target.closest && e.target.closest('select.cat-select')), true));
+  // El primero, ya: la columna toma el ancho de la opción más larga y no se mueve luego.
+  const llenaPrimero = () => llenaCategorias(document.querySelector('select.cat-select'));
+  window.addEventListener('DOMContentLoaded', llenaPrimero);
+  document.body.addEventListener('htmx:afterSettle', llenaPrimero);
+  // Las gráficas cuyo canvas ya no está en la página se destruyen (si no, Chart.js las guarda vivas con sus observadores).
+  const barrerGraficas = () => { if (window.Chart) Object.values(Chart.instances).forEach(c => { if (!document.body.contains(c.canvas)) c.destroy(); }); };
+  document.body.addEventListener('htmx:afterSettle', barrerGraficas);
+  // Al cambiar de página entera, las gráficas de la anterior dejan de existir: cada página vuelve a poner su renderCharts.
+  const olvidarGraficas = () => { window.renderCharts = null; };
+  document.body.addEventListener('htmx:beforeSwap', (e) => { if (e.detail.shouldSwap !== false && e.detail.target === document.body) olvidarGraficas(); });
+  document.body.addEventListener('htmx:historyCacheMissLoad', olvidarGraficas);
+  // Botón atrás: htmx pide la página al servidor y la pone; hay que volver a pintar gráficas y listas.
+  document.body.addEventListener('htmx:historyRestore', () => { barrerGraficas(); window.applyTheme(); window.clampLists(); window.syncJobButtons(); llenaPrimero(); });
+  // Actualización sin reinstalar: cada respuesta lleva la versión del servidor. Si cambia tras un despliegue,
+  // la siguiente navegación es completa (CSS y JS nuevos) y al volver a la app desde segundo plano se recarga.
+  window.APP_VERSION = {{ APP_VERSION|tojson }};
+  const nueva = (x) => { const v = x && x.getResponseHeader && x.getResponseHeader('X-Moooney-Version'); return v && v !== window.APP_VERSION; };
+  document.body.addEventListener('htmx:beforeSwap', (e) => {
+    const t = e.detail.target;
+    if ((e.detail.boosted || (t && t.id === 'resumen')) && nueva(e.detail.xhr)) { e.detail.shouldSwap = false; window.location.href = e.detail.pathInfo.finalRequestPath || e.detail.pathInfo.requestPath; }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    fetch('/health', { cache: 'no-store' }).then((r) => { const v = r.headers.get('X-Moooney-Version'); if (v && v !== window.APP_VERSION) window.location.reload(); }).catch(() => {});
+  });
+  // Vibración breve al tocar botones, enlaces y controles en el móvil (Android; iOS no la ofrece a la web).
+  // 25 ms: con menos el motor de un Pixel no llega a notarse. No depende de «reducir movimiento» (no es animación).
+  const tactil = window.matchMedia('(pointer: coarse)');
+  document.addEventListener('click', (e) => {
+    if (!navigator.vibrate || !tactil.matches) return;
+    if (e.target.closest('button, a[href], summary, select, label, input[type=checkbox], input[type=radio], [role=button], [role=tab]')) navigator.vibrate(25);
+  }, true);
+  // Toast de confirmación: cualquier respuesta HTMX con cabecera X-Toast la muestra (4 s, 8 s si trae un enlace como
+  // «Deshacer», o X-Toast-Ms). No se va con el ratón o el foco encima, y sigue ahí si la página cambia mientras tanto
+  // (la cola de Comercios pasa al siguiente nada más corregir).
+  let toastTimer = 0;
+  const guardarToast = (v) => { try { v ? sessionStorage.setItem('moooney-toast', JSON.stringify(v)) : sessionStorage.removeItem('moooney-toast'); } catch (e) {} };
+  const quitarToast = () => { clearTimeout(toastTimer); guardarToast(null); const el = document.getElementById('toast'); if (el) el.innerHTML = ''; };
+  window.showToast = function (msg, ms) {
+    const el = document.getElementById('toast'); if (!msg || !el) return;
+    ms = ms || (/<a\s/.test(msg) ? 8000 : 4000);
+    el.innerHTML = '<div class="toast">' + msg + '</div>'; guardarToast([msg, Date.now() + ms]);
+    const contar = (t) => { clearTimeout(toastTimer); toastTimer = setTimeout(quitarToast, t); };
+    const t = el.firstChild; contar(ms);
+    ['mouseenter', 'focusin'].forEach((ev) => t.addEventListener(ev, () => clearTimeout(toastTimer)));
+    ['mouseleave', 'focusout'].forEach((ev) => t.addEventListener(ev, () => contar(3000)));
+    t.addEventListener('click', (e) => { if (e.target.closest('a')) quitarToast(); });
+  };
+  const recuperarToast = () => {
+    const el = document.getElementById('toast'); if (!el || el.firstChild) return;
+    try { const [msg, hasta] = JSON.parse(sessionStorage.getItem('moooney-toast')) || []; if (hasta > Date.now()) window.showToast(msg, hasta - Date.now()); } catch (e) {}
+  };
+  window.addEventListener('DOMContentLoaded', recuperarToast);
+  document.body.addEventListener('htmx:afterSettle', recuperarToast);
+  document.body.addEventListener('htmx:afterRequest', (e) => {
+    const x = e.detail.xhr; if (!x || !x.getResponseHeader) return;
+    window.showToast(x.getResponseHeader('X-Toast'), +x.getResponseHeader('X-Toast-Ms') || 0);
+  });
+  // Si una petición falla, se dice (el servidor pone el motivo en X-Toast) y lo que se guarda al cambiarlo vuelve a su valor.
+  ['htmx:sendError', 'htmx:timeout', 'htmx:responseError'].forEach((ev) => document.body.addEventListener(ev, (e) => {
+    const pide = e.detail.requestConfig, cuando = pide.elt.getAttribute('hx-trigger') || '';
+    if (/every|load/.test(cuando)) return;  // lo que pregunta sola la página no es un fallo de quien la usa
+    const motivo = ev === 'htmx:responseError' && e.detail.xhr.getResponseHeader('X-Toast');  // ese ya se enseña arriba
+    if (!motivo) window.showToast(ev === 'htmx:responseError' ? 'No se ha podido completar. Vuelve a intentarlo.' : 'Sin conexión con moooney' + (pide.verb === 'get' ? '' : ': no se ha guardado nada') + '. Vuelve a intentarlo.', 8000);
+    if (pide.verb !== 'get' && /change/.test(cuando) && pide.elt.closest('form')) pide.elt.closest('form').reset();
+  }));
+})();
+</script>
+</body>
+</html>

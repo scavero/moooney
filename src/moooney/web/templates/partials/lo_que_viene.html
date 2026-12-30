@@ -1,0 +1,25 @@
+{# «Lo que viene»: previsión de gasto (mes en curso y tres siguientes, con su rango, frente a la media), y lo que cambia.
+   `viene` sale de lo_que_viene() en app.py; el detalle está en Tendencias. #}
+<section class="card section viene" aria-labelledby="viene-h">
+  <div class="mbars-head">
+    <h2 id="viene-h">Lo que viene</h2>
+    <a href="/trends" class="viene-more">Análisis completo</a>
+  </div>
+  {% if viene.cols %}
+  <p class="concept viene-sub">Gasto previsto{% if viene.cols|length > 1 %}, con el rango probable{% endif %}{% if viene.avg_pct is not none %}, frente a {% if viene.avg_n > 1 %}tu media de {{ viene.avg_n }} meses, {{ viene.avg|eur }}{% else %}los {{ viene.avg|eur }} del último mes completo{% endif %}{% endif %}</p>
+  <ul class="fcast"{% if viene.avg_pct is not none %} style="--media:{{ viene.avg_pct }}%"{% endif %}>
+    {% for c in viene.cols %}
+    <li class="{{ 'now' if c.now else '' }}" aria-label="{{ c.aria }}">
+      <span aria-hidden="true">{{ c.initial|mayuscula }}</span>
+      <span class="fvia" aria-hidden="true">{% if not c.now %}<i class="banda" style="left:{{ c.lo_pct }}%;right:{{ 100 - c.hi_pct }}%"></i>{% endif %}<i class="punto" style="left:{{ c.mid_pct }}%"></i></span>
+      <strong aria-hidden="true">{{ c.mid|eur }}</strong>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if viene.cambios %}
+  <ul class="viene-list">
+    {% for c in viene.cambios %}<li><a href="{{ c.url }}"><strong>{{ c.name }}</strong></a>: {{ c.text }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>

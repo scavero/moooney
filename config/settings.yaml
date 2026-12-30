@@ -1,0 +1,64 @@
+# Rutas de la pipeline (relativas a la raiz del proyecto salvo que se indique lo contrario)
+paths:
+  excel_dir: data/excel
+  clean_dir: data/clean
+  db_path: data/moooney.db
+  reports_dir: reports
+  backups_dir: data/backups
+
+# Configuracion del parser de extractos del Santander
+parser:
+  # null = usar la primera hoja del libro
+  sheet: null
+  # La tabla de movimientos empieza en la primera fila cuya primera celda
+  # no vacia contiene esta palabra (normalizada: minusculas, sin acentos)
+  header_keyword: fecha
+  # Columnas destino sin las cuales el fichero no es importable
+  required_columns: [date, concept, amount, balance]
+  # Alias (normalizados) aceptados para cada columna destino
+  columns:
+    date: ["fecha operacion", "fecha de operacion", "fecha"]
+    value_date: ["fecha valor", "fecha en valor", "valor"]
+    concept: ["concepto", "descripcion"]
+    amount: ["importe", "importe eur", "importe (eur)", "importe en eur"]
+    balance: ["saldo", "saldo eur", "saldo (eur)"]
+
+# Otros bancos. Se prueban en orden tras el perfil principal; gana el primero cuya
+# cabecera mapea todas sus columnas obligatorias. Para añadir un banco: alias de columnas
+# y, si su concepto no lleva el tipo de operación delante, un constructor en ingest/banks.py.
+banks:
+  - name: bbva
+    # "Últimos movimientos" exportado desde la web/app del BBVA (Cuentas → Movimientos → Exportar → Excel).
+    # No trae IBAN: la cuenta es una etiqueta fija. "F.Valor" es el día de la operación (la tarjeta se
+    # contabiliza días después en "Fecha"), por eso va como fecha principal. "Observaciones" lleva el
+    # número de tarjeta y no se mapea nunca.
+    account: bbva
+    concept_builder: bbva
+    required_columns: [date, concept, amount, balance]
+    columns:
+      date: ["f.valor", "f valor", "fecha valor"]
+      value_date: ["fecha", "f.operacion", "fecha operacion"]
+      concept: ["concepto"]
+      operation: ["movimiento"]
+      amount: ["importe", "importe eur", "importe (eur)"]
+      balance: ["disponible", "saldo"]
+
+  - name: tarjeta
+    # Extracto de la tarjeta de crédito del Santander, en sus dos formatos: "Fecha operación", "Concepto",
+    # "Importe" ("-4,99€", texto) y "Divisa", o el .xls con "Importe EUR" y sin divisa. Sin saldo ni IBAN. Va el último: una cuenta trae "Saldo" y la
+    # reconoce antes su perfil. Las compras cuentan una a una y la liquidación mensual de la
+    # cuenta deja de contar como gasto en los meses que cubre (db/repo.py, mark_card_settlements).
+    account: card
+    concept_builder: tarjeta
+    # Una cuenta a la que le falte el saldo debe dar error, nunca importarse como tarjeta: por eso
+    # no reclama cabeceras con columnas que solo traen las cuentas y, si falta "Divisa", el lector exige
+    # el número de la tarjeta encima de la tabla.
+    required_columns: [date, concept, amount]
+    reject_columns: ["saldo", "disponible", "fecha valor", "f.valor", "movimiento", "observaciones"]
+    columns:
+      date: ["fecha operacion", "fecha de operacion"]
+      value_date: ["fecha valor"]
+      concept: ["concepto", "descripcion", "comercio"]
+      amount: ["importe", "importe eur", "importe (eur)"]
+      balance: []
+      currency: ["divisa", "moneda"]

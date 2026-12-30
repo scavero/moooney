@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Informe {{ month|mes }}{% endblock %}
+{% block content %}
+<div class="topbar">
+  <div><h1>Informe mensual</h1><div class="subtitle"><span style="text-transform:capitalize">{{ month|mes }}</span>. Lo escribe la app con tus datos de ahora, sin ningún modelo. Las acciones van por euros al mes.</div></div>
+  <div class="month-nav">
+    {% if prev_month %}<a class="btn ghost" href="/report?month={{ prev_month }}" aria-label="mes anterior" title="mes anterior">‹</a>{% else %}<span class="btn ghost" aria-disabled="true" title="no hay datos anteriores">‹</span>{% endif %}
+    <label for="month-select" style="position:absolute;left:-9999px">Mes</label>
+    <select id="month-select" onchange="go('/report?month='+this.value)">
+      {% for m in months %}<option value="{{ m }}" {{ 'selected' if m == month else '' }} style="text-transform:capitalize">{{ m|mes }}</option>{% endfor %}
+    </select>
+    {% if next_month %}<a class="btn ghost" href="/report?month={{ next_month }}" aria-label="mes siguiente" title="mes siguiente">›</a>{% else %}<span class="btn ghost" aria-disabled="true" title="es el último mes con datos">›</span>{% endif %}
+  </div>
+</div>
+
+<div class="card"><div class="prose">{{ informe|safe }}</div></div>
+{% endblock %}

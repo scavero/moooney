@@ -1,0 +1,60 @@
+{# Los límites de un mes: cifras, tabla y formularios. Al guardar uno (`saved`) vuelve el bloque entero, porque cambia todo él. #}
+<div id="budgets">
+{% if not rows %}
+{% if is_current %}<div class="notice">Todavía no hay presupuestos. {% if not hay_meses %}Puedes poner límites a mano; para proponértelos hace falta un mes completo de movimientos.{% else %}La propuesta usa la <strong>mediana</strong> del gasto de cada categoría en los últimos meses completos y recorta un 10 % las variables; las dominadas por cargos recurrentes no se tocan. Después ajusta cada límite a mano.{% endif %}</div>{% endif %}
+{% else %}
+<div class="grid kpis section">
+  <div class="card kpi"><div class="label">Gastado en categorías con límite</div><div class="value {{ 'neg' if total_spent > total_limit else '' }}">{{ total_spent|eur }}</div><div class="hint">de {{ total_limit|eur }} de límite{% if total_limit %} · {{ '%.0f'|format(total_spent / total_limit * 100) }}&nbsp;%{% endif %}</div></div>
+  <div class="card kpi"><div class="label">Mes transcurrido</div><div class="value">{{ '%.0f'|format(today_pct) }} %</div><div class="hint">{% if is_current %}{% set left = days_in_month - day %}{{ 'queda 1 día' if left == 1 else 'quedan %d días'|format(left) }}{% else %}mes cerrado{% endif %}</div></div>
+  <div class="card kpi"><div class="label">Proyección fin de mes</div><div class="value {{ 'neg' if total_projected is not none and total_projected > total_limit else '' }}">{{ total_projected|eur if total_projected is not none else '—' }}</div><div class="hint">{% if total_projected is not none %}{{ over_count }} {{ 'categoría se pasaría' if over_count == 1 else 'categorías se pasarían' }} con tu gasto habitual{% elif is_current %}hace falta un mes completo de movimientos{% else %}sin proyección en un mes cerrado{% endif %}</div></div>
+</div>
+{% endif %}
+
+<div class="grid {{ 'budget' if is_current else '' }}">
+  <div class="card">
+    <h2 style="margin-bottom:4px">Presupuestos</h2>
+    <div class="concept" style="margin-bottom:8px">{% if is_current and not rows %}Pon el primero abajo{% if hay_meses %}, o pide una propuesta{% endif %}.{% elif is_current and total_projected is none %}El límite se guarda al salir del campo; pon 0 para quitarlo.{% elif is_current %}La marca vertical es hasta dónde podrías haber gastado hoy sin pasarte a fin de mes, contando los recibos que faltan y tu gasto habitual. El límite se guarda al salir del campo; pon 0 para quitarlo.
+      {%- else %}Mes cerrado, solo para consultar.{% if rows and not own_limits %} Entonces no había límites: se compara con los de ahora.{% endif %} Los límites se cambian en <a href="/budgets">{{ open_month|mes }}</a>.{% endif %}</div>
+    <div class="scroll-x">
+    {# recién guardado va entera: plegarla escondería la fila que se está editando #}
+    <table class="budget-table"{% if not saved %} data-more="10"{% endif %}>
+      <tr><th>Categoría</th><th style="width:30%">Gastado</th><th class="num">Queda</th><th class="num">Proyección</th><th class="num">Límite</th></tr>
+      <tbody id="budget-rows">
+      {% for r in rows %}{% include "partials/budget_row.html" %}{% endfor %}
+      {% if not rows %}<tr><td colspan="5" class="muted">Sin límites definidos para {{ month|mes }}.</td></tr>{% endif %}
+      </tbody>
+    </table>
+    </div>
+  </div>
+  {% if is_current %}
+  <div>
+    {% if sin_limite %}
+    <div class="card section">
+      <h2 style="margin-bottom:4px">Añadir límite</h2>
+      <div class="concept" style="margin-bottom:12px">Aparece en el seguimiento al instante.</div>
+      <form class="inline-form" hx-post="/budgets/__cat__" hx-target="#budgets" hx-swap="outerHTML"
+            hx-on::config-request="event.detail.path = '/budgets/' + encodeURIComponent(this.querySelector('[name=category]').value)">
+        <input type="hidden" name="month" value="{{ month }}">
+        <label for="new-cat" style="position:absolute;left:-9999px">Categoría</label>
+        <select id="new-cat" name="category" required style="min-width:180px"><option value="">Categoría…</option>{% for c in sin_limite %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+        <label for="new-amount" style="position:absolute;left:-9999px">Límite mensual en euros</label>
+        <input id="new-amount" type="number" name="amount" placeholder="€ al mes" min="1" step="1" required style="width:110px">
+        <button id="new-limit" class="btn primary" type="submit">Añadir</button>
+      </form>
+    </div>
+    {% endif %}
+    {% if hay_meses %}
+    <div class="card">
+      <h2 style="margin-bottom:4px">{{ 'Regenerar propuesta' if has_config else 'Proponer presupuesto' }}</h2>
+      <div class="concept" style="margin-bottom:12px">Mediana del gasto en los últimos meses completos, con recorte en las categorías variables.{% if has_config %} Sustituye todos los límites actuales.{% endif %}</div>
+      <form method="post" action="/budgets/propose" class="kv">
+        <label for="months">Meses de histórico</label><input id="months" type="number" name="months" value="6" min="2" max="24" style="width:96px">
+        <label for="cut">Recorte en variables (%)</label><input id="cut" type="number" name="cut" value="10" min="0" max="50" step="5" style="width:96px">
+        <span></span><button class="btn {{ '' if has_config else 'primary' }}" style="justify-self:start" type="submit" {% if has_config %}onclick="return confirm('Sustituye todos los límites actuales por la propuesta. ¿Seguir?')"{% endif %}>{{ 'Calcular y sustituir' if has_config else 'Calcular y guardar' }}</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+</div>

@@ -1,0 +1,65 @@
+# Levanta moooney con un solo comando:   docker compose up -d
+# Luego abre http://127.0.0.1:8765
+#
+# - ./data    tus Excel (data/excel), la base SQLite y la demo. Nunca entra en la imagen.
+# - ./config  taxonomía, reglas, modelos, enriquecimiento y tus presupuestos.
+# - .env      opcional, copiado de .env.example. Los modelos se ponen en Ajustes.
+#
+# El puerto se publica SOLO en 127.0.0.1: nadie más en tu red puede abrir la web.
+
+services:
+  web:
+    build: .
+    image: moooney:local
+    container_name: moooney-web
+    ports:
+      - "127.0.0.1:8765:8765"
+    extra_hosts: ["host.docker.internal:host-gateway"]  # para un modelo en tu equipo, fuera de Docker
+    mem_limit: 1g
+    logging: &logs
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    # sin privilegios ni capacidades, sistema de ficheros de solo lectura salvo los volúmenes y /tmp
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+      - ./reports:/app/reports
+    restart: unless-stopped
+
+  # Opcional: vigila data/excel y corre la pipeline sola cuando dejas un Excel nuevo.
+  #   docker compose --profile watch up -d
+  watch:
+    profiles: ["watch"]
+    image: moooney:local
+    container_name: moooney-watch
+    command: ["uv", "run", "--no-sync", "moooney", "watch", "--interval", "120"]
+    extra_hosts: ["host.docker.internal:host-gateway"]  # para un modelo en tu equipo, fuera de Docker
+    mem_limit: 1g
+    logging: *logs
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+      - ./reports:/app/reports
+    restart: unless-stopped
+    depends_on:
+      - web

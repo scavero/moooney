@@ -1,0 +1,17 @@
+{# Un turno del asistente: la pregunta (si la hay) y la respuesta. Se añade al final de #chat-log. #}
+{% set TOOL_LABEL = {"resumen_mes": "resumen del mes", "gasto_por_categoria": "categorías", "comercios_top": "comercios",
+  "gasto_en_comercio": "un comercio", "recurrentes": "recurrentes", "presupuestos": "presupuestos", "alertas": "avisos",
+  "hallazgos": "diagnóstico", "prevision": "previsión", "ahorro": "ahorro e inversión", "resumen_anio": "año", "resumen_periodo": "periodo", "metas": "metas"} %}
+{% if question %}<div class="chat-q">{{ question }}</div>{% endif %}
+{% if reply %}
+{% if reply.error %}
+<div class="chat-err" role="alert">{{ reply.text }}</div>
+{% else %}
+<div class="chat-a">
+  {{ reply.html|safe }}
+  {% if reply.tools %}<div class="chat-src">Consultado: {% for t in reply.tools %}{{ TOOL_LABEL.get(t, t) }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+</div>
+{% endif %}
+{% endif %}
+{# Tras una respuesta nueva, las sugerencias de debajo del chat se cambian por las que tocan ahora. #}
+{% if oob %}<div id="chat-next" class="chat-suggest" hx-swap-oob="true" hx-get="/chat/next" hx-trigger="load" hx-swap="innerHTML" hx-on::before-swap="if (event.detail.requestConfig.elt === this &amp;&amp; document.getElementById('chat-q').value) event.detail.shouldSwap = false">{% include "partials/chat_next.html" %}</div>{% endif %}

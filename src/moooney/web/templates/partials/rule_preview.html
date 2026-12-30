@@ -1,0 +1,8 @@
+{% if error %}<span>{{ error }}</span>
+{% elif not pv.total %}<span>Ninguno de tus comercios encaja con «{{ text }}». La regla servirá para los que lleguen.</span>
+{% else %}<span>Encaja con <strong style="color:var(--ink-2)">{{ pv.total|cuantos('comercio') }}</strong>{% if pv.user %} ({{ pv.user|cuantos('corregido') }} por ti, que no {{ 'cambia' if pv.user == 1 else 'cambian' }}){% endif %} · {{ pv.movimientos|cuantos('movimiento') }}:</span>
+<ul style="margin:4px 0 0;padding-left:20px">
+  {% for r in pv.sample %}<li>{{ r.key|nombre }} <span class="muted">· {{ r.category or 'sin categoría' }} · {{ r.n|miles }} mov.{% if r.source == 'user' %} · corregido por ti{% endif %}</span></li>{% endfor %}
+  {% if pv.total > pv.sample|length %}<li class="muted">y {{ (pv.total - pv.sample|length)|miles }} más</li>{% endif %}
+</ul>
+{% endif %}

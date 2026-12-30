@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Posibles duplicados{% endblock %}
+{# Grupos de movimientos iguales y cercanos (analytics/duplicates.py) con el veredicto del modelo. #}
+{% set VERDICT = {"duplicado": ("crit", "probable duplicado"), "dudoso": ("warn", "dudoso"), "normal": ("info", "parece normal")} %}
+{% macro group_card(g) %}
+<div class="card section" id="dup-{{ g.ids[0] }}">
+  <div style="display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center;margin-bottom:var(--s2)">
+    <strong>{{ g.key|nombre }}</strong>
+    <span class="concept">{{ g.ids|length }} × {{ g.amount|eur(2) }} · {{ 'el mismo día' if g.span_days == 0 else 'en ' ~ g.span_days ~ (' día' if g.span_days == 1 else ' días') }}</span>
+    {% if g.verdict %}<span class="tag {{ VERDICT[g.verdict][0] }}" title="{{ 'lo dijiste tú' if g.source == 'user' else 'veredicto del modelo, confianza ' ~ ('%.2f'|format(g.confidence or 0)|replace('.', ',')) }}">{{ 'descartado por ti' if g.source == 'user' else VERDICT[g.verdict][1] }}</span>
+    {% else %}<span class="tag info">sin revisar</span>{% endif %}
+    {% if g.source != 'user' %}
+    <form hx-post="/transactions/duplicates/dismiss" hx-swap="none" style="margin-left:auto">
+      <input type="hidden" name="ids" value="{{ g.gid }}">
+      <button class="btn ghost" type="submit" {{ 'disabled' if snapshot else '' }}>No es un duplicado</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="scroll-x">
+  <table class="tx-table con-boton">
+    {% for r in g.rows %}
+    <tr>
+      <td style="width:120px;white-space:nowrap" title="{{ r.date }}">{{ r.date|fecha(true) }}</td>
+      <td style="min-width:0"><div class="raw">{{ r.concept }}</div></td>
+      <td class="num col-amount {{ 'inc' if r.amount > 0 else 'exp' }}">{{ r.amount|eur(2) }}</td>
+      <td style="width:170px;text-align:right">
+        <form hx-post="/transactions/{{ r.id }}/remove" hx-swap="none"
+              hx-confirm="¿Apartar este movimiento como duplicado? Deja de contar en todo y no vuelve aunque reimportes el extracto. Se puede restaurar al final de Movimientos.">
+          <button class="btn ghost" type="submit" name="reason" value="duplicado" {{ 'disabled' if snapshot else '' }}>Es un duplicado</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endmacro %}
+{% block content %}
+{# Al apartar un movimiento, descartar un grupo o acabar la revisión con IA se vuelve a pedir la lista, como en Movimientos. #}
+<div hidden hx-get="/transactions/duplicates" hx-trigger="tx-changed from:body, job-finished from:body" hx-select="#movs-live"
+     hx-target="#movs-live" hx-swap="outerHTML" hx-select-oob="#movs-head"></div>
+<div class="topbar" id="movs-head">
+  <div><h1>Posibles duplicados</h1><div class="subtitle">Movimientos iguales (misma cuenta, comercio e importe) con {{ window }} días o menos entre ellos. El modelo opina cuáles parecen el mismo cobro repetido; decidir y apartar siempre lo haces tú. <a href="/transactions">Volver a Movimientos</a></div></div>
+  <div class="actions">
+    <button class="btn primary" hx-post="/pipeline/jobs/review-duplicates" hx-target="#job-panel" hx-swap="innerHTML" {{ 'disabled' if snapshot or not has_llm or not pending else '' }}
+            title="pregunta al modelo de decisión por los grupos sin revisar; solo ve comercio, tipo de operación, importe y días de separación">Revisar con IA{% if pending %} ({{ pending }}){% endif %}</button>
+  </div>
+</div>
+<div id="job-panel"></div>
+{% if not has_llm and not snapshot %}<div class="notice warn section">La revisión con IA necesita el modelo: {{ 'estás en modo offline' if offline else 'elige uno en Ajustes' }}. Puedes revisar la lista a mano.</div>{% endif %}
+
+<div id="movs-live">
+{% if not groups %}
+<div class="card section"><p class="muted">No hay movimientos iguales y cercanos. Nada que revisar.</p></div>
+{% else %}
+  {% if likely %}
+  <h2>Para mirar <span class="concept">· {{ likely|length }}</span></h2>
+  <div data-more="5">{% for g in likely %}{{ group_card(g) }}{% endfor %}</div>
+  {% elif not pending %}
+  <div class="card section"><p class="muted">No queda ningún grupo por revisar.</p></div>
+  {% endif %}
+  {% if unreviewed %}
+  <h2>Sin revisar <span class="concept">· {{ unreviewed|length }}</span></h2>
+  <div data-more="5">{% for g in unreviewed %}{{ group_card(g) }}{% endfor %}</div>
+  {% endif %}
+  {% if normal %}
+  <details class="fold section" ontoggle="window._normales = this.open"><summary><span class="fold-name">{{ normal|length|cuantos('grupo que parece una repetición normal', 'grupos que parecen repeticiones normales') }}</span></summary>
+    <div data-more="5">{% for g in normal %}{{ group_card(g) }}{% endfor %}</div>
+  </details>
+  <script>if (window._normales) document.querySelector('#movs-live details.fold').open = true;</script>
+  {% endif %}
+{% endif %}
+</div>{# /movs-live #}
+{% endblock %}

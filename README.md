@@ -1,0 +1,120 @@
+# moooney
+
+[![ci](https://github.com/scavero/moooney/actions/workflows/ci.yml/badge.svg)](https://github.com/scavero/moooney/actions/workflows/ci.yml)
+[![licencia MIT](https://img.shields.io/badge/licencia-MIT-0e3b2e)](LICENSE)
+
+Finanzas personales en tu ordenador. Le das el extracto del banco y te dice a dónde se va el dinero, cómo
+acabarás el mes y qué recibos te han subido. Tus datos se quedan en tu ordenador, salvo lo que tú decidas enviar.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/resumen-oscuro.webp">
+  <img src="docs/img/resumen-claro.webp" alt="Resumen de un mes: previsión de ahorro, saldo día a día con su previsión a 30 días y el flujo del dinero desde la nómina hasta cada categoría de gasto">
+</picture>
+
+**[Pruébalo en el navegador](https://scavero.github.io/moooney/)**, sin instalar nada. Todas las capturas y la
+demo usan datos inventados.
+
+## Qué hace
+
+- **Responde primero.** Cada mes abre con una frase: «Vas camino de ahorrar 47 € este mes». Debajo está el porqué.
+- **Prevé el saldo.** Dibuja los próximos 30 días con tu nómina, tus recibos y tu gasto habitual, y señala el punto
+  más bajo.
+- **Enseña el recorrido del dinero**, de la nómina a cada categoría. Pulsa una y toda la página se queda con ella.
+- **Vigila por ti**: recibos que suben, cargos duplicados, ingresos que no llegan, presupuestos que se van a pasar.
+- **Compara tus inversiones con el IPC**, mes a mes, que es lo que hay que superar.
+- **Pone categoría a cada comercio** y te pregunta solo los que duda. Lo que corriges vale para siempre. Lee extractos de
+  Santander (cuenta y tarjeta) y de BBVA.
+
+<table>
+  <tr>
+    <td width="68%"><img src="docs/img/tendencias.webp" alt="Tendencias: los 24 últimos meses de cada categoría, lo que está cambiando y la previsión con su rango"></td>
+    <td><img src="docs/img/movil.webp" alt="El Resumen en el móvil"></td>
+  </tr>
+</table>
+
+## Empezar
+
+Necesitas [git](https://git-scm.com/) y [uv](https://docs.astral.sh/uv/), que instala Python por su cuenta. Vale
+igual en Windows, Linux y macOS.
+
+```bash
+git clone https://github.com/scavero/moooney.git
+cd moooney
+uv run moooney web
+```
+
+Abre http://127.0.0.1:8765. Mientras no haya datos tuyos verás la demo; al importar tu primer extracto, desaparece.
+Con Docker, `docker compose up -d`.
+
+La **[guía de uso](docs/GUIA.md)** explica cómo descargar el extracto de cada banco, conectar un modelo, recibir
+avisos en el móvil y el resto de opciones.
+
+## Por qué fiarse de las cifras
+
+Una app de dinero que se equivoca es peor que no tenerla. Los importes, las previsiones y los textos con cifras salen
+de código normal, no de un modelo, y las pruebas los comprueban así:
+
+- **Cada cifra se calcula dos veces.** Una prueba inventa un extracto, hace las cuentas aparte y al céntimo, y las
+  compara con lo que enseñan Resumen, Movimientos, Plan, Tendencias y Avisos
+  ([`test_coherencia.py`](tests/test_coherencia.py)).
+- **Los rangos aciertan lo que dicen.** Donde la app promete «8 de cada 10 veces», 1.800 series inventadas, de seis meses
+  a tres años, comprueban que así es de media en cada uno de los tres meses previstos. En la clase de gasto más difícil,
+  el que va a la deriva, acierta 73 de cada 100 ([`test_trends.py`](tests/test_trends.py)).
+- **El flujo cuadra.** Lo que entra es igual a lo que sale, también cuando hay devoluciones o gastas de lo ahorrado
+  ([`test_graficos.py`](tests/test_graficos.py)).
+- **Nada se cuenta dos veces.** Puedes subir extractos que se solapan, y la compra con tarjeta y su cobro a fin de
+  mes cuentan una sola vez.
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    X["Extracto<br/>del banco"] --> I["Lectura y<br/>limpieza"] --> C["Categorías<br/>reglas, memoria y,<br/>si hace falta, un modelo"] --> A["Cálculos<br/>previsión, recibos,<br/>presupuestos, avisos"] --> W["Web local"]
+    I --> D[("SQLite")]
+    C --> D
+    D --> A
+```
+
+El modelo es opcional y lo pones tú en *Ajustes*: uno en tu equipo, con Ollama por ejemplo, o cualquier servicio compatible
+con la API de OpenAI. Hace solo dos cosas: proponer la categoría de un comercio que la app no conoce y redactar las
+respuestas de *Pregunta*. Recibe nombres de comercio limpios, importes y totales del mes; nunca el concepto original
+del banco, tu saldo ni tu cuenta. Sin modelo, todo lo demás funciona.
+
+Está hecho con FastAPI, Jinja, HTMX, Chart.js y SQLite, sin paso de compilación, y la web no carga nada de terceros. Los
+diagramas están en [ARQUITECTURA.md](docs/ARQUITECTURA.md) y el motivo de cada decisión, en [DESIGN.md](docs/DESIGN.md).
+
+## Privacidad
+
+- La web escucha solo en tu ordenador. Para abrirla a tu red hay usuario, contraseña y segundo factor.
+- Tus datos, tus claves y tus informes quedan fuera de git y de la imagen de Docker.
+- Un filtro rechaza cualquier texto con forma de IBAN, tarjeta o referencia antes de enviarlo a un modelo, y todo lo
+  que sale queda apuntado y a la vista en *Ajustes*.
+- Las consultas a Internet son opcionales: qué es un comercio dudoso, el precio de tus fondos y el IPC. Sale solo ese
+  nombre o ese código.
+- `MOOONEY_OFFLINE=1` corta toda salida.
+
+El detalle, en la [guía](docs/GUIA.md#privacidad).
+
+## Límites
+
+- Hay perfiles probados para Santander y BBVA. Otro banco necesita el suyo en `config/settings.yaml`.
+- La interfaz y las categorías están en castellano y pensadas para cuentas españolas.
+- Es para una persona y un ordenador: no hay cuentas de usuario ni sincronización.
+
+## Desarrollo
+
+```bash
+uv run pytest
+uv run ruff check .
+uv run moooney web --reload
+```
+
+Cada push pasa ruff, las pruebas y la construcción de la imagen, y publica la demo. Los cambios de cada versión están en
+[CHANGELOG.md](CHANGELOG.md) y las normas del código, en [AGENTS.md](AGENTS.md).
+
+Los issues y pull requests son bienvenidos. No adjuntes nunca extractos ni capturas reales: para reproducir un fallo
+usa `uv run moooney demo` o un Excel inventado.
+
+## Licencia
+
+[MIT](LICENSE).

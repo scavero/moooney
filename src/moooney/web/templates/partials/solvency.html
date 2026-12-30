@@ -1,0 +1,71 @@
+{# Solvencia estimada (analytics/score.py). Recibe solv (Solvencia o None), solv_hist [(mes, total, banda)]
+   y, opcional, solv_faltan (lo que falta cuando no hay nota).
+   Plegada por defecto (la página de Tendencias se simplifica): la nota, la banda y «qué la subiría» a la
+   vista; los factores, la historia y el aviso, plegados dentro. #}
+{% set deuda = solv and solv.factors|selectattr('key', 'equalto', 'deuda')|list %}
+<details class="card jump solv" id="solvencia">
+  <summary>
+    <span class="jlabel">Solvencia estimada</span>
+    {% if solv %}
+    <strong class="jvalue">{{ solv.total }}/100</strong>
+    <span class="concept">{{ solv.band }}{% if solv.delta is not none and solv_hist %} · {% if solv.delta %}{{ ('%+d'|format(solv.delta))|replace('-', '−') }} desde{% else %}igual que en{% endif %} {{ solv_hist[-1][0]|mes(true) }}{% endif %}</span>
+    {% else %}<strong class="jvalue">—</strong><span class="concept">Faltan datos para una nota</span>{% endif %}
+  </summary>
+  {% if solv %}
+  <div class="solv-head">
+    <span class="solv-figure">{{ solv.total }}</span><span class="solv-of">/100</span>
+    <span class="solv-band">{{ solv.band }}</span>
+    {% if solv.delta is not none and solv_hist %}<span class="solv-delta">{% if solv.delta %}{{ ('%+d'|format(solv.delta))|replace('-', '−') }} desde{% else %}igual que en{% endif %} {{ solv_hist[-1][0]|mes }}</span>{% endif %}
+  </div>
+  <p class="solv-conf">Confianza {{ solv.confidence }} · {{ solv.confidence_reasons|join(' · ') }}</p>
+  {% if solv.cap_reason %}<p class="solv-cap">{{ solv.cap_reason }} (sin el tope serían {{ solv.raw_total }}).</p>{% endif %}
+
+  <div class="solv-factors">
+    {% for f in solv.factors %}
+    <div class="solv-row">
+      <div class="solv-label"><strong>{{ f.label }}</strong> <span class="concept">pesa un {{ f.weight }}&nbsp;%</span>
+        <div class="concept">{{ f.detail }}</div></div>
+      <div class="solv-pts">{{ '%.0f'|format(f.points) if f.points is not none else '—' }}</div>
+      <div class="solv-bar" role="img" aria-label="{{ f.label }}: {{ '%.0f'|format(f.points) if f.points is not none else 'sin datos' }} de 100"><i style="--w: {{ '%.0f'|format(f.points or 0) }}%"></i></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if solv.debt_note %}<p class="concept">{{ solv.debt_note }}</p>{% endif %}
+
+  <h3 aria-level="2">Qué la subiría</h3>
+  <ul class="solv-tips">
+    {% for texto, enlace in solv.tips %}<li>{{ texto }}{% if enlace %} <a class="ir" href="{{ enlace }}" aria-label="ir a ello">→</a>{% endif %}</li>{% endfor %}
+  </ul>
+
+  {% if solv_hist %}
+  <h3 aria-level="2">Al cierre de cada mes</h3>
+  <div class="solv-hist" role="img" aria-label="Solvencia estimada al cierre de los últimos meses">
+    {% for m, total, banda in solv_hist %}
+    <div class="solv-col" title="{{ m|mes }}: {{ total }}/100 · {{ banda }}"><span class="solv-val">{{ total }}</span><i style="--h: {{ total }}%"></i><span class="solv-m" aria-hidden="true">{{ "EFMAMJJASOND"[m[5:7]|int - 1] }}</span></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% else %}
+  <ul class="solv-tips">
+    {% for x in solv_faltan|default(['Faltan datos: hacen falta al menos 3 meses completos']) %}<li>{{ x }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+
+  <p class="solv-aviso">Estimación propia de moooney, calculada solo con los movimientos que has importado. No es la puntuación de ningún banco, agencia ni registro, y nadie la usa para concederte crédito. {% if deuda %}Da por hecho que todas tus deudas se pagan desde cuentas importadas, como has declarado. No ve tus inversiones{% else %}No ve tus deudas en otras entidades, los límites de tus tarjetas, tus inversiones{% endif %} ni las cuentas que no has importado: tómala como una guía de hábitos.</p>
+
+  <details class="mini-fold">
+    <summary>Cómo se calcula</summary>
+    <ul class="concept">
+      <li><strong>Capacidad de ahorro ({{ 20 if deuda else 25 }} %)</strong>: mediana de la tasa de ahorro de hasta 12 meses completos. −5 % → 0 puntos; 0 → 20; 10 % → 60; 20 % → 90; 30 % → 100. La inversión no resta.</li>
+      <li><strong>Colchón ({{ 20 if deuda else 25 }} %)</strong>: saldo de tus cuentas (sin tarjetas) entre el gasto medio de los 3 últimos meses. 0 meses → 0; 1 → 35; 3 → 75; 6 → 100.</li>
+      <li><strong>Estabilidad de ingresos ({{ 15 if deuda else 20 }} %)</strong>: cuánto se quedan la nómina (o los ingresos sin bizums) por debajo de tu mes normal, contando todos los meses, no solo los flojos: es una desviación típica a la baja. Un mes a la mitad en todo un año es un 20 %. Una paga extra no resta. Hasta un 10 % → 100; 30 % → 50; 50 % o más → 0. Si algún mes no entra nada, como mucho 50.</li>
+      <li><strong>Meses en rojo e incidencias (20 %)</strong>: 100 menos 200 × la parte de meses en rojo, y 25 menos por cada mes con un cierre de día en negativo o una comisión por descubierto o reclamación. El mantenimiento no cuenta.</li>
+      <li><strong>Peso de los gastos fijos ({{ 5 if deuda else 10 }} %)</strong>: mediana de fijos entre ingresos. Hasta el 35 % → 100; 70 % o más → 0.</li>
+      {% if deuda %}<li><strong>Deuda (20 %)</strong>: cuotas de préstamo entre ingresos (hasta el 20 % → 100; 50 % o más → 0) y, si hay liquidaciones de tarjeta y has puesto su límite, la liquidación mensual media entre ese límite (hasta el 10 % → 100; 30 % → 80; 100 % → 0). Pesan 60 y 40. Si aplazas pagos de la tarjeta, el uso real es mayor.</li>{% endif %}
+      <li>Entre medias, en línea recta. Si faltan factores que pesan más de 30, no hay nota.</li>
+      <li>Topes: con el saldo por debajo de un mes de gasto, como mucho 64; con un descubierto o una comisión de penalización en los 6 últimos meses, como mucho 59.</li>
+      <li>Bandas: Frágil hasta 44, Ajustada de 45 a 64, Estable de 65 a 79 y Sólida desde 80. La confianza depende de los meses de historia y de los datos que faltan, y no cambia el número.</li>
+      <li>{% if not deuda %}Las deudas no puntúan porque moooney no sabe si las ve enteras; si es así, <a href="/settings#deuda">decláralo en Ajustes</a>. {% endif %}El alquiler no cuenta como deuda. Son referencias internas de moooney, no normativa.</li>
+    </ul>
+  </details>
+</details>

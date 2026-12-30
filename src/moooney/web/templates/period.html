@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Resumen {{ p|periodo }}{% endblock %}
+{# Resumen de un trimestre, un año o un rango: los totales del periodo frente al anterior equivalente. #}
+{% set prev_hasta = 'hasta el ' ~ ps.prev_cutoff|fecha(false) if ps and ps.prev and ps.partial and p.kind != 'range' else '' %}
+{% set prev_name = ('el día anterior' if p.days == 1 else 'los ' ~ p.days ~ ' días anteriores' if p.kind == 'range' else (ps.prev|periodo ~ ' ' ~ prev_hasta)|trim) if ps and ps.prev else '' %}
+{% set frente = ('frente a ' ~ prev_name)|replace('frente a el ', 'frente al ') %}
+{% macro delta(cur, prev, good_up=true) -%}
+{%- if prev is not none and prev >= 0 -%}
+{%- set d = variacion(cur, prev) if cur != prev else 0 -%}
+{% if d is none %}{{ '+' if cur > prev }}{{ (cur - prev)|eur }} {{ frente }}{% elif d|abs < 0.5 %}igual que {{ prev_name }}{% else %}<span class="{{ 'pos' if (d >= 0) == good_up else 'neg' }}" style="font-weight:500">{{ '%+.0f'|format(d) }} %</span> {{ frente }}{% endif %}
+{%- endif -%}
+{%- endmacro %}
+{% set tx_filter = ('start=' ~ p.start ~ '&end=' ~ p.end) if p.kind == 'range' else ('month=' ~ p.key) %}
+{% block content %}
+{# #resumen: al cambiar de mes o de periodo solo se sustituye esto (window.go en base.html). Toda elección
+   de periodo aterriza arriba del nuevo resumen (show:window:top): cada vista cambia por completo de
+   alto y, conservando el scroll, todo el contenido se reacomodaba bajo el lector («la página se mueve
+   sola»). show:window:top lo resuelve htmx (showTarget: window → body.scrollIntoView). #}
+{% set rnav = 'hx-target="#resumen" hx-select="#resumen" hx-swap="outerHTML show:window:top" hx-indicator="#resumen"' %}
+<div id="resumen">
+<div class="topbar resumen-top">
+  <div>
+    <h1>{{ p|periodo }}</h1>
+    <div class="subtitle">
+      {%- if p.kind == 'quarter' %}<span style="text-transform:capitalize">{{ (p.months[0]|mes).split()[0] }}</span> a {{ (p.months[-1]|mes).split()[0] }} · {% endif -%}
+      {%- if ps and ps.partial %}{{ 'hasta' if p.kind == 'quarter' else 'Hasta' }} el <strong title="{{ ps.cutoff }}">{{ ps.cutoff|fecha(false) }}</strong> · {% elif p.kind != 'range' %}Periodo cerrado · {% endif -%}
+      {{ (ps.n_tx if ps else 0)|cuantos('movimiento') }}
+    </div>
+  </div>
+  {% include "partials/period_nav.html" %}
+</div>
+
+{# Móvil: el selector de periodo completo (mes, trimestre, año, rango y la lista) va aquí, justo bajo la
+   cabecera; arriba quedan ‹ ›. En las vistas de periodo no estaba y no había forma de cambiar de vista. #}
+<div class="only-mobile section">
+  <h2 class="sr-only">Otro periodo</h2>
+  {% set sel_id = 'period-select-pie' %}
+  {% include "partials/period_nav.html" %}
+</div>
+
+{% if not ps %}
+<div class="notice">No hay movimientos en este periodo.</div>
+{% else %}
+{% set t, pt = ps.totals, ps.prev_totals %}
+{# Ingresos / Gastos (conmutables) y la inversión, con la tira de periodos vecinos, como en el resumen del mes
+   (period_bars en app.py). Sin ficha «Ambos»: tocar un botón activo vuelve a la vista por defecto. #}
+<div class="section home-flow">
+  <div class="flow-strip" role="group" aria-label="Qué ver">
+    <button type="button" class="flow-pick" data-flow="in" aria-pressed="false">
+      <span class="label"><i class="mark inc" aria-hidden="true"></i>Ingresos</span>
+      <span class="value pos">{{ t.income|eur_cts }}</span>
+      <span class="hint">{{ delta(t.income, pt.income if pt else none) }}</span>
+    </button>
+    <button type="button" class="flow-pick" data-flow="out" aria-pressed="false">
+      <span class="label"><i class="mark exp" aria-hidden="true"></i>Gastos</span>
+      <span class="value neg">{{ t.expenses|eur_cts }}</span>
+      <span class="hint">{{ delta(t.expenses, pt.expenses if pt else none, false) }}</span>
+    </button>
+    {# La inversión con el mismo lenguaje visual que los modos: ficha con su delta frente al periodo anterior. #}
+    <a class="flow-pick flow-inv" href="/investments#ahorro">
+      <span class="label"><i class="mark inv" aria-hidden="true"></i>Apartado</span>
+      <span class="value">{{ t.investment|eur_cts }}</span>
+      <span class="hint">{% if t.investment < 0 %}sacado de tus ahorros{% elif pt and pt.investment < 0 %}a inversión y ahorro{% else %}{{ delta(t.investment, pt.investment if pt else none) }}{% endif %}</span>
+    </a>
+  </div>
+  <p class="flow-line" data-flow-line="both">Ahorro del periodo {{ t.net|eur(2) }}{% if pt %} · {{ prev_name }}: {{ pt.net|eur(2) }}{% else %} · no hay un periodo anterior completo con el que comparar{% endif %}</p>
+  <p class="sr-only" aria-live="polite" id="flow-live"></p>
+  {% if bars %}{% include "partials/mbars.html" %}{% endif %}
+</div>
+
+{% include "partials/saldo.html" %}
+{% set hi, lo = ps.costliest, ps.cheapest %}
+{% if hi %}
+<div class="notice section">El mes más caro fue <strong>{{ hi.month|mes }}</strong>, con {{ hi.expenses|eur }}{% if encarece %}: {{ encarece[1]|eur }} más de lo normal en {{ encarece[0] }}{% endif %}.{% if lo and lo.month != hi.month %} El más barato, <strong>{{ lo.month|mes }}</strong>, con {{ lo.expenses|eur }}.{% endif %}</div>
+{% endif %}
+
+{% with frente_a = 'vs ' ~ prev_name if prev_name else '', gasto_total = t.expenses %}{% include "partials/flujo.html" %}{% endwith %}
+{# debajo, para que al elegir no se mueva lo que se está tocando #}
+<div class="sel-bar" id="sel-bar" hidden aria-live="polite" data-flow-part="out">
+  <span>Viendo solo <strong id="sel-name"></strong> en las gráficas de esta página.</span>
+  <button class="btn small" type="button" id="sel-link">Ver sus movimientos</button>
+  <button class="btn small" type="button" id="sel-clear">Quitar ×</button>
+</div>
+
+{# Mes a mes a anchura completa: «Dónde más se gasta» se quitó del Resumen (el flujo y el enlace a
+   movimientos ya dan el detalle; los comercios siguen en /merchants). #}
+<div class="section" data-flow-part="out">
+  <div class="card">
+    <h2 style="margin-bottom:4px">Mes a mes</h2>
+    <div class="concept" style="margin-bottom:8px">Pulsa un mes, en la gráfica o en la tabla, para abrir su resumen. Los meses a medias no cuentan para el más caro ni el más barato.</div>
+    <div class="chart-box small" style="margin-bottom:var(--s2)"><canvas id="chart-months" role="img" aria-label="Ingresos y gastos de cada mes del periodo"></canvas></div>
+    <div class="scroll-x">
+    <table data-more="12" {{ rnav|safe }}>
+      <tr><th>Mes</th><th class="num">Ingresos</th><th class="num">Gasto</th>{% if p.kind == 'year' %}<th class="num">{{ p.key|int - 1 }}</th>{% endif %}</tr>
+      {% for m in ps.months %}
+      <tr>
+        <td style="text-transform:capitalize;font-weight:500"><a href="/?month={{ m.month }}">{{ m.month|mes }}</a>{% if m.has_data and not m.full %} <span class="concept" style="text-transform:none">· a medias</span>{% endif %}</td>
+        <td class="num">{{ m.income|eur if m.has_data else '—' }}</td>
+        <td class="num">{{ m.expenses|eur if m.has_data else '—' }}</td>
+        {% if p.kind == 'year' %}<td class="num" style="color:var(--ink-2);font-weight:400">{{ m.prev_expenses|eur if m.prev_expenses is not none else '—' }}{% if ps.partial and m.month == ps.cutoff[:7] and m.prev_expenses is not none %}<div class="concept" style="white-space:normal">hasta el día {{ ps.cutoff[8:]|int }}</div>{% endif %}</td>{% endif %}
+      </tr>
+      {% endfor %}
+    </table>
+    </div>
+  </div>
+</div>
+<script id="explorer-data" type="application/json">{{ explorer|tojson }}</script>
+<script>window.renderCharts = window.renderSummary;</script>
+{% endif %}
+</div>
+{% endblock %}

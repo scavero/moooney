@@ -1,0 +1,135 @@
+# Diseño de moooney
+
+Qué decide cada parte y por qué. Los diagramas están en [ARQUITECTURA.md](ARQUITECTURA.md) y el uso, en la [guía](GUIA.md).
+
+## Principios
+
+1. **Primero el cálculo, luego el modelo.** Leer extractos, evitar repetidos, sumar, prever y avisar es código normal y con
+   pruebas. Un modelo solo interpreta nombres de comercio que nadie reconoce y redacta las respuestas de *Pregunta*.
+2. **Una cifra, un valor.** El mismo dato sale igual en todas las páginas porque todas lo piden a la misma función. Los
+   importes se redondean y se escriben en un solo sitio (`dinero.py`).
+3. **Los datos no salen sin que lo decidas.** Ningún servidor viene configurado y las consultas a Internet están apagadas.
+4. **Repetir no estropea.** Importar dos veces el mismo extracto no duplica nada.
+5. **Lo que corriges manda.** Una corrección tuya vale para siempre y ningún modelo la cambia.
+6. **Mejor callar que inventar.** Si faltan datos para una previsión o una nota, se dice y no se enseña un número.
+
+## Importar
+
+- El banco se reconoce por la cabecera del fichero. Los nombres de columna y los perfiles están en `config/settings.yaml`.
+  El concepto de otros bancos se reescribe a la forma del Santander en `ingest/banks.py`, y el resto de la app no distingue.
+- El PDF del Santander se comprueba saldo a saldo. Si una sola fila no cuadra, no se importa nada.
+- **Repetidos.** En una cuenta, un movimiento es su cuenta, fecha, importe y saldo posterior. El concepto no cuenta, porque el
+  banco lo escribe distinto según el informe. La fecha admite unos días de diferencia si importe y saldo coinciden. En una
+  tarjeta no hay saldo: cuentan cuenta, fecha e importe. Las claves iguales se cuentan: si el fichero trae tres y la base
+  tiene dos, entra una.
+- Se avisa de los solapes sospechosos y de los huecos, que es cuando el saldo de una fila no enlaza con la siguiente.
+- Borrar un movimiento lo aparta en `transactions_removed`, para poder deshacerlo y para que no vuelva a entrar.
+
+## Categorías
+
+Cada comercio se decide una vez, no cada movimiento. `categorize/normalize.py` convierte el concepto del banco en una clave
+estable: quita terminal, ciudad, referencias y tarjeta. Los nombres de persona se cambian por un código de cuatro letras,
+un HMAC con una sal que solo existe en tu equipo: cada destinatario conserva su clave sin que se lea quién es.
+
+La clave baja por esta cascada y se queda donde encaja: tu corrección, tus reglas, las reglas generales, el parecido con otra
+clave ya conocida (si hay modelo de embeddings) y, por último, el modelo. Con poca confianza o «Otros», pasa a la cola de
+revisión. La lista de categorías es cerrada (`config/categories.yaml`) y sus descripciones son lo que se le explica al modelo.
+
+Los nombres se guardan en mayúsculas y sin tildes, como los escribe el banco. Las tildes y las mayúsculas correctas se ponen
+al enseñarlos (`nombres.py`, `taxonomy.py`), así que no afectan a las comparaciones.
+
+### Tipo de flujo
+
+Cada movimiento lleva un `flow_type`, que decide cómo cuenta:
+
+| Tipo | Ejemplo | Cómo cuenta |
+|---|---|---|
+| `expense` | supermercado, recibo de la luz | Gasto. Las devoluciones restan |
+| `income` | nómina | Ingreso |
+| `transfer_internal` | traspaso entre cuentas propias | No cuenta |
+| `investment` | aportación a un fondo | Ahorro, no gasto |
+| `card_settlement` | cobro mensual de la tarjeta | Gasto, salvo si has importado las compras de esa tarjeta |
+
+## Cálculos
+
+- **Mes en curso y meses completos.** Las medias y comparaciones usan solo meses completos. Lo que es de hoy (saldo, previsión)
+  no se mezcla con un mes pasado. Las funciones reciben la fecha (`as_of`), de modo que un día pasado se puede reproducir.
+- **Recurrentes.** Un comercio lo es si sus cargos siguen un periodo reconocible. El importe puede variar. De ahí salen el
+  calendario, los gastos fijos y los avisos de subida.
+- **Fin de mes.** Lo ya gastado y cobrado, más los recurrentes que faltan, más el gasto variable normal de los días que quedan.
+- **Meses siguientes.** Tres métodos sencillos compiten prediciendo meses ya conocidos y gana el que menos se equivoca. El
+  rango sale de esos errores y promete acertar 8 de cada 10 veces; una prueba lo comprueba con series inventadas.
+- **Presupuestos.** La propuesta es la mediana de los últimos meses completos, con un recorte en lo variable.
+- **Avisos.** Cada uno es una regla que se puede explicar en una frase. Llevan una clave para no repetirse.
+- **Metas.** Parten del mes medio reciente y separan lo fijo de lo variable, para no contar dos veces el mismo recorte.
+- **Textos.** Las frases con cifras del Resumen, Tendencias y el Informe las escribe la app. Un modelo puede equivocarse al
+  copiar un número o al sacar una conclusión, y aquí no compensa.
+
+### Solvencia estimada
+
+Es una nota propia de 0 a 100 sobre hábitos, no la de un banco. Pesa la tasa de ahorro (25), el colchón en meses de gasto (25),
+la estabilidad de los ingresos (20), los meses sin números rojos (20) y la carga de gastos fijos (10). La deuda solo entra
+si declaras que todas tus deudas se pagan desde cuentas importadas: sin eso, la nota premiaría no haber enseñado un préstamo.
+
+Un colchón de menos de un mes o un descubierto reciente ponen un tope a la nota, porque un buen ahorro no los compensa. Los
+umbrales son referencias internas y están juntos en `analytics/score.py`. Sin tres meses completos no hay nota.
+
+### Inversiones
+
+El extracto dice cuánto aportas, no lo que vale. Las participaciones se estiman dividiendo cada aportación entre el precio de
+su día, y puedes corregir el valor con el que da tu banco. El listón es el IPC: cada aportación, actualizada desde su
+mes. Así, aportar más no parece rentabilidad.
+
+## Modelos
+
+La app habla con cualquier servidor compatible con la API de OpenAI y no trae ninguno puesto. Todo pasa por `llm/client.py`,
+que reintenta, registra cada llamada en `llm_calls` y se adapta a los servidores que rechazan `max_tokens`,
+`response_format` o `temperature`.
+
+Hay cuatro papeles (`redaccion`, `embeddings`, `sugerencias` y `clef`) y solo el primero hace falta. Se eligen en *Ajustes* o en
+`config/llm.yaml`. Si cambias la dirección a otro servidor, la clave guardada se borra: así no se le manda a quien no es suya.
+
+**Qué recibe un modelo.** Para categorizar: la clave limpia, el tipo de operación, el importe medio redondeado y cada cuánto
+aparece. Para los posibles repetidos: además, el importe exacto y los días de separación. En *Pregunta*: tu pregunta y totales
+por mes, categoría o comercio. `llm/anonymize.py` corta cualquier texto con forma de IBAN, tarjeta o referencia larga.
+
+**Qué no ve.** El concepto original, tu cuenta, los nombres de persona reconocidos y tu saldo. En *Pregunta*, el saldo, el
+valor de las inversiones y las proyecciones viajan como un hueco (`{{nombre}}`) que la app rellena al enseñar la
+respuesta (`llm/ocultos.py`).
+
+**Modelos de decisión.** Con un modelo de chat, `ChatJsonDecider` pide JSON con esquema. Un modelo tipo
+[Clef-Flash](https://huggingface.co/Cloudflare/clef-flash) no conversa: recibe un único mensaje de usuario con este JSON
+como texto y responde con otro.
+
+```json
+{"state": "Clave: LIBRERIA INVENTADA. Tipo: compra con tarjeta. Importe medio: 20 EUR. Apariciones: 3.",
+ "questions": {"category": {"type": "choice", "criteria": {"Compras": "ropa, libros, tecnología", "Otros": "no se sabe"}}}}
+```
+
+```json
+{"answers": {"category": {"choice": "Compras", "confidence": 0.91}}}
+```
+
+`moooney eval-modelo` mide el acierto del que uses contra comercios etiquetados a mano.
+
+## Consultas a Internet
+
+Son opcionales y quedan en `web_calls`. Para un comercio dudoso se busca solo su nombre limpio (OpenStreetMap, un SearXNG tuyo,
+DuckDuckGo o Google Places) y el resultado sirve para volver a preguntar al modelo. Para las inversiones se consulta el precio
+de los fondos que confirmas y el IPC del INE. Nunca salen importes ni fechas de movimientos.
+
+## Web
+
+- FastAPI, Jinja y HTMX, sin paso de compilación. Las librerías y las fuentes se sirven desde el repositorio.
+- **Memoria de cálculos** (`db/memoria.py`). Mientras la base no cambia, la misma pregunta da la misma respuesta y no se
+  repite la cuenta. Caduca al cambiar la base, también desde otro proceso, el día o los ajustes que entran en las cuentas.
+- Los ficheros estáticos llevan `?v=` con su contenido, así que el navegador los guarda sin quedarse nunca con uno viejo.
+- **Una base, varios procesos.** SQLite en modo WAL y un cerrojo de fichero: la web y la vigilancia no importan a la vez.
+- **Seguridad.** Escucha en `127.0.0.1`. Sin usuario ni contraseña solo responde por IP o `localhost`. Rechaza formularios de
+  otro origen, y la política de contenido impide cargar o enviar nada fuera. Lo que escribe un modelo se enseña como texto.
+
+## Fuera, a propósito
+
+- **Conexión directa al banco.** Exige ser o contratar un agregador regulado y que un tercero vea los movimientos.
+- **Varios usuarios y sincronización.** Es una app para una persona y un equipo.
+- **Modelos estadísticos complejos.** Con dos o tres años de datos mensuales aprenderían ruido y no se podrían explicar.

@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Importar{% endblock %}
+{% block content %}
+<div class="topbar" id="pipeline-head">
+  <div><h1>Importar</h1><div class="subtitle">{{ status.transactions|cuantos('movimiento') }}, del <strong title="{{ status.date_min }}">{{ status.date_min|fecha(true) }}</strong> al <strong title="{{ status.date_max }}">{{ status.date_max|fecha(true) }}</strong>.</div></div>
+</div>
+
+{% if offline %}<div class="notice warn">Modo offline: no se llama a ningún modelo ni proveedor externo. <a href="/settings">Cambiarlo en Ajustes</a></div>{% endif %}
+
+<div id="job-panel">
+  {% if compartido %}{{ compartido|safe }}{% elif job_running %}{% with job=job_running %}{% include "partials/job.html" %}{% endwith %}{% endif %}
+</div>
+{# Al terminar un trabajo, la cabecera y todo lo de debajo del panel se recargan solos (cifras,
+   avisos, ficheros, historial). Va en un elemento vacío aparte porque hx-select se hereda. #}
+<div hidden hx-get="/pipeline" hx-trigger="job-finished from:body" hx-select="#pipeline-live"
+     hx-target="#pipeline-live" hx-swap="outerHTML" hx-select-oob="#pipeline-head,#side-nav"></div>
+
+<div id="pipeline-live">
+{# Lo que pide acción sale aquí, y solo cuando la pide; el resto de botones vive en «Avanzado». #}
+{% set pending_files = files|rejectattr('imported')|list|length %}
+{% if pending_files %}
+<div class="notice"><strong>{{ pending_files|cuantos('extracto') }}</strong> en la carpeta sin importar. <button class="btn small" hx-post="/pipeline/jobs/ingest" hx-target="#job-panel" hx-swap="innerHTML">Importar</button></div>
+{% endif %}
+{% if status.uncategorized %}
+<div class="notice"><strong>{{ status.uncategorized|cuantos('movimiento') }}</strong> sin categoría. <button class="btn small" hx-post="/pipeline/jobs/categorize" hx-target="#job-panel" hx-swap="innerHTML">Categorizar</button></div>
+{% endif %}
+{% if merchants.dudosas %}
+<div class="notice"><strong>{{ merchants.dudosas|cuantos('comercio') }}</strong> sin una categoría clara. <a href="/merchants?mode=dudosas">Revisar</a></div>
+{% endif %}
+
+{% if repetidos %}
+<div class="notice warn"><strong>{{ repetidos|cuantos('movimiento está', 'movimientos están') }} dos veces</strong>: el banco les cambió la fecha o el concepto de un extracto a otro. <button class="btn small" hx-post="/pipeline/jobs/repair" hx-target="#job-panel" hx-swap="innerHTML" hx-confirm="Se guardará una copia de la base y se quitarán las repeticiones (se queda la primera que se cargó). ¿Seguir?">Quitar los repetidos</button></div>
+{% elif huecos %}
+<div class="notice warn"><strong>Los saldos no encajan en {{ huecos|length }} {{ 'sitio' if huecos|length == 1 else 'sitios' }}:</strong> falta o sobra algún movimiento. Sube un extracto que cubra esos días o mira si apartaste alguno al final de <a href="/transactions">Movimientos</a>.
+  <ul style="margin:4px 0 0;padding-left:20px">{% for h in huecos[:6] %}<li>{% if h.desde == h.hasta %}{{ h.desde|fecha(true) }}{% else %}Entre el {{ h.desde|fecha(true) }} y el {{ h.hasta|fecha(true) }}{% endif %}: {{ h.falta|eur(2) }}</li>{% endfor %}{% if huecos|length > 6 %}<li>y {{ huecos|length - 6 }} más</li>{% endif %}</ul></div>
+{% endif %}
+
+<div class="grid two section">
+  <div class="card">
+    <h2 style="margin-bottom:4px">Sube tus extractos</h2>
+    <div class="concept" style="margin-bottom:12px">El Excel del Santander o del BBVA tal como lo descarga el banco y, para fechas antiguas, el PDF «Extracto de cuentas personales» del Santander. Se importa y se categoriza solo; subir el mismo dos veces no duplica nada.{% if demo %} En la demo, lo que importes va a <strong>tu</strong> base.{% endif %}</div>
+    <form id="upload-form" class="upload" hx-post="/pipeline/upload" hx-encoding="multipart/form-data" hx-target="#job-panel" hx-swap="innerHTML"
+          hx-on::after-request="this.reset(); document.getElementById('upload-names').textContent = document.getElementById('upload-names').dataset.hint">
+      <label class="dropzone" id="dropzone">
+        <input type="file" name="files" accept=".xlsx,.xls,.pdf" multiple class="visually-hidden" id="upload-input">
+        <span class="dz-title"><span class="dz-mouse">Arrastra aquí tus extractos o <span class="dz-link">elígelos</span></span><span class="dz-touch dz-link">Elige tus extractos</span></span>
+        <span class="dz-hint" id="upload-names" aria-live="polite" data-hint=".xlsx, .xls o .pdf, hasta 20 MB cada uno.">.xlsx, .xls o .pdf, hasta 20 MB cada uno.</span>
+      </label>
+    </form>
+    {% if files %}<div class="scroll-x" tabindex="0" role="region" aria-label="Extractos">
+    <table class="keys-table" data-more="8">
+      <tr><th>Fichero</th><th>Estado</th></tr>
+      {% for f in files %}
+      <tr>
+        <td style="min-width:0;overflow-wrap:anywhere"><span style="font-weight:500">{{ f.name }}</span><div class="concept">{{ f.size_kb }} KB</div>
+          {% if f.rows_total is not none %}<div class="concept">{{ f.rows_total|cuantos('fila') }}, {{ f.rows_new|cuantos('nueva') }}{% if f.date_min %}<br>{{ f.date_min|fecha(true) }} … {{ f.date_max|fecha(true) }}{% endif %}</div>{% endif %}</td>
+        <td>{% if f.imported %}<span class="tag ok">importado</span><div class="concept" title="{{ f.imported_at }}">{{ f.imported_at|fecha_hora }}</div>{% else %}<span class="tag warn">pendiente</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    </div>{% endif %}
+    <script>
+      (function () {
+        const form = document.getElementById('upload-form'), input = document.getElementById('upload-input'),
+              zone = document.getElementById('dropzone'), names = document.getElementById('upload-names');
+        if (!form || form.dataset.ready) return; form.dataset.ready = '1';
+        let label = '';
+        const send = () => { if (!input.files.length || form.classList.contains('busy')) return;
+          label = 'Subiendo ' + [...input.files].map(f => f.name).join(', ');
+          names.textContent = label + '…'; form.requestSubmit(); };
+        // Progreso real de la subida (un extracto grande por una conexión lenta tarda).
+        form.addEventListener('htmx:xhr:progress', e => { if (e.detail.lengthComputable && e.detail.total) {
+          const pc = Math.round(100 * e.detail.loaded / e.detail.total);
+          names.textContent = pc < 100 ? label + '… ' + pc + ' %' : 'Comprobando los ficheros…'; } });
+        input.addEventListener('change', send);
+        ['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('over'); }));
+        ['dragleave', 'drop'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('over'); }));
+        zone.addEventListener('drop', e => { if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; send(); } });
+      })();
+    </script>
+  </div>
+
+  <div class="card">
+    <h2 style="margin-bottom:4px">Historial</h2>
+    <div class="concept" style="margin-bottom:8px">Importaciones guardadas y trabajos de esta sesión.</div>
+    <div class="scroll-x" tabindex="0" role="region" aria-label="Historial">
+    <table class="keys-table" data-more="8">
+      <tr><th>Cuándo</th><th>Qué</th><th>Resultado</th></tr>
+      {% for _, i, j in historial %}
+      {% if i %}<tr><td style="color:var(--ink-2)" title="{{ i.imported_at }}">{{ i.imported_at|fecha_hora }}</td><td style="min-width:14ch;word-break:break-word">Importación · {{ i.filename }}</td><td>{{ i.rows_total|cuantos('fila')|replace(' ', '\u00a0') }}, {{ i.rows_new|cuantos('nueva')|replace(' ', '\u00a0') }}</td></tr>
+      {% else %}<tr><td style="color:var(--ink-2)" title="{{ j.started_at }}">{{ j.started_at|fecha_hora }}</td><td style="min-width:14ch"><a href="/pipeline/jobs/{{ j.id }}" hx-target="#job-panel" hx-swap="innerHTML" style="font-weight:500">{{ j.name }}</a></td><td><span class="tag {{ 'ok' if j.status == 'done' else 'crit' if j.status == 'error' else 'info' }}">{{ {'done': 'terminado', 'error': 'error', 'running': 'en marcha'}.get(j.status, j.status) }}</span></td></tr>{% endif %}
+      {% else %}<tr><td colspan="3" class="muted">Ninguna importación ni trabajo todavía.</td></tr>{% endfor %}
+    </table>
+    </div>
+  </div>
+</div>
+
+{# Todo lo que no hace falta en el día a día. Se queda abierto mientras se usa (window._adv), aunque la página se repinte. #}
+<details class="card fold" id="avanzado" ontoggle="window._adv = this.open">
+  <summary><span class="fold-name">Avanzado: categorización, consultas en Internet, copias y borrado</span></summary>
+
+  <h3 style="margin:24px 0 8px">Categorización</h3>
+  <div class="concept" style="margin-bottom:8px">Al subir un extracto ya se categoriza: primero tus reglas y lo que ya se sabe de cada comercio, y el modelo solo para los comercios nuevos. {{ merchants.total|cuantos('comercio conocido', 'comercios conocidos') }}.</div>
+  <div class="actions">
+    <button class="btn ghost" hx-post="/pipeline/jobs/categorize" hx-target="#job-panel" hx-swap="innerHTML">Categorizar pendientes</button>
+    <button class="btn ghost" hx-post="/pipeline/jobs/categorize-retry" hx-target="#job-panel" hx-swap="innerHTML" title="vuelve a preguntar al modelo de decisión por los comercios dudosos, con el tipo de operación y el resumen web">Reintentar dudosos</button>
+    <button class="btn ghost" hx-post="/pipeline/jobs/second-opinion" hx-target="#job-panel" hx-swap="innerHTML" title="el modelo de texto revisa por lotes los dudosos que sigan siéndolo; solo sustituye si está seguro">Segunda opinión</button>
+    <button class="btn ghost" hx-post="/pipeline/jobs/fill-subcategories" hx-target="#job-panel" hx-swap="innerHTML" title="pregunta la subcategoría de los comercios ya categorizados que no la tienen; no cambia la categoría">Rellenar subcategorías</button>
+    <button class="btn ghost" hx-post="/pipeline/jobs/categorize-refresh" hx-target="#job-panel" hx-swap="innerHTML" title="tras editar config/rules.yaml">Reaplicar reglas</button>
+    <button class="btn ghost" hx-post="/pipeline/jobs/categorize-rebuild" hx-target="#job-panel" hx-swap="innerHTML" title="tras cambiar la normalización de conceptos">Reconstruir claves</button>
+  </div>
+  <dl class="kv" style="margin-top:16px;font-size:14px">
+    <dt>Decisión</dt><dd>{% if llm %}{{ llm.models.clef or llm.models.redaccion }}{% else %}sin modelo; se pone en <a href="/settings">Ajustes</a>{% endif %}{% if llm %} <span class="muted">vía {{ llm.base_url|replace('https://', '')|replace('http://', '') }}</span>{% endif %}</dd>
+    <dt>Parecidos</dt><dd>{{ (llm and llm.models.embeddings) or '—' }}</dd>
+    <dt>Redacción</dt><dd>{{ llm.models.redaccion if llm else '—' }}</dd>
+  </dl>
+
+  <h3 style="margin:24px 0 8px">Consultar en Internet los comercios dudosos <span class="tag {{ 'ok' if enrichment and enrichment.enabled else 'warn' }}" style="vertical-align:middle">{{ 'activado' if enrichment and enrichment.enabled else 'desactivado' }}</span></h3>
+  <div class="concept" style="margin-bottom:12px"><strong style="color:var(--ink-2)">Esta consulta sale a Internet.</strong> Todo lo que sale queda apuntado en <a href="/settings">Ajustes</a>. Para los dudosos se consulta
+    {% if enrichment %}{{ enrichment.providers|join(' → ') }}{% endif %} con el nombre limpio del comercio, nunca importes ni fechas. Mira la lista antes de activarlo.</div>
+  <div class="actions">
+    <button class="btn ghost" hx-get="/pipeline/enrich/preview" hx-target="#enrich-preview" hx-swap="innerHTML">Ver qué se consultaría</button>
+    {% if enrichment and enrichment.enabled %}<button class="btn ghost" hx-post="/pipeline/jobs/enrich" hx-target="#job-panel" hx-swap="innerHTML">Consultar dudosos</button>{% endif %}
+    {% if enrichment %}
+    <form method="post" action="/pipeline/enrichment/toggle" style="display:inline">
+      <input type="hidden" name="enabled" value="{{ 0 if enrichment.enabled else 1 }}">
+      <button class="btn {{ 'danger' if enrichment.enabled else 'ghost' }}" type="submit">{{ 'Desactivar' if enrichment.enabled else 'Activar' }}</button>
+    </form>
+    {% endif %}
+  </div>
+  <div id="enrich-preview" style="margin-top:12px"></div>
+
+  <h3 style="margin:24px 0 8px">Recalcular</h3>
+  <div class="concept" style="margin-bottom:8px">Recurrentes y avisos se recalculan solos al importar y al abrir sus páginas; el botón lo fuerza. También puedes dejar los extractos en <code>{{ excel_dir }}</code> e importarlos desde aquí.</div>
+  <div class="actions">
+    <button class="btn ghost" hx-post="/pipeline/jobs/alerts" hx-target="#job-panel" hx-swap="innerHTML">Recalcular recurrentes y avisos</button>
+    <button class="btn ghost" hx-post="/pipeline/jobs/ingest" hx-target="#job-panel" hx-swap="innerHTML">Importar extractos nuevos de la carpeta</button>
+  </div>
+
+  <h3 style="margin:24px 0 8px">Extractos solapados</h3>
+  <div class="concept" style="margin-bottom:8px">Antes de la versión 1.5.1, al cargar extractos que se solapan algún movimiento podía entrar dos veces (el banco escribe distinto el concepto) y dos movimientos idénticos del mismo día se quedaban en uno; después pasó lo mismo cuando el banco cambia la fecha. Esto guarda una copia de la base, quita las repeticiones (misma cuenta, importe y saldo, en fechas cercanas) y relee los extractos de la carpeta para recuperar lo que faltase.</div>
+  <div class="actions">
+    <button class="btn ghost" hx-post="/pipeline/jobs/repair" hx-target="#job-panel" hx-swap="innerHTML"
+            hx-confirm="Se guardará una copia de la base, se quitarán los movimientos que estén dos veces (se queda el primero cargado) y se añadirán los que falten. ¿Seguir?">Revisar extractos solapados</button>
+  </div>
+
+  <h3 style="margin:24px 0 8px">Copias de seguridad</h3>
+  <div class="concept" style="margin-bottom:8px">La vigilancia guarda una copia de la base al día y se conservan las 14 más recientes. Las que haces tú, y las de antes de borrar o restaurar, no se borran solas.
+    {% if backups %}Última: <strong style="color:var(--ink-2)">{{ backups[0].created.strftime('%d/%m/%Y %H:%M') }}</strong>{% if backups[0].reason %} ({{ backups[0].reason|replace('-', ' ') }}){% endif %} · {{ backups|length|cuantos('copia') }}.{% else %}Todavía no hay ninguna.{% endif %}
+    Para volver a una: <code>moooney backup --list</code> y <code>moooney backup --restore &lt;fichero&gt;</code>.</div>
+  <div class="actions">
+    {% if snapshot %}
+    <button class="btn ghost" type="button" disabled aria-describedby="backup-demo-note">Hacer copia ahora</button>
+    <span id="backup-demo-note" class="muted">Desactivado en la demo.</span>
+    {% else %}
+    <button class="btn ghost" hx-post="/pipeline/jobs/backup" hx-target="#job-panel" hx-swap="innerHTML">Hacer copia ahora</button>
+    {% endif %}
+  </div>
+
+  {% if snapshot %}
+  <h3 style="margin:24px 0 8px">Empezar de cero</h3>
+  <div class="concept" style="margin-bottom:8px">Borra todos los movimientos, los extractos de la carpeta de entrada y lo calculado con ellos (avisos, recurrentes, informes). <strong style="color:var(--ink-2)">Se conservan</strong> la memoria de comercios con tus correcciones, los presupuestos, las claves y la configuración: lo que vuelvas a subir sale categorizado al instante. Para confirmarlo hay que escribir {{ reset_word }}.</div>
+  <div class="actions">
+    <button class="btn danger" type="button" disabled aria-describedby="reset-demo-note">Borrar movimientos y extractos</button>
+    <span id="reset-demo-note" class="muted">Desactivado en la demo: aquí no hay datos tuyos que borrar.</span>
+  </div>
+  {% elif not demo or files %}
+  <h3 style="margin:24px 0 8px">Empezar de cero</h3>
+  <div class="concept" style="margin-bottom:8px">Borra {% if not demo %}los {{ status.transactions|cuantos('movimiento') }}{% endif %}{% if not demo and files %}, {% endif %}{% if files %}{{ 'el extracto' if files|length == 1 else 'los ' ~ files|length|cuantos('extracto') }} de la carpeta de entrada{% endif %} y lo calculado con ellos (avisos, recurrentes, informes). <strong style="color:var(--ink-2)">Se conservan</strong> la memoria de comercios con tus correcciones, los presupuestos, las claves y la configuración: lo que vuelvas a subir sale categorizado al instante. Antes de borrar se guarda una copia de la base; los extractos borrados no se recuperan.</div>
+  <div class="actions">
+    <button class="btn danger" hx-post="/pipeline/jobs/reset" hx-target="#job-panel" hx-swap="innerHTML"
+            hx-prompt="Se borrarán todos los movimientos y los extractos de la carpeta (antes se guarda una copia de la base). Escribe {{ reset_word }} para confirmar.">Borrar movimientos y extractos</button>
+  </div>
+  {% endif %}
+</details>
+<script>if (window._adv) document.getElementById('avanzado').open = true;</script>
+</div>{# /pipeline-live #}
+<script>
+  (function () {
+    // Cuando aparece algo en el panel (un trabajo nuevo o un aviso), se trae a la vista: si se
+    // lanzó desde un botón de abajo, la persona no vería que ha empezado.
+    const panel = document.getElementById('job-panel');
+    if (!panel || panel.dataset.ready) return; panel.dataset.ready = '1';
+    panel.addEventListener('htmx:afterSwap', e => {
+      if (e.detail.target !== panel) return;  // los repintados del propio trabajo no mueven la página
+      const r = panel.getBoundingClientRect();
+      if (r.top < 0 || r.top > window.innerHeight * 0.6) {
+        const quiet = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        panel.scrollIntoView({ behavior: quiet ? 'auto' : 'smooth', block: 'start' });
+      }
+    });
+  })();
+</script>
+{% endblock %}

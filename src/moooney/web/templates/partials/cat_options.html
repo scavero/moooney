@@ -1,0 +1,16 @@
+{# Desplegable «Categoría → subcategoría». El valor es "Categoría|subcategoría"; la categoría sola solo aparece si es lo que hay
+   ahora (comercio sin subcategoría). Cada desplegable sale solo con lo que tiene puesto (cat_actual) y la lista entera va una
+   vez por página (cat_plantilla): base.html la copia dentro al ir a usarlo. Con la lista en cada fila, Movimientos pesaba ocho
+   veces más y el móvil tardaba el triple en ponerla. #}
+{% macro cat_actual(taxonomy, category, subcategory) %}
+{% if not category %}<option value="" selected disabled>Sin categoría…</option>
+{% elif category in taxonomy.categories and subcategory in taxonomy.categories[category].subcategories %}<option value="{{ category }}|{{ subcategory }}" selected>{{ category }} → {{ subcategory }}</option>
+{% else %}<option value="{{ category }}" selected>{{ category }} (sin subcategoría)</option>{% endif %}
+{% endmacro %}
+{% macro cat_plantilla(taxonomy) %}
+<template id="cat-lista">
+{% for c, spec in taxonomy.categories.items() %}
+<optgroup label="{{ c }}" data-cat="{{ c }}">{% for s in spec.subcategories %}<option value="{{ c }}|{{ s }}">{{ c }} → {{ s }}</option>{% endfor %}</optgroup>
+{% endfor %}
+</template>
+{% endmacro %}

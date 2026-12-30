@@ -1,0 +1,2 @@
+<div class="notice {{ 'ok' if result.ok else 'warn' }}">{{ result.message }}</div>
+{% if result.models %}<datalist id="modelos" hx-swap-oob="true">{% for m in result.models %}<option value="{{ m }}"></option>{% endfor %}</datalist>{% endif %}

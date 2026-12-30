@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% from "partials/cat_options.html" import cat_plantilla %}
+{% block title %}Comercios{% endblock %}
+{% block content %}
+{# Al corregir en la tabla (evento tx-changed) se ponen al día la cabecera, la cola y las pestañas; la fila ya se repinta sola.
+   Si se corrige en la cola no hace falta: pasa al siguiente cargando la página entera. #}
+<div hidden hx-get="{{ request.url.path }}?{{ request.url.query }}" hx-trigger="tx-changed[!document.querySelector('#queue-form.htmx-request')] from:body"
+     hx-select="#com-head" hx-target="#com-head" hx-swap="outerHTML" hx-select-oob="#com-tabs,#section-tabs,#side-nav"></div>
+<div id="com-head">
+<div class="topbar">
+  <div><h1>Comercios</h1><div class="subtitle">{{ summary.total|cuantos('comercio') }} · <strong>{{ summary.dudosas|cuantos('dudoso') }}</strong> · {{ summary.otros|miles }} en Otros · {{ summary.user|cuantos('corregido') }} por ti</div></div>
+</div>
+
+{% if sin_cat %}
+<div class="notice"><strong>{{ sin_cat|cuantos('movimiento') }} sin categoría</strong>: sus comercios no salen aquí hasta que la tengan. <a href="/pipeline">Categorizar en Importar</a></div>
+{% endif %}
+{% if queue_current %}
+{% set qc = queue_current %}
+{% set qconf = qc.confidence or 0 %}
+<div class="queue" id="queue">
+  <div class="queue-head">
+    <div class="queue-progress">Revisar dudosos · <strong>{{ queue_pos|miles }} de {{ queue_total|miles }}</strong>{% if queue_mode != 'all' and tail_n %} · los que importan{% endif %}</div>
+    <div class="progress" aria-hidden="true"><i style="width:{{ ((queue_pos - 1) * 100 / queue_total)|round|int if queue_total else 0 }}%"></i></div>
+  </div>
+  <h2 class="key">{{ qc.key|nombre }}</h2>
+  <div class="queue-evidence">
+    <div>
+      <h3>Últimos movimientos</h3>
+      <table>
+        {% for t in recent %}
+        <tr><td class="muted" style="width:72px;white-space:nowrap" title="{{ t.date }}">{{ t.date|fecha }}</td><td class="concept" style="font-size:14px">{{ t.concept }}</td><td class="num {{ 'inc' if t.amount > 0 else 'exp' }}" style="width:110px">{{ t.amount|eur(2) }}</td></tr>
+        {% endfor %}
+      </table>
+      <a href="/transactions?key={{ qc.key|urlencode }}" style="display:inline-block;margin-top:8px;font-size:14px;font-weight:700">{{ 'Ver el movimiento' if qc.n == 1 else 'Ver los ' ~ qc.n|cuantos('movimiento') }} · {{ qc.total|eur(2) }} en total</a>
+    </div>
+    <div>
+      <h3>Categoría actual</h3>
+      <div class="queue-cat">{{ qc.category }}</div>
+      <div class="doubt {{ 'low' if qconf < 0.5 else '' }}">Dudoso: {{ SOURCE_LABEL.get(qc.source, qc.source) }}, confianza {{ '%.2f'|format(qconf)|replace('.', ',') }}</div>
+      {% if qc.web_summary %}<div class="concept" style="margin-top:12px">La web dice:<br><em style="color:var(--ink);font-size:14px">{{ qc.web_summary }}</em></div>{% endif %}
+    </div>
+  </div>
+  <form id="queue-form" class="queue-decide" method="post" action="/merchants/{{ qc.key|urlencode }}/category"
+        hx-post="/merchants/{{ qc.key|urlencode }}/category" hx-swap="none"
+        hx-on::after-request="if (event.detail.successful) go('/merchants?mode={{ mode }}&queue={{ queue_mode }}&skip={{ skip|urlencode }}')">
+    {# hidden primero: el botón pulsado (o el select) va después y es el valor que se queda #}
+    <input type="hidden" name="category" value="">
+    {% for c in queue_suggestions %}
+    <button class="btn sug {{ 'on' if c == qc.category else '' }}" type="submit" name="category" value="{{ c }}" accesskey="{{ loop.index }}"><kbd>{{ loop.index }}</kbd>{{ c }}</button>
+    {% endfor %}
+    <label for="queue-other" style="position:absolute;left:-9999px">Otra categoría</label>
+    <select id="queue-other" onchange="this.form.querySelector('input[type=hidden][name=category]').value = this.value; this.form.requestSubmit()">
+      <option value="">Otra categoría…</option>
+      {% for c in taxonomy.categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+    </select>
+    <button class="btn primary confirm" type="submit" name="category" value="{{ qc.category }}" title="Enter">Confirmar {{ qc.category }} <kbd>↵</kbd></button>
+    <a class="btn ghost skip" hx-boost="false" href="/merchants?mode={{ mode }}&queue={{ queue_mode }}&skip={{ (skip ~ '|' ~ qc.key)|urlencode }}" accesskey="s">Saltar <kbd>S</kbd></a>
+  </form>
+  <div class="concept" style="margin-top:12px">Una corrección se aplica a todos los movimientos del comercio y no se vuelve a tocar.</div>
+</div>
+<script>
+  // Teclado en la cola: 1-3 eligen una sugerencia, Enter confirma, S salta.
+  if (!window.__moooneyQueueKeys) {
+    window.__moooneyQueueKeys = true;
+    document.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target.tagName || '').toLowerCase(); if (['input', 'select', 'textarea'].includes(tag)) return;
+      const form = document.getElementById('queue-form'); if (!form) return;
+      if (['1', '2', '3'].includes(e.key)) { const b = form.querySelectorAll('button.sug')[+e.key - 1]; if (b) b.click(); }
+      else if (e.key === 'Enter') { if (!e.target.closest('a, button, summary')) form.querySelector('.confirm').click(); }  // con el foco en un control, Enter es suyo
+      else if (e.key.toLowerCase() === 's') { form.querySelector('.skip').click(); }
+    });
+  }
+</script>
+{% elif queue_total %}
+<div class="notice">{{ 'Has saltado el dudoso que quedaba.' if queue_total == 1 else 'Has saltado los ' ~ queue_total|cuantos('dudoso') ~ ' que quedaban.' }} <a href="/merchants?mode={{ mode }}&queue={{ queue_mode }}">Empezar otra vez</a></div>
+{% elif not tail_n and not sin_cat %}
+<div class="notice ok"><strong>Sin dudosos.</strong> Todos los comercios tienen una categoría segura o los has corregido tú.</div>
+{% endif %}
+{% if tail_n and queue_mode != 'all' %}
+<div class="notice" style="margin-top:-16px">{{ 'Fuera de la cola:' if queue_total else 'Queda' if tail_n == 1 else 'Quedan' }} <strong>{{ tail_n|cuantos('comercio pequeño', 'comercios pequeños') }}</strong> (un solo movimiento y menos de 30 €){{ ', ' ~ tail_total|eur if tail_n == 1 else ' que suman ' ~ tail_total|eur ~ ' en total' }}. No {{ 'merece revisión' if tail_n == 1 else 'merecen revisión uno a uno' }}; si quieres, <a href="/merchants?mode={{ mode }}&queue=all">{{ 'inclúyelo' if tail_n == 1 else 'inclúyelos' }} en la cola</a>. Para bajar los dudosos sin revisar a mano: <a href="/pipeline">Importar → Avanzado → Reintentar dudosos / Segunda opinión</a>.</div>
+{% endif %}
+</div>{# /com-head #}
+
+<details class="fold section" id="todos" {% if open_table %}open{% endif %}>
+  <summary><h2>Todos los comercios</h2><span class="muted">{{ summary.total|miles }} en total</span></summary>
+<div class="card">
+  <div class="filters">
+    <div class="segmented" id="com-tabs" role="group" aria-label="Qué comercios ver">
+      <a class="{{ 'on' if mode == 'dudosas' else '' }}"{% if mode == 'dudosas' %} aria-current="true"{% endif %} href="/merchants?mode=dudosas">Dudosos <span>{{ summary.dudosas|miles }}</span></a>
+      <a class="{{ 'on' if mode == 'otros' else '' }}"{% if mode == 'otros' %} aria-current="true"{% endif %} href="/merchants?mode=otros">En Otros <span>{{ summary.otros|miles }}</span></a>
+      <a class="{{ 'on' if mode == 'user' else '' }}"{% if mode == 'user' %} aria-current="true"{% endif %} href="/merchants?mode=user">Corregidos <span>{{ summary.user|miles }}</span></a>
+      <a class="{{ 'on' if mode == 'all' else '' }}"{% if mode == 'all' %} aria-current="true"{% endif %} href="/merchants?mode=all">Todos <span>{{ summary.total|miles }}</span></a>
+    </div>
+    <form method="get" action="/merchants" hx-get="/merchants" hx-trigger="change, keyup[key=='Enter'] from:find input[type=search]" hx-target="body" hx-push-url="true">
+      <input type="hidden" name="mode" value="{{ mode }}">
+      <label for="m-cat" style="position:absolute;left:-9999px">Categoría</label>
+      <select id="m-cat" name="category"><option value="">Todas las categorías</option>
+        {% for c in taxonomy.categories %}<option value="{{ c }}" {{ 'selected' if c == category else '' }}>{{ c }}</option>{% endfor %}</select>
+      <label for="m-q" style="position:absolute;left:-9999px">Buscar comercio</label>
+      <input id="m-q" type="search" name="q" value="{{ q }}" placeholder="Buscar comercio">
+    </form>
+    <span class="muted" style="margin-left:auto;font-size:14px">{{ page.total|cuantos('comercio') }}{{ ', ordenados por euros' if page.total > 1 }}</span>
+  </div>
+  <div class="concept" style="margin-bottom:8px">Cambiar la categoría guarda al momento y corrige todos los movimientos del comercio. El flujo lo decide la categoría; cámbialo solo si no encaja.</div>
+  {% if page.rows %}
+  <div class="scroll-x">
+  {{ cat_plantilla(taxonomy) }}
+  <table class="keys-table m-table">
+    <tr><th>Comercio</th><th class="num">Mov.</th><th class="num">Total</th><th>Categoría</th><th>Flujo</th></tr>
+    {% for m in page.rows %}
+      {% include "partials/merchant_row.html" %}
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Nada con esos filtros. <a href="/merchants?mode=all">Limpiar filtros</a></p>
+  {% endif %}
+  {% if page.pages > 1 %}
+  <div class="pager">
+    {% set base = '/merchants?mode=' ~ mode ~ '&category=' ~ (category|urlencode) ~ '&q=' ~ (q|urlencode) %}
+    <span>Página {{ page.page }} de {{ page.pages }}</span>
+    {% if page.has_prev %}<a class="btn ghost" href="{{ base }}&page={{ page.page - 1 }}">‹ Anterior</a>{% endif %}
+    {% if page.has_next %}<a class="btn ghost" href="{{ base }}&page={{ page.page + 1 }}">Siguiente ›</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+</details>
+
+<details class="fold section" id="tus-reglas" {% if rule_msg or rule_error %}open{% endif %}>
+  <summary><h2>Tus reglas</h2><span class="muted">{{ web_rules|length|cuantos('regla') }}</span></summary>
+<div class="card">
+  {% if rule_msg %}<div class="notice ok" style="margin-bottom:16px">{{ rule_msg }}</div>{% endif %}
+  {% if rule_error %}<div class="notice warn" style="margin-bottom:16px">{{ rule_error }}</div>{% endif %}
+  <div class="concept" style="margin-bottom:16px">Para que todos los comercios que se parecen vayan a la misma categoría sin preguntar al modelo, también los que lleguen en extractos futuros. Lo que corregiste a mano no se toca.</div>
+  <form class="filters" method="post" action="/merchants/rules" style="flex-wrap:wrap">
+    <label for="r-mode" style="position:absolute;left:-9999px">Cómo casa</label>
+    <select id="r-mode" name="mode">
+      <option value="empieza">Si el nombre empieza por</option>
+      <option value="contiene">Si el nombre contiene</option>
+    </select>
+    <label for="r-text" style="position:absolute;left:-9999px">Texto</label>
+    <input id="r-text" type="text" name="text" required minlength="3" placeholder="p. ej. GASOLINERA" autocomplete="off"
+           hx-get="/merchants/rules/preview" hx-trigger="input changed delay:300ms, change from:#r-mode" hx-include="#r-mode" hx-target="#rule-preview">
+    <label for="r-target" style="position:absolute;left:-9999px">Categoría</label>
+    <select id="r-target" name="target" required>
+      {% for c, spec in taxonomy.categories.items() %}
+      <optgroup label="{{ c }}">{% for s in spec.subcategories %}<option value="{{ c }}|{{ s }}">{{ c }} → {{ s }}</option>{% endfor %}</optgroup>
+      {% endfor %}
+    </select>
+    <button class="btn primary" type="submit" {% if snapshot %}disabled{% endif %}>Guardar regla</button>
+  </form>
+  <div id="rule-preview" class="concept" style="margin:8px 0 16px">Escribe un texto para ver a qué comercios afectaría.</div>
+  {% if web_rules %}
+  <table class="keys-table" data-more="10">
+    <tr><th>Regla</th><th>Categoría</th><th style="width:120px"><span class="sr-only">Quitar</span></th></tr>
+    {% for r in web_rules %}
+    <tr>
+      <td>{{ r.how }} <strong>{{ r.text }}</strong></td>
+      <td>{{ r.rule.category }} → {{ r.rule.subcategory }}</td>
+      <td class="num">
+        <form method="post" action="/merchants/rules/delete" style="display:inline">
+          <input type="hidden" name="pattern" value="{{ r.rule.pattern }}">
+          <button class="btn ghost" type="submit" {% if snapshot %}disabled{% endif %}>Quitar</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="concept" style="margin-top:8px">Al quitar una regla, sus comercios pasan a la que les toque de las demás; los que solo categorizaba ella se quedan sin categoría hasta que los vuelvas a categorizar en Importar. Lo que corregiste a mano no se toca.</div>
+  {% endif %}
+</div>
+</details>
+{% endblock %}
