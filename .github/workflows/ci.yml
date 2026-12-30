@@ -35,14 +35,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - run: docker build -t moooney:ci .
-      - name: la imagen arranca y sirve la demo
+      - name: la imagen arranca, pide el primer extracto y sirve la demo
         run: |
           docker run -d --name moooney -p 127.0.0.1:8765:8765 -e MOOONEY_OFFLINE=1 moooney:ci
           for i in $(seq 1 30); do
             curl -fsS http://127.0.0.1:8765/ > /dev/null && break
             sleep 1
           done
-          curl -fsS http://127.0.0.1:8765/ | grep -q "Datos de demostración"
+          curl -fsS http://127.0.0.1:8765/ | grep "Empieza con un extracto"
+          curl -fsSL -b "" "http://127.0.0.1:8765/?demo=1" | grep "Datos de demostración"
           docker rm -f moooney
       - name: los compose ya copiados siguen arrancando
         run: docker run --rm --read-only --tmpfs /tmp moooney:ci uv run --no-sync moooney --help > /dev/null
