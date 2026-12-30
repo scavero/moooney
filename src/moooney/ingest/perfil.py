@@ -32,13 +32,14 @@ from moooney.ingest.valores import (
     decimal_de,
     es_fecha,
     es_importe,
+    es_moneda,
     lee_fecha,
     lee_importe,
     moneda_escrita,
     orden_de_fechas,
     una_moneda,
 )
-from moooney.monedas import MONEDAS
+from moooney.monedas import AMBIGUOS, MONEDAS
 
 MAX_CABECERA = 60
 MUESTRA = 200
@@ -143,7 +144,7 @@ def _vale(objetivo: str, valores: list) -> bool:
     if objetivo == "sentido":
         return bool(valores) and all(t in RESTA | SUMA for t in textos)
     if objetivo == "moneda":
-        return bool(valores) and all(re.fullmatch(r"[A-Z]{3}", t) or moneda_escrita(t) for t in textos)
+        return bool(valores) and all(map(es_moneda, textos))
     return bool(valores)
 
 
@@ -284,11 +285,18 @@ def _movimientos(filas: list[tuple], desde: int) -> list[tuple]:
 def _moneda_por_filas(filas: list[tuple], i: int, elegida: str) -> str | None:
     """La de la columna «moneda», si es una sola, o la elegida, si está entre ellas."""
     cuantas = Counter(moneda_escrita(str(v)) or normalize_name(v).upper()[:3] for f in filas if _es_movimiento(f) for v in _columna([f], i))
-    if len(cuantas) > 1 and (conocidas := [m for m, _ in cuantas.most_common() if m in MONEDAS]):
-        if elegida not in conocidas:
-            raise Mezcla(conocidas)
-        return elegida
-    return codigo_de(next(iter(cuantas), None))
+    conocidas = [m for m, _ in cuantas.most_common() if m in MONEDAS]
+    for m in cuantas if not conocidas else ():
+        codigo_de(m)
+    if cuantas.keys() <= MONEDAS.keys() | AMBIGUOS.keys():
+        try:
+            return una_moneda(set(cuantas))
+        except ParseError:
+            if not conocidas:  # «$» y «¥»: ni la persona puede decir a la vez cuáles son
+                raise
+    if elegida not in conocidas:
+        raise Mezcla(conocidas)
+    return elegida
 
 
 def propone(filas: list[tuple], moneda: str = "") -> tuple[Perfil, list[str]]:
@@ -350,17 +358,24 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
         raise ParseError("falta decir cuál es la columna de la fecha, la del importe o la del concepto")
     antes, cuerpo = filas[:inicio], _movimientos(filas, inicio)
     titulos = filas[inicio - 1] if perfil.cabecera else ()
-    monedas = {moneda_escrita(titulos[i]) for c, i in col.items() if c in _DINERO and i < len(titulos)}
-    una = None
-    if "moneda" in col and not monedas - {None}:  # si el título del importe ya la dice, esa columna es la de la compra
-        monedas.add(una := _moneda_por_filas(cuerpo, col["moneda"], perfil.moneda))
-    cuenta = cuenta or perfil.cuenta or cuenta_del_fichero(antes, cuerpo, perfil.tarjeta)
-    if not cuenta:
-        raise ParseError("no dice de qué cuenta es")
 
     def celda(f: tuple, objetivo: str):
         i = col.get(objetivo)
         return None if i is None or i >= len(f) or vacia(f[i]) else f[i]
+
+    def descartada(f: tuple) -> bool:
+        return (e := celda(f, "estado")) is not None and bool(_DESCARTA.search(normalize_name(e).upper()))
+
+    def es_otra_cosa(f: tuple) -> bool:
+        return any(_NO_ES_MOVIMIENTO.fullmatch(normalize_name(v).upper()) for c in ("concepto", "nombre", "tipo") if (v := celda(f, c)) is not None)
+
+    en_titulo = {c: moneda_escrita(titulos[i], titulo=True) for c, i in col.items() if c in _DINERO and i < len(titulos)}
+    monedas, una = set(en_titulo.values()), None
+    if "moneda" in col and not any(en_titulo.get(c) for c in ("importe", "cargo", "abono")):  # si el título del importe ya la dice, esa columna es la de la compra
+        monedas.add(una := _moneda_por_filas([f for f in cuerpo if not descartada(f) and not es_otra_cosa(f)], col["moneda"], perfil.moneda))
+    cuenta = cuenta or perfil.cuenta or cuenta_del_fichero(antes, cuerpo, perfil.tarjeta)
+    if not cuenta:
+        raise ParseError("no dice de qué cuenta es")
 
     cargos = [v for f in cuerpo if (v := celda(f, "cargo")) is not None and es_importe(v)]
     # hay bancos que ya escriben los cargos en negativo
@@ -379,12 +394,12 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
     for n, f in enumerate(filas[inicio:], start=inicio + 1):
         if not _recorta(f):
             continue
-        if (e := celda(f, "estado")) and _DESCARTA.search(normalize_name(e).upper()):
+        if descartada(f):
             descartadas += 1
             continue
-        if any(_NO_ES_MOVIMIENTO.fullmatch(normalize_name(v).upper()) for c in ("concepto", "nombre", "tipo") if (v := celda(f, c)) is not None):
+        if es_otra_cosa(f):
             continue
-        if una and (m := celda(f, "moneda")) is not None and _es_movimiento(f) and moneda_escrita(str(m)) != una:
+        if una and (m := celda(f, "moneda")) is not None and _es_movimiento(f) and (m := moneda_escrita(str(m))) != una and una not in AMBIGUOS.get(m, ()):
             otra_moneda += 1
             continue
         dia = celda(f, "fecha")

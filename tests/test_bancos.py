@@ -330,7 +330,7 @@ def _formulario(texto: str) -> dict:
     import re
 
     datos = {n: v for n, v in re.findall(r'<input[^>]*name="(\w+)"[^>]*value="([^"]*)"', texto)}
-    for nombre, opciones in re.findall(r'<select name="(\w+)">(.*?)</select>', texto, re.S):
+    for nombre, opciones in re.findall(r'<select name="(\w+)"[^>]*>(.*?)</select>', texto, re.S):
         valores = re.findall(r'<option value="([^"]*)"( selected)?', opciones.replace("  selected", " selected"))
         datos[nombre] = next((v for v, s in valores if s), valores[0][0])
     return datos

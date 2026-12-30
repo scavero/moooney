@@ -157,6 +157,10 @@ def _tx_row(r: dict, created_at: str) -> dict:
     }
 
 
+class MonedaDudosa(ParseError):
+    """Solo pone un símbolo de varios países: lo aclara la persona en «Importar»."""
+
+
 def moneda_para(conn, leida: str | None) -> str:
     """El código de la moneda con la que entra un extracto, o ParseError si no puede ser: una base con movimientos solo admite la suya."""
     suya = monedas.guardada(conn)
@@ -167,7 +171,7 @@ def moneda_para(conn, leida: str | None) -> str:
         cual = f"{monedas.MONEDAS[leida].nombre} ({leida})" if leida in monedas.MONEDAS else f"«{leida}»"
         raise ParseError(f"está en {cual} y tus cuentas, en {monedas.MONEDAS[suya].nombre}: moooney lleva una sola moneda y no las mezcla")
     if leida not in monedas.MONEDAS:
-        raise ParseError(f"pone «{leida}», que usan varios países: súbelo en «Importar» para decir qué moneda es")
+        raise MonedaDudosa(f"pone «{leida}», que usan varios países: súbelo en «Importar» para decir qué moneda es")
     return leida
 
 
@@ -194,7 +198,7 @@ def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
     except BaseException:
         conn.rollback()
         raise
-    monedas.usa(moneda)
+    monedas.al_abrir(conn)
     out.rows_incomplete, out.rows_discarded = result.incompletas, result.descartadas
     return out
 
@@ -341,7 +345,9 @@ def undo_import(conn, settings: Settings, import_id: int) -> tuple[int, int, lis
         conn.execute("DELETE FROM transactions_removed WHERE import_id = ?", (import_id,))
         conn.execute("DELETE FROM import_profiles WHERE sha256 = ?", (imp["sha256"],))
         conn.execute("DELETE FROM imports WHERE id = ?", (import_id,))
-    return n, recover_missing(conn, settings), perdidos
+    recuperados = recover_missing(conn, settings)
+    monedas.al_abrir(conn)  # si no queda nada, ya no hay moneda
+    return n, recuperados, perdidos
 
 
 def remove_overlap_duplicates(conn, ids: list[int]) -> int:

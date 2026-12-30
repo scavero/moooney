@@ -109,7 +109,7 @@ def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list |
         # ¿Se entiende? Se comprueba en memoria, antes de escribir nada en la carpeta: un fichero
         # ilegible se quedaría «pendiente» para siempre.
         from moooney.ingest.leer import leer_extracto
-        from moooney.ingest.load import moneda_para
+        from moooney.ingest.load import MonedaDudosa, moneda_para
         from moooney.ingest.parse_santander import HeaderError, ParseError
         from moooney.ingest.perfil import Mezcla, busca_cabecera
         from moooney.ingest.tablas import lee_tabla
@@ -125,7 +125,7 @@ def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list |
             if conn is None:
                 return UploadResult(filename, message="no parece un extracto de un banco que conozca")
             dudoso = True
-        except Mezcla as e:
+        except (Mezcla, MonedaDudosa) as e:
             if conn is None:
                 return UploadResult(filename, message=str(e))
             dudoso = True

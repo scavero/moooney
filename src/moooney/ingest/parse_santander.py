@@ -23,7 +23,6 @@ from openpyxl import load_workbook
 from moooney.config import TARGET_COLUMNS, ParserSettings
 from moooney.ingest.banks import BUILDERS
 from moooney.ingest.banks import clean_concept as clean_concept  # reexportado: lo usan tests y load
-from moooney.monedas import MONEDAS
 
 TARGET_COLUMNS_FULL = [*TARGET_COLUMNS, "account"]
 
@@ -297,7 +296,8 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
     Acepta un perfil o la lista de perfiles (`settings.profiles`): gana el primero que
     reconoce la cabecera.
     """
-    from moooney.ingest import parse_pdf  # aquí: ese módulo importa de este
+    from moooney.ingest import parse_pdf  # aquí: estos módulos importan de este
+    from moooney.ingest.valores import codigo_de, una_moneda
 
     path = path if isinstance(path, bytes) else path.read_bytes()
     if path.startswith(parse_pdf.MAGIC):
@@ -338,6 +338,9 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
         idx = mapping_idx.get(target)
         return None if idx is None or idx >= len(row) else row[idx]
 
+    # solo en las cuentas: en una tarjeta puede ser la moneda de la compra y no la del importe
+    divisa = next((i for i, n in found_by_index.items() if normalize_name(n) in ("divisa", "moneda")), None) if parser.account != "card" else None
+    divisas = set()
     records, incompletas = [], 0
     for offset, row in enumerate(rows[header_idx + 1 :], start=header_idx + 2):
         if all(c is None or (isinstance(c, str) and not c.strip()) for c in row):
@@ -357,6 +360,8 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
             # con los mismos títulos que el Santander pero sin IBAN es de otro banco, que escribe las fechas a su manera
             clase = HeaderError if account == "principal" else ParseError
             raise clase(f"{e} en la fila {offset} de la hoja «{sheet_name}»; descarga otra vez el extracto del banco") from None
+        if divisa is not None and divisa < len(row):
+            divisas.add(row[divisa])
         records.append(
             {
                 "date": iso_date,
@@ -368,10 +373,10 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
             }
         )
 
-    # solo en las cuentas: en una tarjeta puede ser la moneda de la compra y no la del importe
-    divisa = [i for i, n in found_by_index.items() if normalize_name(n) in ("divisa", "moneda")] if parser.account != "card" else []
-    divisas = {str(r[i] or "").strip().upper() for r in rows[header_idx + 1:] for i in divisa if i < len(r)} - {""}
-    moneda = divisas.pop() if len(divisas) == 1 and divisas <= MONEDAS.keys() else "EUR"
+    try:
+        moneda = una_moneda(set(map(codigo_de, divisas))) or "EUR"
+    except ParseError as e:
+        raise (HeaderError if account == "principal" else ParseError)(str(e)) from None
     df = pd.DataFrame(records, columns=TARGET_COLUMNS_FULL)
     result = InspectResult(
         sheet_name=sheet_name,

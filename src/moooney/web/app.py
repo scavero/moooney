@@ -1994,15 +1994,6 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                 perfil, dudas = sabido, []
             cuentas = [c for (c,) in conn.execute("SELECT DISTINCT account FROM transactions ORDER BY 1")]
             suya = monedas.guardada(conn)
-        try:
-            perfiles.aplica(filas, perfil.model_copy(update={"moneda": ""}), "x")
-        except perfiles.Mezcla as e:
-            varias = e.monedas
-            if perfil.moneda not in varias:
-                otro, dudas = perfiles.propone(filas, suya if suya in varias else varias[0])
-                perfil = sabido.model_copy(update={"moneda": otro.moneda}) if sabido else otro
-        except ParseError:
-            pass  # lo dice la vista previa
         if form is not None:
             columnas = {c: int(v) for c in COLUMNAS if (v := str(form.get(f"col_{c}", ""))).isdigit()}
             if "importe" in columnas:
@@ -2017,6 +2008,19 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             except ValueError:
                 raise HTTPException(status_code=400, detail="Hay un dato que no vale en el formulario.") from None
             dudas = []
+        dicha = str(form.get("moneda", "")) if form is not None else ""  # si al cambiar de columnas aparece la pregunta, aún no la ha contestado
+        try:
+            perfiles.aplica(filas, perfil.model_copy(update={"moneda": ""}), "x")
+        except perfiles.Mezcla as e:
+            varias = e.monedas
+            if perfil.moneda not in varias:
+                una = suya if suya in varias else varias[0]
+                otro, otras_dudas = perfiles.propone(filas, una)
+                if form is None and not sabido:
+                    perfil, dudas = otro, otras_dudas
+                perfil.moneda = una
+        except ParseError:
+            pass  # lo dice la vista previa
         inicio = perfiles.localiza(filas, perfil)
         cuerpo = [r for r in filas[inicio:] if any(not perfiles.vacia(c) for c in r)]
         detectada = perfiles.cuenta_del_fichero(filas[:inicio], cuerpo, perfil.tarjeta)
@@ -2035,18 +2039,21 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             opciones.append((i, f"{titulo or f'columna {i + 1}'} · {ejemplo[:28]}"))
         ctx = {"digest": digest, "fichero": f.name.split("_", 1)[1], "perfil": perfil, "cuenta": cuenta, "detectada": detectada, "dudas": dudas,
                "cuentas": cuentas, "opciones": opciones, "columnas": COLUMNAS, "ordenes": ORDENES,
-               "monedas": sorted(monedas.MONEDAS.values(), key=lambda m: normalize_name(m.nombre)), "varias": varias, "AMBIGUOS": monedas.AMBIGUOS, "moneda_leida": perfil.moneda or suya, "error": "", "r": None, "filas": [], "vale": False}
+               "monedas": sorted(monedas.MONEDAS.values(), key=lambda m: normalize_name(m.nombre)), "varias": varias, "moneda_leida": perfil.moneda or suya, "pide_moneda": True, "dicha": dicha, "error": "", "r": None, "filas": [], "vale": False}
+        if varias:
+            ctx["monedas"] = [m for m in ctx["monedas"] if m.codigo in varias]
         try:
             leido = perfiles.aplica(filas, perfil, cuenta or "sin nombre", hoja)
         except ParseError as e:
             return {**ctx, "error": str(e)}
-        if posibles := varias or monedas.AMBIGUOS.get(leido.moneda_escrita):
+        ctx["pide_moneda"] = bool(varias) or leido.moneda_escrita not in monedas.MONEDAS
+        if not varias and (posibles := monedas.AMBIGUOS.get(leido.moneda_escrita)):
             ctx["monedas"] = [m for m in ctx["monedas"] if m.codigo in posibles]
         if leido.moneda not in monedas.MONEDAS:  # nadie lo ha dicho aún: se propone la de tus cuentas o la más usada con ese símbolo
             propuesta = next(m for m in (suya, *monedas.MONEDAS) if m in monedas.AMBIGUOS.get(leido.moneda, (suya,)))
             if perfil.moneda:
                 return {**ctx, "error": f"el fichero pone «{leido.moneda}» y eso no son {monedas.MONEDAS[perfil.moneda].nombre}", "leido": leido}
-            if form is None and (leido.moneda or not cuentas):
+            if leido.moneda or not cuentas:
                 dudas.append("moneda")
             perfil.moneda = leido.moneda = propuesta
         ctx["moneda_leida"] = leido.moneda
@@ -2068,7 +2075,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     async def banco_vista(request: Request, digest: str):
         form = await request.form()
         ctx = await run_in_threadpool(extracto_nuevo, digest, form)
-        return templates.TemplateResponse(request, "partials/banco_vista.html", {"request": request, **ctx})
+        return templates.TemplateResponse(request, "partials/banco_vista.html", {"request": request, "suelta": True, **ctx})
 
     @app.post("/pipeline/banco/{digest}", response_class=HTMLResponse)
     async def banco_importa(request: Request, digest: str):
@@ -2077,7 +2084,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         def confirma():
             ctx = extracto_nuevo(digest, form)
             if not ctx["vale"] or not ctx["cuenta"]:
-                return {**ctx, "error": ctx["error"] or ("" if ctx["cuenta"] else "Falta el nombre de la cuenta.")}
+                return {**ctx, "error": ctx["error"] or ("" if ctx["cuenta"] else "Falta el nombre de la cuenta")}
+            if ctx["pide_moneda"] and ctx["dicha"] != ctx["perfil"].moneda:
+                return {**ctx, "error": "Falta decir qué moneda es"}
             real = state.settings
             propia = ctx["cuenta"] != ctx["detectada"]
             with closing(repo.connect(real.paths.db_path)) as conn:

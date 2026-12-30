@@ -12,9 +12,9 @@ from moooney.categorize.taxonomy import load_taxonomy
 from moooney.db import repo
 from moooney.dinero import eur
 from moooney.export import transactions_ofx
-from moooney.ingest import valores
-from moooney.ingest.load import ingest_file, undo_import
-from moooney.ingest.parse_santander import ParseError
+from moooney.ingest import perfil, tablas, valores
+from moooney.ingest.load import ingest_file, moneda_para, undo_import
+from moooney.ingest.parse_santander import ParseError, inspect_file
 from moooney.ingest.reset import reset_data
 from moooney.llm.client import LLMError
 from moooney.llm.ocultos import Ocultos, visible
@@ -226,3 +226,86 @@ def test_la_columna_moneda_es_la_de_la_compra_si_el_titulo_del_importe_dice_otra
     filas = lee_tabla(b"Date,Description,Amount (UAH),Currency\n13/01/2026,SHOP,-431.09,EUR\n12/01/2026,CAFE,-10.00,UAH\n")[1]
     r = aplica(filas, propone(filas)[0], "x")
     assert r.moneda == "UAH" and len(r.df) == 2
+
+
+def _lee(texto: str, moneda: str = ""):
+    filas = tablas.lee_tabla(texto.encode())[1]
+    return perfil.aplica(filas, perfil.propone(filas, moneda)[0], "x")
+
+
+def test_toda_moneda_que_se_escribe_se_sabe_leer():
+    # el rand y otras de una letra suelta no: «100 R» se rechaza, no se confunde
+    leidas = {m.codigo: valores.moneda_escrita(f"100 {m.simbolo}") for m in monedas.MONEDAS.values()}
+    assert not {c: v for c, v in leidas.items() if v not in (None, c, monedas.MONEDAS[c].simbolo)}
+    assert leidas["EGP"] == "EGP" and valores.es_importe("E£100.00")
+
+
+@pytest.mark.parametrize("texto", [
+    "Date,Description,Amount\n05/01/2026,INVENTED A,-$100.00 USD\n04/01/2026,INVENTED B,-$50.00 CAD\n",  # el símbolo es el mismo; el código, no
+    "Date,Description,Amount (EUR/USD)\n05/01/2026,INVENTED A,-100.00\n04/01/2026,INVENTED B,-50.00\n",
+    "Date,Description,Amount,Currency,Fee (EUR)\n05/01/2026,INVENTED A,-100.00,USD,1.00\n04/01/2026,INVENTED B,-50.00,EUR,0.00\n",
+    "Date,Description,Currency,Amount\n05/01/2026,INVENTED A,$,-10.00\n04/01/2026,INVENTED B,¥,-1000.00\n",
+])
+def test_nunca_se_suman_dos_monedas(texto):
+    with pytest.raises(ParseError, match="mezcla|importes en"):
+        _lee(texto)
+
+
+@pytest.mark.parametrize(("texto", "moneda", "suma"), [
+    ("Date,Description,Currency,Amount\n05/01/2026,INVENTED A,$,-10.00\n04/01/2026,INVENTED B,USD,-5.00\n", "USD", -15),
+    # lo rechazado por el banco no cuenta, tampoco para la moneda
+    ("Date,Description,State,Currency,Amount\n05/01/2026,INVENTED A,COMPLETED,EUR,-10.00\n04/01/2026,INVENTED B,DECLINED,BTC,-1.00\n"
+     "03/01/2026,INVENTED C,DECLINED,USD,-7.00\n", "EUR", -10),
+    ("Fecha;Concepto;Importe (€);Comision pen.;Saldo\n05/01/2026;INVENTED A;-10,00;0,50;89,50\n04/01/2026;INVENTED B;100,00;0,00;100,00\n", "EUR", 89.5),
+    # «Divisa» con lo que costó la compra en su moneda
+    ("Fecha;Concepto;Importe;Divisa;Saldo\n05/01/2026;INVENTED A;-92,50;100,00 USD;907,50\n04/01/2026;INVENTED B;-5,00;5,00 EUR;1000,00\n", None, -97.5),
+])
+def test_la_moneda_del_extracto_y_no_otra(texto, moneda, suma):
+    r = _lee(texto)
+    assert (r.moneda, r.df["amount"].sum()) == (moneda, suma)
+
+
+def test_un_codigo_junto_al_simbolo_manda(base):
+    conn, _ = base
+    _mete(base, "USD")
+    with pytest.raises(ParseError, match="pesos mexicanos"):
+        moneda_para(conn, valores.moneda_escrita("-$500.00 MXN"))
+
+
+@pytest.mark.parametrize(("divisas", "falla"), [(("USD", "EUR"), "mezcla"), (("KWD", "KWD"), "todavía no lleva")])
+def test_el_santander_no_cae_en_euros_si_no_lo_son(base, tmp_path, divisas, falla):
+    _, settings = base
+    f = make_santander_xlsx(tmp_path / "x.xlsx", [(*r[:5], d) for r, d in zip(FAKE_ROWS, divisas, strict=False)])
+    with pytest.raises(ParseError, match=falla):
+        inspect_file(f, settings.profiles)
+
+
+def test_web_la_pregunta_de_la_moneda_aparece_al_cambiar_de_columna(web):  # noqa: F811
+    c, s = web
+    texto = ("Date,Description,Amount (EUR),Local Amount,Local Currency\n05/01/2026,INVENTED A,-10.00,-12.00,USD\n"
+             "04/01/2026,INVENTED B,-20.00,-18.00,GBP\n")
+    destino = c.post("/pipeline/upload", files=[("files", ("a.csv", texto.encode(), "text/csv"))]).headers["HX-Redirect"]
+    pagina = c.get(destino).text
+    datos = {**_formulario(pagina), "cuenta": "Inventada"}
+    assert "moneda" not in datos  # el título ya lo dice
+    datos |= {"col_importe": "3", "col_moneda": "4"}
+    vista = c.post(destino + "/vista", data=datos).text
+    assert 'hx-swap-oob="true"' in vista and 'value="GBP"' in vista and 'value="EUR"' not in vista
+    assert "Falta decir qué moneda es" in c.post(destino, data=datos).text  # sin contestar no entra
+    assert c.post(destino, data={**datos, "moneda": "GBP"}).status_code == 303
+    _espera(c)
+    with repo.connect(s.paths.db_path) as conn:
+        assert conn.execute("SELECT SUM(amount) FROM transactions").fetchone()[0] == -18 and monedas.guardada(conn) == "GBP"
+
+
+def test_web_un_banco_conocido_que_ahora_pone_un_simbolo_dudoso_se_pregunta(web):  # noqa: F811
+    c, s = web
+    cab = "Date,Description,Amount,Balance\n"
+    destino = c.post("/pipeline/upload", files=[("files", ("a.csv", f"{cab}05/01/2026,INVENTED A,-10.00 EUR,90.00 EUR\n04/01/2026,INVENTED B,5.00 EUR,100.00 EUR\n".encode(),
+                                                                   "text/csv"))]).headers["HX-Redirect"]
+    c.post(destino, data={**_formulario(c.get(destino).text), "cuenta": "Inventada"})
+    _espera(c)
+    with repo.connect(s.paths.db_path) as conn:
+        undo_import(conn, s, 1)
+    r = c.post("/pipeline/upload", files=[("files", ("b.csv", f"{cab}05/01/2026,INVENTED A,-$10.00,$90.00\n04/01/2026,INVENTED B,$5.00,$100.00\n".encode(), "text/csv"))])
+    assert "Mira la moneda" in c.get(r.headers["HX-Redirect"]).text

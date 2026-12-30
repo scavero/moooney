@@ -102,16 +102,23 @@ def orden_de_fechas(valores: list) -> tuple[str, bool]:
 _SIMBOLOS = {"€": "EUR", "EURO": "EUR", "EUROS": "EUR", "£": "GBP", "₽": "RUB", "₺": "TRY", "₴": "UAH", "₹": "INR", "₩": "KRW", "₪": "ILS", "₱": "PHP",
              "₦": "NGN", "₫": "VND", "฿": "THB", "₲": "PYG", "ZŁ": "PLN", "KČ": "CZK", "FT": "HUF", "ЛВ": "BGN", "RUR": "RUB", "KR": "kr", "$": "$", "¥": "¥",
              "R$": "BRL", "US$": "USD", "MX$": "MXN", "C$": "CAD", "CA$": "CAD", "A$": "AUD", "AU$": "AUD", "NZ$": "NZD", "HK$": "HKD", "S$": "SGD",
-             "NT$": "TWD", "RD$": "DOP"}
+             "NT$": "TWD", "RD$": "DOP", "E£": "EGP"}
 CODIGOS = "|".join(MONEDAS)
-_ESCRITA = re.compile(rf"(?i)(?<![^\W\d_])(?:({CODIGOS})|(EUROS?|ZŁ|KČ|FT|ЛВ|KR|RUR))(?![^\W\d_])|((?:(?<![^\W\d_])(?:R|US|MX|CA?|AU?|NZ|HK|S|NT|RD))?\$|[€£¥₽₺₴₹₩₪₱₦₫฿₲])")
+_ESCRITA = re.compile(rf"(?i)(?<![^\W\d_])(?:({CODIGOS})|(EUROS?|ZŁ|KČ|FT|ЛВ|KR|RUR))(?![^\W\d_])|((?:(?<![^\W\d_])(?:R|US|MX|CA?|AU?|NZ|HK|S|NT|RD))?\$|(?:(?<![^\W\d_])E)?£|[€¥₽₺₴₹₩₪₱₦₫฿₲])")
 
 
-def moneda_escrita(valor: object) -> str | None:
-    """El código de la moneda que lleva escrita, o el símbolo si lo usan varios países («$», «kr», «¥»)."""
-    if isinstance(valor, str) and (m := _ESCRITA.search(valor)):
-        return m[1].upper() if m[1] else _SIMBOLOS[(m[2] or m[3]).upper()]
-    return None
+def moneda_escrita(valor: object, titulo: bool = False) -> str | None:
+    """El código de la moneda que lleva escrita, o el símbolo si lo usan varios países («$», «kr», «¥»). Con las dos cosas («-$5 MXN»)
+    manda el código; con dos que no casan («EUR/USD»), ParseError. En un título, los códigos van en mayúsculas: «Comisión pen.» no son soles."""
+    if not isinstance(valor, str):
+        return None
+    return una_moneda({m[1].upper() if m[1] else _SIMBOLOS[(m[2] or m[3]).upper()] for m in _ESCRITA.finditer(valor)
+                       if not (titulo and m[1]) or m[1].isupper() or m[1].upper() == "EUR"})
+
+
+def es_moneda(valor: str) -> bool:
+    """¿Es una moneda y nada más? Un importe con la suya («100,00 USD») es lo que costó la compra, no la moneda del extracto."""
+    return bool(re.fullmatch(r"[A-Z]{3}", valor) or _ESCRITA.fullmatch(valor))
 
 
 def codigo_de(valor: object) -> str | None:
