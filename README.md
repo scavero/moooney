@@ -107,7 +107,8 @@ El detalle, en la [guía](docs/GUIA.md#privacidad).
 
 - Santander y BBVA están probados con extractos reales. Los demás se leen y se comprueban en *Importar*: la primera vez,
   míralo antes de aceptar.
-- Solo cuentas en euros. Un extracto en otra moneda se rechaza en vez de sumarse mal.
+- Una moneda por instalación: la fija tu primer extracto, y otro en una distinta se rechaza en vez de sumarse mal. El IPC y el precio de
+  los fondos, solo en euros.
 - La interfaz y las categorías están en castellano y pensadas para cuentas españolas.
 - Es para una persona y un ordenador: no hay cuentas de usuario ni sincronización.
 

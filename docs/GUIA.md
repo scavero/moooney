@@ -22,6 +22,8 @@ Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inven
      traiga el saldo de cada movimiento: con él se comprueba que todo está bien leído. La primera vez se abre
      *¿Lo leo bien?*, con los movimientos ya interpretados. Compáralos con los de tu banco, cambia lo que no cuadre e
      impórtalos. El siguiente extracto de ese banco ya se reconoce.
+   - **Moneda**: la pone tu primer extracto. Si el banco solo escribe «$», moooney te pregunta cuál es. Para empezar con otra, deshaz antes lo
+     importado.
    - **Si te equivocas**, *Deshacer* en el historial de *Importar* quita ese extracto entero.
 
    Se detecta el banco por la cabecera del fichero; puedes mezclar bancos en la misma carpeta. Los

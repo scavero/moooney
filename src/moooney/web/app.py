@@ -67,7 +67,7 @@ from moooney.export import export_filename, transactions_csv
 from moooney.ingest import perfil as perfiles
 from moooney.ingest.formatos import etiqueta
 from moooney.ingest.load import balance_gaps, find_overlap_duplicates, moneda_para
-from moooney.ingest.parse_santander import ParseError
+from moooney.ingest.parse_santander import ParseError, normalize_name
 from moooney.ingest.reset import CONFIRM_WORD
 from moooney.ingest.tablas import lee_tabla
 from moooney.ingest.upload import (
@@ -2034,11 +2034,13 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             opciones.append((i, f"{titulo or f'columna {i + 1}'} · {ejemplo[:28]}"))
         ctx = {"digest": digest, "fichero": f.name.split("_", 1)[1], "perfil": perfil, "cuenta": cuenta, "detectada": detectada, "dudas": dudas,
                "cuentas": cuentas, "opciones": opciones, "columnas": COLUMNAS, "ordenes": ORDENES,
-               "monedas": sorted((m for m in monedas.MONEDAS.values() if not varias or m.codigo in varias), key=lambda m: m.nombre), "varias": varias, "AMBIGUOS": monedas.AMBIGUOS, "moneda_leida": perfil.moneda or suya, "error": "", "r": None, "filas": [], "vale": False}
+               "monedas": sorted(monedas.MONEDAS.values(), key=lambda m: normalize_name(m.nombre)), "varias": varias, "AMBIGUOS": monedas.AMBIGUOS, "moneda_leida": perfil.moneda or suya, "error": "", "r": None, "filas": [], "vale": False}
         try:
             leido = perfiles.aplica(filas, perfil, cuenta or "sin nombre", hoja)
         except ParseError as e:
             return {**ctx, "error": str(e)}
+        if posibles := varias or monedas.AMBIGUOS.get(leido.moneda_escrita):
+            ctx["monedas"] = [m for m in ctx["monedas"] if m.codigo in posibles]
         if leido.moneda not in monedas.MONEDAS:  # nadie lo ha dicho aún: se propone la de tus cuentas o la más usada con ese símbolo
             propuesta = next(m for m in (suya, *monedas.MONEDAS) if m in monedas.AMBIGUOS.get(leido.moneda, (suya,)))
             if perfil.moneda:

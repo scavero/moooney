@@ -130,6 +130,7 @@ def test_web_un_simbolo_de_varios_paises_lo_aclara_la_persona(web):  # noqa: F81
     pagina = c.get(destino).text
     datos = {**_formulario(pagina), "cuenta": "Inventada"}
     assert "Mira la moneda" in pagina and datos["moneda"] == "USD" and "12,50\u00a0$" in pagina
+    assert "Pesos mexicanos" in pagina and "Euros (EUR)" not in pagina  # solo las que usan ese símbolo
     assert "eso no son euros" in c.post(destino + "/vista", data={**datos, "moneda": "EUR"}).text
     assert c.post(destino, data={**datos, "moneda": "MXN"}).status_code == 303
     _espera(c)

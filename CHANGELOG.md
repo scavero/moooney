@@ -1,5 +1,15 @@
 # Cambios
 
+## 2.4.0 · 2026-12-30
+
+- **Cuentas en cualquier moneda, no solo en euros.** La fija tu primer extracto, y toda la app pasa a usarla: símbolo, decimales y a partir
+  de qué importe se avisa. Un extracto en otra se rechaza en vez de sumarse mal.
+- Si el banco solo escribe «$», «kr» o «¥», se pregunta qué moneda es. Si el fichero trae varias, eliges cuál se carga y se dice cuántas filas
+  quedan fuera.
+- En una cuenta con compras en el extranjero cuenta el importe cargado, no el de la compra.
+- El IPC y el precio de los fondos son de la zona euro: con otra moneda no se muestran.
+- Todavía no entran las monedas de tres decimales, como el dinar kuwaití.
+
 ## 2.3.0 · 2026-12-30
 
 El lector, medido con 145 extractos públicos que no había visto: a la primera leía bien 114. Con estos arreglos, 140.

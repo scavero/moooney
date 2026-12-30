@@ -27,7 +27,10 @@ Qué decide cada parte y por qué. Los diagramas están en [ARQUITECTURA.md](ARQ
 - **Leer es estricto.** Una celda que no encaja en el perfil es un error con su fila, nunca una cifra aproximada. Lo pendiente o rechazado
   por el banco no se carga.
 - **Cada fichero recuerda con qué perfil se leyó** (`import_profiles`): releerlo o repararlo da lo mismo aunque el del banco cambie.
-- **Solo euros.** Otra moneda se rechaza: sumarla como si fuera la misma falsearía todas las cifras.
+- **Una moneda por base.** La fija el primer extracto (`meta.moneda`; sin ella, euros) y otra se rechaza: sumarla como si fuera la misma
+  falsearía todas las cifras. No se convierte. Un símbolo que usan varias monedas, como «$», se pregunta. Si el fichero mezcla monedas,
+  se elige una y se dice cuántas filas quedan fuera. Los umbrales de los avisos están pensados en euros y se llevan a la escala de cada
+  moneda (`monedas.py`). El IPC y los precios de los fondos son de la zona euro, así que con otra moneda no salen.
 - El concepto se reescribe a una forma interna, con la operación delante, que es la del Santander (`ingest/banks.py` y
   `ingest/operaciones.py`). El resto de la app no distingue bancos. Con las transferencias importa además por privacidad: es lo que separa
   el nombre de la persona de la clave que puede ver un modelo.

@@ -125,7 +125,7 @@
     <label class="date-field">Proyección <select id="save-years"><option value="0">Solo hasta hoy</option><option value="5" selected>A 5 años</option><option value="10">A 10 años</option><option value="20">A 20 años</option><option value="30">A 30 años</option></select></label>
     <label class="date-field">Rentabilidad al año (%) <input id="save-rate" type="number" inputmode="decimal" min="-20" max="30" step="0.5" value="4"></label>
   </div>
-  <div class="chart-box small"><canvas id="chart-inv" role="img" aria-label="Valor de las inversiones, listón del IPC, lo aportado y el ahorro, mes a mes, y su proyección"></canvas></div>
+  <div class="chart-box small"><canvas id="chart-inv" role="img" aria-label="Valor de las inversiones, {{ "listón del IPC, " if precios }}lo aportado y el ahorro, mes a mes, y su proyección"></canvas></div>
   <fieldset class="inv-lineas"><legend class="sr-only">Líneas de la gráfica</legend>
     <label><input type="checkbox" data-linea="valor" checked><i style="background:var(--chart-1)"></i>Inversiones</label>
     {% if hoy and hoy.liston is not none %}<label><input type="checkbox" data-linea="liston" checked><i style="background:var(--chart-6)"></i>Para empatar al IPC</label>{% endif %}
@@ -145,8 +145,8 @@
   <details class="mini-fold">
     <summary>Cómo se calcula</summary>
     <div class="concept">
-      <p>El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos. El listón es cada aportación actualizada con el IPC general del INE desde su mes. Los meses sin IPC publicado usan el último{% if inf and inf.ultimo_ipc %} ({{ inf.ultimo_ipc|mes }}){% endif %}. Lo que compraste antes de tu primer extracto y los traspasos entre fondos solo se conocen si pones lo que dice tu banco: un traspaso se fecha en la primera aportación al fondo que lo recibe y se lleva lo que te costó. Lo que ya tenías cuenta al precio de tu primera aportación visible: lo ganado antes no se ve.</p>
-      <p>Línea continua: lo que ya ha pasado. Discontinua: si sigues a tu ritmo. Lo que ahorras al mes es la media de esos meses, con las pagas extra y los gastos sueltos{% if track.meses_media >= 6 %}; lo que va a inversión y a ahorro aparte, la media sin los meses más altos ni los más bajos, para no repetir cada mes una aportación suelta{% endif %}. La rentabilidad es una suposición tuya, no una previsión, y solo se aplica a las inversiones: la cuenta y el ahorro aparte crecen con lo que metes. Si el ritmo vacía la cuenta, desde ese mes solo se aparta lo que ahorras. El listón del IPC no se proyecta.</p>
+      {% if precios %}<p>El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos. El listón es cada aportación actualizada con el IPC general del INE desde su mes. Los meses sin IPC publicado usan el último{% if inf and inf.ultimo_ipc %} ({{ inf.ultimo_ipc|mes }}){% endif %}. Lo que compraste antes de tu primer extracto y los traspasos entre fondos solo se conocen si pones lo que dice tu banco: un traspaso se fecha en la primera aportación al fondo que lo recibe y se lleva lo que te costó. Lo que ya tenías cuenta al precio de tu primera aportación visible: lo ganado antes no se ve.</p>{% endif %}
+      <p>Línea continua: lo que ya ha pasado. Discontinua: si sigues a tu ritmo. Lo que ahorras al mes es la media de esos meses, con las pagas extra y los gastos sueltos{% if track.meses_media >= 6 %}; lo que va a inversión y a ahorro aparte, la media sin los meses más altos ni los más bajos, para no repetir cada mes una aportación suelta{% endif %}. La rentabilidad es una suposición tuya, no una previsión, y solo se aplica a las inversiones: la cuenta y el ahorro aparte crecen con lo que metes. Si el ritmo vacía la cuenta, desde ese mes solo se aparta lo que ahorras.{% if precios %} El listón del IPC no se proyecta.{% endif %}</p>
     </div>
   </details>
 </div>
@@ -169,7 +169,7 @@
   <div style="padding:var(--s2) 0;border-top:1px solid var(--line-soft)">
     <div style="display:flex;justify-content:space-between;gap:var(--s2);flex-wrap:wrap">
       <div><strong>{{ c.key|nombre }}</strong>
-        <div class="concept">{% if c.ahorro %}<span class="tag ok">ahorro</span> en otra cuenta o en efectivo, no se revaloriza{% elif c.state == 'confirmada' %}<span class="tag ok">identificada</span> {{ c.name }} · {{ c.code }}{% elif c.state == 'ignorada' %}<span class="tag info">no se sigue</span>{% elif c.state == 'propuesta' %}<span class="tag warn">{{ 'por confirmar' if c.candidatos else 'no encontrada' }}</span>{% else %}<span class="tag info">sin buscar</span>{% endif %}</div></div>
+        <div class="concept">{% if c.ahorro %}<span class="tag ok">ahorro</span> en otra cuenta o en efectivo, no se revaloriza{% elif c.state == 'confirmada' %}<span class="tag ok">identificada</span> {{ c.name }} · {{ c.code }}{% elif c.state == 'ignorada' %}<span class="tag info">no se sigue</span>{% elif c.state == 'propuesta' %}<span class="tag warn">{{ 'por confirmar' if c.candidatos else 'no encontrada' }}</span>{% else %}<span class="tag info">{{ "sin buscar" if precios else "inversión" }}</span>{% endif %}</div></div>
       <div class="num"><strong>{{ c.aportado|eur }}</strong><div class="concept">{{ c.n }} movimiento{{ '' if c.n == 1 else 's' }}, el último el {{ c.ultimo|fecha(true) }}</div></div>
     </div>
     <details class="mini-fold"><summary>Ver movimientos</summary>
