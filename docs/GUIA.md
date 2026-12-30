@@ -1,6 +1,6 @@
 # Guía de uso
 
-Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inventados basta con el [README](../README.md).
+Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inventados basta con el [README](../README.es.md).
 
 [Con tus datos](#con-tus-datos) | [Modelos](#modelos) | [Las páginas](#las-páginas) | [Privacidad](#privacidad) | [Docker](#docker) |
 [Automatizar](#automatizar-en-windows) | [Conexiones](#automatización-y-conexiones-opcionales) | [CLI](#cli) | [Configuración](#configuración)

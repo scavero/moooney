@@ -314,8 +314,19 @@ def test_web_un_banco_conocido_que_ahora_pone_un_simbolo_dudoso_se_pregunta(web)
     assert "Mira la moneda" in c.get(r.headers["HX-Redirect"]).text
 
 
-def test_la_portada_enseña_las_monedas_que_hay():
+@pytest.mark.parametrize("svg, readme, palabra", [("portada.svg", "README.es.md", "monedas"), ("portada-en.svg", "README.md", "currencies")])
+def test_la_portada_enseña_las_monedas_que_hay(svg, readme, palabra):
     # si falla: uv run docs/img/portada.py, y el número en el README
-    raiz = Path(__file__).parents[1]
-    assert f"{len(monedas.MONEDAS)} monedas: {' '.join(monedas.MONEDAS)};" in (raiz / "docs/img/portada.svg").read_text("utf-8")
-    assert f"{len(monedas.MONEDAS)} monedas" in (raiz / "README.md").read_text("utf-8")
+    raiz, n = Path(__file__).parents[1], len(monedas.MONEDAS)
+    assert f"{n} {palabra}: {' '.join(monedas.MONEDAS)};" in (raiz / "docs/img" / svg).read_text("utf-8")
+    assert f"{n} {palabra}" in (raiz / readme).read_text("utf-8")
+
+
+def test_los_dos_readme_dicen_lo_mismo():
+    """Mismas secciones, puntos, pruebas citadas y órdenes: al cambiar uno hay que cambiar el otro."""
+    def forma(nombre):
+        t = (Path(__file__).parents[1] / nombre).read_text("utf-8")
+        partes = t.split("\n## ")[1:]
+        return ([(p.count("\n- "), sorted(re.findall(r"\]\(([^)#]+)", p))) for p in partes], re.findall(r"```bash\n(.*?)```", t, re.S))
+
+    assert forma("README.md") == forma("README.es.md")

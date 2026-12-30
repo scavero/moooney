@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["fonttools", "brotli"]
 # ///
-"""Genera docs/img/portada.svg, la animación del README: uv run docs/img/portada.py
+"""Genera la animación del README en cada idioma, docs/img/portada*.svg: uv run docs/img/portada.py
 
 Los textos van como trazos: dentro de una imagen, GitHub no carga fuentes. Las cifras de la escena 1 están en CHANGELOG 2.3.0;
 las monedas salen del código.
@@ -26,6 +26,30 @@ PRIMERA, CORREGIDOS, TOTAL = 114, 26, 145
 CICLO, ANCHO, MARGEN = 21, 1000, 56
 FUENTES = {"titulo": ("fraunces", 300), "texto": ("work-sans", 400), "codigo": ("work-sans", 500)}
 
+N = len(MONEDAS)
+IDIOMAS = {
+    "portada.svg": {
+        "extractos": (f"{PRIMERA + CORREGIDOS} de {TOTAL}", "extractos públicos de bancos, bien leídos.",
+                      f"{PRIMERA} a la primera y {CORREGIDOS} más tras corregir el lector."),
+        "monedas": (f"{N} monedas", "Tu primer extracto decide cuál.", "Dos distintas nunca se suman."),
+        "pruebas": ("+900 pruebas", "en cada cambio, antes de publicarlo."),
+        "rotulos": [("Cada cifra se", "calcula dos veces"), ("El rango acierta 8", "de 10, de media"),
+                    ("Lo que entra es", "lo que sale"), ("Nada se cuenta", "dos veces")],
+        "titulo": "moooney en cifras",
+        "desc": f"{PRIMERA + CORREGIDOS} de {TOTAL} extractos públicos bien leídos; {N} monedas: {' '.join(MONEDAS)}; más de 900 pruebas.",
+    },
+    "portada-en.svg": {
+        "extractos": (f"{PRIMERA + CORREGIDOS} of {TOTAL}", "public bank statements, read correctly.",
+                      f"{PRIMERA} first time, {CORREGIDOS} more after fixing the reader."),
+        "monedas": (f"{N} currencies", "Your first statement decides which.", "Two different ones are never added up."),
+        "pruebas": ("900+ tests", "on every change, before it ships."),
+        "rotulos": [("Every figure is", "worked out twice"), ("Ranges hold 8 in", "10, on average"),
+                    ("What comes in", "is what goes out"), ("Nothing is", "counted twice")],
+        "titulo": "moooney in numbers",
+        "desc": f"{PRIMERA + CORREGIDOS} of {TOTAL} public statements read correctly; {N} currencies: {' '.join(MONEDAS)}; more than 900 tests.",
+    },
+}
+
 defs: dict[str, str] = {}
 
 
@@ -38,7 +62,8 @@ def fuente(estilo: str):
     return f.getGlyphSet(), f.getBestCmap(), f["head"].unitsPerEm
 
 
-def texto(x: float, y: float, s: str, tam: float, estilo: str = "texto", color: str = PAPEL, centro: bool = False) -> str:
+def texto(x: float, y: float, s: str, tam: float, estilo: str = "texto", color: str = PAPEL, centro: bool = False,
+          hasta: float = ANCHO - MARGEN + 5) -> str:
     glifos, mapa, em = fuente(estilo)
     usos, avance = [], 0
     for c in s:
@@ -53,7 +78,7 @@ def texto(x: float, y: float, s: str, tam: float, estilo: str = "texto", color: 
         avance += glifos[g].width
     k = tam / em
     x -= avance * k / 2 if centro else 0
-    assert x + avance * k <= ANCHO - MARGEN + 5, f"no cabe: {s}"
+    assert x + avance * k <= hasta, f"no cabe: {s}"
     return f'<g fill="{color}" transform="translate({x:.1f} {y}) scale({k:.4f} {-k:.4f})">{"".join(usos)}</g>'
 
 
@@ -62,10 +87,9 @@ def cabecera(titulo: str, *lineas: str) -> str:
         texto(MARGEN, 200 + 38 * i, t, 28, color=SUAVE if i else PAPEL) for i, t in enumerate(lineas))
 
 
-def extractos() -> str:
+def extractos(t: dict) -> str:
     paso, lado = (ANCHO - 2 * MARGEN + 6) / 29, 25
-    out = [cabecera(f"{PRIMERA + CORREGIDOS} de {TOTAL}", "extractos públicos de bancos, bien leídos.",
-                    f"{PRIMERA} a la primera y {CORREGIDOS} más tras corregir el lector.")]
+    out = [cabecera(*t["extractos"])]
     for i in range(TOTAL):
         x, y = MARGEN + (i // 5) * paso, 284 + (i % 5) * paso
         clase, espera = ("a", i * 0.014) if i < PRIMERA else ("b", 2.6 + (i - PRIMERA) * 0.05)
@@ -76,9 +100,9 @@ def extractos() -> str:
     return "".join(out)
 
 
-def monedas() -> str:
+def monedas(t: dict) -> str:
     paso = (ANCHO - 2 * MARGEN) / 12
-    out = [cabecera(f"{len(MONEDAS)} monedas", "Tu primer extracto decide cuál.", "Dos distintas nunca se suman.")]
+    out = [cabecera(*t["monedas"])]
     for i, codigo in enumerate(MONEDAS):
         fila, col = divmod(i, 12)
         espera = 0.045 * (col + 3 * fila)
@@ -87,8 +111,8 @@ def monedas() -> str:
     return "".join(out)
 
 
-def pruebas() -> str:
-    out = [cabecera("+900 pruebas", "en cada cambio, antes de publicarlo.")]
+def pruebas(t: dict) -> str:
+    out = [cabecera(*t["pruebas"])]
     w = (ANCHO - 2 * MARGEN) / 4
     y = 290
     barra = '<rect class="c" x="{}" y="{}" width="{}" height="18" rx="5" fill="{}" style="animation-delay:{}s"/>'
@@ -103,10 +127,8 @@ def pruebas() -> str:
         f'<rect x="0" y="{y + 4}" width="104" height="52" rx="7" fill="none" stroke="{MENTA}" stroke-width="2.5"/>'
         f'<rect class="s" x="0" y="{y + 4}" width="104" height="52" rx="7" fill="none" stroke="{CORAL}" stroke-width="2.5" style="animation-delay:1.2s"/>',
     ]
-    rotulos = [("Cada cifra se", "calcula dos veces"), ("El rango acierta 8", "de 10, de media"),
-               ("Lo que entra es", "lo que sale"), ("Nada se cuenta", "dos veces")]
-    for i, (fig, (l1, l2)) in enumerate(zip(figuras, rotulos, strict=True)):
-        out.append(f'<g transform="translate({MARGEN + i * w:.0f} 0)">{fig}{texto(0, 396, l1, 23)}{texto(0, 426, l2, 23)}</g>')
+    for i, (fig, (l1, l2)) in enumerate(zip(figuras, t["rotulos"], strict=True)):
+        out.append(f'<g transform="translate({MARGEN + i * w:.0f} 0)">{fig}{texto(0, 396, l1, 23, hasta=w - 12)}{texto(0, 426, l2, 23, hasta=w - 12)}</g>')
     return "".join(out)
 
 
@@ -133,8 +155,9 @@ CSS = f"""
 """
 
 
-def main() -> None:
-    escenas = [extractos(), monedas(), pruebas()]
+def dibuja(fichero: str, t: dict) -> None:
+    defs.clear()
+    escenas = [extractos(t), monedas(t), pruebas(t)]
     tramo = (ANCHO - 2 * MARGEN - 24) / 3
     cuerpo = []
     for i, e in enumerate(escenas):
@@ -145,12 +168,12 @@ def main() -> None:
         cuerpo.append(f'<rect x="{x:.1f}" y="478" width="{tramo:.1f}" height="4" rx="2" fill="{SUAVE}" fill-opacity=".3"/>'
                       f'<rect class="t" x="{x:.1f}" y="478" width="{tramo:.1f}" height="4" rx="2" fill="{CORAL}" style="animation-delay:{i * T}s"/>')
     trazos = "".join(f'<path id="{k}" d="{d}"/>' for k, d in defs.items() if d)
-    codigos = " ".join(MONEDAS)
-    (RAIZ / "docs/img/portada.svg").write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{ANCHO}" height="520" viewBox="0 0 {ANCHO} 520" role="img" aria-labelledby="t d"><title id="t">moooney en cifras</title>'
-        f'<desc id="d">{PRIMERA + CORREGIDOS} de {TOTAL} extractos públicos bien leídos; {len(MONEDAS)} monedas: {codigos}; más de 900 pruebas.</desc>'
+    (RAIZ / "docs/img" / fichero).write_text(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{ANCHO}" height="520" viewBox="0 0 {ANCHO} 520" role="img" aria-labelledby="t d"><title id="t">{t["titulo"]}</title>'
+        f'<desc id="d">{t["desc"]}</desc>'
         f'<style>{CSS.replace(chr(10), "")}</style><defs>{trazos}</defs><rect width="{ANCHO}" height="520" rx="20" fill="{FONDO}"/>{"".join(cuerpo)}</svg>\n')
 
 
 if __name__ == "__main__":
-    main()
+    for fichero, textos in IDIOMAS.items():
+        dibuja(fichero, textos)

@@ -5,47 +5,54 @@
   </picture>
 </h1>
 
-**moooney, con tres oes. Sabe cómo acabarás el mes. Tus datos no salen de casa.**
+**moooney, with three o's. Know how your month ends. Your bank data stays home.**
 
 [![ci](https://github.com/scavero/moooney/actions/workflows/ci.yml/badge.svg)](https://github.com/scavero/moooney/actions/workflows/ci.yml)
-[![licencia MIT](https://img.shields.io/badge/licencia-MIT-0e3b2e)](LICENSE)
+[![MIT license](https://img.shields.io/badge/license-MIT-0e3b2e)](LICENSE)
 
-Finanzas personales en tu ordenador. Le das el extracto del banco y te dice a dónde se va el dinero, cómo
-acabarás el mes y qué recibos te han subido. Nada sale de tu ordenador, salvo lo que tú
-decidas enviar.
+**English** · [Castellano](README.es.md)
 
-<img src="docs/img/portada.svg" width="100%" alt="moooney en cifras. 140 de 145 extractos públicos de bancos, bien leídos: 114 a la primera y 26 más tras corregir el lector. 67 monedas, y dos distintas nunca se suman. Más de 900 pruebas en cada cambio.">
+Personal finance on your own computer. Give it your bank statement and it tells you where the money goes, how your
+month will end and which bills have gone up. Nothing leaves your computer unless you decide to send it.
+
+<img src="docs/img/portada-en.svg" width="100%" alt="moooney in numbers. 140 of 145 public bank statements read correctly: 114 first time and 26 more after fixing the reader. 67 currencies, and two different ones are never added up. More than 900 tests on every change.">
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/resumen-oscuro.webp">
-  <img src="docs/img/resumen-claro.webp" alt="Resumen de un mes: previsión de ahorro, saldo día a día con su previsión a 30 días y el flujo del dinero desde la nómina hasta cada categoría de gasto">
+  <img src="docs/img/resumen-claro.webp" alt="One month at a glance: expected savings, daily balance with a 30-day forecast, and the flow of money from salary to each spending category">
 </picture>
 
-**[Pruébalo en el navegador](https://scavero.github.io/moooney/)**, sin instalar nada. Todas las capturas y la
-demo usan datos inventados.
+**[Try it in your browser](https://scavero.github.io/moooney/)**, nothing to install. The demo and every screenshot use
+made-up data.
 
-## Qué hace
+> [!NOTE]
+> **The app itself is still in Spanish.** It reads statements from other countries and currencies today, and the English
+> interface is what we are working on next.
 
-- **Responde primero.** Cada mes abre con una frase: «Vas camino de ahorrar 47 € este mes». Debajo está el porqué.
-- **Prevé el saldo.** Dibuja los próximos 30 días con tu nómina, tus recibos y tu gasto habitual, y señala el punto
-  más bajo.
-- **Enseña el recorrido del dinero**, de la nómina a cada categoría. Pulsa una y toda la página se queda con ella.
-- **Vigila por ti**: recibos que suben, cargos duplicados, ingresos que no llegan, presupuestos que se van a pasar.
-- **Compara tus inversiones con el IPC**, mes a mes, que es lo que hay que superar.
-- **Pone categoría a cada comercio** y te pregunta solo los que duda. Lo que corriges vale para siempre. Lee el
-  extracto de tu banco en Excel, CSV, Norma 43, OFX, QIF, MT940 o CAMT.053, y te enseña cómo lo ha entendido antes de guardar nada.
+## What it does
+
+- **Answers first.** Each month opens with one sentence, such as “You are on track to save €47 this month”. The reasons
+  are right below.
+- **Forecasts your balance.** It draws the next 30 days from your salary, your bills and your usual spending, and marks
+  the lowest point.
+- **Shows where the money flows**, from your salary to each category. Pick one and the whole page follows it.
+- **Keeps watch for you**: bills that go up, duplicate charges, income that does not arrive, budgets about to run over.
+- **Compares your investments with inflation**, month by month, because that is what they have to beat.
+- **Sorts every merchant into a category** and only asks about the ones it is unsure of. Your corrections stick. It reads
+  Excel, CSV, OFX, QIF, MT940, CAMT.053 and Norma 43 (the Spanish bank format), and shows you how it understood the
+  file before saving anything.
 
 <table>
   <tr>
-    <td width="68%"><img src="docs/img/tendencias.webp" alt="Tendencias: los 24 últimos meses de cada categoría, lo que está cambiando y la previsión con su rango"></td>
-    <td><img src="docs/img/movil.webp" alt="El Resumen en el móvil"></td>
+    <td width="68%"><img src="docs/img/tendencias.webp" alt="Trends: the last 24 months of each category, what is changing, and the forecast with its range"></td>
+    <td><img src="docs/img/movil.webp" alt="The monthly summary on a phone"></td>
   </tr>
 </table>
 
-## Empezar
+## Get started
 
-Necesitas [git](https://git-scm.com/) y [uv](https://docs.astral.sh/uv/), que instala Python por su cuenta. Vale
-igual en Windows, Linux y macOS.
+You need [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), which installs Python for you. It works the
+same on Windows, Linux and macOS.
 
 ```bash
 git clone https://github.com/scavero/moooney.git
@@ -53,72 +60,73 @@ cd moooney
 uv run moooney web
 ```
 
-Abre http://127.0.0.1:8765. Mientras no haya datos tuyos verás la demo; al importar tu primer extracto, desaparece.
-Con Docker, `docker compose up -d`.
+Open http://127.0.0.1:8765. You will see the demo until you import your first statement; then it goes away.
+With Docker, `docker compose up -d`.
 
-La **[guía de uso](docs/GUIA.md)** explica cómo descargar el extracto de cada banco, conectar un modelo, recibir
-avisos en el móvil y el resto de opciones.
+The **[user guide](docs/GUIA.md)** (in Spanish for now) covers downloading statements from each bank, connecting a model,
+getting alerts on your phone and every other option.
 
-## Por qué fiarse de las cifras
+## Why trust the numbers
 
-Una app de dinero que se equivoca es peor que no tenerla. Los importes, las previsiones y los textos con cifras salen
-de código normal, no de un modelo, y las pruebas los comprueban así:
+A money app that gets it wrong is worse than none. Amounts, forecasts and any sentence with a figure in it come from
+ordinary code, not from a model, and the tests check them like this:
 
-- **Cada cifra se calcula dos veces.** Una prueba inventa un extracto, hace las cuentas aparte y al céntimo, y las
-  compara con lo que enseñan Resumen, Movimientos, Plan, Tendencias y Avisos
+- **Every figure is worked out twice.** A test makes up a statement, does the sums separately to the cent, and compares
+  them with what the app shows on its summary, transactions, plan, trends and alerts pages
   ([`test_coherencia.py`](tests/test_coherencia.py)).
-- **Los rangos aciertan lo que dicen.** Donde la app promete «8 de cada 10 veces», 1.800 series inventadas, de seis meses
-  a tres años, comprueban que así es de media en cada uno de los tres meses previstos. En la clase de gasto más difícil,
-  el que va a la deriva, acierta 73 de cada 100 ([`test_trends.py`](tests/test_trends.py)).
-- **El lector se mide con extractos ajenos.** De 145 ficheros públicos que no había visto, leía bien 114 a la primera y 140
-  después de corregirlo ([cambios de la 2.3.0](CHANGELOG.md)).
-- **Dos monedas nunca se suman.** Lleva 67; si el fichero no deja claro cuál es, te lo pregunta
+- **Ranges are as good as they claim.** Where the app promises “8 times out of 10”, 1,800 made-up series, from six months
+  to three years long, check that this holds on average for each of the three months ahead. For the hardest kind of
+  spending, the kind that drifts, it is right 73 times in 100 ([`test_trends.py`](tests/test_trends.py)).
+- **The reader is measured on other people's files.** Of 145 public files it had never seen, it read 114 correctly first
+  time, and 140 after we fixed it ([changes in 2.3.0](CHANGELOG.md)).
+- **Two currencies are never added up.** It handles 67, and asks you when the file does not make clear which one it is
   ([`test_monedas.py`](tests/test_monedas.py)).
-- **El flujo cuadra.** Lo que entra es igual a lo que sale, también cuando hay devoluciones o gastas de lo ahorrado
+- **The flow balances.** What comes in equals what goes out, even with refunds or when you spend from savings
   ([`test_graficos.py`](tests/test_graficos.py)).
-- **Nada se cuenta dos veces.** Puedes subir extractos que se solapan, y la compra con tarjeta y su cobro a fin de
-  mes cuentan una sola vez.
+- **Nothing is counted twice.** You can upload statements that overlap, and a card purchase and its charge at the end of
+  the month count only once.
 
-## Cómo funciona
+## How it works
 
 ```mermaid
 flowchart LR
-    X["Extracto<br/>del banco"] --> I["Lectura y<br/>limpieza"] --> C["Categorías<br/>reglas, memoria y,<br/>si hace falta, un modelo"] --> A["Cálculos<br/>previsión, recibos,<br/>presupuestos, avisos"] --> W["Web local"]
+    X["Bank<br/>statement"] --> I["Read and<br/>clean"] --> C["Categories<br/>rules, memory and,<br/>if needed, a model"] --> A["Calculations<br/>forecast, bills,<br/>budgets, alerts"] --> W["Local web app"]
     I --> D[("SQLite")]
     C --> D
     D --> A
 ```
 
-El modelo es opcional y lo pones tú en *Ajustes*: uno en tu equipo, con Ollama por ejemplo, o cualquier servicio compatible
-con la API de OpenAI. Hace solo dos cosas: proponer la categoría de un comercio que la app no conoce y redactar las
-respuestas de *Pregunta*. Recibe nombres de comercio limpios, importes y totales del mes; nunca el concepto original
-del banco, tu saldo ni tu cuenta. Sin modelo, todo lo demás funciona.
+The model is optional, and you choose it in *Ajustes* (settings): one on your own machine, with Ollama for example, or
+any service compatible with the OpenAI API. It does only two things: suggest a category for a merchant the app does not
+know, and write the answers in *Pregunta* (ask). It receives clean merchant names, amounts and monthly totals; never the
+bank's original description, your balance or your account. Without a model, everything else works.
 
-Está hecho con FastAPI, Jinja, HTMX, Chart.js y SQLite, sin paso de compilación, y la web no carga nada de terceros. Los
-diagramas están en [ARQUITECTURA.md](docs/ARQUITECTURA.md) y el motivo de cada decisión, en [DESIGN.md](docs/DESIGN.md).
+It is built with FastAPI, Jinja, HTMX, Chart.js and SQLite, with no build step, and the web app loads nothing from third
+parties. The diagrams are in [ARQUITECTURA.md](docs/ARQUITECTURA.md) and the reason for each decision in
+[DESIGN.md](docs/DESIGN.md), both in Spanish.
 
-## Privacidad
+## Privacy
 
-- La web escucha solo en tu ordenador. Para abrirla a tu red hay usuario, contraseña y segundo factor.
-- Tus datos, tus claves y tus informes quedan fuera de git y de la imagen de Docker.
-- Un filtro rechaza cualquier texto con forma de IBAN, tarjeta o referencia antes de enviarlo a un modelo, y todo lo
-  que sale queda apuntado y a la vista en *Ajustes*.
-- Las consultas a Internet son opcionales: qué es un comercio dudoso, el precio de tus fondos y el IPC. Sale solo ese
-  nombre o ese código.
-- `MOOONEY_OFFLINE=1` corta toda salida.
+- The web app listens only on your computer. To open it to your network there is a username, a password and a second factor.
+- Your data, keys and reports stay out of git and out of the Docker image.
+- A filter rejects any text that looks like an IBAN, a card or a reference before it goes to a model, and everything that
+  goes out is logged where you can see it, in *Ajustes*.
+- Internet lookups are optional: what an unclear merchant is, the price of your funds, and inflation. Only that name or
+  code is sent.
+- `MOOONEY_OFFLINE=1` cuts off all outgoing traffic.
 
-El detalle, en la [guía](docs/GUIA.md#privacidad).
+More in the [guide](docs/GUIA.md#privacidad), in Spanish.
 
-## Límites
+## Limits
 
-- Santander y BBVA están probados con extractos reales. Los demás se leen y se comprueban en *Importar*: la primera vez,
-  míralo antes de aceptar.
-- Una moneda por instalación: la fija tu primer extracto, y otro en una distinta se rechaza en vez de sumarse mal. El IPC y el precio de
-  los fondos, solo en euros.
-- La interfaz y las categorías están en castellano y pensadas para cuentas españolas.
-- Es para una persona y un ordenador: no hay cuentas de usuario ni sincronización.
+- The interface and the categories are in Spanish and designed around Spanish accounts.
+- Santander and BBVA (Spain) are tested with real statements. Any other bank is read and checked when you import it: the
+  first time, look at it before you accept.
+- One currency per installation, set by your first statement. A statement in another one is rejected rather than added up
+  wrongly. Inflation and fund prices are for euros only.
+- It is for one person and one computer: there are no user accounts and no sync.
 
-## Desarrollo
+## Development
 
 ```bash
 uv run pytest
@@ -126,12 +134,12 @@ uv run ruff check .
 uv run moooney web --reload
 ```
 
-Cada push pasa ruff, las pruebas y la construcción de la imagen, y publica la demo. Los cambios de cada versión están en
-[CHANGELOG.md](CHANGELOG.md) y las normas del código, en [AGENTS.md](AGENTS.md).
+Every push runs ruff, the tests and the image build, and publishes the demo. Changes in each version are in
+[CHANGELOG.md](CHANGELOG.md) and the code rules in [AGENTS.md](AGENTS.md), both in Spanish.
 
-Los issues y pull requests son bienvenidos. No adjuntes nunca extractos ni capturas reales: para reproducir un fallo
-usa `uv run moooney demo` o un Excel inventado.
+Issues and pull requests are welcome, in English or Spanish. Never attach real statements or screenshots: to reproduce a
+bug, use `uv run moooney demo` or a made-up file.
 
-## Licencia
+## License
 
 [MIT](LICENSE).
