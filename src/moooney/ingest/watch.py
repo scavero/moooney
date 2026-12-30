@@ -19,6 +19,7 @@ from moooney.db import repo
 from moooney.db.backup import backup_if_due
 from moooney.db.lock import Busy, pipeline_lock
 from moooney.envfile import load_env_files
+from moooney.idioma import _, ngettext
 from moooney.ingest.detect import list_excel_files, sha256_file
 
 Logger = Callable[[str], None]
@@ -57,7 +58,7 @@ class _Estado:
 
 
 def _vuelta(settings: Settings, config_dir: Path, log: Logger, e: _Estado, once: bool, de: str) -> int:
-    """Una pasada por las cuentas de una moneda. `de` la nombra en los avisos (« en USD») si hay varias. Devuelve si corrió la pipeline."""
+    """Una pasada por las cuentas de una moneda. `de` la nombra en los avisos (« (USD)») si hay varias. Devuelve si corrió la pipeline."""
     corrio = 0
     marca = settings.paths.db_path.with_suffix(".a-medias")
     try:  # copia diaria de la base: la vigilancia es lo único que está siempre en marcha
@@ -67,7 +68,7 @@ def _vuelta(settings: Settings, config_dir: Path, log: Logger, e: _Estado, once:
             automation.offsite(copia, log, settings.paths.db_path.parent.name if settings.principal else "")
     except Exception as err:
         log(f"no se ha podido hacer la copia de seguridad ({type(err).__name__}: {err})")
-        automation.notify(f"falló la copia de seguridad{de}", "La vigilancia no ha podido copiar la base; mira su registro.",
+        automation.notify(_("falló la copia de seguridad") + de, _("La vigilancia no ha podido copiar la base; mira su registro."),
                           prioridad="alta")
     if e.ultimo_dia != date.today():
         e.ultimo_dia = date.today()
@@ -94,8 +95,7 @@ def _vuelta(settings: Settings, config_dir: Path, log: Logger, e: _Estado, once:
             corrio = 1
             log("pipeline completada")
             if nuevas:
-                automation.notify(f"{nuevas} aviso{'s' if nuevas != 1 else ''} nuevo{'s' if nuevas != 1 else ''}{de}",
-                                  "Míralos en Avisos.")
+                automation.notify(ngettext("{n} aviso nuevo", "{n} avisos nuevos", nuevas) + de, _("Míralos en Avisos."))
             # solo se apartan los que estaban al empezar y siguen sin importar: los que han llegado
             # mientras tanto se importan en la vuelta siguiente
             for p in pending_files(settings):
@@ -110,7 +110,7 @@ def _vuelta(settings: Settings, config_dir: Path, log: Logger, e: _Estado, once:
     except Exception as err:  # la vigilancia sigue viva pase lo que pase en una vuelta
         log(f"error en la vigilancia ({type(err).__name__}: {err}); se reintenta sola")
         if not a_medias:  # un aviso por fallo, no uno por reintento
-            automation.notify(f"falló la vigilancia de la carpeta{de}", "Se reintenta sola; si no se arregla, mira su registro.",
+            automation.notify(_("falló la vigilancia de la carpeta") + de, _("Se reintenta sola; si no se arregla, mira su registro."),
                               prioridad="alta")
     return corrio
 
@@ -134,8 +134,8 @@ def watch(settings: Settings, config_dir: Path, log: Logger, *, interval: float 
             load_env_files(settings.paths.db_path.parent)
         abiertas = espacios.todos(settings)
         for clave, s in abiertas.items():
-            de = f" en {espacios.codigo(s)}" if len(abiertas) > 1 else ""
-            anota = (lambda linea, de=de: log(f"{de[4:]}: {linea}")) if de else log
+            de = f" ({espacios.codigo(s)})" if len(abiertas) > 1 else ""
+            anota = (lambda linea, de=de: log(f"{de[2:-1]}: {linea}")) if de else log
             runs += _vuelta(s, config_dir, anota, estado.setdefault((clave, len(abiertas)), _Estado()), once, de)
         if once:
             return runs

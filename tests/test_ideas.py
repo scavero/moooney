@@ -13,7 +13,23 @@ from moooney.db.backup import decrypt_backup, encrypt_backup, make_backup
 from moooney.demo import build_demo
 from moooney.web import auth
 from moooney.web.app import create_app, recordatorio
+from tests.conftest import make_settings
 from tests.test_phase5 import REPO_CONFIG
+
+
+def test_los_avisos_al_movil_van_en_el_idioma_de_la_app(tmp_path, monkeypatch):
+    from moooney.ingest import watch as vigila
+
+    def falla(*a, **k):
+        raise OSError
+
+    avisos = []
+    monkeypatch.setenv("MOOONEY_IDIOMA", "en")
+    monkeypatch.setenv("MOOONEY_NTFY_URL", "https://gotify.example/message")
+    monkeypatch.setattr(vigila, "backup_if_due", falla)
+    monkeypatch.setattr(httpx.Client, "post", lambda self, url, **k: avisos.append(k) or httpx.Response(200, request=httpx.Request("POST", url)))
+    vigila._vuelta(make_settings(tmp_path), tmp_path, lambda _linea: None, vigila._Estado(), True, " (USD)")
+    assert "Finances: the backup failed (USD)" in str(avisos[0])
 
 
 def test_aviso_generico_a_ntfy(monkeypatch):

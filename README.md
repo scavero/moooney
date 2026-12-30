@@ -21,9 +21,6 @@ computer, and nothing leaves it unless you decide to send it.
 **[Try it in your browser](https://scavero.github.io/moooney/en/)**, nothing to install. The demo and every clip here use
 made-up data.
 
-> [!NOTE]
-> moooney starts in Spanish: once installed, press *English* at the top.
-
 <img src="docs/img/tira-saldo.svg" width="100%" alt="">
 
 ## Your month, in one sentence

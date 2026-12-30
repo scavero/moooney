@@ -163,7 +163,7 @@ sin tilde y se enseñan con ella.
 En *Ajustes*, «Idioma»: castellano o inglés. Una instalación nueva empieza en el de tu navegador, si es uno de los dos. Cambian las páginas, las cifras, las fechas y los nombres de
 las categorías, y *Pregunta* responde en ese idioma. Las categorías que añadas tú se ven como las escribas. En los ficheros que descargas
 (CSV, QIF) las categorías van siempre en castellano, para que otros programas las reconozcan aunque cambies de idioma. Vale para toda la instalación; también se puede fijar con
-`MOOONEY_IDIOMA=en`. La línea de órdenes y los avisos al móvil van siempre en castellano.
+`MOOONEY_IDIOMA=en`. La línea de órdenes va siempre en castellano.
 
 ## País
 

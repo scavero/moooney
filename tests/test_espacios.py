@@ -328,7 +328,7 @@ def test_la_vigilancia_las_lleva_todas_y_lo_dice(dos, monkeypatch, tmp_path):
     assert len(list_backups(s.paths.backups_dir)) == len(list_backups(usd.paths.backups_dir)) == 1
     assert len(list((tmp_path / "fuera").glob("*.enc"))) == 1 and len(list((tmp_path / "fuera" / "USD").glob("*.enc"))) == 1
     assert {x.split(":")[0] for x in lineas} == {"EUR", "USD"}
-    assert {t[-6:] for t in avisos if "sin extracto" in t} == {"en EUR", "en USD"}
+    assert {t[-6:] for t in avisos if "sin extracto" in t} == {" (EUR)", " (USD)"}
     for base, comercio in ((s, "TIENDA EUROPEA"), (usd, "AMERICAN SHOP")):
         with closing(repo.connect(list_backups(base.paths.backups_dir)[0].path)) as conn:
             assert {r[0] for r in conn.execute("SELECT DISTINCT concept FROM transactions WHERE amount < 0")} == {f"COMPRA EN {comercio}"}

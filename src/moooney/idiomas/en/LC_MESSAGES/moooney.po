@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-30 18:24+0000\n"
+"POT-Creation-Date: 2026-12-30 18:27+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -825,6 +825,19 @@ msgstr "All your spending goes to merchants you return to almost every month."
 msgid "Pon categoría a tus comercios para ver en qué se te va."
 msgstr "Set a category for your merchants to see where the money goes."
 
+#: src/moooney/automation.py
+msgid "Finanzas"
+msgstr "Finances"
+
+#: src/moooney/automation.py
+#, python-brace-format
+msgid "hace {n} días sin extracto nuevo"
+msgstr "no new statement for {n} days"
+
+#: src/moooney/automation.py
+msgid "Exporta el último extracto del banco y súbelo a moooney."
+msgstr "Export your latest bank statement and upload it to moooney."
+
 #: src/moooney/categorize/taxonomy.py
 msgid "nómina"
 msgstr "salary"
@@ -1592,6 +1605,33 @@ msgstr "it has transactions in {moneda}, a currency moooney doesn’t support ye
 #, python-brace-format
 msgid "mezcla importes en {monedas}: descarga un extracto por moneda"
 msgstr "it mixes amounts in {monedas}: download one statement per currency"
+
+#: src/moooney/ingest/watch.py
+msgid "falló la copia de seguridad"
+msgstr "the backup failed"
+
+#: src/moooney/ingest/watch.py
+msgid "La vigilancia no ha podido copiar la base; mira su registro."
+msgstr "The folder watcher could not copy the database; check its log."
+
+#: src/moooney/ingest/watch.py
+#, python-brace-format
+msgid "{n} aviso nuevo"
+msgid_plural "{n} avisos nuevos"
+msgstr[0] "{n} new alert"
+msgstr[1] "{n} new alerts"
+
+#: src/moooney/ingest/watch.py
+msgid "Míralos en Avisos."
+msgstr "See them in Alerts."
+
+#: src/moooney/ingest/watch.py
+msgid "falló la vigilancia de la carpeta"
+msgstr "the folder watcher failed"
+
+#: src/moooney/ingest/watch.py
+msgid "Se reintenta sola; si no se arregla, mira su registro."
+msgstr "It will retry by itself; if that does not fix it, check its log."
 
 #: src/moooney/llm/anonymize.py
 msgid "algo con forma de IBAN"

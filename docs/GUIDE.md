@@ -165,7 +165,7 @@ names and shown in your language.
 In *Settings*, *Language*: Spanish or English. A new installation starts in your browser's language, if it is one of the two. Pages, figures,
 dates and category names change, and *Ask* answers in that language. Categories you add yourself are shown as you write them. In the files you
 download (CSV, QIF) categories are always in Spanish, so that other programs still recognise them if you change language. Your choice applies to
-the whole installation; you can also set it with `MOOONEY_IDIOMA=en`. The command line and the phone notifications are always in Spanish.
+the whole installation; you can also set it with `MOOONEY_IDIOMA=en`. The command line is always in Spanish.
 
 ## Country
 

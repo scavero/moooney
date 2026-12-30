@@ -16,6 +16,8 @@ from pathlib import Path
 
 import httpx
 
+from moooney.idioma import _
+
 Logger = Callable[[str], None]
 REMIND_DAYS = 35
 
@@ -32,7 +34,7 @@ def notify(que_pasa: str, texto: str = "", *, prioridad: str = "normal",
     url = os.environ.get("MOOONEY_NTFY_URL", "").strip()
     if not url:
         return False
-    titulo = f"{os.environ.get('MOOONEY_EQUIPO', '').strip() or 'moooney'} · Finanzas: {que_pasa}"
+    titulo = f"{os.environ.get('MOOONEY_EQUIPO', '').strip() or 'moooney'} · {_('Finanzas')}: {que_pasa}"
     nivel, emoji = PRIORIDADES[prioridad]
     try:
         with httpx.Client(timeout=10, transport=transport) as c:
@@ -62,7 +64,7 @@ def remind_days() -> int:
 
 
 def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None, de: str = "") -> list[str]:
-    """Lo que la vigilancia hace una vez al día. Devuelve qué ha hecho (para el registro y los tests). `de`, la moneda (« en USD») si hay varias."""
+    """Lo que la vigilancia hace una vez al día. Devuelve qué ha hecho (para el registro y los tests). `de`, la moneda (« (USD)») si hay varias."""
     from moooney.analytics import investments, periods
     from moooney.categorize.pipeline import pending_jobs
     from moooney.db import repo
@@ -79,7 +81,7 @@ def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None,
         conn.close()
     dias = stale_days(as_of, today)
     if dias is not None and dias > remind_days() and notify(
-            f"hace {dias} días sin extracto nuevo{de}", "Exporta el último extracto del banco y súbelo a moooney."):
+            _("hace {n} días sin extracto nuevo", n=dias) + de, _("Exporta el último extracto del banco y súbelo a moooney.")):
         hecho.append("recordatorio")
     paths = service.Paths(config_dir, settings)
     if os.environ.get("MOOONEY_AUTO_RETRY") == "1" and pendientes:
