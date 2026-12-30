@@ -37,6 +37,7 @@ from moooney.llm.client import (
     offline_enabled,
 )
 from moooney.llm.decide import build_decider
+from moooney.monedas import actual
 from moooney.web import service
 
 app = typer.Typer(help="Pipeline local de finanzas personales.")
@@ -299,7 +300,7 @@ def merchants(
     table.add_column("Categoría")
     for row in stats[:limit]:
         cat = row["category"] or "[yellow]sin categorizar[/yellow]"
-        table.add_row(row["key"], str(row["n"]), f"{row['total']:+,.2f} €", cat)
+        table.add_row(row["key"], str(row["n"]), f"{row['total']:+,.2f} {actual().simbolo}", cat)
     console.print(table)
 
 
@@ -516,7 +517,7 @@ def _print_categorizacion(conn) -> None:
         total_gasto += gasto
         if row["c"] == "Otros":
             gasto_otros = gasto
-        cat_table.add_row(row["c"], f"{row['n']:,}", f"{gasto:,.0f} €")
+        cat_table.add_row(row["c"], f"{row['n']:,}", f"{gasto:,.0f} {actual().simbolo}")
     console.print(cat_table)
 
     sin_cat = conn.execute(
@@ -574,7 +575,7 @@ def review(
                 str(i),
                 row["key"][:40],
                 str(row["n"]),
-                f"{row['total']:+,.0f} €",
+                f"{row['total']:+,.0f} {actual().simbolo}",
                 row["category"] or "—",
                 f"{row['confidence']:.2f}",
                 row["source"],
@@ -803,7 +804,7 @@ def recurring(
     for r in rows:
         t.add_row(
             r["key"][:36], r["category"] or "—", r["period_label"],
-            f"{r['amount_avg']:+,.2f} €", "sí" if r["amount_cv"] <= 0.15 else "varía",
+            f"{r['amount_avg']:+,.2f} {actual().simbolo}", "sí" if r["amount_cv"] <= 0.15 else "varía",
             r["last_seen"], r["next_expected"], "sí" if r["active"] else "no",
         )
     console.print(t)
@@ -847,7 +848,7 @@ def budget_init(
 @budget_app.command("set")
 def budget_set(
     categoria: str = typer.Argument(..., help="Categoría tal como aparece en categories.yaml."),
-    importe: float = typer.Argument(..., help="Límite mensual en euros; 0 lo quita."),
+    importe: float = typer.Argument(..., help="Límite mensual; 0 lo quita."),
     config: Path = CONFIG_OPTION,
 ) -> None:
     """Fija el límite de una categoría (para el mes actual y los siguientes)."""
@@ -871,7 +872,7 @@ def budget_set(
     if importe == 0:
         console.print(f"[green]{categoria}: sin presupuesto[/green]")
         return
-    console.print(f"[green]{categoria}: {importe:,.0f} €/mes[/green]")
+    console.print(f"[green]{categoria}: {importe:,.0f} {actual().simbolo}/mes[/green]")
 
 
 @budget_app.command("show")

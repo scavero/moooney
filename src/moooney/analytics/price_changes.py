@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 from moooney.analytics import periods
 from moooney.analytics.recurring import al_anio, serie
+from moooney.monedas import umbral
 
 SAME_PRICE = 0.02  # dos cargos tienen el mismo precio si difieren menos de un 2 %
 STEP_MIN_PCT = 0.03  # subida mínima de un escalón
@@ -87,7 +88,7 @@ def find_step(amounts: list[float]) -> tuple[float, float, int] | None:
             if suelto:
                 return None  # el precio viejo no era estable: es un recibo variable
             suelto = True
-        elif new >= old * (1 + STEP_MIN_PCT) and new - old >= STEP_MIN_EUROS:
+        elif new >= old * (1 + STEP_MIN_PCT) and new - old >= umbral(STEP_MIN_EUROS):
             return old, new, j
         j = i
     return None  # siempre el mismo precio
@@ -104,7 +105,7 @@ def find_trend(amounts: list[float], per_year: int = 12) -> tuple[float, float] 
     new = statistics.median(recent)
 
     def sube(x: float, normal: float) -> bool:
-        return x >= max(normal * (1 + TREND_MIN_PCT), normal + TREND_MIN_EUROS)
+        return x >= max(normal * (1 + TREND_MIN_PCT), normal + umbral(TREND_MIN_EUROS))
 
     if old <= 0 or not sube(min(recent), old) or (len(hace_un_anio) == TREND_RECENT and not sube(new, statistics.mean(hace_un_anio))):
         return None

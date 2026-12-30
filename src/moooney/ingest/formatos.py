@@ -14,7 +14,7 @@ from moooney.categorize.normalize import operation_type
 from moooney.ingest.operaciones import forma_interna
 from moooney.ingest.parse_santander import TARGET_COLUMNS_FULL, InspectResult, ParseError
 from moooney.ingest.tablas import texto
-from moooney.ingest.valores import lee_fecha, lee_importe, solo_euros
+from moooney.ingest.valores import codigo_de, lee_fecha, lee_importe, una_moneda
 
 
 def etiqueta(numero: str, tarjeta: bool = False) -> str:
@@ -30,7 +30,7 @@ _OFX_TIPO = {"POS": "CARD", "ATM": "ATM", "CASH": "ATM", "XFER": "TRANSFER", "DI
              "DIRECTDEP": "TRANSFER", "FEE": "FEE", "SRVCHG": "FEE"}
 
 
-def _ofx(t: str) -> list[dict]:
+def _ofx(t: str, monedas: set) -> list[dict]:
     def campo(bloque: str, nombre: str) -> str:
         m = re.search(rf"<{nombre}>([^<\r\n]*)", bloque, re.I)
         return html.unescape(m[1]).strip() if m else ""
@@ -38,7 +38,7 @@ def _ofx(t: str) -> list[dict]:
     movs = []
     for bloque in re.split(r"(?i)<(?=(?:CC)?STMTRS>)", t)[1:]:
         tarjeta = bloque[:2].upper() == "CC"
-        solo_euros(campo(bloque, "CURDEF"))
+        monedas.add(codigo_de(campo(bloque, "CURDEF")))
         cuenta = etiqueta(campo(bloque, "ACCTID"), tarjeta)
         for mov in re.split(r"(?i)<STMTTRN>", bloque)[1:]:
             mov = re.split(r"(?i)</STMTTRN>", mov)[0]
@@ -54,7 +54,7 @@ def _ofx(t: str) -> list[dict]:
 
 # ---------- CAMT ----------
 
-def _camt(content: bytes) -> list[dict]:
+def _camt(content: bytes, monedas: set) -> list[dict]:
     if b"<!DOCTYPE" in content or b"<!ENTITY" in content:
         raise ParseError("el XML trae definiciones que un extracto no lleva")
     try:
@@ -68,7 +68,7 @@ def _camt(content: bytes) -> list[dict]:
         amt = e.find("Amt")
         if amt is None or not amt.text:
             raise ParseError("hay un movimiento sin importe")
-        solo_euros(amt.get("Ccy"))
+        monedas.add(codigo_de(amt.get("Ccy")))
         return lee_importe(amt.text, ".") * (-1 if e.findtext("CdtDbtInd") == "DBIT" else 1)
 
     def dia(e: ET.Element, nombre: str) -> str | None:
@@ -138,7 +138,7 @@ def _mt_concepto(info: str) -> tuple[str, str, str]:
     return re.sub(r"\s+", " ", info), "", ""
 
 
-def _mt940(t: str) -> list[dict]:
+def _mt940(t: str, monedas: set) -> list[dict]:
     """Un fichero trae un mensaje por día y, a veces, varios por día: cada uno con su saldo inicial y final."""
     movs: list[dict] = []
     cuenta, inicial, suyos = "", None, []
@@ -147,7 +147,7 @@ def _mt940(t: str) -> list[dict]:
         m = _MT_SALDO.match(valor)
         if not m:
             raise ParseError("hay un saldo que no entiendo")
-        solo_euros(m[3])
+        monedas.add(codigo_de(m[3]))
         return lee_importe(m[4], ",") * (-1 if m[1] == "D" else 1)
 
     # lo que no es de ningún campo (sobres de SWIFT, separadores) va antes del primero o en una línea que empieza por «-» o «{»
@@ -188,10 +188,12 @@ def _mt940(t: str) -> list[dict]:
 # ---------- Norma 43 (Cuaderno 43 de la AEB) ----------
 
 _N43 = re.compile(r"11\d{18}\d{12}[12]\d{14}\d{3}")
+_N43_DIVISA = {"978": "EUR", "840": "USD", "826": "GBP", "756": "CHF", "392": "JPY", "752": "SEK", "578": "NOK", "208": "DKK", "124": "CAD", "036": "AUD",
+               "985": "PLN", "484": "MXN"}
 _N43_TIPO = {"03": "RECIBO", "04": "TRANSFERENCIA", "11": "CAJERO", "12": "TARJETA", "15": "NOMINA"}  # los demás mezclan operaciones distintas
 
 
-def _norma43(t: str) -> list[dict]:
+def _norma43(t: str, monedas: set) -> list[dict]:
     """El de los bancos españoles: líneas de 80 posiciones. Abre la cuenta la 11, cada movimiento es una 22 con sus conceptos en las 23,
     y la 33 la cierra con el número de apuntes, los totales y el saldo final."""
     if re.search(r"[¤¥]", t):  # la ñ y la Ñ de MS-DOS, leídas como si fueran de Windows
@@ -224,7 +226,7 @@ def _norma43(t: str) -> list[dict]:
         if clase == "11":
             if suyos is not None:
                 break
-            solo_euros({"978": "EUR", "840": "USD", "826": "GBP", "756": "CHF"}.get(linea[47:50], linea[47:50]))
+            monedas.add(codigo_de(_N43_DIVISA.get(linea[47:50], linea[47:50])))
             cuenta, inicial, suyos = etiqueta(linea[10:20]), importe(linea[32:33], linea[33:47]), []
         elif clase == "22" and suyos is not None:
             suyos.append({"date": lee_fecha(f"20{linea[10:16]}", "ymd"), 
@@ -244,24 +246,26 @@ def lee_formato(content: bytes) -> InspectResult | None:
     """El extracto, o None si no es de ninguno de estos formatos."""
     if content.startswith((b"PK", b"\xd0\xcf", b"%PDF")):
         return None
+    monedas: set[str | None] = set()  # las que va encontrando
     cabeza = content[:4000].replace(b"\0", b"").upper()
     if b"<OFX>" in cabeza or b"OFXHEADER" in cabeza:
-        nombre, movs = "ofx", _ofx(texto(content))
+        nombre, movs = "ofx", _ofx(texto(content), monedas)
     elif b":60F:" in cabeza or b":60M:" in cabeza:
-        nombre, movs = "mt940", _mt940(texto(content))
+        nombre, movs = "mt940", _mt940(texto(content), monedas)
     elif _N43.match(cabeza.removeprefix(b"\xef\xbb\xbf").decode("latin-1").lstrip()):
-        nombre, movs = "norma43", _norma43(texto(content).lstrip())
+        nombre, movs = "norma43", _norma43(texto(content).lstrip(), monedas)
     elif re.search(rb"(?m)^:20:", cabeza) and re.search(rb"(?m)^:61:", content):
         raise ParseError("no trae el saldo inicial: es un aviso del día (MT942) o un MT940 a medias; pídele al banco el MT940")
     elif b"CAMT.054" in cabeza:
         raise ParseError("es un aviso de abonos (CAMT.054), no un extracto: pídele al banco el CAMT.053")
     elif b"CAMT.05" in cabeza:
-        nombre, movs = "camt", _camt(content)
+        nombre, movs = "camt", _camt(content, monedas)
     else:
         return None
     if not movs and b"<INVSTMT" in content.upper():
         raise ParseError("es de una cuenta de inversión: moooney lee los movimientos de cuentas y tarjetas")
     if not movs:
         raise ParseError("no trae ningún movimiento")
-    return InspectResult(sheet_name=nombre.upper(), header_row=1, bank=nombre, account_found=True,
+    moneda = una_moneda(monedas)
+    return InspectResult(sheet_name=nombre.upper(), header_row=1, bank=nombre, account_found=True, moneda=moneda, moneda_escrita=moneda,
                          df=pd.DataFrame(movs, columns=TARGET_COLUMNS_FULL))

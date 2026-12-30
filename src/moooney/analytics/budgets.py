@@ -28,6 +28,7 @@ from moooney.analytics.forecast import (
 from moooney.analytics.metrics import EXPENSE_FLOWS, _spend_by_category
 from moooney.analytics.recurring import fixed_keys
 from moooney.dinero import redondea
+from moooney.monedas import umbral
 
 DEFAULT_CUT = 0.10
 FIXED_SHARE = 0.70  # si ≥70 % del gasto de la categoría es recurrente, no se recorta
@@ -70,7 +71,8 @@ class BudgetRow:
 
 
 def _round_up(value: float) -> float:
-    return math.ceil(value / ROUND_TO) * ROUND_TO
+    paso = umbral(ROUND_TO)
+    return math.ceil(value / paso) * paso
 
 
 def propose_budgets(conn: sqlite3.Connection, month: str, *, months: int = 6,
@@ -125,7 +127,7 @@ def load_budgets_config(path: Path) -> dict[str, float]:
 def save_budgets_config(path: Path, limits: dict[str, float], *, meta: dict | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     doc = {
-        "# nota": "Límites mensuales por categoría en euros. Edita a mano o con `moooney budget set`.",
+        "# nota": "Límites mensuales por categoría en la moneda de tus cuentas. Edita a mano o con `moooney budget set`.",
         "updated_at": date.today().isoformat(),
         **(meta or {}),
         "limits": {k: float(v) for k, v in limits.items()},

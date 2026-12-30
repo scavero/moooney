@@ -1,5 +1,5 @@
 {% if error %}
-<div class="notice crit" role="alert"><strong>Todavía no puedo leerlo:</strong> {{ error }}. Revisa abajo qué es cada columna.</div>
+<div class="notice crit" role="alert"><strong>Todavía no puedo leerlo:</strong> {{ error }}.{% if not leido %} Revisa abajo qué es cada columna.{% endif %}</div>
 {% elif mal_leido %}
 <div class="notice crit" role="alert"><strong>Los saldos no cuadran:</strong> fallan {{ r.descuadres }} de {{ r.con_saldo }}. Alguna columna, el signo o los céntimos no son los que digo. Corrígelo abajo o, si el saldo de este banco no sirve, ponlo como «no viene».</div>
 {% elif r.con_saldo > 1 and not r.descuadres %}
@@ -12,14 +12,15 @@
 {% if 'fecha' in dudas %}<div class="notice warn"><strong>Mira las fechas:</strong> con este fichero no se distingue el día del mes.</div>{% endif %}
 {% if 'decimal' in dudas %}<div class="notice warn"><strong>Mira los importes:</strong> no se distinguen los miles de los céntimos.</div>{% endif %}
 {% if 'signo' in dudas %}<div class="notice warn"><strong>Mira los signos:</strong> salen más ingresos que gastos. Si es al revés, elige abajo que los gastos vienen «en positivo».</div>{% endif %}
+{% if 'moneda' in dudas %}<div class="notice warn"><strong>Mira la moneda:</strong> {{ 'el fichero solo pone «' ~ leido.moneda_escrita ~ '», que usan varios países' if leido.moneda_escrita else 'el fichero no la dice' }}. Elígela abajo.</div>{% endif %}
 {% if r %}
 <div class="card section">
   <h2 style="margin-bottom:4px">{{ r.n|cuantos('movimiento') }}, del {{ r.desde|fecha(true) }} al {{ r.hasta|fecha(true) }}</h2>
-  <div class="concept" style="margin-bottom:12px">Entran {{ r.ingresos|eur(2) }} y salen {{ r.gastos|eur(2) }}.{% if leido.incompletas %} {{ leido.incompletas|cuantos('fila') }} sin fecha o sin importe que no se {{ 'carga' if leido.incompletas == 1 else 'cargan' }}.{% endif %}{% if leido.descartadas %} {{ leido.descartadas|cuantos('fila') }} pendientes o rechazadas que no se cargan.{% endif %}</div>
+  <div class="concept" style="margin-bottom:12px">Entran {{ r.ingresos|eur(2, moneda_leida) }} y salen {{ r.gastos|eur(2, moneda_leida) }}.{% if leido.incompletas %} {{ leido.incompletas|cuantos('fila') }} sin fecha o sin importe que no se {{ 'carga' if leido.incompletas == 1 else 'cargan' }}.{% endif %}{% if leido.descartadas %} {{ leido.descartadas|cuantos('fila') }} pendientes o rechazadas que no se cargan.{% endif %}{% if leido.otra_moneda %} {{ leido.otra_moneda|cuantos('movimiento') }} en otra moneda que no se {{ 'carga' if leido.otra_moneda == 1 else 'cargan' }}.{% endif %}</div>
   <div class="scroll-x" tabindex="0" role="region" aria-label="Primeros movimientos">
   <table class="vista-tabla">
     <tr><th>Fecha</th><th class="concepto">Concepto</th><th class="num">Importe</th>{% if r.con_saldo %}<th class="num">Saldo</th>{% endif %}</tr>
-    {% for f in filas %}<tr><td style="white-space:nowrap">{{ f.date|fecha(true) }}</td><td class="concepto">{{ f.concept }}</td><td class="num">{{ f.amount|eur(2) }}</td>{% if r.con_saldo %}<td class="num">{% if f.balance == f.balance %}{{ f.balance|eur(2) }}{% endif %}</td>{% endif %}</tr>{% endfor %}
+    {% for f in filas %}<tr><td style="white-space:nowrap">{{ f.date|fecha(true) }}</td><td class="concepto">{{ f.concept }}</td><td class="num">{{ f.amount|eur(2, moneda_leida) }}</td>{% if r.con_saldo %}<td class="num">{% if f.balance == f.balance %}{{ f.balance|eur(2, moneda_leida) }}{% endif %}</td>{% endif %}</tr>{% endfor %}
   </table>
   </div>
 </div>

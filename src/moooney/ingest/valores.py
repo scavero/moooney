@@ -10,6 +10,7 @@ import unicodedata
 from datetime import date, datetime, timedelta
 
 from moooney.ingest.parse_santander import ParseError
+from moooney.monedas import AMBIGUOS, MONEDAS
 
 ORDENES = {"dmy": "día/mes/año", "mdy": "mes/día/año", "ymd": "año/mes/día"}
 
@@ -97,25 +98,42 @@ def orden_de_fechas(valores: list) -> tuple[str, bool]:
 
 # ---------- importes ----------
 
-# La moneda, escrita junto al importe o en el título de la columna. «€» y «EUR» no cuentan: es la de la aplicación.
-_SIMBOLOS = {"$": "USD", "£": "GBP", "¥": "JPY", "₽": "RUB", "₺": "TRY", "₴": "UAH", "₹": "INR", "ZŁ": "PLN", "KČ": "CZK", "FT": "HUF", "R$": "BRL",
-             "ЛВ": "BGN", "KR": "SEK"}
-MONEDAS = ("USD|GBP|CHF|SEK|NOK|DKK|ISK|PLN|CZK|HUF|RON|BGN|TRY|UAH|RUB|RSD|MXN|ARS|COP|CLP|PEN|UYU|BRL|CAD|AUD|NZD|JPY|CNY|INR|SGD|HKD|"
-           "ZAR|ILS|AED")
-_AJENA = re.compile(rf"(?i)(?<![^\W\d_])(?:({MONEDAS})|(ZŁ|KČ|FT|ЛВ|KR))(?![^\W\d_])|(R\$|[$£¥₽₺₴₹])")
+# La moneda, escrita junto al importe o en el título de la columna.
+_SIMBOLOS = {"€": "EUR", "EURO": "EUR", "EUROS": "EUR", "£": "GBP", "₽": "RUB", "₺": "TRY", "₴": "UAH", "₹": "INR", "₩": "KRW", "₪": "ILS", "₱": "PHP",
+             "₦": "NGN", "₫": "VND", "฿": "THB", "₲": "PYG", "ZŁ": "PLN", "KČ": "CZK", "FT": "HUF", "ЛВ": "BGN", "RUR": "RUB", "KR": "kr", "$": "$", "¥": "¥",
+             "R$": "BRL", "US$": "USD", "MX$": "MXN", "C$": "CAD", "CA$": "CAD", "A$": "AUD", "AU$": "AUD", "NZ$": "NZD", "HK$": "HKD", "S$": "SGD",
+             "NT$": "TWD", "RD$": "DOP"}
+CODIGOS = "|".join(MONEDAS)
+_ESCRITA = re.compile(rf"(?i)(?<![^\W\d_])(?:({CODIGOS})|(EUROS?|ZŁ|KČ|FT|ЛВ|KR|RUR))(?![^\W\d_])|((?:(?<![^\W\d_])(?:R|US|MX|CA?|AU?|NZ|HK|S|NT|RD))?\$|[€£¥₽₺₴₹₩₪₱₦₫฿₲])")
 
 
-def moneda_ajena(valor: object) -> str | None:
-    """La moneda que lleva escrita, si no es el euro."""
-    if isinstance(valor, str) and (m := _AJENA.search(valor)):
-        return (m[1] or _SIMBOLOS[(m[2] or m[3]).upper()]).upper()
+def moneda_escrita(valor: object) -> str | None:
+    """El código de la moneda que lleva escrita, o el símbolo si lo usan varios países («$», «kr», «¥»)."""
+    if isinstance(valor, str) and (m := _ESCRITA.search(valor)):
+        return m[1].upper() if m[1] else _SIMBOLOS[(m[2] or m[3]).upper()]
     return None
 
 
-def solo_euros(moneda: str | None) -> None:
-    """Sumar monedas distintas como si fueran la misma daría cifras falsas en toda la aplicación."""
-    if moneda and moneda.strip().upper() not in ("EUR", "€"):
-        raise ParseError(f"trae movimientos en {moneda.strip().upper()[:3]} y moooney todavía solo lleva cuentas en euros")
+def codigo_de(valor: object) -> str | None:
+    """Lo que hay en un campo que solo lleva la moneda. Una que no llevamos es un error: sus importes no valdrían."""
+    v = str(valor or "").strip()
+    if v and (m := moneda_escrita(v)) is None:
+        raise ParseError(f"trae movimientos en {v[:3].upper()}, una moneda que moooney todavía no lleva")
+    return m if v else None
+
+
+def una_moneda(escritas: set[str | None], elegida: str = "") -> str | None:
+    """La única que lleva el extracto. Lo escrito manda sobre lo elegido; un símbolo de varios países lo aclara un código o la persona,
+    y si nadie lo aclara se devuelve el símbolo. Sumar dos monedas como si fueran la misma daría cifras falsas en toda la aplicación."""
+    escritas = escritas - {None}
+    codigos = escritas & MONEDAS.keys()
+    simbolos = escritas - codigos
+    posibles = codigos or ({elegida} if elegida else set())
+    if len(codigos) > 1 or len(simbolos) > 1 or codigos and any(not codigos <= AMBIGUOS[s] for s in simbolos):
+        raise ParseError(f"mezcla importes en {' y '.join(sorted(escritas))}: descarga un extracto por moneda")
+    if simbolos and not (posibles and posibles <= AMBIGUOS[next(iter(simbolos))]):
+        return next(iter(simbolos))
+    return next(iter(posibles), None)
 
 
 _NEGATIVO = re.compile(r"(?i)(?<=\d)(?:DR|DB|D|S)\.?$")  # debe, debit, Soll
@@ -125,7 +143,7 @@ _POSITIVO = re.compile(r"(?i)(?<=\d)(?:CR|C|H)\.?$")  # haber, credit, Haben
 def _limpio(valor: object) -> tuple[str, int]:
     """(solo cifras y separadores, signo)."""
     s = str(valor).replace("\u2212", "-").replace("\u2013", "-")
-    s = _AJENA.sub("", re.sub(r"(?i)€|\beur(?:os?)?\b|(?<=\d)eur\b", "", s))
+    s = _ESCRITA.sub("", s)
     s = re.sub(r"\s+", "", s.replace("\u00a0", " ").replace("\u202f", " ").strip())
     signo = 1
     if m := _NEGATIVO.search(s):
@@ -142,11 +160,6 @@ def _limpio(valor: object) -> tuple[str, int]:
 
 
 def lee_importe(valor: object, decimal: str) -> float:
-    solo_euros(moneda_ajena(valor))
-    return _numero(valor, decimal)
-
-
-def _numero(valor: object, decimal: str) -> float:
     if isinstance(valor, bool):
         raise ParseError("importe no válido")
     if isinstance(valor, (int, float)):
@@ -168,7 +181,7 @@ def es_importe(valor: object) -> bool:
         return False
     for d in ",.":
         try:
-            _numero(valor, d)
+            lee_importe(valor, d)
             return True
         except ParseError:
             pass

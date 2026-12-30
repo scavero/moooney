@@ -23,6 +23,7 @@ from moooney.analytics.forecast import full_months_before
 from moooney.analytics.metrics import _spend_by_category
 from moooney.analytics.recurring import fixed_keys, gastos_fijos
 from moooney.dinero import eur, redondea
+from moooney.monedas import umbral
 
 BASE_MONTHS = 6
 MAX_AMOUNT = 10_000_000.0
@@ -133,13 +134,13 @@ def plan(goal: Goal, monthly_saving: float, today: str) -> Plan:
 def list_goals(conn: sqlite3.Connection) -> list[Goal]:
     rows = conn.execute("SELECT * FROM goals ORDER BY COALESCE(deadline, '9999'), id").fetchall()
     # las guardadas antes de que hubiera tope también lo respetan: con un importe desorbitado no se podía ni abrir la página
-    return [Goal(r["id"], r["name"], min(float(r["target"]), MAX_AMOUNT), min(float(r["saved"]), MAX_AMOUNT), r["deadline"])
+    return [Goal(r["id"], r["name"], min(float(r["target"]), umbral(MAX_AMOUNT)), min(float(r["saved"]), umbral(MAX_AMOUNT)), r["deadline"])
             for r in rows]
 
 
 def _check_amount(value: float) -> None:
-    if not 0 <= value <= MAX_AMOUNT:  # tampoco deja pasar un NaN
-        raise ValueError(f"los importes van de 0 a {eur(MAX_AMOUNT)}")
+    if not 0 <= value <= umbral(MAX_AMOUNT):  # tampoco deja pasar un NaN
+        raise ValueError(f"los importes van de 0 a {eur(umbral(MAX_AMOUNT))}")
 
 
 def add_goal(conn: sqlite3.Connection, name: str, target: float, saved: float = 0.0,

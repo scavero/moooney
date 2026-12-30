@@ -6,8 +6,7 @@
   const data = JSON.parse(src.textContent);
   const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
     'octubre', 'noviembre', 'diciembre'];
-  // como el filtro eur del servidor: punto de miles también con cuatro cifras (1.250 €)
-  const fmt = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' €';
+  const fmt = (v) => Graf.eur(Math.round(v));
   const addMonths = (ym, n) => {
     const [y, m0] = ym.split('-').map(Number);
     const m = m0 - 1 + n;

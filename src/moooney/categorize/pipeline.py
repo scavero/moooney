@@ -17,6 +17,7 @@ from moooney.categorize.taxonomy import Taxonomy
 from moooney.db import repo
 from moooney.llm.client import LLMError
 from moooney.llm.decide import Answer, Decider
+from moooney.monedas import actual, umbral
 
 
 def _now() -> str:
@@ -140,13 +141,14 @@ def refresh_rules(
 def build_state(job: KeyJob) -> str:
     """Redacción del estado para el modelo. Importe redondeado a la decena: ni
     saldos ni importes exactos salen de la máquina."""
-    media = round(job.avg_amount / 10) * 10
+    decena = umbral(10)
+    media = round(job.avg_amount / decena) * decena
     tipo = "gasto" if job.avg_amount < 0 else "abono"
     gap = f", intervalo medio entre apariciones {round(job.gap_days)} dias" if job.gap_days else ""
     op = f" Tipo de operacion: {job.op_type}." if job.op_type else ""
     return (
         f"Concepto de un apunte: {job.key}. "
-        f"Importe medio: {media:+.0f} EUR ({tipo}) en {job.n} apariciones{gap}.{op}"
+        f"Importe medio: {media:+.0f} {actual().codigo} ({tipo}) en {job.n} apariciones{gap}.{op}"
     )
 
 

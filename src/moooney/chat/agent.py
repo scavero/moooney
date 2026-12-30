@@ -12,9 +12,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from moooney.chat import tools as tools_mod
+from moooney.dinero import eur
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
 from moooney.llm.ocultos import para_modelo
+from moooney.monedas import UNIDAD, en_su_moneda, umbral
 
 MAX_ROUNDS = 5  # consultas encadenadas como mucho por pregunta
 MAX_QUESTION_CHARS = 600
@@ -66,16 +68,20 @@ NUDGE_CIFRAS = ("Has dado cifras sin consultar ninguna herramienta en esta pregu
 NUDGE_HUECOS = ("Esto no sale de ninguna consulta: {}. Escribe otra vez la respuesta entera, solo con cifras que te hayan devuelto y, "
                 "donde haya un hueco entre llaves dobles, el hueco tal cual. El usuario no ha visto la anterior: no te disculpes "
                 "ni la menciones.")
-_EUROS = re.compile(r"\d\s*(€|euros)")
+_EUROS = re.compile(r"\d\s*" + UNIDAD)
 
-SUGGESTIONS = [
+_SUGERENCIAS = [
     "¿Cómo voy este mes?",
     "¿En qué gasto más que de costumbre?",
     "¿Qué recibos o suscripciones me han subido?",
-    "¿Dónde podría recortar 100 € al mes?",
+    "¿Dónde podría recortar {cien} al mes?",
     "¿Cuándo llego a mis metas?",
     "¿Cómo va este año frente al anterior?",
 ]
+
+
+def sugerencias() -> list[str]:
+    return [s.format(cien=eur(umbral(100)).replace("\u00a0", " ")) for s in _SUGERENCIAS]
 
 
 @dataclass
@@ -133,7 +139,7 @@ def run_tool(ctx: tools_mod.Context, name: str, raw_args: str | dict | None) -> 
 def ask(client: LLMClient, settings: LLMSettings, ctx: tools_mod.Context, question: str,
         history: list[dict] | None = None) -> Answer:
     q = check_question(question)
-    system = SYSTEM_PROMPT + "\n\nDatos disponibles (JSON):\n" + json.dumps(
+    system = en_su_moneda(SYSTEM_PROMPT) + "\n\nDatos disponibles (JSON):\n" + json.dumps(
         tools_mod.overview(ctx), ensure_ascii=False)
     messages: list[dict] = [{"role": "system", "content": system}]
     for h in (history or [])[-HISTORY_TURNS * 2:]:

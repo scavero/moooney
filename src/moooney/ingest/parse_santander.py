@@ -23,6 +23,7 @@ from openpyxl import load_workbook
 from moooney.config import TARGET_COLUMNS, ParserSettings
 from moooney.ingest.banks import BUILDERS
 from moooney.ingest.banks import clean_concept as clean_concept  # reexportado: lo usan tests y load
+from moooney.monedas import MONEDAS
 
 TARGET_COLUMNS_FULL = [*TARGET_COLUMNS, "account"]
 
@@ -51,6 +52,9 @@ class InspectResult:
     account_found: bool = False
     incompletas: int = 0  # filas con fecha y sin importe, o al revés: no se cargan
     descartadas: int = 0  # pendientes, rechazadas o anuladas según el propio banco: no han movido dinero
+    moneda: str | None = None  # la que lleva escrita o la que dijo la persona; un símbolo si no se sabe de qué país; None si nadie lo dice
+    moneda_escrita: str | None = None  # solo lo que pone el fichero
+    otra_moneda: int = 0  # filas en una moneda que no es la elegida: no se cargan
     df: pd.DataFrame | None = None
 
 
@@ -364,6 +368,10 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
             }
         )
 
+    # solo en las cuentas: en una tarjeta puede ser la moneda de la compra y no la del importe
+    divisa = [i for i, n in found_by_index.items() if normalize_name(n) in ("divisa", "moneda")] if parser.account != "card" else []
+    divisas = {str(r[i] or "").strip().upper() for r in rows[header_idx + 1:] for i in divisa if i < len(r)} - {""}
+    moneda = divisas.pop() if len(divisas) == 1 and divisas <= MONEDAS.keys() else "EUR"
     df = pd.DataFrame(records, columns=TARGET_COLUMNS_FULL)
     result = InspectResult(
         sheet_name=sheet_name,
@@ -374,6 +382,8 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
             n for idx, n in found_by_index.items() if idx not in mapping_idx.values()
         ],
         account_found=parser.account == "iban" and account != "principal",
+        moneda=moneda,
+        moneda_escrita=moneda,
         df=df,
         incompletas=incompletas,
     )

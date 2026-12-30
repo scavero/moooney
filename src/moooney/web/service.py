@@ -45,6 +45,7 @@ from moooney.llm.client import (
     offline_enabled,
 )
 from moooney.llm.decide import build_decider
+from moooney.monedas import actual, umbral
 from moooney.web.jobs import Logger, report, stage
 
 
@@ -229,8 +230,8 @@ def reapply_all_rules(conn: sqlite3.Connection, paths: Paths) -> int:
 
 def set_budget(conn: sqlite3.Connection, paths: Paths, category: str, amount: float) -> None:
     """Cambia un límite del mes en curso y los siguientes; con 0 se quita."""
-    if not 0 <= amount <= budgets_mod.MAX_LIMIT:  # tampoco deja pasar un NaN
-        raise ValueError(f"escribe un importe de 0 a {eur(budgets_mod.MAX_LIMIT)}; con 0 se quita el límite")
+    if not 0 <= amount <= umbral(budgets_mod.MAX_LIMIT):  # tampoco deja pasar un NaN
+        raise ValueError(f"escribe un importe de 0 a {eur(umbral(budgets_mod.MAX_LIMIT))}; con 0 se quita el límite")
     amount = redondea(amount)  # en euros, como se enseña: 0,40 € salía como «65 € de 0 €»
     limits = budgets_mod.load_budgets_config(paths.budgets)
     if amount == 0:
@@ -660,7 +661,7 @@ def recurring_calendar(rows, as_of: str | None, *, months: int = 3) -> str:
     for r in rows:
         for d in map(date.fromisoformat, vencimientos(r, as_of, hasta)):
             signo = "Ingreso" if r["flow_type"] == "income" else "Cargo"
-            texto = f"{signo} {r['key']} ({abs(float(r['amount_avg'])):.2f} €)".replace(",", "\\,").replace(";", "\\;")
+            texto = f"{signo} {r['key']} ({abs(float(r['amount_avg'])):.2f} {actual().simbolo})".replace(",", "\\,").replace(";", "\\;")
             lines += ["BEGIN:VEVENT", f"UID:{r['key'].replace(' ', '-')}-{d:%Y%m%d}@moooney",
                       f"DTSTAMP:{d:%Y%m%d}T000000Z", f"DTSTART;VALUE=DATE:{d:%Y%m%d}",
                       f"DTEND;VALUE=DATE:{d + timedelta(days=1):%Y%m%d}", f"SUMMARY:{texto}", "END:VEVENT"]

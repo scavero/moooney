@@ -152,9 +152,9 @@ def test_una_pagina_web_guardada_no_rompe_nada():
 
 def test_la_moneda_escrita_en_la_celda_se_dice():
     filas = lee_tabla(b"Date,Description,Amount\n12-Dec-2026,TIENDA,\"\xc2\xa31,183.23\"\n11-Dec-2026,CAFE,\xc2\xa35.00\n")[1]
-    with pytest.raises(ParseError, match="GBP"):
-        aplica(filas, propone(filas)[0], "cuenta")
-    assert valores.moneda_ajena("12,50 €") is None and valores.moneda_ajena("Kredit") is None
+    assert aplica(filas, propone(filas)[0], "cuenta").moneda == "GBP"
+    escritas = {"12,50 €": "EUR", "5 EUR": "EUR", "Kredit": None, "$5": "$", "US$ 5": "USD", "R$5": "BRL", "120 kr": "kr", "15 zł": "PLN", "1,234.50": None}
+    assert {t: valores.moneda_escrita(t) for t in escritas} == escritas
 
 
 # ---------- MT940 ----------
@@ -207,8 +207,7 @@ def test_mt940(pais):
 def test_mt940_que_no_cuadra_se_rechaza():
     with pytest.raises(ParseError, match="saldo inicial"):
         lee_formato(MT940["países bajos"][0].replace("D20,5", "D20,6").encode())
-    with pytest.raises(ParseError, match="CHF"):
-        lee_formato(MT940["países bajos"][0].replace("EUR", "CHF").encode())
+    assert lee_formato(MT940["países bajos"][0].replace("EUR", "CHF").encode()).moneda == "CHF"
 
 
 def test_mt940_entra_por_la_puerta_de_siempre():
@@ -254,7 +253,7 @@ def test_norma43_con_varias_cuentas():
 
 
 @pytest.mark.parametrize("cambio,motivo", [
-    ({"final": 1}, "saldo inicial"), ({"n": 2}, "no están todos"), ({"divisa": "840"}, "USD"),
+    ({"final": 1}, "saldo inicial"), ({"n": 2}, "no están todos"), ({"divisa": "999"}, "999"),
 ])
 def test_norma43_que_no_cuadra_se_rechaza(cambio, motivo):
     with pytest.raises(ParseError, match=motivo):

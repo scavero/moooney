@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from moooney import monedas
 from moooney.config import Settings
 from moooney.db import repo
 from moooney.ingest.detect import list_excel_files, sha256_file
@@ -156,6 +157,20 @@ def _tx_row(r: dict, created_at: str) -> dict:
     }
 
 
+def moneda_para(conn, leida: str | None) -> str:
+    """El código de la moneda con la que entra un extracto, o ParseError si no puede ser: una base con movimientos solo admite la suya."""
+    suya = monedas.guardada(conn)
+    if leida is None or leida == suya or suya in monedas.AMBIGUOS.get(leida, ()):
+        return suya
+    con_movimientos = conn.execute("SELECT EXISTS (SELECT 1 FROM transactions) OR EXISTS (SELECT 1 FROM transactions_removed)").fetchone()[0]
+    if con_movimientos:
+        cual = f"{monedas.MONEDAS[leida].nombre} ({leida})" if leida in monedas.MONEDAS else f"«{leida}»"
+        raise ParseError(f"está en {cual} y tus cuentas, en {monedas.MONEDAS[suya].nombre}: moooney lleva una sola moneda y no las mezcla")
+    if leida not in monedas.MONEDAS:
+        raise ParseError(f"pone «{leida}», que usan varios países: súbelo en «Importar» para decir qué moneda es")
+    return leida
+
+
 def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
     """Parsea un Excel, escribe el CSV limpio e inserta las huellas nuevas."""
     sha256 = sha256_file(path)
@@ -163,6 +178,7 @@ def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
         return IngestOutcome(path.name, sha256, 0, 0, None, None, skipped=True)
 
     result = leer_extracto(path, settings.profiles, conn)
+    moneda = moneda_para(conn, result.moneda)
     df = result.df
     assert df is not None
     rows_total = len(df)
@@ -173,10 +189,12 @@ def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
 
     now = datetime.now(UTC).isoformat(timespec="seconds")
     try:  # todo o nada: si algo falla a mitad, el extracto no queda marcado como importado
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('moneda', ?)", (moneda,))
         out = _insert(conn, path, sha256, df, now, rows_total, date_min, date_max, csv_path)
     except BaseException:
         conn.rollback()
         raise
+    monedas.usa(moneda)
     out.rows_incomplete, out.rows_discarded = result.incompletas, result.descartadas
     return out
 

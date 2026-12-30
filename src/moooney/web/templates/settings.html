@@ -83,8 +83,8 @@
   <form method="post" action="/settings/debt">
     <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" name="complete" value="1" {% if debts_complete %}checked{% endif %}> Pago todas mis deudas desde cuentas que importo en moooney</label>
     <div class="actions" style="align-items:center;margin-top:8px">
-      <label for="card-limit">Límite de la tarjeta (€)</label>
-      <input id="card-limit" type="number" name="limit" min="1" step="any" value="{{ '%.10g'|format(card_limit) if card_limit else '' }}" placeholder="3000" style="width:120px">
+      <label for="card-limit">Límite de la tarjeta ({{ moneda().simbolo }})</label>
+      <input id="card-limit" type="number" name="limit" min="1" step="any" value="{{ '%.10g'|format(card_limit) if card_limit else '' }}" placeholder="{{ umbral(3000) }}" style="width:120px">
       <button class="btn primary" type="submit">Guardar</button>
     </div>
     <p class="concept" style="margin:8px 0 0">Si tienes varias tarjetas, pon la suma. Vacío: no se mide el uso.</p>

@@ -78,7 +78,7 @@
 <div class="notice ok"><strong>Sin dudosos.</strong> Todos los comercios tienen una categoría segura o los has corregido tú.</div>
 {% endif %}
 {% if tail_n and queue_mode != 'all' %}
-<div class="notice" style="margin-top:-16px">{{ 'Fuera de la cola:' if queue_total else 'Queda' if tail_n == 1 else 'Quedan' }} <strong>{{ tail_n|cuantos('comercio pequeño', 'comercios pequeños') }}</strong> (un solo movimiento y menos de 30 €){{ ', ' ~ tail_total|eur if tail_n == 1 else ' que suman ' ~ tail_total|eur ~ ' en total' }}. No {{ 'merece revisión' if tail_n == 1 else 'merecen revisión uno a uno' }}; si quieres, <a href="/merchants?mode={{ mode }}&queue=all">{{ 'inclúyelo' if tail_n == 1 else 'inclúyelos' }} en la cola</a>. Para bajar los dudosos sin revisar a mano: <a href="/pipeline">Importar → Avanzado → Reintentar dudosos / Segunda opinión</a>.</div>
+<div class="notice" style="margin-top:-16px">{{ 'Fuera de la cola:' if queue_total else 'Queda' if tail_n == 1 else 'Quedan' }} <strong>{{ tail_n|cuantos('comercio pequeño', 'comercios pequeños') }}</strong> (un solo movimiento y menos de {{ umbral(30)|eur }}){{ ', ' ~ tail_total|eur if tail_n == 1 else ' que suman ' ~ tail_total|eur ~ ' en total' }}. No {{ 'merece revisión' if tail_n == 1 else 'merecen revisión uno a uno' }}; si quieres, <a href="/merchants?mode={{ mode }}&queue=all">{{ 'inclúyelo' if tail_n == 1 else 'inclúyelos' }} en la cola</a>. Para bajar los dudosos sin revisar a mano: <a href="/pipeline">Importar → Avanzado → Reintentar dudosos / Segunda opinión</a>.</div>
 {% endif %}
 </div>{# /com-head #}
 
@@ -100,7 +100,7 @@
       <label for="m-q" style="position:absolute;left:-9999px">Buscar comercio</label>
       <input id="m-q" type="search" name="q" value="{{ q }}" placeholder="Buscar comercio">
     </form>
-    <span class="muted" style="margin-left:auto;font-size:14px">{{ page.total|cuantos('comercio') }}{{ ', ordenados por euros' if page.total > 1 }}</span>
+    <span class="muted" style="margin-left:auto;font-size:14px">{{ page.total|cuantos('comercio') }}{{ ', ordenados por importe' if page.total > 1 }}</span>
   </div>
   <div class="concept" style="margin-bottom:8px">Cambiar la categoría guarda al momento y corrige todos los movimientos del comercio. El flujo lo decide la categoría; cámbialo solo si no encaja.</div>
   {% if page.rows %}

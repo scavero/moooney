@@ -7,10 +7,11 @@ la página enseña el valor y, si ese texto vuelve a un modelo como contexto de 
 import re
 
 from moooney.dinero import eur
+from moooney.monedas import UNIDAD, actual
 
-_HUECO = re.compile(r"\{\{\s*([\w\\]+)\s*\}\}(?:(\**)\s*(?:€|euros\b|meses\b))?")  # el valor ya lleva su unidad; a veces escapan el «_»
+_HUECO = re.compile(r"\{\{\s*([\w\\]+)\s*\}\}(?:(\**)\s*(?:" + UNIDAD + r"|meses\b))?")  # el valor ya lleva su unidad; a veces escapan el «_»
 _RELLENO = re.compile(r"⟦(\w+)=([^⟧]*)⟧")
-_IMPORTE = re.compile(r"(\d[\d.]*(?:,\d+)?)\s*(?:€|euros\b)")
+_IMPORTE = re.compile(r"(\d[\d.]*(?:,\d+)?)\s*" + UNIDAD)
 _NUMERO = re.compile(r"\d+(?:\.\d+)?")  # en el JSON de las consultas
 _INTERNO = re.compile(r"(?<=[a-z0-9])\\?_(?=[a-z0-9])")  # «gasto_previsto»: el nombre de un campo, que el modelo a veces copia
 SIN_DATO = "(cifra no disponible; mírala en Inversiones)"
@@ -57,7 +58,7 @@ class Ocultos(dict[str, str]):
             return float(s.rstrip(".").replace(".", "").replace(",", "."))
 
         dadas = {float(n) for n in _NUMERO.findall(fuentes)} | {num(n) for n in _IMPORTE.findall(fuentes)}
-        return [f"{n} €" for n in _IMPORTE.findall(texto)
+        return [f"{n} {actual().simbolo}" for n in _IMPORTE.findall(texto)
                 if not any(abs(num(n) - v) <= 1 for a in dadas for v in (a, *(a + b for b in dadas), *(a - b for b in dadas)))]
 
     def rellena(self, texto: str) -> str:

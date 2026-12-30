@@ -27,16 +27,18 @@ from moooney.ingest.parse_santander import (
     normalize_name,
 )
 from moooney.ingest.valores import (
-    MONEDAS,
+    CODIGOS,
+    codigo_de,
     decimal_de,
     es_fecha,
     es_importe,
     lee_fecha,
     lee_importe,
-    moneda_ajena,
+    moneda_escrita,
     orden_de_fechas,
-    solo_euros,
+    una_moneda,
 )
+from moooney.monedas import MONEDAS
 
 MAX_CABECERA = 60
 MUESTRA = 200
@@ -48,6 +50,14 @@ _NO_ES_MOVIMIENTO = re.compile(r"(?:OPENING|CLOSING|INITIAL|FINAL|PREVIOUS) BALA
                                r"(?:ALTER|NEUER|ANFANGS|END)\s?SALDO|ALGSALDO|LOPPSALDO|KAIVE")
 
 
+class Mezcla(ParseError):
+    """El extracto dice la moneda fila a fila y trae varias: hay que elegir cuál se carga. `monedas`, la que más sale primero."""
+
+    def __init__(self, monedas: list[str]):
+        super().__init__(f"trae importes en {' y '.join(monedas)}: súbelo en «Importar» para elegir cuál se carga")
+        self.monedas = monedas
+
+
 class Perfil(BaseModel):
     banco: str = Field(default="", max_length=60)
     cabecera: list[str] = []  # normalizada; vacía si el fichero no la trae
@@ -56,6 +66,7 @@ class Perfil(BaseModel):
     decimal: str = Field(default=",", pattern="^[.,]$")
     invertir: bool = False  # el banco escribe los gastos en positivo
     tarjeta: bool = False
+    moneda: str = Field(default="", pattern=f"^({CODIGOS}|)$")  # la que dijo la persona, si el fichero no lo aclara
     cuenta: str = Field(default="", max_length=60)  # "": la dice el propio fichero (IBAN o número de tarjeta)
 
 
@@ -78,11 +89,14 @@ def _titulo(v: object) -> str:
     n = normalize_name("" if v is None else v).replace("_", " ")
     if re.search("[а-я]", n):  # hay bancos que mezclan letras latinas que se ven igual
         n = n.translate(_LATINAS)
-    return re.sub(rf"\s*(?:\([^)]*\)|\[[^]]*\]|\ben euros?\b|\b(?:eur|{MONEDAS.lower()})\b|€)\s*$", "", n).strip(" :.*") or n
+    return re.sub(rf"\s*(?:\([^)]*\)|\[[^]]*\]|\ben euros?\b|\b(?:{CODIGOS.lower()})\b|€)\s*$", "", n).strip(" :.*") or n
 
 
 def firma(fila: tuple | list) -> list[str]:
     return [normalize_name("" if v is None else v) for v in _recorta(tuple(fila))]
+
+
+_DINERO = ("importe", "cargo", "abono", "saldo", "comision")
 
 
 def _es_movimiento(fila: tuple) -> bool:
@@ -123,13 +137,13 @@ def _vale(objetivo: str, valores: list) -> bool:
     textos = [normalize_name(v).upper() for v in valores]
     if objetivo in ("fecha", "fecha_valor"):
         return bool(valores) and sum(map(es_fecha, valores)) >= 0.9 * len(valores)
-    if objetivo in ("importe", "cargo", "abono", "saldo", "comision"):
+    if objetivo in _DINERO:
         # un cargo o un abono pueden estar enteros en blanco en un extracto corto
         return sum(map(es_importe, valores)) >= 0.9 * len(valores) and (bool(valores) or objetivo not in ("importe", "saldo"))
     if objetivo == "sentido":
         return bool(valores) and all(t in RESTA | SUMA for t in textos)
     if objetivo == "moneda":
-        return bool(valores) and all(re.fullmatch(r"[A-Z]{3}|€|\$|£", t) for t in textos)
+        return bool(valores) and all(re.fullmatch(r"[A-Z]{3}", t) or moneda_escrita(t) for t in textos)
     return bool(valores)
 
 
@@ -263,18 +277,21 @@ def cuenta_del_fichero(antes: list[tuple], filas: list[tuple], tarjeta: bool) ->
     return _iban_de(filas)
 
 
-def _moneda_ajena(cabecera: list, columnas: dict[str, int]) -> None:
-    for objetivo in ("importe", "cargo", "saldo"):
-        i = columnas.get(objetivo)
-        if i is not None and i < len(cabecera):
-            solo_euros(moneda_ajena(str(cabecera[i])))
-
-
 def _movimientos(filas: list[tuple], desde: int) -> list[tuple]:
     return [f for f in filas[desde:] if _recorta(f)]
 
 
-def propone(filas: list[tuple]) -> tuple[Perfil, list[str]]:
+def _moneda_por_filas(filas: list[tuple], i: int, elegida: str) -> str | None:
+    """La de la columna «moneda», si es una sola, o la elegida, si está entre ellas."""
+    cuantas = Counter(moneda_escrita(str(v)) or normalize_name(v).upper()[:3] for f in filas if _es_movimiento(f) for v in _columna([f], i))
+    if len(cuantas) > 1 and (conocidas := [m for m, _ in cuantas.most_common() if m in MONEDAS]):
+        if elegida not in conocidas:
+            raise Mezcla(conocidas)
+        return elegida
+    return codigo_de(next(iter(cuantas), None))
+
+
+def propone(filas: list[tuple], moneda: str = "") -> tuple[Perfil, list[str]]:
     """(perfil, qué no está claro: «fecha», «decimal», «signo»). ParseError si no hay por dónde cogerlo."""
     inicio, cab = busca_cabecera(filas)
     cabecera = _recorta(filas[cab]) if cab is not None else []
@@ -283,7 +300,6 @@ def propone(filas: list[tuple]) -> tuple[Perfil, list[str]]:
     ancho = max(len(f) for f in muestra)
     _por_contenido(columnas, muestra, ancho)
     _sentido(columnas, muestra, ancho)
-    _moneda_ajena(cabecera, columnas)
     dudas = []
     todas = _movimientos(filas, inicio)
     orden, seguro = orden_de_fechas([v for v in _columna(todas, columnas["fecha"]) if es_fecha(v)]) if "fecha" in columnas else ("dmy", True)
@@ -293,7 +309,7 @@ def propone(filas: list[tuple]) -> tuple[Perfil, list[str]]:
                               for v in _columna(todas, columnas[c]) if es_importe(v)])
     if not seguro:
         dudas.append("decimal")
-    perfil = Perfil(cabecera=firma(cabecera), columnas=columnas, fecha=orden, decimal=dec)
+    perfil = Perfil(cabecera=firma(cabecera), columnas=columnas, fecha=orden, decimal=dec, moneda=moneda)
     if not {"fecha"} <= columnas.keys() or not columnas.keys() & {"importe", "cargo"}:
         return perfil, dudas
     if "saldo" in columnas:
@@ -333,6 +349,11 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
     if "fecha" not in col or not ("importe" in col or {"cargo", "abono"} <= col.keys()) or not col.keys() & {"concepto", "nombre", "tipo"}:
         raise ParseError("falta decir cuál es la columna de la fecha, la del importe o la del concepto")
     antes, cuerpo = filas[:inicio], _movimientos(filas, inicio)
+    titulos = filas[inicio - 1] if perfil.cabecera else ()
+    monedas = {moneda_escrita(titulos[i]) for c, i in col.items() if c in _DINERO and i < len(titulos)}
+    una = None
+    if "moneda" in col and not monedas - {None}:  # si el título del importe ya la dice, esa columna es la de la compra
+        monedas.add(una := _moneda_por_filas(cuerpo, col["moneda"], perfil.moneda))
     cuenta = cuenta or perfil.cuenta or cuenta_del_fichero(antes, cuerpo, perfil.tarjeta)
     if not cuenta:
         raise ParseError("no dice de qué cuenta es")
@@ -344,7 +365,7 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
     cargos = [v for f in cuerpo if (v := celda(f, "cargo")) is not None and es_importe(v)]
     # hay bancos que ya escriben los cargos en negativo
     resta = -1 if any(lee_importe(v, perfil.decimal) > 0 for v in cargos) else 1
-    movs, incompletas, descartadas = [], 0, 0
+    movs, incompletas, descartadas, otra_moneda = [], 0, 0, 0
 
     def sigue(desde: int) -> list:
         """El resto del concepto, si el banco lo parte en varias líneas: filas en las que no hay nada más."""
@@ -363,6 +384,9 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
             continue
         if any(_NO_ES_MOVIMIENTO.fullmatch(normalize_name(v).upper()) for c in ("concepto", "nombre", "tipo") if (v := celda(f, c)) is not None):
             continue
+        if una and (m := celda(f, "moneda")) is not None and _es_movimiento(f) and moneda_escrita(str(m)) != una:
+            otra_moneda += 1
+            continue
         dia = celda(f, "fecha")
         partes = [celda(f, c) for c in (("importe",) if "importe" in col else ("cargo", "abono"))]
         if dia is None or not re.search(r"\d", str(dia)) or all(p is None for p in partes):
@@ -370,7 +394,7 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
             incompletas += (dia is None or not re.search(r"\d", str(dia))) != all(p is None for p in partes)
             continue
         try:
-            solo_euros(str(celda(f, "moneda") or ""))
+            monedas |= {moneda_escrita(celda(f, c)) for c in _DINERO}
             fecha = lee_fecha(dia, perfil.fecha)
             if "importe" in col:
                 importe = lee_importe(partes[0], perfil.decimal)
@@ -400,7 +424,7 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
     df["balance"] = df["balance"].astype(float)
     return InspectResult(sheet_name=hoja, header_row=inicio, bank=perfil.banco or "otro banco", account_found=not perfil.cuenta,
                          mapping={k: (perfil.cabecera[i] if i < len(perfil.cabecera) else f"columna {i + 1}") for k, i in col.items()},
-                         incompletas=incompletas, descartadas=descartadas, df=df)
+                         incompletas=incompletas, descartadas=descartadas, otra_moneda=otra_moneda, moneda=una_moneda(monedas, perfil.moneda), moneda_escrita=una_moneda(monedas), df=df)
 
 
 def comprueba(df: pd.DataFrame) -> dict:

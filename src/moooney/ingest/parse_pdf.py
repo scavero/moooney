@@ -105,5 +105,5 @@ def inspect_pdf(content: bytes) -> InspectResult:
         raise ParseError(f"los últimos {sin_comprobar} movimientos no llevan un saldo con el que comprobarlos")
     for x in movs:
         x["concept"] = clean_concept(x["concept"])
-    return InspectResult(sheet_name=f"PDF de {len(paginas)} páginas", header_row=1, account_found=True,
+    return InspectResult(sheet_name=f"PDF de {len(paginas)} páginas", header_row=1, account_found=True, moneda="EUR", moneda_escrita="EUR",
                          df=pd.DataFrame(movs, columns=TARGET_COLUMNS_FULL))

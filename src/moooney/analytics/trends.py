@@ -29,6 +29,7 @@ from statistics import median
 from moooney.analytics.periods import meses_entre
 from moooney.categorize.taxonomy import con_tildes
 from moooney.dinero import MAX_PCT, eur, redondea
+from moooney.monedas import umbral
 
 MIN_MONTHS = 6     # con menos meses completos no se dice nada
 BACKTEST = 6       # meses que se predicen para medir el error; con dos años de datos, un año entero: si no, los picos quedan fuera
@@ -60,7 +61,7 @@ class Trend:
     @property
     def estable(self) -> bool:
         """Ni sube ni baja: menos de 5 € al mes o de un 10 %, o sin gasto ni antes ni ahora (solo devoluciones)."""
-        return abs(self.change_eur) < 5 or (self.change is None and self.level <= 0) or (self.change is not None and abs(self.change) < 0.10)
+        return abs(self.change_eur) < umbral(5) or (self.change is None and self.level <= 0) or (self.change is not None and abs(self.change) < 0.10)
 
 
 def level_shift(xs: list[float], months: list[str]) -> tuple[str, float, float] | None:
@@ -69,7 +70,7 @@ def level_shift(xs: list[float], months: list[str]) -> tuple[str, float, float] 
     separa los dos niveles: tras dos escalones seguidos, el último. Y si el mismo tramo del año anterior ya estaba en este nivel
     es la temporada (un final de año caro), no un escalón."""
     def salto(a: float, b: float) -> float:
-        return a - b if abs(a - b) >= max(STEP_MIN_PCT * b, STEP_MIN_EUR) else 0.0
+        return a - b if abs(a - b) >= max(STEP_MIN_PCT * b, umbral(STEP_MIN_EUR)) else 0.0
 
     mejor: tuple[float, int, float, float] | None = None
     for k in range(3, 13):  # hasta un año: más atrás ya lo recoge la comparación de 12 meses frente a 12
@@ -165,9 +166,9 @@ def odd_month(xs: list[float], months: list[str], skip: set[int]) -> tuple[str, 
     year = xs[-12:]
     med = median(year)
     sigma = 1.4826 * median(abs(x - med) for x in year)
-    umbral = med + max(3 * sigma, ODD_MIN_PCT * med, ODD_MIN_EUR)
+    raro = med + max(3 * sigma, ODD_MIN_PCT * med, umbral(ODD_MIN_EUR))
     for x, m in list(zip(xs, months, strict=True))[:-7:-1]:
-        if x > umbral and int(m[5:7]) not in skip and sum(y >= 0.75 * x for y in year) < 3:
+        if x > raro and int(m[5:7]) not in skip and sum(y >= 0.75 * x for y in year) < 3:
             return m, x - med
     return None
 

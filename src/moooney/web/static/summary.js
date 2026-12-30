@@ -11,7 +11,9 @@
   // Lo que comparten todas las gráficas de Chart.js: colores del tema, rejilla, leyenda y ficha al pasar por encima.
   var Graf = window.Graf = {
     eur: function (v, d) {
-      return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: d || 0, maximumFractionDigits: d || 0, useGrouping: 'always' }).format(v).replace('-', '−');
+      // como `eur` en dinero.py: el mismo símbolo, detrás, y los decimales que tenga la moneda
+      var m = document.querySelector('[data-simbolo]').dataset; d = Math.min(d || 0, m.decimales);
+      return new Intl.NumberFormat('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' }).format(v).replace('-', '−') + '\u00a0' + m.simbolo;
     },
     color: function (n) { return getComputedStyle(document.documentElement).getPropertyValue(typeof n === 'number' ? '--chart-' + n : '--' + n).trim(); },
     mes: function (m) { return MESES[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4); },

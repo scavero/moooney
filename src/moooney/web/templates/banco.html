@@ -12,6 +12,7 @@
       <label>Banco<input type="text" name="banco" maxlength="60" value="{{ perfil.banco }}" autocomplete="off"></label>
       <label>Nombre de la cuenta<input type="text" name="cuenta" maxlength="60" required value="{{ cuenta }}" list="cuentas" autocomplete="off"></label>
       <datalist id="cuentas">{% for c in cuentas %}<option value="{{ c }}">{% endfor %}</datalist>
+      {% if not leido or not leido.moneda_escrita or leido.moneda_escrita in AMBIGUOS or varias %}<label>{{ 'Qué moneda se carga' if varias else 'Moneda' }}<select name="moneda">{% for m in monedas %}<option value="{{ m.codigo }}" {{ 'selected' if m.codigo == moneda_leida }}>{{ m.nombre|mayuscula }} ({{ m.codigo }})</option>{% endfor %}</select></label>{% endif %}
       <label>Es de<select name="tarjeta"><option value="0">una cuenta</option><option value="1" {{ 'selected' if perfil.tarjeta }}>una tarjeta de crédito</option></select></label>
     </div>
     <p class="concept">Si ya tienes esta cuenta en moooney, elige el mismo nombre: así no se repiten los movimientos.</p>

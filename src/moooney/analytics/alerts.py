@@ -29,6 +29,7 @@ from moooney.analytics.recurring import RETRASO, load_recurring
 from moooney.analytics.trends import MESES
 from moooney.categorize.normalize import PEAJE
 from moooney.dinero import eur, redondea
+from moooney.monedas import umbral
 
 WINDOW_DAYS = 30
 ANOMALY_MIN_HISTORY = 5
@@ -126,9 +127,9 @@ def anomalous_amount_alerts(conn: sqlite3.Connection, as_of: str) -> list[Alert]
             continue
         med = statistics.median(hist)
         mad = statistics.median(abs(a - med) for a in hist)
-        sigma = 1.4826 * mad if mad > 0 else max(med * 0.1, 1.0)
+        sigma = 1.4826 * mad if mad > 0 else max(med * 0.1, umbral(1.0))
         amount = abs(float(t["amount"]))
-        if amount - med > ANOMALY_SIGMAS * sigma and amount - med > ANOMALY_MIN_EUROS:
+        if amount - med > ANOMALY_SIGMAS * sigma and amount - med > umbral(ANOMALY_MIN_EUROS):
             out.append(Alert(
                 type="anomalous_amount", severity="warning", date=t["date"],
                 message=f"{key}: {eur(amount, 2)} frente a los {eur(med, 2)} habituales",

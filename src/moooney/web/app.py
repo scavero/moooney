@@ -34,7 +34,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.staticfiles import StaticFiles
 
-from moooney import envfile
+from moooney import envfile, monedas
 from moooney.analytics import alerts as alerts_mod
 from moooney.analytics import budgets as budgets_mod
 from moooney.analytics import duplicates as duplicates_mod
@@ -66,7 +66,7 @@ from moooney.enrich.providers import ProviderError
 from moooney.export import export_filename, transactions_csv
 from moooney.ingest import perfil as perfiles
 from moooney.ingest.formatos import etiqueta
-from moooney.ingest.load import balance_gaps, find_overlap_duplicates
+from moooney.ingest.load import balance_gaps, find_overlap_duplicates, moneda_para
 from moooney.ingest.parse_santander import ParseError
 from moooney.ingest.reset import CONFIRM_WORD
 from moooney.ingest.tablas import lee_tabla
@@ -197,7 +197,9 @@ def pct(value: float | None, decimals: int = 0) -> str:
 
 def eur_cts(value: float) -> Markup:
     """«1.234,56 €» con los céntimos en pequeño (`.cts` en app.css): para las cifras destacadas, no para el texto corrido."""
-    euros, cts = eur(value, 2).split(",")
+    euros, _, cts = eur(value, 2).partition(",")
+    if not cts:  # el yen no tiene céntimos
+        return Markup(euros.replace("-", "−"))
     return Markup(f'{euros.replace("-", "−")}<small class="cts">,{cts[:2]}</small>{cts[2:]}')
 
 
@@ -589,7 +591,7 @@ def lo_que_mas_sube(report, cambios: dict[str, int]) -> tuple[str, int] | None:
     normal = sum(c.avg_prev or 0.0 for c in report.categories)
     con_nombre = [(c, v) for c, v in cambios.items() if c not in ("Transferencias", "(sin categoría)")]
     nombre, mas = max(con_nombre, key=lambda x: x[1], default=("", 0))
-    return (nombre, mas) if mas >= max(30.0, 0.05 * normal) else None
+    return (nombre, mas) if mas >= max(monedas.umbral(30.0), 0.05 * normal) else None
 
 
 def build_verdict(summary, sube: tuple[str, int] | None = None, *, day: int | None = None, forecast=None) -> str:
@@ -619,7 +621,7 @@ _VISIBLES = re.compile(r'(?<=\s)(?:title|label|aria-label)="[^"]*"')  # al pasar
 _HTML_TAG = re.compile(r"""<script\b.*?</script>|<style\b.*?</style>|<[a-zA-Z/!](?:"[^"]*"|'[^']*'|[^>"'])*>""", re.S)
 
 
-_MENOS = re.compile(r"""(?<![^\s(«"])-(?=[\d.]+(?:,\d+)?\s?[€%])""")  # solo en importes y porcentajes: «PARKING -2» es un concepto del banco
+_MENOS = re.compile(r"""(?<![^\s(«"])-(?=[\d.]+(?:,\d+)?\s?(?:%|""" + monedas.UNIDAD + "))")  # solo en importes y porcentajes: «PARKING -2» es un concepto del banco
 
 
 def _escribe(texto: str) -> str:
@@ -778,6 +780,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     templates.env.globals["APP_VERSION"] = APP_VERSION
     templates.env.filters["eur"] = eur
     templates.env.filters["eur_cts"] = eur_cts
+    templates.env.globals.update(moneda=monedas.actual, umbral=monedas.umbral)
     templates.env.filters["pct"] = pct
     templates.env.filters["miles"] = miles
     templates.env.filters["cuantos"] = cuantos
@@ -826,6 +829,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             # sin contraseña, un nombre de dominio ajeno apuntando a 127.0.0.1 (DNS rebinding) leería todo
             return Response("Host no permitido: pon MOOONEY_ALLOWED_HOSTS o usuario y contraseña",
                             status_code=400, media_type="text/plain")
+        if not request.url.path.startswith("/static/"):
+            monedas.usa_la_de(active().settings.paths.db_path)  # aquí y no en `get_db`: lo que pone una dependencia no llega a la página
         resp = await call_next(request)
         resp.headers.setdefault("Content-Security-Policy", CSP)
         resp.headers.setdefault("X-Frame-Options", "DENY")
@@ -1268,7 +1273,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         if len(ref) != len(vale) or not conocidos.issuperset(ref):
             raise HTTPException(status_code=400)
         if any(x is not None and not 0 <= x < float("inf") for x in v):
-            return inv_back("Tiene que ser una cantidad en euros, cero o más.", "warn")
+            return inv_back("Tiene que ser una cantidad de cero o más.", "warn")
         inv_mod.apunta(conn, "aparte", v[0])
         inv_mod.apunta(conn, "sin_precio", v[1])
         for f, euros in zip(ref, v[2:], strict=True):
@@ -1567,7 +1572,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                  else "", "text": r["content"], "error": bool(r["error"]),
                  "tools": (r["tools"] or "").split(",") if r["tools"] else []}
                 for r in chat_agent.history(conn)]
-        return render(request, conn, "chat.html", messages=msgs, suggestions=chat_agent.SUGGESTIONS,
+        return render(request, conn, "chat.html", messages=msgs, suggestions=chat_agent.sugerencias(),
                       followups=chat_next_for(conn, ask=False), **chat_ctx())
 
     def chat_next(conn: sqlite3.Connection) -> list[str]:
@@ -1640,8 +1645,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         planned = [(g, goals_mod.plan(g, net, today)) for g in goals]
         sim = {"net": round(net, 2), "month": today[:7],
                "goals": [{"name": g.name, "missing": round(g.missing, 2)} for g in goals]}
-        cut = [c for c in (base.categories if base else []) if c.variable >= 5]
-        return dict(base=base, base_net=net, goals=planned, sim=sim, cut_categories=cut, this_month=f"{date.today():%Y-%m}", max_amount=goals_mod.MAX_AMOUNT,
+        cut = [c for c in (base.categories if base else []) if c.variable >= monedas.umbral(5)]
+        return dict(base=base, base_net=net, goals=planned, sim=sim, cut_categories=cut, this_month=f"{date.today():%Y-%m}", max_amount=monedas.umbral(goals_mod.MAX_AMOUNT),
                     goal_error=request.query_params.get("error", ""))
 
     @app.get("/goals")
@@ -1982,10 +1987,21 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             raise HTTPException(status_code=404, detail="Ese extracto ya no está. Súbelo otra vez.")
         hoja, filas = lee_tabla(f.read_bytes())
         perfil, dudas = perfiles.propone(filas)
+        varias = []  # si el extracto trae varias, entre cuáles se elige
         with closing(repo.connect(real.paths.db_path)) as conn:
             if sabido := perfiles.conocido(conn, filas):
                 perfil, dudas = sabido, []
             cuentas = [c for (c,) in conn.execute("SELECT DISTINCT account FROM transactions ORDER BY 1")]
+            suya = monedas.guardada(conn)
+        try:
+            perfiles.aplica(filas, perfil.model_copy(update={"moneda": ""}), "x")
+        except perfiles.Mezcla as e:
+            varias = e.monedas
+            if perfil.moneda not in varias:
+                otro, dudas = perfiles.propone(filas, suya if suya in varias else varias[0])
+                perfil = sabido.model_copy(update={"moneda": otro.moneda}) if sabido else otro
+        except ParseError:
+            pass  # lo dice la vista previa
         if form is not None:
             columnas = {c: int(v) for c in COLUMNAS if (v := str(form.get(f"col_{c}", ""))).isdigit()}
             if "importe" in columnas:
@@ -1995,6 +2011,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                 perfil = perfiles.Perfil(
                     banco=str(form.get("banco", "")).strip(), cabecera=perfil.cabecera, columnas=columnas, fecha=str(form.get("fecha", "dmy")),
                     decimal=str(form.get("decimal", ",")), invertir=form.get("invertir") == "1", tarjeta=form.get("tarjeta") == "1",
+                    moneda=str(form.get("moneda", "")),
                     cuenta=str(form.get("cuenta", "")).strip())
             except ValueError:
                 raise HTTPException(status_code=400, detail="Hay un dato que no vale en el formulario.") from None
@@ -2016,11 +2033,25 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             titulo = perfil.cabecera[i] if i < len(perfil.cabecera) else ""
             opciones.append((i, f"{titulo or f'columna {i + 1}'} · {ejemplo[:28]}"))
         ctx = {"digest": digest, "fichero": f.name.split("_", 1)[1], "perfil": perfil, "cuenta": cuenta, "detectada": detectada, "dudas": dudas,
-               "cuentas": cuentas, "opciones": opciones, "columnas": COLUMNAS, "ordenes": ORDENES, "error": "", "r": None, "filas": [], "vale": False}
+               "cuentas": cuentas, "opciones": opciones, "columnas": COLUMNAS, "ordenes": ORDENES,
+               "monedas": sorted((m for m in monedas.MONEDAS.values() if not varias or m.codigo in varias), key=lambda m: m.nombre), "varias": varias, "AMBIGUOS": monedas.AMBIGUOS, "moneda_leida": perfil.moneda or suya, "error": "", "r": None, "filas": [], "vale": False}
         try:
             leido = perfiles.aplica(filas, perfil, cuenta or "sin nombre", hoja)
         except ParseError as e:
             return {**ctx, "error": str(e)}
+        if leido.moneda not in monedas.MONEDAS:  # nadie lo ha dicho aún: se propone la de tus cuentas o la más usada con ese símbolo
+            propuesta = next(m for m in (suya, *monedas.MONEDAS) if m in monedas.AMBIGUOS.get(leido.moneda, (suya,)))
+            if perfil.moneda:
+                return {**ctx, "error": f"el fichero pone «{leido.moneda}» y eso no son {monedas.MONEDAS[perfil.moneda].nombre}", "leido": leido}
+            if form is None and (leido.moneda or not cuentas):
+                dudas.append("moneda")
+            perfil.moneda = leido.moneda = propuesta
+        ctx["moneda_leida"] = leido.moneda
+        try:
+            with closing(repo.connect(real.paths.db_path)) as conn:
+                moneda_para(conn, leido.moneda)
+        except ParseError as e:
+            return {**ctx, "error": str(e), "leido": leido}
         r = perfiles.comprueba(leido.df)
         # si no encadena ni la mitad, no es que falte algún movimiento: es que se está leyendo mal
         mal_leido = r["con_saldo"] > 1 and r["descuadres"] * 2 > r["con_saldo"]

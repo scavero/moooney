@@ -12,7 +12,7 @@ import unicodedata
 
 from moooney.analytics import periods
 from moooney.analytics.metrics import build_report
-from moooney.chat.agent import SUGGESTIONS, check_question
+from moooney.chat.agent import check_question, sugerencias
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
 
@@ -75,7 +75,7 @@ def followups(conn: sqlite3.Connection, tools_used: list[str], asked: list[str],
         for pool in pools:
             if i < len(pool):
                 add(pool[i])
-    for q in SUGGESTIONS:
+    for q in sugerencias():
         add(q)
     return out
 

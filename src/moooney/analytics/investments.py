@@ -19,6 +19,7 @@ from moooney.categorize.normalize import titulos
 from moooney.enrich.markets import DGS, Candidato, Mercados, candidatos_json
 from moooney.enrich.providers import ProviderError
 from moooney.enrich.query import build_fund_query
+from moooney.monedas import guardada
 
 AHORRO = "cuenta de ahorro o efectivo"  # subcategoría de «Ahorro e inversion» que no se revaloriza
 # lo que cuenta como inversión de verdad, con sus reembolsos
@@ -481,6 +482,8 @@ def olvida(conn: sqlite3.Connection, key: str) -> None:
 
 def refresca(conn: sqlite3.Connection, web: Mercados, *, hoy: date | None = None) -> list[str]:
     """Baja los precios y el IPC que falten de lo confirmado. Devuelve lo que no se ha podido bajar; uno no impide el resto."""
+    if guardada(conn) != "EUR":  # shortcut: precios e IPC solo en euros y de España; para otra moneda, otra fuente
+        return []
     hoy = hoy or date.today()
     primera = conn.execute("SELECT MIN(t.date) AS d FROM transactions t JOIN investments i ON i.key = t.concept_clean"
                            " WHERE i.state = 'confirmada'").fetchone()["d"]

@@ -136,7 +136,7 @@
   <h2 style="margin-bottom:4px">Qué está cambiando</h2>
   {% if tr.total %}
   <p class="concept" style="margin:0 0 var(--s2)" title="Cada categoría compara sus 12 últimos meses con los 12 anteriores, así la época del año no engaña; con menos de 24 meses comparables se comparan 3 con 3 y es provisional. El rango sale de cuánto se habría equivocado la previsión en los meses que ya se conocen.">Sobre {{ tr.n }} meses completos. La previsión da un rango en el que el gasto cae 8 de cada 10 veces.</p>
-  {% if tr.total.core is not none %}<p style="margin:0 0 var(--s2)"><strong>De cada 100 € que gastas, {{ '%.0f'|format(tr.total.core * 100) }} son de fondo:</strong> van a comercios a los que vuelves casi todos los meses.{% if tr.total.core < 0.995 %} El resto son compras puntuales, las más fáciles de recortar.{% endif %}</p>{% endif %}
+  {% if tr.total.core is not none %}<p style="margin:0 0 var(--s2)"><strong>De cada {{ umbral(100)|eur }} que gastas, {{ (tr.total.core * umbral(100))|round|int|miles }} son de fondo:</strong> van a comercios a los que vuelves casi todos los meses.{% if tr.total.core < 0.995 %} El resto son compras puntuales, las más fáciles de recortar.{% endif %}</p>{% endif %}
   {% if tr.since %}<p class="concept" style="margin:0 0 var(--s2)">{% for m, cs in tr.since.items()|groupby(1) %}{{ cs|map(attribute=0)|sort|join(', ') }}: solo desde {{ m|mes }}. Antes, lo que comprabas con la tarjeta iba junto en su cobro mensual y no se puede comparar.{% endfor %}</p>{% endif %}
   <div class="scroll-x">
   <table class="trend-table" data-more="7">

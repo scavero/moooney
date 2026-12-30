@@ -69,8 +69,8 @@
   <form hx-boost="false" method="post" action="/goals" class="actions range-form goal-form">
     <label for="g-name" style="position:absolute;left:-9999px">Nombre</label>
     <input id="g-name" type="text" name="name" required maxlength="60" placeholder="p. ej. Viaje de verano">
-    <label class="date-field">Quiero juntar (€) <input type="number" name="target" required min="1" max="{{ '%.0f'|format(max_amount) }}" step="1" placeholder="3000"></label>
-    <label class="date-field">Ya tengo (€) <input type="number" name="saved" min="0" max="{{ '%.0f'|format(max_amount) }}" step="1" value="0"></label>
+    <label class="date-field">Quiero juntar ({{ moneda().simbolo }}) <input type="number" name="target" required min="1" max="{{ '%.0f'|format(max_amount) }}" step="1" placeholder="{{ umbral(3000) }}"></label>
+    <label class="date-field">Ya tengo ({{ moneda().simbolo }}) <input type="number" name="saved" min="0" max="{{ '%.0f'|format(max_amount) }}" step="1" value="0"></label>
     <label class="date-field">Para cuándo <input type="month" name="deadline" min="{{ this_month }}"></label>
     <button class="btn primary" type="submit" {% if snapshot %}disabled{% endif %}>Añadir meta</button>
   </form>
@@ -114,7 +114,7 @@
   </div>
 </div>
 <script id="sim-data" type="application/json">{{ sim|tojson }}</script>
-<script src="/static/goals.js?v=2"></script>
+<script src="/static/goals.js?v=3"></script>
 {% endif %}
 </details>
 <script>if (['#metas', '#simulador'].includes(location.hash)) document.getElementById('metas').open = true;</script>

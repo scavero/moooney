@@ -26,6 +26,7 @@ from moooney.analytics.recurring import gastos_fijos
 from moooney.analytics.trends import MESES
 from moooney.dinero import cuantos, redondea
 from moooney.dinero import eur as _eur
+from moooney.monedas import umbral
 from moooney.nombres import legible
 
 MIN_IMPACT_EUR = 15.0  # por debajo de esto una variación por categoría no merece una frase
@@ -86,7 +87,7 @@ def category_insights(conn: sqlite3.Connection, report: MetricsReport, month: st
         delta = c.amount - base
         pct = delta / base if base > 0 else (1.0 if delta > 0 else 0.0)
         link = f"/transactions?month={month}&category={quote(c.category, safe='')}"
-        if delta > MIN_IMPACT_EUR and pct > MIN_PCT_CHANGE:
+        if delta > umbral(MIN_IMPACT_EUR) and pct > MIN_PCT_CHANGE:
             comercios, puntual = _puntuales(conn, c.category, month, c.prev_months, delta)
             # sin porcentaje: ya están las dos cifras, y con una media de casi nada salía «+68.000 %»
             normal = f" frente a {_eur(base)} {'de media' if en_curso else 'habituales'}" if redondea(base) else ", cuando de media no gastas en eso"
@@ -102,7 +103,7 @@ def category_insights(conn: sqlite3.Connection, report: MetricsReport, month: st
                           f"{c.n_prev_months} meses completos, y el mes no ha terminado.")
             out.append(Insight(kind="category_up", severity="warn", title=title, detail=detail,
                                impact=max(0.0, delta - puntual), link=link))
-        elif full and delta < -MIN_IMPACT_EUR and pct < -MIN_PCT_CHANGE and base > 0:
+        elif full and delta < -umbral(MIN_IMPACT_EUR) and pct < -MIN_PCT_CHANGE and base > 0:
             out.append(Insight(
                 kind="category_down", severity="good",
                 title=f"{c.category} baja: {_eur(c.amount)} frente a {_eur(base)} habituales",
@@ -117,7 +118,7 @@ def recurring_insights(conn: sqlite3.Connection) -> list[Insight]:
     out: list[Insight] = []
     monthly = gastos_fijos(conn)[::-1]
     total_fixed = sum(m for _, _, m in monthly)
-    small = [(k, c, m) for k, c, m in monthly if m <= SMALL_RECURRING_EUR]
+    small = [(k, c, m) for k, c, m in monthly if m <= umbral(SMALL_RECURRING_EUR)]
     if len(small) >= 3:
         s = sum(m for _, _, m in small)
         out.append(Insight(
@@ -188,7 +189,7 @@ def restaurants_insight(conn: sqlite3.Connection, month: str) -> Insight | None:
         (first, last),
     ).fetchone()
     fuera, total = float(row["fuera"]), float(row["total"])
-    if total <= 0 or fuera / total < 0.35 or fuera < 60:
+    if total <= 0 or fuera / total < 0.35 or fuera < umbral(60):
         return None
     return Insight(
         kind="eating_out", severity="info",
@@ -240,7 +241,7 @@ def savings_insights(conn: sqlite3.Connection, month: str, as_of: str, first: st
         if len(variable) >= 4:
             older, newer = variable[: len(variable) // 2], variable[len(variable) // 2:]
             a, b = sum(older) / len(older), sum(newer) / len(newer)
-            if a > 0 and (b - a) / a > MIN_PCT_CHANGE and b - a > MIN_IMPACT_EUR:
+            if a > 0 and (b - a) / a > MIN_PCT_CHANGE and b - a > umbral(MIN_IMPACT_EUR):
                 out.append(Insight(
                     kind="variable_trend", severity="warn",
                     title=f"En los últimos meses el gasto variable va a más: {_eur(b)} al mes frente a {_eur(a)} hace unos meses",

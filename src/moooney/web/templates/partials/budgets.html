@@ -37,8 +37,8 @@
         <input type="hidden" name="month" value="{{ month }}">
         <label for="new-cat" style="position:absolute;left:-9999px">Categoría</label>
         <select id="new-cat" name="category" required style="min-width:180px"><option value="">Categoría…</option>{% for c in sin_limite %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
-        <label for="new-amount" style="position:absolute;left:-9999px">Límite mensual en euros</label>
-        <input id="new-amount" type="number" name="amount" placeholder="€ al mes" min="1" step="1" required style="width:110px">
+        <label for="new-amount" style="position:absolute;left:-9999px">Límite mensual</label>
+        <input id="new-amount" type="number" name="amount" placeholder="{{ moneda().simbolo }} al mes" min="1" step="1" required style="width:110px">
         <button id="new-limit" class="btn primary" type="submit">Añadir</button>
       </form>
     </div>

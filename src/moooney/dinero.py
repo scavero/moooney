@@ -2,6 +2,8 @@
 
 from decimal import ROUND_HALF_UP, Decimal
 
+from moooney.monedas import MONEDAS, actual
+
 
 def redondea(valor: float, decimales: int = 0) -> float | int:
     """Primero a céntimos (una suma de decimales deja 2088,4999…) y después el medio hacia fuera, como el navegador: con
@@ -10,11 +12,14 @@ def redondea(valor: float, decimales: int = 0) -> float | int:
     return float(n) + 0.0 if decimales else int(n)
 
 
-def eur(valor: float | None, decimales: int = 0) -> str:
-    """1234.5 → «1.235 €», con espacio duro para que la cifra no se separe del símbolo al partir la línea."""
+def eur(valor: float | None, decimales: int = 0, moneda: str | None = None) -> str:
+    """1234.5 → «1.235 €», o «1.235 $» si las cuentas van en dólares, con espacio duro para que la cifra no se separe del símbolo al
+    partir la línea. `moneda`, solo para un extracto que aún no es de la base."""
     if valor is None:
         return "—"
-    return f"{redondea(valor, decimales):,.{decimales}f}".translate(str.maketrans(",.", ".,")) + "\u00a0€"
+    m = MONEDAS[moneda] if moneda else actual()
+    decimales = min(decimales, m.decimales)
+    return f"{redondea(valor, decimales):,.{decimales}f}".translate(str.maketrans(",.", ".,")) + f"\u00a0{m.simbolo}"
 
 
 def miles(n: int) -> str:

@@ -408,7 +408,7 @@ TOOLS: list[Tool] = [
          "da la rentabilidad).",
          {"type": "object", "properties": {
              "anios": {"type": "integer", "description": "Años de la proyección (10)."},
-             "gasto": {"type": "number", "description": "Un gasto en euros, para saber cuánto quedaría en la cuenta después."},
+             "gasto": {"type": "number", "description": "Un gasto, para saber cuánto quedaría en la cuenta después."},
              "rentabilidad_anual_pct": {"type": "number", "description": "Rentabilidad anual que supone el usuario, "
                                         "en %. Solo si la dice él: no la pongas tú."}}}, ahorro),
     Tool("resumen_anio", "Un año frente al anterior en el mismo periodo, por categoría y mes a mes.",

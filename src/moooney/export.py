@@ -12,6 +12,7 @@ from pathlib import Path
 
 from moooney.analytics.forecast import account_balance
 from moooney.db.repo import COVERED_FLOW
+from moooney.monedas import actual
 from moooney.web.queries import transactions_all
 
 COLUMNAS = [
@@ -104,7 +105,7 @@ def transactions_ofx(conn: sqlite3.Connection, **filtro) -> tuple[str, int]:
         saldo = account_balance(conn, cuenta, mias[-1]["date"] if mias else None) or 0.0
         bloques.append(
             f"<STMTTRNRS><TRNUID>{escape(cuenta)}</TRNUID><STATUS><CODE>0</CODE><SEVERITY>INFO</SEVERITY></STATUS>"
-            f"<STMTRS><CURDEF>EUR</CURDEF><BANKACCTFROM><BANKID>moooney</BANKID><ACCTID>{escape(cuenta)}</ACCTID>"
+            f"<STMTRS><CURDEF>{actual().codigo}</CURDEF><BANKACCTFROM><BANKID>moooney</BANKID><ACCTID>{escape(cuenta)}</ACCTID>"
             f"<ACCTTYPE>CHECKING</ACCTTYPE></BANKACCTFROM><BANKTRANLIST><DTSTART>{desde}</DTSTART>"
             f"<DTEND>{hasta}</DTEND>{movs}</BANKTRANLIST>"
             f"<LEDGERBAL><BALAMT>{saldo:.2f}</BALAMT><DTASOF>{hasta}</DTASOF></LEDGERBAL></STMTRS></STMTTRNRS>")

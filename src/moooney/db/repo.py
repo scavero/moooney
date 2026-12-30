@@ -8,6 +8,8 @@ from importlib.resources import files
 from itertools import accumulate, product
 from pathlib import Path
 
+from moooney import monedas
+
 _SCHEMA_OK: set[str] = set()
 
 
@@ -24,6 +26,7 @@ def connect(db_path: Path, *, check_same_thread: bool = True, factory: type[sqli
     # el esquema se aplica una vez por proceso y base (la web abre una conexión por petición); si la base se
     # ha borrado y recreado (reset) falta la tabla meta y se vuelve a aplicar
     if key in _SCHEMA_OK and conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").fetchone():
+        monedas.usa(monedas.guardada(conn))
         return conn
     # El esquema es todo CREATE ... IF NOT EXISTS: aplicarlo siempre añade
     # tablas nuevas (p. ej. merchant_embeddings) a bases de datos ya creadas.
@@ -39,6 +42,7 @@ def connect(db_path: Path, *, check_same_thread: bool = True, factory: type[sqli
     _migrate(conn)
     conn.commit()
     _SCHEMA_OK.add(key)
+    monedas.usa(monedas.guardada(conn))
     return conn
 
 

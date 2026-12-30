@@ -109,18 +109,25 @@ def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list |
         # ¿Se entiende? Se comprueba en memoria, antes de escribir nada en la carpeta: un fichero
         # ilegible se quedaría «pendiente» para siempre.
         from moooney.ingest.leer import leer_extracto
+        from moooney.ingest.load import moneda_para
         from moooney.ingest.parse_santander import HeaderError, ParseError
-        from moooney.ingest.perfil import busca_cabecera
+        from moooney.ingest.perfil import Mezcla, busca_cabecera
         from moooney.ingest.tablas import lee_tabla
 
         try:
             r = leer_extracto(content, profiles, conn)
+            if conn is not None:
+                moneda_para(conn, r.moneda)
             # leído, pero sin que el fichero diga de qué cuenta es: que lo confirme la persona, no se mezclen dos
             dudoso = not r.account_found and r.bank not in {p.name for p in profiles if p.account != "iban"}
         except HeaderError as e:  # las columnas que faltan solo le sirven a quien configura los perfiles
             logging.getLogger(__name__).warning("%s: %s", filename, e)
             if conn is None:
                 return UploadResult(filename, message="no parece un extracto de un banco que conozca")
+            dudoso = True
+        except Mezcla as e:
+            if conn is None:
+                return UploadResult(filename, message=str(e))
             dudoso = True
         except ParseError as e:
             return UploadResult(filename, message=f"no lo puedo leer: {e}")

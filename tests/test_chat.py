@@ -301,7 +301,7 @@ def test_sugerencias_para_seguir(demo):
     again = followups.followups(conn, ["metas"], ["¿qué tendría que recortar  para llegar antes?"])
     assert "¿Qué tendría que recortar para llegar antes?" not in again and len(again) == 3
     # sin consultas reconocibles, las ideas generales
-    assert followups.followups(conn, ["inventada"], []) == agent.SUGGESTIONS[:3]
+    assert followups.followups(conn, ["inventada"], []) == agent.sugerencias()[:3]
 
 
 def test_sugerencias_del_modelo_ligero(demo, monkeypatch):

@@ -5,7 +5,7 @@
    Lo usan el mes y los periodos: `flujo`, `tx_filter`, `frente_a` (con qué compara la última columna), `sin_comparar` (si alguna no puede) y `gasto_total`. #}
 {% macro fila(g, oculta=false) %}
 {# de color, solo el cambio que se nota: 10 € y un 10 % #}
-{% set nota = g.cambio and g.cambio|abs >= 10 and g.cambio|abs * 10 >= (g.importe - g.cambio)|abs %}
+{% set nota = g.cambio and g.cambio|abs >= umbral(10) and g.cambio|abs * 10 >= (g.importe - g.cambio)|abs %}
 <tr class="{{ g.tipo }}"{% if not oculta %} style="height:calc({{ g.fila / 16 }}rem * var(--k))"{% endif %}{% if g.tipo == 'gasto' and not g.resto %} data-cat-row="{{ g.nombre }}"{% endif %}>
   <td class="nodo" aria-hidden="true">{% if not oculta %}<i style="height:calc({{ g.h / 16 }}rem * var(--k))"></i>{% endif %}</td>
   <td class="quien">{% if g.resto %}<button class="cat-pick" type="button" aria-expanded="false" data-flujo-resto="gastos">{{ g.nombre }}</button>
