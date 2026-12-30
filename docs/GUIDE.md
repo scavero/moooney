@@ -336,7 +336,7 @@ Almost everything in the web app, from a terminal. `uv run moooney --help` lists
 | `dedupe` | Transactions repeated between overlapping statements; removes them with `--apply` |
 | `totp-secret` | Makes the secret for the second factor |
 | `demo` | Made-up database to try it without real data |
-| `snapshot` | Read-only static copy of the demo, the one published on GitHub Pages |
+| `snapshot` | The public website on GitHub Pages: the landing page and the read-only demo. Only from the cloned repository |
 
 ## Settings files
 

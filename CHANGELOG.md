@@ -1,5 +1,25 @@
 # Cambios
 
+## 2.8.0 · 2026-12-30
+
+**Seguridad: conviene actualizar.** Con las versiones anteriores, abrir un enlace a *Movimientos* o *Comercios* preparado por otra persona podía ejecutar
+código en la página. Y con `MOOONEY_AUTH_HEADER`, otro programa del mismo equipo podía entrar sin contraseña.
+
+- Además: un fichero malicioso ya no cuelga la web ni llena la memoria o el disco; otra web no puede deshacer tus correcciones; al cambiar de servidor de
+  modelos no se le manda la clave del anterior; y DuckDuckGo es solo DuckDuckGo, sin preguntar también a otros buscadores.
+- **Los Bizum van por lo que dice su nota.** Lo que te devuelven de una cena resta de *Restaurantes* en vez de contar como ingreso. Los que ponía la app se
+  vuelven a decidir; los que corregiste tú se quedan, salvo los que ahora tienen tema. Y se puede cambiar la categoría de un solo movimiento.
+- **Varias monedas**, cada una con sus cuentas y sin mezclarlas ni convertirlas.
+- **Tu país**, en *Ajustes*: la inflación de 32 países y las reglas de comercios de siete.
+- **Todo en inglés**: categorías, demo, nombres que pone la app, avisos al móvil, guía, arquitectura y diseño.
+- *Ajustes* propone un modelo según la memoria de tu gráfica, busca Ollama y comprueba que el elegido sirve.
+- Sin datos, la app empieza por pedir el primer extracto, en el idioma de tu navegador, y enseña cada concepto como lo escribe el banco.
+- Antes de actualizar tu base se guarda una copia, y una base más nueva que el programa no se abre.
+- El Resumen ya no falla si se abre con un extracto recién cargado y aún sin categorizar.
+- Instalación como paquete, sin pandas ni numpy, y una imagen de Docker de 284 MB en vez de 715. Fichas para CasaOS y Unraid, aún sin probar allí.
+- [Página de presentación](https://scavero.github.io/moooney/) en inglés y castellano. La demo pasa a `/demo/`; los enlaces antiguos llevan a su sitio nuevo.
+- Portada y clips nuevos en el README, y la previsión del saldo, [medida](docs/RELIABILITY.md).
+
 ## 2.7.0 · 2026-12-30
 
 - **Todas las páginas, en inglés**: también Plan, Tendencias, Inversiones, Avisos, Pregunta, Comercios y el informe del mes, con sus frases y sus

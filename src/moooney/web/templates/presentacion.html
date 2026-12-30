@@ -147,13 +147,13 @@
     <h2 id="instala">{{ _('Instálala con una orden') }}</h2>
     <p>{{ _('En Windows, Linux o macOS, con <a href="https://docs.astral.sh/uv/">uv</a> y <a href="https://git-scm.com/">git</a>.') }}</p>
     <div class="orden"><code id="orden">{{ orden }}</code><button type="button" id="copiar" data-hecho="{{ _('Copiada') }}" hidden>{{ _('Copiar') }}</button></div>
-    <p class="nota">{{ _('Se abre en tu navegador con una demo, que desaparece al importar tu primer extracto.') }} <a href="{{ repo }}/blob/main/{{ 'README.es.md#empezar' if idioma == 'es' else 'README.md#get-started' }}">{{ _('Con Docker o desde el código') }}</a></p>
+    <p class="nota">{{ _('Se abre en tu navegador: sube tu primer extracto o mira antes la demo.') }} <a href="{{ repo }}/blob/main/{{ 'README.es.md#empezar' if idioma == 'es' else 'README.md#get-started' }}">{{ _('Con Docker o desde el código') }}</a></p>
   </section>
 </main>
 
 <footer class="ancho">
   <p>{{ _('Los vídeos y la demo usan datos inventados. Esta página no lleva cookies ni rastreadores.') }}</p>
-  <p><a href="{{ repo }}/blob/main/LICENSE">{{ _('Licencia MIT') }}</a> <a href="{{ repo }}">GitHub</a> <a href="{{ repo }}/blob/main/docs/GUIA.md">{{ _('Guía de uso') }}</a></p>
+  <p><a href="{{ repo }}/blob/main/LICENSE">{{ _('Licencia MIT') }}</a> <a href="{{ repo }}">GitHub</a> <a href="{{ repo }}/blob/main/docs/{{ 'GUIA' if idioma == 'es' else 'GUIDE' }}.md">{{ _('Guía de uso') }}</a></p>
 </footer>
 <script>
 (function () {

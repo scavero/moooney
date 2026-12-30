@@ -207,8 +207,11 @@ with the name the user sees.
 **Merchants.** Their names are not translated. The keys the app writes itself («Nómina», «Bizum enviado», «Transferencia a particular»…) are, and only
 when shown: `legible`, in `nombres.py`. The search box of *Merchants* still searches by key.
 
-**Demo.** In another language the amounts are the same and the made-up names change (`EN_INGLES`, in `demo.py`). `moooney snapshot` leaves Spanish at
-the root and each other language in its folder (`en/`), with a link between the two copies of each page.
+**Demo.** In another language the amounts are the same and the made-up names change (`EN_INGLES`, in `demo.py`). `moooney snapshot` leaves Spanish in
+`demo/` and each other language in its folder (`demo/en/`), with a link between the two copies of each page.
+
+**Landing page.** The page at the root is `presentacion.html`, with the images from `docs/img`: English at the root and Spanish in `es/`. The addresses
+the demo had when it lived at the root and in `en/` lead to the new ones (`mudanza.html`).
 
 A model is always spoken to in Spanish and with figures like «1.234,56 €», which is how they are checked; only the answer is requested in the page's
 language. Figures are reformatted after being checked (`a_castellano` and `al_idioma`, in `llm/ocultos.py`).
