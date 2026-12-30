@@ -10,8 +10,8 @@ código en la página. Y con `MOOONEY_AUTH_HEADER`, otro programa del mismo equi
 - **Los Bizum van por lo que dice su nota.** Lo que te devuelven de una cena resta de *Restaurantes* en vez de contar como ingreso. Los que ponía la app se
   vuelven a decidir; los que corregiste tú se quedan, salvo los que ahora tienen tema. Y se puede cambiar la categoría de un solo movimiento.
 - **Varias monedas**, cada una con sus cuentas y sin mezclarlas ni convertirlas.
-- **Tu país**, en *Ajustes*: la inflación de 32 países y las reglas de comercios de siete.
-- **Todo en inglés**: categorías, demo, nombres que pone la app, avisos al móvil, guía, arquitectura y diseño.
+- **Tu país**, en *Ajustes*: la inflación de 32 países y las reglas de comercios de siete, además de España.
+- **También en inglés**: categorías, demo, nombres que pone la app, avisos al móvil, guía, arquitectura y diseño.
 - *Ajustes* propone un modelo según la memoria de tu gráfica, busca Ollama y comprueba que el elegido sirve.
 - Sin datos, la app empieza por pedir el primer extracto, en el idioma de tu navegador, y enseña cada concepto como lo escribe el banco.
 - Antes de actualizar tu base se guarda una copia, y una base más nueva que el programa no se abre.
