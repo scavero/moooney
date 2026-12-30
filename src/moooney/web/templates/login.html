@@ -14,12 +14,12 @@
     })();
   </script>
   <link rel="stylesheet" href="/static/vendor/fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="/static/app.css?v=121">
+  <link rel="stylesheet" href="/static/app.css?v=122">
 </head>
 <body>
 <main class="login">
 {% block content %}
-  <h1>moooney</h1>
+  <h1 aria-label="moooney">moo<b>o</b>ney</h1>
   <form method="post" action="/login">
     <input type="hidden" name="next" value="{{ next }}">
     {% if error %}<p class="login-error" role="alert">{{ error if error is string else ("Usuario, contraseña o código incorrectos." if totp else "Usuario o contraseña incorrectos.") }}</p>{% endif %}

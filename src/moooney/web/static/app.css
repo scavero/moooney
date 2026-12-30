@@ -140,6 +140,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .sidebar { background: var(--side-bg); color: var(--side-ink); padding: var(--s4) var(--s3); display: flex; flex-direction: column;
   gap: var(--s4); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .brand { color: var(--side-strong); font-family: var(--font-display); font-weight: 800; font-size: 28px; letter-spacing: -.02em; line-height: 1; }
+/* La tercera o es la marca: fin de mes. */
+.brand b { color: #ff6b4a; font-weight: inherit; }
 .sidebar nav { display: flex; flex-direction: column; gap: 0; }
 .sidebar nav a { color: var(--side-ink); min-height: 40px; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); display: flex; justify-content: space-between;
   align-items: center; font-weight: 400; font-size: 15px; border-left: 3px solid transparent; }
@@ -812,6 +814,7 @@ main code { font-size: max(.9em, 12px); }
 /* Entrada con usuario y contraseña (solo si está configurada) */
 .login { max-width: 320px; margin: 0 auto; padding: 96px var(--s2) var(--s4); }
 .login h1 { margin-bottom: var(--s3); }
+.login h1 b { color: var(--accent); font-weight: inherit; }
 .login form { display: flex; flex-direction: column; gap: var(--s1); }
 .login label { font-weight: 700; font-size: 14px; margin-top: var(--s1); }
 .login input { width: 100%; }

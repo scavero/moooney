@@ -1,10 +1,18 @@
-# moooney
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-oscuro.svg">
+    <img src="docs/img/logo-claro.svg" alt="moooney" width="260">
+  </picture>
+</h1>
+
+**moooney, con tres oes. Sabe cómo acabarás el mes. Tus datos no salen de casa.**
 
 [![ci](https://github.com/scavero/moooney/actions/workflows/ci.yml/badge.svg)](https://github.com/scavero/moooney/actions/workflows/ci.yml)
 [![licencia MIT](https://img.shields.io/badge/licencia-MIT-0e3b2e)](LICENSE)
 
 Finanzas personales en tu ordenador. Le das el extracto del banco y te dice a dónde se va el dinero, cómo
-acabarás el mes y qué recibos te han subido. Tus datos se quedan en tu ordenador, salvo lo que tú decidas enviar.
+acabarás el mes y qué recibos te han subido. Nada sale de tu ordenador, salvo lo que tú
+decidas enviar.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/resumen-oscuro.webp">
