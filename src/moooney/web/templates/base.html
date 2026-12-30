@@ -150,7 +150,7 @@
   </nav>
   <main class="content" id="contenido" {% if clave_moneda and not snapshot %} data-moneda="{{ clave_moneda }}"{% endif %} data-simbolo="{{ moneda().simbolo }}" data-decimales="{{ moneda().decimales }}"{% if idioma.moneda_delante() %} data-delante{% endif %} tabindex="-1">
     {% if snapshot %}
-    <div class="demo-bar"><span>{{ _('<strong>Demo de solo lectura.</strong> Dos años de movimientos inventados; los cambios no se guardan.') }}</span><span class="demo-enlaces">{% for codigo, nombre in idioma.disponibles().items() if codigo != idioma.actual() %}<a href="#idioma-{{ codigo }}" lang="{{ codigo }}" hreflang="{{ codigo }}">{{ nombre }}</a>{% endfor %}<a href="https://github.com/scavero/moooney">{{ _('Úsalo con tus datos') }}</a></span></div>
+    <div class="demo-bar"><span>{{ _('<strong>Demo de solo lectura.</strong> Dos años de movimientos inventados; los cambios no se guardan.') }}</span><span class="demo-enlaces">{% for codigo, nombre in idioma.disponibles().items() if codigo != idioma.actual() %}<a href="#idioma-{{ codigo }}" lang="{{ codigo }}" hreflang="{{ codigo }}">{{ nombre }}</a>{% endfor %}<a href="#presentacion">{{ _('Úsalo con tus datos') }}</a></span></div>
     {% elif demo_mode %}
     <div class="demo-bar"><span>{{ _('<strong>Datos de demostración.</strong> Dos años de movimientos inventados; nada sale de tu equipo.') }}</span><span class="demo-enlaces">{% include "partials/otro_idioma.html" %}<a href="/pipeline">{{ _('Importar mis movimientos') }}</a></span></div>
     {% endif %}

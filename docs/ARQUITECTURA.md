@@ -210,7 +210,10 @@ categoría que añada el usuario se enseña tal cual. A *Pregunta* se le da la l
 al enseñarlas: `legible`, en `nombres.py`. El buscador de *Comercios* sigue buscando por la clave.
 
 **Demo.** En otro idioma los importes son los mismos y cambian los nombres inventados (`EN_INGLES`, en `demo.py`). `moooney snapshot` deja el
-castellano en la raíz y cada otro idioma en su carpeta (`en/`), con un enlace entre las dos copias de cada página.
+castellano en `demo/` y cada otro idioma en su carpeta (`demo/en/`), con un enlace entre las dos copias de cada página.
+
+**Presentación.** La página de la raíz es `presentacion.html`, con las imágenes de `docs/img`: en inglés en la raíz y en castellano en `es/`. Las
+direcciones que tenía la demo cuando estaba en la raíz y en `en/` llevan a la nueva (`mudanza.html`).
 
 A un modelo se le habla siempre en castellano y con cifras «1.234,56 €», que es como se comprueban; solo se le pide la respuesta en el idioma de la
 página. Las cifras se cambian de formato después de comprobarlas (`a_castellano` y `al_idioma`, en `llm/ocultos.py`).

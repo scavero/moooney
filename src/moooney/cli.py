@@ -1095,7 +1095,7 @@ def snapshot(
     out: Path = typer.Option(Path("site"), "--out", help="Carpeta de salida (se vacía antes)."),
     config: Path = typer.Option(None, "--config-dir", help="Configuración a usar (por defecto, la de moooney)."),
 ) -> None:
-    """Web estática de la demo (solo lectura) para GitHub Pages. Nunca usa datos reales."""
+    """La web pública de GitHub Pages: presentación y demo de solo lectura. Nunca usa datos reales."""
     from moooney.web.snapshot import build_snapshot
 
     r = build_snapshot(out, repo_config=config)

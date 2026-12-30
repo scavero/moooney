@@ -1,6 +1,9 @@
-"""Copia estática de la demo para GitHub Pages: recorre la web sobre los datos inventados y guarda
-cada página como un fichero HTML con enlaces relativos. En castellano en la raíz y, en su carpeta (`en/`), una copia entera en
-cada uno de los demás idiomas; cada página enlaza a la misma en los otros.
+"""La web pública de moooney en GitHub Pages: la página de presentación y una copia estática de la demo.
+
+La presentación (`presentacion.html`) está en inglés en la raíz y en cada otro idioma en su carpeta (`es/`). La demo se hace recorriendo
+la web sobre los datos inventados: cada página es un fichero HTML con enlaces relativos, en castellano en `demo/` y entera otra vez en
+`demo/en/`; cada una enlaza a la misma en el otro idioma. Antes la demo estaba en la raíz y en `en/`: las secciones tienen allí una
+página que lleva a la nueva, y las demás direcciones viejas las reenvía `404.html`.
 
 No hay servidor detrás, así que:
 - cada URL de la app (ruta + parámetros) se guarda en un fichero y `static/pages.js` lleva el mapa
@@ -30,6 +33,8 @@ from moooney.config import config_dir
 from moooney.envfile import MANAGED
 
 HERE = Path(__file__).resolve().parent
+IMAGENES = HERE.parents[2] / "docs" / "img"  # solo en el repositorio: el paquete instalado no las lleva
+SITIO = "https://scavero.github.io/moooney/"
 
 # Solo lo que está en git: nada de rules.local.yaml ni budgets.yaml del usuario.
 CONFIG_FILES = ("settings.yaml", "categories.yaml", "rules.yaml", "llm.yaml", "enrichment.yaml")
@@ -89,14 +94,17 @@ def _relative_css(css: Path, static_root: Path) -> None:
 
 
 def build_snapshot(out: Path, *, repo_config: Path | None = None) -> SnapshotResult:
-    """Genera la web estática de la demo, en todos los idiomas, en `out` (se vacía antes)."""
+    """Genera la presentación y la demo, en todos los idiomas, en `out` (se vacía antes)."""
+    if not IMAGENES.is_dir():
+        raise FileNotFoundError(f"La web pública se genera desde el repositorio clonado: falta {IMAGENES}")
     repo_config, out = (repo_config or config_dir()).resolve(), Path(out).resolve()
     result = SnapshotResult()
     sitios = {codigo: _paginas(codigo, repo_config, result) for codigo in idioma.disponibles()}
     if out.exists():
         shutil.rmtree(out)
     for codigo in sitios:
-        _escribe(out, codigo, sitios, result)
+        _escribe(out / "demo", codigo, sitios, result)
+    _presenta(out)
     (out / ".nojekyll").write_text("", encoding="utf-8")
     result.size_bytes = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     return result
@@ -104,6 +112,38 @@ def build_snapshot(out: Path, *, repo_config: Path | None = None) -> SnapshotRes
 
 def _carpeta(codigo: str) -> str:
     return "" if codigo == idioma.CASTELLANO else f"{codigo}/"
+
+
+def _presenta(out: Path) -> None:
+    """La página de presentación en cada idioma, sus imágenes y lo que lleva las direcciones viejas de la demo a las nuevas."""
+    from jinja2 import Environment, FileSystemLoader
+
+    from moooney.web.app import _html
+
+    env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=True)
+    env.globals.update(_=_html, sitio=SITIO)
+    idiomas = idioma.disponibles()
+    carpetas = {codigo: "" if codigo == "en" else f"{codigo}/" for codigo in idiomas}
+    for codigo, carpeta in carpetas.items():
+        raiz = "../" if carpeta else ""
+        with idioma.escribe_en(codigo):
+            pagina = env.get_template("presentacion.html").render(
+                idioma=codigo, idiomas=idiomas, carpetas=carpetas, raiz=raiz, demo=f"{raiz}demo/", demo_idioma=f"{raiz}demo/{_carpeta(codigo)}",
+                fin="" if codigo == idioma.CASTELLANO else f"-{codigo}")
+        (out / carpeta).mkdir(exist_ok=True)
+        (out / carpeta / "index.html").write_text(pagina, encoding="utf-8")
+        (out / "img").mkdir(exist_ok=True)
+        for imagen in set(re.findall(r"img/([\w.-]+)", pagina)):
+            shutil.copy(IMAGENES / imagen, out / "img" / imagen)
+    mudanza = env.get_template("mudanza.html")
+    for codigo in idiomas:
+        with idioma.escribe_en(codigo):
+            for vieja in (f"{_carpeta(codigo)}{nombre}" for nombre in PAGE_NAMES.values()):
+                if vieja != "index.html":  # la raíz es ahora la presentación
+                    (out / vieja).parent.mkdir(exist_ok=True)
+                    (out / vieja).write_text(mudanza.render(idioma=codigo, nueva=f"demo/{vieja}", raiz="../" * vieja.count("/")), encoding="utf-8")
+    with idioma.escribe_en("en"):
+        (out / "404.html").write_text(mudanza.render(idioma="en", nueva="", raiz=SITIO), encoding="utf-8")
 
 
 def _paginas(codigo: str, repo_config: Path, result: SnapshotResult) -> dict[str, bytes]:
@@ -198,8 +238,9 @@ def _escribe(raiz: Path, codigo: str, sitios: dict[str, dict[str, bytes]], resul
         for otro in sitios.keys() - {codigo}:
             destino = next((k for k in (key, key.partition("?")[0]) if k in sitios[otro]), "/")
             texto = texto.replace(f'href="#idioma-{otro}"', f'href="{"../" if _carpeta(codigo) else ""}{_carpeta(otro)}{file_for(destino)}"')
-        return texto
+        return texto.replace('href="#presentacion"', f'href="{presentacion}"')
 
+    presentacion = "../es/index.html#install" if codigo == idioma.CASTELLANO else "../../index.html#install"
     for key, body in bodies.items():
         target = out / manifest[key]
         if manifest[key].endswith(".html"):

@@ -1,0 +1,87 @@
+/* Página de presentación (templates/presentacion.html). No la usa la app: los mismos colores y fuentes, con su propia escala. */
+:root {
+  color-scheme: light dark;
+  --verde: #0e3b2e; --menta: #7fcfae; --coral: #ff6b4a; --claro: #d8e6df;
+  --papel: #f7f6f2; --tinta: #141b18; --tinta-2: #4a5550; --enlace: #0e3b2e; --raya: rgba(14, 59, 46, .16);
+  --aire: clamp(80px, 9vw, 128px); --borde: 24px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --papel: #111815; --tinta: #e6ece9; --tinta-2: #bac6c0; --enlace: #7fcfae; --raya: rgba(220, 235, 228, .16); }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 400 18px/1.55 "Work Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+main:focus { outline: none; }
+h1, h2 { font-family: Fraunces, Georgia, serif; font-weight: 300; letter-spacing: -.015em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(46px, 5.6vw, 80px); line-height: 1.02; }
+h2 { font-size: clamp(34px, 3.5vw, 48px); line-height: 1.08; }
+p, ul { margin: 0; }
+p { color: var(--tinta-2); text-wrap: pretty; }
+strong { font-weight: 600; color: var(--tinta); }
+a { color: var(--enlace); font-weight: 500; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; border-radius: 4px; }
+img { display: block; max-width: 100%; height: auto; }
+.ancho { width: 100%; max-width: 1328px; margin-inline: auto; padding-inline: var(--borde); }
+.saltar { position: fixed; top: 8px; left: 8px; z-index: 1; padding: 12px 16px; border-radius: 6px; background: var(--papel); }
+.saltar:not(:focus) { transform: translateY(-200%); }
+
+/* lo verde: la portada y la IA. La portada animada lleva el mismo fondo y se funde con él */
+.verde { --tinta: #fff; --tinta-2: var(--claro); --enlace: #fff; --raya: rgba(255, 255, 255, .2); background: var(--verde); color: var(--tinta); }
+header { display: flex; align-items: center; justify-content: space-between; min-height: 88px; }
+nav { display: flex; gap: 8px; margin-right: -12px; }
+nav a, footer a { display: inline-flex; align-items: center; min-height: 40px; padding-inline: 12px; font-size: 16px; text-decoration: none; }
+nav a:hover, footer a:hover { text-decoration: underline; }
+.hero { display: grid; grid-template-columns: 5fr 7fr; gap: 24px; align-items: center; min-height: min(calc(100svh - 88px), 760px); padding-block: 24px 88px; }
+.hero > div:first-child { display: grid; gap: 28px; }
+.hero p { font-size: 20px; max-width: 30em; }
+.botones { display: flex; flex-wrap: wrap; gap: 12px; }
+.boton { display: inline-flex; align-items: center; min-height: 52px; padding-inline: 26px; border-radius: 26px; border: 1px solid var(--coral); background: var(--coral); color: #1a0904; font-size: 17px; font-weight: 600; text-decoration: none; }
+.boton:hover { background: #ff8468; border-color: #ff8468; }
+.boton:focus-visible { outline-color: #fff; border-radius: 26px; }
+.hueco { border-color: rgba(255, 255, 255, .5); background: none; color: #fff; }
+.hueco:hover { border-color: #fff; background: rgba(255, 255, 255, .08); }
+.escena { position: relative; }
+#parar { position: absolute; right: 24px; top: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 6px; background: none; color: var(--claro); font: inherit; font-size: 14px; cursor: pointer; }
+#parar::before { content: ""; display: inline-block; width: 9px; height: 10px; margin-right: 8px; border-inline: 3px solid; }
+#parar[aria-pressed=true]::before { border: 0; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+#parar:hover { color: #fff; text-decoration: underline; }
+
+/* cada apartado: lo que se dice y, al lado, cómo se ve */
+section { padding-block: var(--aire) 0; }
+.par { display: grid; grid-template-columns: 4fr 8fr; gap: clamp(32px, 5vw, 80px); align-items: center; }
+.par > div, .instala { display: grid; gap: 20px; }
+.par > :last-child { border-radius: 14px; overflow: hidden; }
+.par > picture { border: 1px solid var(--raya); }
+.par img { width: 100%; }
+section.verde { margin-top: var(--aire); padding-block: var(--aire); }
+.hechos { padding: 0; list-style: none; display: grid; }
+.hechos li { padding-block: 14px; border-top: 1px solid var(--raya); color: var(--tinta-2); font-size: 17px; }
+.hechos strong { display: block; }
+.columnas { grid-template-columns: repeat(3, 1fr); gap: 20px 40px; margin-top: 32px; }
+.nota { font-size: 15px; }
+.instala { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--aire); justify-items: start; }
+.orden { display: flex; align-items: center; gap: 16px; width: 100%; max-width: 860px; padding: 12px 12px 12px 24px; border-radius: 14px; background: var(--verde); color: #fff; }
+.orden code { flex: 1; overflow-x: auto; white-space: nowrap; padding-block: 12px; font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.orden button { flex: none; min-width: 96px; min-height: 44px; padding-inline: 18px; border: 0; border-radius: 22px; background: var(--menta); color: #06241b; font: 600 16px "Work Sans", system-ui, sans-serif; cursor: pointer; }
+.orden button:hover { background: #a9e2ca; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 32px; padding-block: 32px; }
+footer::before { content: ""; flex-basis: 100%; height: 1px; margin-bottom: 16px; background: var(--raya); }
+footer p { font-size: 15px; }
+footer p:last-child { margin-inline: -12px; }
+
+@media (max-width: 960px) {
+  .hero, .par { grid-template-columns: minmax(0, 1fr); }
+  .hero { min-height: 0; padding-block: 32px 72px; gap: 40px; }
+  /* la portada ya trae su margen: a sangre, su texto cae justo debajo del titular */
+  .escena { margin-inline: calc(-1 * var(--borde)); }
+  .columnas { grid-template-columns: minmax(0, 1fr); margin-top: 24px; row-gap: 0; }
+}
+@media (max-width: 640px) {
+  body { font-size: 17px; }
+  .hero p { font-size: 18px; }
+  .par > picture { justify-self: center; max-width: 340px; border-radius: 24px; }
+  .orden { flex-direction: column; align-items: stretch; padding: 12px 16px 16px; gap: 4px; }
+  .orden code { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+}

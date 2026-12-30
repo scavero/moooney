@@ -1,0 +1,19 @@
+{# La demo vivía en la raíz: esta página lleva a su dirección nueva. Sin `nueva` es 404.html, que la deduce de la dirección. #}
+<!DOCTYPE html>
+<html lang="{{ idioma }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>moooney</title>
+{% if nueva %}<link rel="canonical" href="{{ sitio }}{{ nueva }}">
+<meta http-equiv="refresh" content="0; url={{ raiz }}{{ nueva }}">
+{% else %}<script>
+var vieja = location.pathname.match(/^\/moooney\/((en\/)?[^\/]+\.(html|csv))$/);
+if (vieja) location.replace('/moooney/demo/' + vieja[1] + location.hash);
+</script>
+{% endif %}<style>body { margin: 20vh 24px; font: 18px/1.6 system-ui, sans-serif; color-scheme: light dark; text-align: center }</style>
+</head>
+<body>
+<p>{{ _('Esta página ha cambiado de sitio.') }} <a href="{{ raiz }}{{ nueva }}">moooney</a></p>
+</body>
+</html>

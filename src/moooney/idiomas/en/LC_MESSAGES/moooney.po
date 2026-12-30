@@ -7658,3 +7658,229 @@ msgstr "likely range"
 msgid "Ahorro"
 msgstr "Savings"
 
+#: src/moooney/ingest/load.py
+#, python-brace-format
+msgid "está en {moneda} y tus cuentas, en {tuya}: moooney lleva una sola moneda y no las mezcla"
+msgstr "it’s in {moneda} and your accounts are in {tuya}: moooney keeps a single currency and doesn’t mix them"
+
+#: src/moooney/web/templates/mudanza.html
+msgid "Esta página ha cambiado de sitio."
+msgstr "This page has moved."
+
+#: src/moooney/web/templates/pipeline.html
+msgid "La vigilancia guarda una copia de la base al día y se conservan las 14 más recientes. Las que haces tú, y las de antes de borrar o restaurar, no se borran solas."
+msgstr "The watcher makes one backup a day and the 14 most recent are kept. The ones you make, and those from before deleting or restoring, are never deleted automatically."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "moooney: sabe cómo acabarás el mes"
+msgstr "moooney: know how your month ends"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Finanzas personales en tu ordenador: en qué se va el dinero, qué está cambiando y cómo acabará el mes. Con IA local, gratis y de código abierto."
+msgstr "Personal finance on your own computer: where the money goes, what is changing and how the month will end. With local AI, free and open source."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Lee el extracto de tu banco y te dice en qué se va el dinero. En tu ordenador, con IA local si la quieres."
+msgstr "It reads your bank statement and tells you where the money goes. On your computer, with local AI if you want it."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "El logo de moooney y su resumen del mes en un móvil"
+msgstr "The moooney logo and its monthly overview on a phone"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Enlaces"
+msgstr "Links"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Cómo acabará tu mes, antes de que acabe."
+msgstr "How your month ends, before it ends."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "moooney lee el extracto de tu banco y te dice en qué se va el dinero, qué está cambiando y qué esperar. Todo en tu ordenador."
+msgstr "moooney reads your bank statement and tells you where the money goes, what is changing and what to expect. All on your own computer."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Probar la demo"
+msgstr "Try the demo"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Instalar"
+msgstr "Install"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Animación: las líneas en clave del banco se vuelven nombres claros, el saldo se dibuja hasta fin de mes y una IA contesta preguntas dentro de una casa."
+msgstr "Animation: cryptic bank lines turn into clear names, the balance is drawn to the end of the month and an AI answers questions inside a house."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Parar las animaciones"
+msgstr "Stop animations"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Tu mes, en una frase"
+msgstr "Your month, in one sentence"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "«Vas camino de ahorrar 47 € este mes». Debajo está el porqué: tu saldo día a día y los próximos 30 días, con tu nómina y tus recibos en su sitio."
+msgstr "“You’re on track to save €47 this month.” The reasons are right below: your balance day by day and the next 30 days, with your salary and bills in place."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Ver el resumen en la demo"
+msgstr "See the overview in the demo"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "El resumen del mes: el saldo día a día, el pasado y el previsto, y las categorías de gasto."
+msgstr "The monthly overview: the balance day by day, past and forecast, and the spending categories."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Qué sube, qué baja y qué esperar"
+msgstr "What’s up, what’s down, what’s next"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Tus ingresos y tus gastos, mes a mes. Y cada categoría, con su tendencia y su previsión."
+msgstr "Your income and your spending, month by month. And every category, with its trend and its forecast."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "<strong>Un año frente a otro.</strong> Con dos años de datos, la Navidad o el verano no engañan."
+msgstr "<strong>One year against another.</strong> With two years of data, Christmas or summer does not mislead."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "<strong>Solo meses completos.</strong> Medio mes nunca cuenta como un mes barato."
+msgstr "<strong>Full months only.</strong> Half a month never counts as a cheap one."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "<strong>Un rango, no una promesa.</strong> Busca acertar 8 de cada 10 veces."
+msgstr "<strong>A range, not a promise.</strong> It aims to be right 8 times out of 10."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Ver las tendencias en la demo"
+msgstr "See the trends in the demo"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Tendencias: cada categoría con su línea de los últimos meses, cuánto ha subido o bajado y el rango previsto para el mes que viene."
+msgstr "Trends: each category with its line for the last few months, how much it has gone up or down and the expected range for next month."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "¿Ganas a la inflación?"
+msgstr "Are you beating inflation?"
+
+#: src/moooney/web/templates/presentacion.html
+#, python-format
+msgid "Ganar un 2 % cuando los precios suben un 3 % es perder. moooney compara tus fondos con el IPC mes a mes y te enseña a dónde llegarías en unos años, con la rentabilidad que tú supongas."
+msgstr "Gaining 2% while prices go up 3% is losing. moooney compares your funds with inflation month by month and shows where you would be in a few years, with the return you choose to assume."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Ver las inversiones en la demo"
+msgstr "See the investments in the demo"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Inversiones: la línea de un fondo frente a la del IPC, mes a mes."
+msgstr "Investments: the line of a fund against the line of inflation, month by month."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Tu solvencia, de 0 a 100"
+msgstr "Your financial health, from 0 to 100"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Cuánto ahorras, cuánto aguantaría tu colchón, lo estables que son tus ingresos. Ves lo que pesa cada cosa y qué subiría la nota. Es una estimación propia, no la de un banco."
+msgstr "How much you save, how long your cushion would last, how steady your income is. You see what each one counts for and what would raise the score. It is moooney’s own estimate, not a bank’s."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Ver la solvencia en la demo"
+msgstr "See the score in the demo"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Solvencia: 72 sobre 100, con la barra y la nota de cada uno de sus factores."
+msgstr "Financial health: 72 out of 100, with a bar and a score for each factor."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Una IA local que no hace las cuentas"
+msgstr "Local AI that never does the maths"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Pregúntale por tu dinero. El modelo pone las palabras; las cifras las calcula código corriente. Si un importe no cuadra con lo calculado, la respuesta no se enseña."
+msgstr "Ask it about your money. The model finds the words; ordinary code works out the figures. If an amount does not match them, the answer is not shown."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "<strong>En tu ordenador.</strong> Con Ollama, LM Studio o llama.cpp, nada de lo que preguntas sale de él."
+msgstr "<strong>On your own computer.</strong> With Ollama, LM Studio or llama.cpp, nothing you ask leaves it."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "<strong>Solo si la quieres.</strong> El resumen, las tendencias y la solvencia funcionan sin ella."
+msgstr "<strong>Only if you want it.</strong> The overview, the trends and the score work without it."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "En el vídeo, las palabras del modelo están guionizadas. Las cifras son las de la app, con los datos de la demo."
+msgstr "In the clip, the model’s words are scripted. The figures are the app’s own, from the demo data."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Alguien pregunta si puede permitirse un viaje de 600 € y la respuesta da el saldo de antes y de después, y el ahorro previsto."
+msgstr "Someone asks whether they can afford a €600 trip and the answer gives the balance before and after, and the savings expected."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Por qué fiarse de las cifras"
+msgstr "Why trust the numbers"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Las pruebas inventan extractos, hacen las cuentas aparte, al céntimo, y las comparan con lo que enseña la app. También medimos cuánto fallan las previsiones, y lo contamos."
+msgstr "The tests make up statements, do the sums separately, to the cent, and compare them with what the app shows. We also measure how far off the forecasts are, and tell you."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Qué se ha medido y qué no (en inglés)"
+msgstr "What has been measured, and what has not"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "140 de 145 extractos públicos de bancos, bien leídos: 114 a la primera y 26 más tras corregir el lector. 67 monedas, y dos distintas nunca se suman. Más de 900 pruebas en cada cambio."
+msgstr "140 of 145 public bank statements read correctly: 114 first time and 26 more after fixing the reader. 67 currencies, and two different ones are never added up. More than 900 tests on every change."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Tus datos, en casa"
+msgstr "Your data stays home"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "<strong>Solo en tu ordenador.</strong> Sin cuenta, sin nube y sin nada cargado de terceros."
+msgstr "<strong>Only on your computer.</strong> No account, no cloud and nothing loaded from third parties."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "<strong>Nada sale si tú no lo decides.</strong> Lo que salga queda apuntado y a la vista en Ajustes."
+msgstr "<strong>Nothing leaves unless you decide.</strong> Whatever does is logged where you can see it, in Settings."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "<strong>Código abierto.</strong> Licencia MIT: cualquiera puede leer lo que hace."
+msgstr "<strong>Open source.</strong> MIT license: anyone can read what it does."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Instálala con una orden"
+msgstr "One command to install"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "En Windows, Linux o macOS, con <a href=\"https://docs.astral.sh/uv/\">uv</a> y <a href=\"https://git-scm.com/\">git</a>."
+msgstr "On Windows, Linux or macOS, with <a href=\"https://docs.astral.sh/uv/\">uv</a> and <a href=\"https://git-scm.com/\">git</a>."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Copiada"
+msgstr "Copied"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Copiar"
+msgstr "Copy"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Se abre en tu navegador con una demo, que desaparece al importar tu primer extracto."
+msgstr "It opens in your browser with a demo, which goes away when you import your first statement. It starts in Spanish: press English at the top."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Con Docker o desde el código"
+msgstr "With Docker or from source"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Los vídeos y la demo usan datos inventados. Esta página no lleva cookies ni rastreadores."
+msgstr "The clips and the demo use made-up data. This page has no cookies or trackers."
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Licencia MIT"
+msgstr "MIT license"
+
+#: src/moooney/web/templates/presentacion.html
+msgid "Guía de uso"
+msgstr "User guide (in Spanish)"
+

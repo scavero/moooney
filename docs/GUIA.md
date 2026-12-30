@@ -330,7 +330,7 @@ Todo lo de la web, desde la terminal. `uv run moooney --help` lista los comandos
 | `dedupe` | Movimientos repetidos entre extractos solapados; los quita con `--apply` |
 | `totp-secret` | Genera el secreto del segundo factor |
 | `demo` | Base sintética para probar sin datos reales |
-| `snapshot` | Web estática de la demo en solo lectura, la que se publica en GitHub Pages |
+| `snapshot` | La web pública de GitHub Pages: la página de presentación y la demo en solo lectura. Solo desde el repositorio clonado |
 
 ## Configuración
 

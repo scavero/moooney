@@ -35,7 +35,7 @@ Done when five people install it without help in under ten minutes.
 ## Identity and trust
 
 - [x] [How reliable it is](RELIABILITY.md), [comparison](COMPARISON.md) and [security policy](../SECURITY.md)
-- [ ] A project page with the demo
+- [x] A project page with the demo
 - [ ] An outside security review
 
 ## Community

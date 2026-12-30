@@ -49,12 +49,12 @@ Ambos documentos tienen copia en inglés (ARCHITECTURE.md y DESIGN.md): se cambi
 | `llm/` | Todo lo que habla con un modelo, y el filtro previo |
 | `enrich/` | Consultas opcionales a Internet |
 | `chat/`, `report/` | El asistente *Pregunta* y el informe del mes |
-| `web/` | Páginas, trabajos en segundo plano, acceso y demo estática |
+| `web/` | Páginas, trabajos en segundo plano, acceso y, en `snapshot.py`, la web pública: presentación y demo estática |
 | `idioma.py`, `idiomas/` | En qué idioma se escriben textos, cifras y fechas |
 | `db/` | Esquema, consultas, memoria de cálculos y copias |
 | `config.py`, `defecto/` | Dónde están la configuración y los datos. `defecto/` son enlaces a `config/`, para que el paquete la lleve dentro: un fichero nuevo allí pide su enlace aquí |
 
-Lo que se mueve en el README se genera: `docs/img/portada.py` (qué es moooney), `cifras.py`, `tiras.py` (separadores con la «o») y `graba.py` (la app en uso, con la demo).
+Lo que se mueve en el README y en la página de presentación se genera: `docs/img/portada.py` (qué es moooney), `cifras.py`, `tiras.py` (separadores con la «o») y `graba.py` (la app en uso, con la demo).
 Si cambia una pantalla que sale en los clips, se vuelve a grabar.
 
 Para probar sin datos propios: `uv run moooney demo` y `uv run moooney web --demo --reload`.

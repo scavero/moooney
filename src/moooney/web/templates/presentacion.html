@@ -1,0 +1,183 @@
+{# La página de presentación (snapshot.py). Las imágenes salen de docs/img; `fin` es el final de su nombre en cada idioma. No es una página de la app. #}
+{% macro clip(nombre, foto, alt, alto=664) %}
+<picture>
+  <source media="(max-width: 640px)" srcset="{{ raiz }}img/foto-{{ foto }}{{ fin }}.jpg" width="780" height="1120">
+  <source media="(prefers-reduced-motion: reduce)" srcset="{{ raiz }}img/clip-{{ nombre }}{{ fin }}-fija.jpg">
+  <img src="{{ raiz }}img/clip-{{ nombre }}{{ fin }}.webp" width="1000" height="{{ alto }}" loading="lazy" decoding="async" alt="{{ alt }}">
+</picture>
+{% endmacro %}
+{% set repo = 'https://github.com/scavero/moooney' %}
+{% set orden = 'uvx --from git+https://github.com/scavero/moooney moooney web' %}
+<!DOCTYPE html>
+<html lang="{{ idioma }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ _('moooney: sabe cómo acabarás el mes') }}</title>
+<meta name="description" content="{{ _('Finanzas personales en tu ordenador: en qué se va el dinero, qué está cambiando y cómo acabará el mes. Con IA local, gratis y de código abierto.') }}">
+<link rel="canonical" href="{{ sitio }}{{ carpetas[idioma] }}">
+{% for codigo, carpeta in carpetas.items() %}<link rel="alternate" hreflang="{{ codigo }}" href="{{ sitio }}{{ carpeta }}">
+{% endfor %}<link rel="alternate" hreflang="x-default" href="{{ sitio }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="moooney">
+<meta property="og:locale" content="{{ {'es': 'es_ES', 'en': 'en_GB'}[idioma] }}">
+<meta property="og:url" content="{{ sitio }}{{ carpetas[idioma] }}">
+<meta property="og:title" content="{{ _('moooney: sabe cómo acabarás el mes') }}">
+<meta property="og:description" content="{{ _('Lee el extracto de tu banco y te dice en qué se va el dinero. En tu ordenador, con IA local si la quieres.') }}">
+<meta property="og:image" content="{{ sitio }}img/compartir{{ fin }}.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{ _('El logo de moooney y su resumen del mes en un móvil') }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0e3b2e">
+<link rel="icon" href="{{ demo }}static/icon.svg" type="image/svg+xml">
+<link rel="preload" href="{{ demo }}static/vendor/fonts/fraunces-variable-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{ demo }}static/vendor/fonts/work-sans-variable-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ demo }}static/vendor/fonts/fonts.css">
+<link rel="stylesheet" href="{{ demo }}static/presentacion.css">
+</head>
+<body>
+<a class="saltar" href="#contenido">{{ _('Saltar al contenido') }}</a>
+<div class="verde">
+  <header class="ancho">
+    <img src="{{ raiz }}img/logo-oscuro.svg" width="130" height="34" alt="moooney">
+    <nav aria-label="{{ _('Enlaces') }}">
+      {% for codigo, nombre in idiomas.items() if codigo != idioma %}<a href="{{ raiz }}{{ carpetas[codigo] }}index.html" lang="{{ codigo }}" hreflang="{{ codigo }}">{{ nombre }}</a>{% endfor %}
+      <a href="{{ repo }}">GitHub</a>
+    </nav>
+  </header>
+</div>
+
+<main id="contenido" tabindex="-1">
+  <div class="verde"><div class="ancho hero">
+    <div>
+      <h1>{{ _('Cómo acabará tu mes, antes de que acabe.') }}</h1>
+      <p>{{ _('moooney lee el extracto de tu banco y te dice en qué se va el dinero, qué está cambiando y qué esperar. Todo en tu ordenador.') }}</p>
+      <p class="botones"><a class="boton" href="{{ demo_idioma }}index.html">{{ _('Probar la demo') }}</a> <a class="boton hueco" href="#install">{{ _('Instalar') }}</a></p>
+    </div>
+    <div class="escena">
+      <img class="para" src="{{ raiz }}img/portada{{ fin }}.svg" width="1000" height="520" fetchpriority="high" alt="{{ _('Animación: las líneas en clave del banco se vuelven nombres claros, el saldo se dibuja hasta fin de mes y una IA contesta preguntas dentro de una casa.') }}">
+      <button type="button" id="parar" aria-pressed="false" hidden>{{ _('Parar las animaciones') }}</button>
+    </div>
+  </div></div>
+
+  <section class="ancho par" aria-labelledby="mes">
+    <div>
+      <h2 id="mes">{{ _('Tu mes, en una frase') }}</h2>
+      <p>{{ _('«Vas camino de ahorrar 47 € este mes». Debajo está el porqué: tu saldo día a día y los próximos 30 días, con tu nómina y tus recibos en su sitio.') }}</p>
+      <p><a href="{{ demo_idioma }}index.html">{{ _('Ver el resumen en la demo') }}</a></p>
+    </div>
+    <picture>
+      <source media="(max-width: 640px) and (prefers-reduced-motion: reduce)" srcset="{{ raiz }}img/clip-movil{{ fin }}-fija.jpg" width="400" height="738">
+      <source media="(max-width: 640px)" srcset="{{ raiz }}img/clip-movil{{ fin }}.webp" width="400" height="738">
+      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="{{ raiz }}img/clip-resumen-oscuro{{ fin }}-fija.jpg">
+      <source media="(prefers-reduced-motion: reduce)" srcset="{{ raiz }}img/clip-resumen-claro{{ fin }}-fija.jpg">
+      <source media="(prefers-color-scheme: dark)" srcset="{{ raiz }}img/clip-resumen-oscuro{{ fin }}.webp">
+      <img src="{{ raiz }}img/clip-resumen-claro{{ fin }}.webp" width="1000" height="626" loading="lazy" decoding="async" alt="{{ _('El resumen del mes: el saldo día a día, el pasado y el previsto, y las categorías de gasto.') }}">
+    </picture>
+  </section>
+
+  <section class="ancho par" aria-labelledby="cambia">
+    <div>
+      <h2 id="cambia">{{ _('Qué sube, qué baja y qué esperar') }}</h2>
+      <p>{{ _('Tus ingresos y tus gastos, mes a mes. Y cada categoría, con su tendencia y su previsión.') }}</p>
+      <ul class="hechos">
+        <li>{{ _('<strong>Un año frente a otro.</strong> Con dos años de datos, la Navidad o el verano no engañan.') }}</li>
+        <li>{{ _('<strong>Solo meses completos.</strong> Medio mes nunca cuenta como un mes barato.') }}</li>
+        <li>{{ _('<strong>Un rango, no una promesa.</strong> Busca acertar 8 de cada 10 veces.') }}</li>
+      </ul>
+      <p><a href="{{ demo_idioma }}trends.html">{{ _('Ver las tendencias en la demo') }}</a></p>
+    </div>
+    {{ clip('tendencias', 'tendencias', _('Tendencias: cada categoría con su línea de los últimos meses, cuánto ha subido o bajado y el rango previsto para el mes que viene.')) }}
+  </section>
+
+  <section class="ancho par" aria-labelledby="ipc">
+    <div>
+      <h2 id="ipc">{{ _('¿Ganas a la inflación?') }}</h2>
+      <p>{{ _('Ganar un 2 % cuando los precios suben un 3 % es perder. moooney compara tus fondos con el IPC mes a mes y te enseña a dónde llegarías en unos años, con la rentabilidad que tú supongas.') }}</p>
+      <p><a href="{{ demo_idioma }}investments.html">{{ _('Ver las inversiones en la demo') }}</a></p>
+    </div>
+    {{ clip('inversiones', 'inversiones', _('Inversiones: la línea de un fondo frente a la del IPC, mes a mes.')) }}
+  </section>
+
+  <section class="ancho par" aria-labelledby="solvencia">
+    <div>
+      <h2 id="solvencia">{{ _('Tu solvencia, de 0 a 100') }}</h2>
+      <p>{{ _('Cuánto ahorras, cuánto aguantaría tu colchón, lo estables que son tus ingresos. Ves lo que pesa cada cosa y qué subiría la nota. Es una estimación propia, no la de un banco.') }}</p>
+      <p><a href="{{ demo_idioma }}trends.html#solvencia">{{ _('Ver la solvencia en la demo') }}</a></p>
+    </div>
+    {{ clip('solvencia', 'solvencia', _('Solvencia: 72 sobre 100, con la barra y la nota de cada uno de sus factores.')) }}
+  </section>
+
+  <section class="verde" aria-labelledby="ia">
+    <div class="ancho par">
+      <div>
+        <h2 id="ia">{{ _('Una IA local que no hace las cuentas') }}</h2>
+        <p>{{ _('Pregúntale por tu dinero. El modelo pone las palabras; las cifras las calcula código corriente. Si un importe no cuadra con lo calculado, la respuesta no se enseña.') }}</p>
+        <ul class="hechos">
+          <li>{{ _('<strong>En tu ordenador.</strong> Con Ollama, LM Studio o llama.cpp, nada de lo que preguntas sale de él.') }}</li>
+          <li>{{ _('<strong>Solo si la quieres.</strong> El resumen, las tendencias y la solvencia funcionan sin ella.') }}</li>
+        </ul>
+        <p class="nota">{{ _('En el vídeo, las palabras del modelo están guionizadas. Las cifras son las de la app, con los datos de la demo.') }}</p>
+      </div>
+      {{ clip('pregunta', 'pregunta', _('Alguien pregunta si puede permitirse un viaje de 600 € y la respuesta da el saldo de antes y de después, y el ahorro previsto.')) }}
+    </div>
+  </section>
+
+  <section class="ancho par" aria-labelledby="fiable">
+    <div>
+      <h2 id="fiable">{{ _('Por qué fiarse de las cifras') }}</h2>
+      <p>{{ _('Las pruebas inventan extractos, hacen las cuentas aparte, al céntimo, y las comparan con lo que enseña la app. También medimos cuánto fallan las previsiones, y lo contamos.') }}</p>
+      <p><a href="{{ repo }}/blob/main/docs/RELIABILITY.md">{{ _('Qué se ha medido y qué no (en inglés)') }}</a></p>
+    </div>
+    <img class="para" src="{{ raiz }}img/cifras{{ fin }}.svg" width="1000" height="520" loading="lazy" decoding="async" alt="{{ _('140 de 145 extractos públicos de bancos, bien leídos: 114 a la primera y 26 más tras corregir el lector. 67 monedas, y dos distintas nunca se suman. Más de 900 pruebas en cada cambio.') }}">
+  </section>
+
+  <section class="ancho" aria-labelledby="privado">
+    <h2 id="privado">{{ _('Tus datos, en casa') }}</h2>
+    <ul class="hechos columnas">
+      <li>{{ _('<strong>Solo en tu ordenador.</strong> Sin cuenta, sin nube y sin nada cargado de terceros.') }}</li>
+      <li>{{ _('<strong>Nada sale si tú no lo decides.</strong> Lo que salga queda apuntado y a la vista en Ajustes.') }}</li>
+      <li>{{ _('<strong>Código abierto.</strong> Licencia MIT: cualquiera puede leer lo que hace.') }}</li>
+    </ul>
+  </section>
+
+  <section class="ancho instala" id="install" aria-labelledby="instala">
+    <h2 id="instala">{{ _('Instálala con una orden') }}</h2>
+    <p>{{ _('En Windows, Linux o macOS, con <a href="https://docs.astral.sh/uv/">uv</a> y <a href="https://git-scm.com/">git</a>.') }}</p>
+    <div class="orden"><code id="orden">{{ orden }}</code><button type="button" id="copiar" data-hecho="{{ _('Copiada') }}" hidden>{{ _('Copiar') }}</button></div>
+    <p class="nota">{{ _('Se abre en tu navegador con una demo, que desaparece al importar tu primer extracto.') }} <a href="{{ repo }}/blob/main/{{ 'README.es.md#empezar' if idioma == 'es' else 'README.md#get-started' }}">{{ _('Con Docker o desde el código') }}</a></p>
+  </section>
+</main>
+
+<footer class="ancho">
+  <p>{{ _('Los vídeos y la demo usan datos inventados. Esta página no lleva cookies ni rastreadores.') }}</p>
+  <p><a href="{{ repo }}/blob/main/LICENSE">{{ _('Licencia MIT') }}</a> <a href="{{ repo }}">GitHub</a> <a href="{{ repo }}/blob/main/docs/GUIA.md">{{ _('Guía de uso') }}</a></p>
+</footer>
+<script>
+(function () {
+  var parar = document.getElementById('parar'), copiar = document.getElementById('copiar');
+  // «Parar» enseña lo mismo que ve quien pide menos movimiento en su sistema
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) parar.hidden = false;
+  parar.onclick = function () {
+    var quieto = parar.getAttribute('aria-pressed') !== 'true';
+    parar.setAttribute('aria-pressed', quieto);
+    document.querySelectorAll('source').forEach(function (s) {
+      s.dataset.media = s.dataset.media || s.media;
+      s.media = quieto ? s.dataset.media.replace('(prefers-reduced-motion: reduce)', '(min-width: 0)') : s.dataset.media;
+    });
+    document.querySelectorAll('.para').forEach(function (i) { i.src = i.src.split('#')[0] + (quieto ? '#quieta' : ''); });
+  };
+  if (navigator.clipboard) copiar.hidden = false;
+  copiar.onclick = function () {
+    navigator.clipboard.writeText(document.getElementById('orden').textContent).then(function () {
+      var antes = copiar.textContent;
+      copiar.textContent = copiar.dataset.hecho;
+      setTimeout(function () { copiar.textContent = antes; }, 2000);
+    });
+  };
+})();
+</script>
+</body>
+</html>
