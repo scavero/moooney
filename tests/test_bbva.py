@@ -48,7 +48,7 @@ def test_bbva_se_detecta_y_parsea(tmp_path: Path, settings: Settings):
     # el Santander sigue entrando por su perfil
     s = make_santander_xlsx(tmp_path / "san.xlsx")
     assert inspect_file(s, settings.profiles).bank == "santander"
-    assert parse(s, settings)["account"].iloc[0] == "****0123"
+    assert parse(s, settings)[0]["account"] == "****0123"
 
 
 def test_bbva_y_santander_conviven_en_la_misma_base(tmp_path: Path):

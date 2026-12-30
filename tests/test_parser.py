@@ -3,6 +3,7 @@
 import datetime as dt
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from moooney.config import Settings
@@ -48,7 +49,7 @@ def test_cabecera_sin_filas_previas_y_con_maxusculas(tmp_path: Path, settings: S
 
 def test_columnas_destino_exactas(tmp_path: Path, settings: Settings) -> None:
     f = make_santander_xlsx(tmp_path / "c.xlsx")
-    df = parse(f, settings)
+    df = pd.DataFrame(parse(f, settings))
     assert list(df.columns) == ["date", "value_date", "concept", "amount", "balance", "account"]
     assert len(df) == len(FAKE_ROWS)
 
@@ -112,9 +113,9 @@ def test_enmascarado_iban() -> None:
 
 def test_account_en_parse(tmp_path: Path, settings: Settings) -> None:
     f = make_santander_xlsx(tmp_path / "e.xlsx")
-    assert set(parse(f, settings)["account"]) == {"****0123"}
+    assert {m["account"] for m in parse(f, settings)} == {"****0123"}
     f2 = make_santander_xlsx(tmp_path / "f.xlsx", iban=None)
-    assert set(parse(f2, settings)["account"]) == {"principal"}
+    assert {m["account"] for m in parse(f2, settings)} == {"principal"}
 
 
 def test_error_columna_obligatoria_sin_valores(tmp_path: Path) -> None:
@@ -151,7 +152,7 @@ def test_filas_incompletas_se_omiten(tmp_path: Path, settings: Settings) -> None
     rows = list(FAKE_ROWS) + [("20/02/2025", "", "SIN IMPORTE", "", "", "")]
     rows += [("", "", "SIN FECHA", "-9,00", "", ""), ("", "", "Texto suelto del banco", "", "", "")]
     f = make_santander_xlsx(tmp_path / "i.xlsx", rows=rows)
-    df = parse(f, settings)
+    df = pd.DataFrame(parse(f, settings))
     assert len(df) == len(FAKE_ROWS)
     assert inspect_file(f, settings.profiles).incompletas == 2  # el texto suelto no era un movimiento
     assert not df["amount"].isna().any()

@@ -10,8 +10,8 @@ import json
 import re
 import sqlite3
 from collections import Counter
+from statistics import fmean
 
-import pandas as pd
 import yaml
 from pydantic import BaseModel, Field
 
@@ -20,7 +20,6 @@ from moooney.ingest.columnas import ALIAS, NETOS, RESTA, SUMA
 from moooney.ingest.operaciones import forma_interna
 from moooney.ingest.parse_santander import (
     IBAN_RE,
-    TARGET_COLUMNS_FULL,
     InspectResult,
     ParseError,
     extract_account,
@@ -323,19 +322,19 @@ def propone(filas: list[tuple], moneda: str = "") -> tuple[Perfil, list[str]]:
         return perfil, dudas
     if "saldo" in columnas:
         try:
-            malo = comprueba(aplica(filas, perfil, "x").df)["descuadres"]
+            malo = comprueba(aplica(filas, perfil, "x").movs)["descuadres"]
             otros = [perfil.model_copy(update={"invertir": True})] if "sentido" not in columnas else []
             if "comision" in columnas:  # hay bancos que ya la llevan descontada en el importe
                 otros.append(perfil.model_copy(update={"columnas": {k: i for k, i in columnas.items() if k != "comision"}}))
             for otro in otros if malo else []:
-                if comprueba(aplica(filas, otro, "x").df)["descuadres"] < malo / 2:
+                if comprueba(aplica(filas, otro, "x").movs)["descuadres"] < malo / 2:
                     perfil = otro
                     break
         except ParseError:
             pass  # lo dirá la vista previa, con su fila
     elif columnas.keys() & {"importe"} and "sentido" not in columnas:
         try:
-            if (aplica(filas, perfil, "x").df["amount"] < 0).mean() < 0.5:
+            if fmean(m["amount"] < 0 for m in aplica(filas, perfil, "x").movs) < 0.5:
                 dudas.append("signo")  # en una cuenta hay más gastos que ingresos, y no hay saldo con que comprobarlo
         except ParseError:
             pass
@@ -436,23 +435,23 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
             raise ParseError(_("{motivo} (fila {n})", motivo=e, n=n)) from None
     if not movs:
         raise ParseError(_("no trae ningún movimiento"))
-    df = pd.DataFrame(movs, columns=TARGET_COLUMNS_FULL)
-    df["balance"] = df["balance"].astype(float)
     return InspectResult(sheet_name=hoja, header_row=inicio, bank=perfil.banco or "otro banco", account_found=not perfil.cuenta,
                          mapping={k: (perfil.cabecera[i] if i < len(perfil.cabecera) else f"columna {i + 1}") for k, i in col.items()},
-                         incompletas=incompletas, descartadas=descartadas, otra_moneda=otra_moneda, moneda=una_moneda(monedas, perfil.moneda), moneda_escrita=una_moneda(monedas), df=df)
+                         incompletas=incompletas, descartadas=descartadas, otra_moneda=otra_moneda, moneda=una_moneda(monedas, perfil.moneda), moneda_escrita=una_moneda(monedas), movs=movs)
 
 
-def comprueba(df: pd.DataFrame) -> dict:
+def comprueba(movs: list[dict]) -> dict:
     """Lo que se puede asegurar de lo leído: cuántos, de cuándo, cuánto entra y sale y si los saldos encadenan."""
-    con = df[df["balance"].notna()]
+    cuentas: dict[str, list[dict]] = {}
+    for m in movs:
+        cuentas.setdefault(m["account"], []).append(m)
     return {
-        "n": len(df), "desde": df["date"].min(), "hasta": df["date"].max(),
-        "ingresos": round(float(df.loc[df["amount"] > 0, "amount"].sum()), 2),
-        "gastos": round(float(-df.loc[df["amount"] < 0, "amount"].sum()), 2),
-        "con_saldo": len(con),
-        "descuadres": sum(min(descuadres([(i, None if pd.isna(s) else s) for i, s in zip(d["amount"], d["balance"], strict=True)])
-                              for d in (g, g.sort_values("date", kind="stable"))) for _, g in df.groupby("account")),
+        "n": len(movs), "desde": min(m["date"] for m in movs), "hasta": max(m["date"] for m in movs),
+        "ingresos": round(sum(m["amount"] for m in movs if m["amount"] > 0), 2),
+        "gastos": round(-sum(m["amount"] for m in movs if m["amount"] < 0), 2),
+        "con_saldo": sum(m["balance"] is not None for m in movs),
+        "descuadres": sum(min(descuadres([(m["amount"], m["balance"]) for m in d]) for d in (g, sorted(g, key=lambda m: m["date"])))
+                          for g in cuentas.values()),
     }
 
 

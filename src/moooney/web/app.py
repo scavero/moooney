@@ -2085,10 +2085,10 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                 moneda_para(conn, leido.moneda)
         except ParseError as e:
             return {**ctx, "error": str(e), "leido": leido}
-        r = perfiles.comprueba(leido.df)
+        r = perfiles.comprueba(leido.movs)
         # si no encadena ni la mitad, no es que falte algún movimiento: es que se está leyendo mal
         mal_leido = r["con_saldo"] > 1 and r["descuadres"] * 2 > r["con_saldo"]
-        return {**ctx, "r": r, "leido": leido, "mal_leido": mal_leido, "filas": leido.df.head(8).to_dict("records"), "vale": not mal_leido}
+        return {**ctx, "r": r, "leido": leido, "mal_leido": mal_leido, "filas": leido.movs[:8], "vale": not mal_leido}
 
     @app.get("/pipeline/banco/{digest}", response_class=HTMLResponse)
     def banco_nuevo(request: Request, conn: DB, digest: str):

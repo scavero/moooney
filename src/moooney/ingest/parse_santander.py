@@ -17,7 +17,6 @@ from datetime import date, datetime
 from io import BytesIO
 from pathlib import Path
 
-import pandas as pd
 from openpyxl import load_workbook
 
 from moooney.config import TARGET_COLUMNS, ParserSettings
@@ -25,7 +24,7 @@ from moooney.idioma import _
 from moooney.ingest.banks import BUILDERS
 from moooney.ingest.banks import clean_concept as clean_concept  # reexportado: lo usan tests y load
 
-TARGET_COLUMNS_FULL = [*TARGET_COLUMNS, "account"]
+TARGET_COLUMNS_FULL = [*TARGET_COLUMNS, "account"]  # las claves de cada movimiento leído
 
 # IBAN: 2 letras + 2 digitos + hasta 30 alfanumericos/espacios. En la cabecera del
 # Santander pueden aparecer digitos sueltos detras, por eso luego se recorta.
@@ -55,7 +54,7 @@ class InspectResult:
     moneda: str | None = None  # la que lleva escrita o la que dijo la persona; un símbolo si no se sabe de qué país; None si nadie lo dice
     moneda_escrita: str | None = None  # solo lo que pone el fichero
     otra_moneda: int = 0  # filas en una moneda que no es la elegida: no se cargan
-    df: pd.DataFrame | None = None
+    movs: list[dict] = field(default_factory=list)  # con las claves de TARGET_COLUMNS_FULL; saldo y fecha valor, None si no hay
 
 
 def normalize_name(value: object) -> str:
@@ -378,7 +377,6 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
         moneda = una_moneda(set(map(codigo_de, divisas))) or "EUR"
     except ParseError as e:
         raise (HeaderError if account == "principal" else ParseError)(str(e)) from None
-    df = pd.DataFrame(records, columns=TARGET_COLUMNS_FULL)
     result = InspectResult(
         sheet_name=sheet_name,
         header_row=header_idx + 1,
@@ -390,14 +388,14 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
         account_found=parser.account == "iban" and account != "principal",
         moneda=moneda,
         moneda_escrita=moneda,
-        df=df,
+        movs=records,
         incompletas=incompletas,
     )
     return result
 
 
-def parse(path: Path | str, settings: object) -> pd.DataFrame:
-    """Parsea el Excel y devuelve un DataFrame con las columnas exactas del diseño.
+def parse(path: Path | str, settings: object) -> list[dict]:
+    """Parsea el Excel y devuelve sus movimientos, con las claves de TARGET_COLUMNS_FULL.
 
     Acepta un Settings completo o directamente su ParserSettings.
     """
@@ -406,6 +404,4 @@ def parse(path: Path | str, settings: object) -> pd.DataFrame:
         if not isinstance(settings, ParserSettings):
             raise TypeError("se espera Settings o ParserSettings")
         profiles = [settings]
-    result = inspect_file(Path(path), profiles)
-    assert result.df is not None
-    return result.df
+    return inspect_file(Path(path), profiles).movs

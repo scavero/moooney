@@ -18,12 +18,11 @@ Deduplicación entre ficheros que se solapan:
   La primera aparición conserva la huella de siempre; la k-ésima lleva «#k».
 """
 
+import csv
 import hashlib
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
-
-import pandas as pd
 
 from moooney import monedas
 from moooney.config import Settings
@@ -31,7 +30,7 @@ from moooney.db import repo
 from moooney.idioma import _
 from moooney.ingest.detect import list_excel_files, sha256_file
 from moooney.ingest.leer import leer_extracto
-from moooney.ingest.parse_santander import ParseError
+from moooney.ingest.parse_santander import TARGET_COLUMNS_FULL, ParseError
 
 DIAS_FECHA = 5  # un puente: lo que puede moverse la fecha de un movimiento de un extracto a otro
 
@@ -131,28 +130,25 @@ def select_new_rows(conn, rows: list[dict]) -> list[dict]:
     return nuevas
 
 
-def _write_clean_csv(df: pd.DataFrame, clean_dir: Path, sha256: str) -> Path:
+def _write_clean_csv(movs: list[dict], clean_dir: Path, sha256: str) -> Path:
     clean_dir.mkdir(parents=True, exist_ok=True)
     out = clean_dir / f"{date.today():%Y%m%d}_{sha256[:8]}.csv"
-    out_csv = df.copy()
-    out_csv["amount"] = out_csv["amount"].map(lambda v: f"{v:.2f}")
-    out_csv["balance"] = out_csv["balance"].map(
-        lambda v: "" if pd.isna(v) else f"{v:.2f}"
-    )
-    out_csv["value_date"] = out_csv["value_date"].fillna("")
-    out_csv.to_csv(out, index=False, encoding="utf-8", lineterminator="\n")
+    with out.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, TARGET_COLUMNS_FULL, extrasaction="ignore", lineterminator="\n")
+        w.writeheader()
+        for m in movs:
+            w.writerow(m | {"amount": f"{m['amount']:.2f}", "balance": "" if m["balance"] is None else f"{m['balance']:.2f}"})
     return out
 
 
 def _tx_row(r: dict, created_at: str) -> dict:
-    balance = None if pd.isna(r["balance"]) else r["balance"]
     return {
-        "fingerprint": fingerprint(r["account"], r["date"], r["amount"], r["concept"], balance),
+        "fingerprint": fingerprint(r["account"], r["date"], r["amount"], r["concept"], r["balance"]),
         "date": r["date"],
-        "value_date": None if pd.isna(r["value_date"]) else r["value_date"],
+        "value_date": r["value_date"],
         "concept": r["concept"],
         "amount": r["amount"],
-        "balance": balance,
+        "balance": r["balance"],
         "account": r["account"],
         "created_at": created_at,
     }
@@ -184,18 +180,17 @@ def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
 
     result = leer_extracto(path, settings.profiles, conn)
     moneda = moneda_para(conn, result.moneda)
-    df = result.df
-    assert df is not None
-    rows_total = len(df)
-    date_min = None if df.empty else str(df["date"].min())
-    date_max = None if df.empty else str(df["date"].max())
+    movs = result.movs
+    rows_total = len(movs)
+    date_min = min((m["date"] for m in movs), default=None)
+    date_max = max((m["date"] for m in movs), default=None)
 
-    csv_path = _write_clean_csv(df, settings.paths.clean_dir, sha256)
+    csv_path = _write_clean_csv(movs, settings.paths.clean_dir, sha256)
 
     now = datetime.now(UTC).isoformat(timespec="seconds")
     try:  # todo o nada: si algo falla a mitad, el extracto no queda marcado como importado
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('moneda', ?)", (moneda,))
-        out = _insert(conn, path, sha256, df, now, rows_total, date_min, date_max, csv_path)
+        out = _insert(conn, path, sha256, movs, now, rows_total, date_min, date_max, csv_path)
     except BaseException:
         conn.rollback()
         raise
@@ -204,7 +199,7 @@ def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
     return out
 
 
-def _insert(conn, path: Path, sha256: str, df: pd.DataFrame, now: str, rows_total: int,
+def _insert(conn, path: Path, sha256: str, movs: list[dict], now: str, rows_total: int,
             date_min: str | None, date_max: str | None, csv_path: Path) -> IngestOutcome:
     import_id = repo.insert_import(
         conn,
@@ -216,7 +211,7 @@ def _insert(conn, path: Path, sha256: str, df: pd.DataFrame, now: str, rows_tota
         date_min=date_min,
         date_max=date_max,
     )
-    tx_rows = [_tx_row(r, now) for r in df.to_dict("records")]
+    tx_rows = [_tx_row(m, now) for m in movs]
     rows_new = repo.insert_transactions(conn, select_new_rows(conn, tx_rows), import_id)
     conn.execute("UPDATE imports SET rows_new = ? WHERE id = ?", (rows_new, import_id))
     conn.commit()
@@ -304,14 +299,14 @@ def recover_missing(conn, settings: Settings) -> int:
     total = 0
     for path in list_excel_files(settings.paths.excel_dir):
         try:
-            df = leer_extracto(path, settings.profiles, conn).df
+            movs = leer_extracto(path, settings.profiles, conn).movs
         except Exception:  # noqa: BLE001 — ilegible o dañado: lo informa la ingesta normal
             continue
         sha256 = sha256_file(path)
         imp = repo.get_import_by_hash(conn, sha256)
         if imp is None:
             continue  # aún sin importar: lo hará la ingesta normal
-        rows = [_tx_row(r, imp["imported_at"]) for r in df.to_dict("records")]
+        rows = [_tx_row(m, imp["imported_at"]) for m in movs]
         n = repo.insert_transactions(conn, select_new_rows(conn, rows), imp["id"])
         if n:
             conn.execute("UPDATE imports SET rows_new = rows_new + ? WHERE id = ?", (n, imp["id"]))

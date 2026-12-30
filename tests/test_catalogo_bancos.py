@@ -128,7 +128,7 @@ def test_se_lee_bien_a_la_primera(banco):
     r = aplica(filas, p, "cuenta")
     assert list(r.df["amount"]) == importes
     assert concepto is None or r.df["concept"].iloc[0] == concepto
-    assert comprueba(r.df)["descuadres"] == 0
+    assert comprueba(r.movs)["descuadres"] == 0
 
 
 def test_el_saldo_se_encuentra_aunque_se_llame_de_otra_manera():
@@ -141,7 +141,7 @@ def test_el_saldo_se_encuentra_aunque_se_llame_de_otra_manera():
 def test_un_saldo_que_no_sale_se_ve_aunque_no_este_en_todas_las_filas():
     _, extracto, _, _ = TABLAS["bank of ireland"]
     _, filas = lee_tabla(extracto.replace("85.00,,1100.00", "58.00,,1100.00").encode())
-    assert comprueba(aplica(filas, propone(filas)[0], "cuenta").df)["descuadres"] == 1
+    assert comprueba(aplica(filas, propone(filas)[0], "cuenta").movs)["descuadres"] == 1
 
 
 def test_una_pagina_web_guardada_no_rompe_nada():
@@ -201,7 +201,7 @@ def test_mt940(pais):
     r = lee_formato(extracto.replace("\n", "\r\n").encode())
     assert r.bank == "mt940" and set(r.df["account"]) == {"****4567"}
     assert list(zip(r.df["date"], r.df["amount"], r.df["concept"], strict=True)) == movs
-    assert comprueba(r.df)["descuadres"] == 0 and r.df["balance"].notna().all()
+    assert comprueba(r.movs)["descuadres"] == 0 and r.df["balance"].notna().all()
 
 
 def test_mt940_que_no_cuadra_se_rechaza():

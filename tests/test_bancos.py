@@ -69,7 +69,7 @@ def _lee(content: bytes, cuenta: str = "prueba"):
     filas = lee_tabla(content)[1]
     p, dudas = perfiles.propone(filas)
     r = perfiles.aplica(filas, p, cuenta)
-    return p, dudas, r, perfiles.comprueba(r.df)
+    return p, dudas, r, perfiles.comprueba(r.movs)
 
 
 # ---------- fechas e importes ----------

@@ -20,7 +20,7 @@
   <div class="scroll-x" tabindex="0" role="region" aria-label="{{ _('Primeros movimientos') }}">
   <table class="vista-tabla">
     <tr><th>{{ _('Fecha') }}</th><th class="concepto">{{ _('Concepto') }}</th><th class="num">{{ _('Importe') }}</th>{% if r.con_saldo %}<th class="num">{{ _('Saldo') }}</th>{% endif %}</tr>
-    {% for f in filas %}<tr><td style="white-space:nowrap">{{ f.date|fecha(true) }}</td><td class="concepto">{{ f.concept }}</td><td class="num">{{ f.amount|eur(2, moneda_leida) }}</td>{% if r.con_saldo %}<td class="num">{% if f.balance == f.balance %}{{ f.balance|eur(2, moneda_leida) }}{% endif %}</td>{% endif %}</tr>{% endfor %}
+    {% for f in filas %}<tr><td style="white-space:nowrap">{{ f.date|fecha(true) }}</td><td class="concepto">{{ f.concept }}</td><td class="num">{{ f.amount|eur(2, moneda_leida) }}</td>{% if r.con_saldo %}<td class="num">{% if f.balance is not none %}{{ f.balance|eur(2, moneda_leida) }}{% endif %}</td>{% endif %}</tr>{% endfor %}
   </table>
   </div>
 </div>

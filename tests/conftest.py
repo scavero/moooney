@@ -4,11 +4,16 @@ import datetime as dt
 import os
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import yaml
 from openpyxl import Workbook
 
 from moooney.config import Settings
+from moooney.ingest.parse_santander import TARGET_COLUMNS_FULL, InspectResult
+
+# Las pruebas miran lo leído como tabla; la app no necesita pandas y no lo instala.
+InspectResult.df = property(lambda r: pd.DataFrame(r.movs, columns=TARGET_COLUMNS_FULL))
 
 # Datos inventados y obviamente falsos. IBAN falso (0081 es una entidad inexistente
 # con ese prefijo completo) y conceptos de relleno.

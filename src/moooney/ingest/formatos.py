@@ -8,12 +8,10 @@ import html
 import re
 import xml.etree.ElementTree as ET
 
-import pandas as pd
-
 from moooney.categorize.normalize import operation_type
 from moooney.idioma import _
 from moooney.ingest.operaciones import forma_interna
-from moooney.ingest.parse_santander import TARGET_COLUMNS_FULL, InspectResult, ParseError
+from moooney.ingest.parse_santander import InspectResult, ParseError
 from moooney.ingest.tablas import texto
 from moooney.ingest.valores import codigo_de, lee_fecha, lee_importe, una_moneda
 
@@ -269,4 +267,4 @@ def lee_formato(content: bytes) -> InspectResult | None:
         raise ParseError(_("no trae ningún movimiento"))
     moneda = una_moneda(monedas)
     return InspectResult(sheet_name=nombre.upper(), header_row=1, bank=nombre, account_found=True, moneda=moneda, moneda_escrita=moneda,
-                         df=pd.DataFrame(movs, columns=TARGET_COLUMNS_FULL))
+                         movs=movs)

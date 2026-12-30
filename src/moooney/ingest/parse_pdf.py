@@ -9,13 +9,11 @@ el saldo inicial se suma cada importe y tiene que salir cada saldo impreso. Si n
 import re
 from io import BytesIO
 
-import pandas as pd
 from pypdf import PdfReader
 
 from moooney.idioma import _, ngettext
 from moooney.ingest.banks import clean_concept
 from moooney.ingest.parse_santander import (
-    TARGET_COLUMNS_FULL,
     InspectResult,
     ParseError,
     parse_date_value,
@@ -108,4 +106,4 @@ def inspect_pdf(content: bytes) -> InspectResult:
     for x in movs:
         x["concept"] = clean_concept(x["concept"])
     return InspectResult(sheet_name=f"PDF de {len(paginas)} páginas", header_row=1, account_found=True, moneda="EUR", moneda_escrita="EUR",
-                         df=pd.DataFrame(movs, columns=TARGET_COLUMNS_FULL))
+                         movs=movs)

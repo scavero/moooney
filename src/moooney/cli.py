@@ -71,8 +71,7 @@ def inspect(
         console.print(f"[red]No se ha podido interpretar {ruta.name}: {e}[/red]")
         raise typer.Exit(code=1) from None
 
-    df = result.df
-    assert df is not None
+    movs = result.movs
     console.print(f"[bold]Banco:[/bold] {result.bank}")
     console.print(f"[bold]Hoja:[/bold] {result.sheet_name}")
     console.print(f"[bold]Fila de cabecera:[/bold] {result.header_row}")
@@ -87,12 +86,12 @@ def inspect(
         table.add_row("[dim]—[/dim]", f"[dim]{original}[/dim]")
     console.print(table)
 
-    console.print(f"[bold]Filas de datos:[/bold] {len(df)}")
-    if len(df):
-        console.print(f"[bold]Fecha mínima:[/bold] {df['date'].min()}")
-        console.print(f"[bold]Fecha máxima:[/bold] {df['date'].max()}")
-        n_pos = int((df["amount"] > 0).sum())
-        n_neg = int((df["amount"] < 0).sum())
+    console.print(f"[bold]Filas de datos:[/bold] {len(movs)}")
+    if movs:
+        console.print(f"[bold]Fecha mínima:[/bold] {min(m['date'] for m in movs)}")
+        console.print(f"[bold]Fecha máxima:[/bold] {max(m['date'] for m in movs)}")
+        n_pos = sum(m["amount"] > 0 for m in movs)
+        n_neg = sum(m["amount"] < 0 for m in movs)
         console.print(f"[bold]Suma de control:[/bold] {n_pos} importes positivos, {n_neg} negativos")
 
 
