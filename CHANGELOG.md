@@ -9,6 +9,7 @@
 - En una cuenta con compras en el extranjero cuenta el importe cargado, no el de la compra.
 - El IPC y el precio de los fondos son de la zona euro: con otra moneda no se muestran.
 - Todavía no entran las monedas de tres decimales, como el dinar kuwaití.
+- El panel lateral se puede reducir a iconos, con el botón junto al logo. Se recuerda en ese navegador.
 
 ## 2.3.0 · 2026-12-30
 

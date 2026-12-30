@@ -149,6 +149,7 @@ def test_cinco_secciones_y_datos_con_pestanas(client):
     assert section_of("/")[0] == "Resumen" and section_of("/merchants/rules/preview")[0] == "Datos"
     home = client.get("/").text
     nav = home[home.index('<nav id="side-nav"'):home.index("</nav>")]
+    assert nav.count("<svg") == nav.count('class="nav-label"') == 6 and 'id="side-toggle"' in home  # reducido, queda un icono con su nombre
     assert nav.count("<a href=") == 6 and 'class="section-tabs"' in home  # Resumen y Avisos son pestañas
     assert 'class="section-tabs"' not in client.get("/transactions").text
     assert 'class="section-tabs"' not in client.get("/budgets").text and section_of("/goals")[0] == "Plan"
