@@ -36,7 +36,7 @@
     <div>
       <h3>{{ _('Categoría actual') }}</h3>
       <div class="queue-cat">{{ qc.category|categoria or _('Sin categoría') }}</div>
-      {% if qc.category %}<div class="doubt {{ 'low' if qconf < 0.5 else '' }}">{{ _('Dudoso: {origen}, confianza {n}', origen=_(SOURCE_LABEL.get(qc.source, qc.source)), n=qconf|numero(2)) }}</div>{% endif %}
+      {% if qc.category %}<div class="doubt {{ 'low' if qconf < 0.5 else '' }}">{{ _('Dudoso: {origen}, confianza {n}', origen=rotula(SOURCE_LABEL.get(qc.source, qc.source)), n=qconf|numero(2)) }}</div>{% endif %}
       {% if qc.web_summary %}<div class="concept" style="margin-top:12px">{{ _('La web dice:') }}<br><em style="color:var(--ink);font-size:14px">{{ qc.web_summary }}</em></div>{% endif %}
     </div>
   </div>

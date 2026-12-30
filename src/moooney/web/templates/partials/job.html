@@ -3,7 +3,7 @@
 <div class="card job" id="job-{{ job.id }}" data-job-status="{{ job.status }}"
      {% if job.running %}hx-get="/pipeline/jobs/{{ job.id }}" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
   <div class="job-head">
-    <h2>{{ _(job.name) }}</h2>
+    <h2>{{ rotula(job.name) }}</h2>
     <span class="tag {{ 'info' if job.running else 'ok' if job.status == 'done' else 'crit' }}">{{ _('en marcha') if job.running else _('terminado') if job.status == 'done' else _('error') }}</span>
     <span class="job-time" title="{{ _('empezó a las {hora}', hora=job.started_at[11:19]) }}">{{ job.elapsed }}</span>
   </div>
@@ -44,7 +44,7 @@
 
   {% if not job.running %}
   <div class="actions" style="margin-top:16px">
-    {% if job.seguir and job_de_aqui(job) %}<a class="btn ghost" href="{{ job.seguir[1] }}">{{ _(job.seguir[0]) }}</a>{% endif %}
+    {% if job.seguir and job_de_aqui(job) %}<a class="btn ghost" href="{{ job.seguir[1] }}">{{ rotula(job.seguir[0]) }}</a>{% endif %}
     <a class="btn ghost" href="{{ '/' if job_de_aqui(job) else '/moneda/' ~ job.de[0] }}">{{ _('Ir al resumen') }}</a>
     <button type="button" class="btn ghost" onclick="this.closest('.job').remove()">{{ _('Cerrar') }}</button>
   </div>

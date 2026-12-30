@@ -48,7 +48,7 @@
         <option value="(sin categoría)" {{ 'selected' if category == '(sin categoría)' else '' }}>{{ _('(sin categoría)') }}</option></select>
       <label for="f-flow" style="position:absolute;left:-9999px">{{ _('Flujo') }}</label>
       <select id="f-flow" name="flow" class="extra"><option value="">{{ _('Todos los flujos') }}</option>
-        {% for f in taxonomy.flow_types %}<option value="{{ f }}" {{ 'selected' if f == flow else '' }}>{{ _(FLOW_LABEL.get(f, f)) }}</option>{% endfor %}</select>
+        {% for f in taxonomy.flow_types %}<option value="{{ f }}" {{ 'selected' if f == flow else '' }}>{{ rotula(FLOW_LABEL.get(f, f)) }}</option>{% endfor %}</select>
       {% if accounts|length > 1 %}<label for="f-acc" style="position:absolute;left:-9999px">{{ _('Cuenta') }}</label>
       <select id="f-acc" name="account" class="extra"><option value="">{{ _('Todas las cuentas') }}</option>
         {% for a in accounts %}<option value="{{ a.account }}" {{ 'selected' if a.account == account else '' }}>{{ a.account }}</option>{% endfor %}</select>{% endif %}
@@ -61,7 +61,7 @@
     {% if account %}<a class="chip" href="{{ tx_url(account='') }}" title="{{ _('quitar filtro') }}">{{ _('cuenta {cuenta}', cuenta=account) }} ×</a>{% endif %}
     {% if period %}<a class="chip" href="{{ tx_url(month='', start='', end='') }}" title="{{ _('quitar filtro') }}">{{ period|periodo|mayuscula }} ×</a>{% endif %}
     {% if category %}<a class="chip" href="{{ tx_url(category='') }}" title="{{ _('quitar filtro') }}">{{ category|categoria }} ×</a>{% endif %}
-    {% if flow %}<a class="chip" href="{{ tx_url(flow='') }}" title="{{ _('quitar filtro') }}">{{ _(FLOW_LABEL.get(flow, flow)) }} ×</a>{% endif %}
+    {% if flow %}<a class="chip" href="{{ tx_url(flow='') }}" title="{{ _('quitar filtro') }}">{{ rotula(FLOW_LABEL.get(flow, flow)) }} ×</a>{% endif %}
     {% if key %}<a class="chip" href="{{ tx_url(key='') }}" title="{{ _('quitar filtro') }}">{{ _('comercio: {comercio}', comercio=key) }} ×</a>{% endif %}
     {% if q %}<a class="chip" href="{{ tx_url(q='') }}" title="{{ _('quitar filtro') }}">“{{ q }}” ×</a>{% endif %}
     <a class="link-btn" href="{{ tx_url('/transactions', month='', start='', end='', category='', flow='', q='', key='', account='') }}">{{ _('Limpiar filtros') }}</a>
@@ -123,8 +123,8 @@
         <dl class="kv">
           <dt>{{ _('Concepto') }}</dt><dd>{{ t.concept }}</dd>
           <dt>{{ _('Fecha') }}</dt><dd>{{ t.date|fecha(true) }}{% if accounts|length > 1 %} · {{ _('cuenta {cuenta}', cuenta=t.account) }}{% endif %}</dd>
-          <dt>{{ _('Flujo') }}</dt><dd>{{ _(FLOW_LABEL.get(t.flow_type, t.flow_type or '—')) }}</dd>
-          <dt>{{ _('Origen') }}</dt><dd>{% if t.source %}<span class="conf {{ 'low' if conf < 0.5 else 'mid' if conf < 0.7 else '' }}" title="{{ _('confianza {n}', n=conf|numero(2)) }}"><i><b style="width:{{ (conf * 100)|round|int }}%"></b></i>{{ _(SOURCE_LABEL.get(t.source, t.source)) }} · {{ _('confianza {n}', n=conf|numero(2)) }}</span>{% else %}{{ _('sin categorizar') }}{% endif %}</dd>
+          <dt>{{ _('Flujo') }}</dt><dd>{{ rotula(FLOW_LABEL.get(t.flow_type, t.flow_type or '—')) }}</dd>
+          <dt>{{ _('Origen') }}</dt><dd>{% if t.source %}<span class="conf {{ 'low' if conf < 0.5 else 'mid' if conf < 0.7 else '' }}" title="{{ _('confianza {n}', n=conf|numero(2)) }}"><i><b style="width:{{ (conf * 100)|round|int }}%"></b></i>{{ rotula(SOURCE_LABEL.get(t.source, t.source)) }} · {{ _('confianza {n}', n=conf|numero(2)) }}</span>{% else %}{{ _('sin categorizar') }}{% endif %}</dd>
           <dt>{{ _('Solo este') }}</dt><dd>
             {% if t.suelto %}
             <form hx-post="/transactions/{{ t.id }}/category/undo" hx-swap="none">{{ _('Tiene su propia categoría.') }}

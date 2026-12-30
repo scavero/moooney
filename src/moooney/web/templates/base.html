@@ -115,8 +115,8 @@
     <nav id="side-nav" aria-label="{{ _('Secciones') }}">
       {# Cinco secciones y «Datos» aparte (SECTIONS en app.py); las páginas que comparten sección son pestañas dentro. #}
       {% for name, href, tabs in SECTIONS %}
-      <a href="{{ href }}" class="{{ 'active' if section == name else '' }}{{ ' in-tabbar' if name in ('Resumen', 'Tendencias', 'Movimientos', 'Pregunta') else '' }}{{ ' apart' if name == 'Datos' else '' }}"{% if section == name %} aria-current="page"{% endif %} title="{{ _(name) }}">
-        {{ icono(name) }}<span class="nav-label">{{ _(name) }}</span>
+      <a href="{{ href }}" class="{{ 'active' if section == name else '' }}{{ ' in-tabbar' if name in ('Resumen', 'Tendencias', 'Movimientos', 'Pregunta') else '' }}{{ ' apart' if name == 'Datos' else '' }}"{% if section == name %} aria-current="page"{% endif %} title="{{ rotula(name) }}">
+        {{ icono(name) }}<span class="nav-label">{{ rotula(name) }}</span>
         {% if name == 'Resumen' and alerts_counts.total %}<span class="pill {{ 'crit' if alerts_counts.critical else 'soft' }}" title="{{ _('avisos pendientes') }}">{{ alerts_counts.total }}</span>{% endif %}
         {% if name == 'Datos' %}{% if merchants_counts.dudosas %}<span class="pill soft" title="{{ _('comercios por revisar') }}">{{ merchants_counts.dudosas }}</span>{% endif %}
         {% if not snapshot %}{% with job=job_latest %}{% include "partials/job_indicator.html" %}{% endwith %}{% endif %}{% endif %}
@@ -156,10 +156,10 @@
     {% endif %}
     <div class="page">
     {% if section_tabs %}
-    <nav class="section-tabs" id="section-tabs" aria-label="{{ _(section) }}">
+    <nav class="section-tabs" id="section-tabs" aria-label="{{ rotula(section) }}">
       {% for label, href in section_tabs %}
       {% set here = path == href if href == '/' else path.startswith(href) %}
-      <a href="{{ href }}" class="{{ 'on' if here else '' }}"{% if here %} aria-current="page"{% endif %}>{{ _(label) }}
+      <a href="{{ href }}" class="{{ 'on' if here else '' }}"{% if here %} aria-current="page"{% endif %}>{{ rotula(label) }}
         {%- if href == '/alerts' and alerts_counts.total %} <span class="pill {{ 'crit' if alerts_counts.critical else 'soft' }}">{{ alerts_counts.total }}</span>{% endif %}
         {%- if href == '/merchants' and merchants_counts.dudosas %} <span class="pill soft" title="{{ _('comercios por revisar') }}">{{ merchants_counts.dudosas }}</span>{% endif %}</a>
       {% endfor %}

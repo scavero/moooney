@@ -772,7 +772,8 @@ def direccion_valida(url: str) -> bool:
 
 
 def _html(texto: str, /, **huecos) -> Markup:
-    """`_` en las plantillas: el texto puede llevar etiquetas y lo que va en los huecos se escapa."""
+    """`_` en las plantillas, solo con el texto escrito ahí mismo: puede llevar etiquetas y lo que va en los huecos se escapa. Para
+    traducir lo que trae una variable está `rotula`, que sale escapado: `flow` viene de la dirección y colaba un <script>."""
     return Markup(_(texto)).format(**huecos) if huecos else Markup(_(texto))
 
 
@@ -821,7 +822,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     templates.env.filters["miles"] = miles
     templates.env.filters["por_ciento"] = idioma.por_ciento
     templates.env.filters["numero"] = idioma.numero
-    templates.env.globals.update(_=_html, ngettext=_html_n, idioma=idioma, paises=pais, monedas=monedas.MONEDAS, nombre_moneda=monedas.nombre, MOTIVOS_COPIA=MOTIVOS_COPIA)
+    templates.env.globals.update(_=_html, rotula=_, ngettext=_html_n, idioma=idioma, paises=pais, monedas=monedas.MONEDAS, nombre_moneda=monedas.nombre, MOTIVOS_COPIA=MOTIVOS_COPIA)
     templates.env.filters["fecha"] = fecha
     templates.env.globals["redondea"] = redondea  # para restar las cifras tal como se enseñan
     templates.env.filters["fecha_aviso"] = fecha_aviso

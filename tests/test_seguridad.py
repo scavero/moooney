@@ -1,5 +1,8 @@
 """Seguridad web. Demo sintética."""
 
+import re
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -7,7 +10,7 @@ from moooney import envfile
 from moooney.demo import build_demo
 from moooney.export import _texto
 from moooney.web import auth
-from moooney.web.app import create_app, md_html
+from moooney.web.app import HERE, create_app, md_html
 from tests.test_phase5 import REPO_CONFIG
 
 
@@ -133,3 +136,14 @@ def test_proxy_auth_sin_creds_en_login_no_rompe(tmp_path, monkeypatch):
         r = c.get("/login")
         assert r.status_code == 401
     assert not auth.valid_token(None, "9999999999.abc")
+
+
+def test_la_direccion_no_cuela_html_en_la_pagina(app_con_clave):
+    malo = "<img src=x onerror=alert(1)>"
+    with TestClient(app_con_clave) as c:
+        c.post("/login", data={"user": "ana", "password": "clave-de-prueba"})
+        r = c.get("/transactions", params=dict.fromkeys(("flow", "category", "key", "q", "account", "month", "deshecho"), malo))
+        assert r.status_code == 200 and "&lt;img" in r.text and malo not in r.text
+    # `_` no escapa su texto: en una plantilla, solo con frases escritas ahí; las variables, con `rotula`
+    for f in Path(HERE / "templates").rglob("*.html"):
+        assert not re.search(r"(?<!\w)(?:_|ngettext)\([^'\"]", f.read_text(encoding="utf-8")), f.name

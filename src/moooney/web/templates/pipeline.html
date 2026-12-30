@@ -65,7 +65,7 @@
       <tr><th>{{ _('Cuándo') }}</th><th>{{ _('Qué') }}</th><th>{{ _('Resultado') }}</th></tr>
       {% for _d, i, j in historial %}
       {% if i %}<tr><td style="color:var(--ink-2)" title="{{ i.imported_at }}">{{ i.imported_at|fecha_hora }}</td><td style="min-width:14ch;word-break:break-word">{{ _('Importación') }} · {{ i.filename }}</td><td>{{ ngettext('{n} fila', '{n} filas', i.rows_total)|replace(' ', '\u00a0') }}, {{ ngettext('{n} nueva', '{n} nuevas', i.rows_new)|replace(' ', '\u00a0') }}{% if not demo %}<br><button class="link-btn" style="padding-left:0" hx-post="/pipeline/imports/{{ i.id }}/undo" hx-target="#job-panel" hx-swap="innerHTML" aria-label="{{ _('Deshacer la importación de {fichero}', fichero=i.filename) }}" hx-confirm="{{ _('Se quitarán de moooney los movimientos de «{fichero}» y su fichero de la carpeta. Antes se guarda una copia de la base. ¿Seguir?', fichero=i.filename) }}">{{ _('Deshacer') }}</button>{% endif %}</td></tr>
-      {% else %}<tr><td style="color:var(--ink-2)" title="{{ j.started_at }}">{{ j.started_at|fecha_hora }}</td><td style="min-width:14ch"><a href="/pipeline/jobs/{{ j.id }}" hx-target="#job-panel" hx-swap="innerHTML" style="font-weight:500">{{ _(j.name) }}</a></td><td><span class="tag {{ 'ok' if j.status == 'done' else 'crit' if j.status == 'error' else 'info' }}">{{ {'done': _('terminado'), 'error': _('error'), 'running': _('en marcha')}[j.status] }}</span></td></tr>{% endif %}
+      {% else %}<tr><td style="color:var(--ink-2)" title="{{ j.started_at }}">{{ j.started_at|fecha_hora }}</td><td style="min-width:14ch"><a href="/pipeline/jobs/{{ j.id }}" hx-target="#job-panel" hx-swap="innerHTML" style="font-weight:500">{{ rotula(j.name) }}</a></td><td><span class="tag {{ 'ok' if j.status == 'done' else 'crit' if j.status == 'error' else 'info' }}">{{ {'done': _('terminado'), 'error': _('error'), 'running': _('en marcha')}[j.status] }}</span></td></tr>{% endif %}
       {% else %}<tr><td colspan="3" class="muted">{{ _('Ninguna importación ni trabajo todavía.') }}</td></tr>{% endfor %}
     </table>
     </div>
@@ -133,7 +133,7 @@
 
   <h3 style="margin:24px 0 8px">{{ _('Copias de seguridad') }}</h3>
   <div class="concept" style="margin-bottom:8px">{{ _('La vigilancia guarda una copia de la base al día y se conservan las 14 más recientes. Las que haces tú, y las de antes de actualizar, borrar o restaurar, no se borran solas.') }}
-    {% if backups %}{{ _('Última: <strong>{cuándo}</strong>', cuándo=backups[0].created.isoformat()|fecha_hora) }}{% if backups[0].reason %} ({{ _(MOTIVOS_COPIA.get(backups[0].reason, backups[0].reason|replace('-', ' '))) }}){% endif %} · {{ ngettext('{n} copia', '{n} copias', backups|length) }}.{% else %}{{ _('Todavía no hay ninguna.') }}{% endif %}
+    {% if backups %}{{ _('Última: <strong>{cuándo}</strong>', cuándo=backups[0].created.isoformat()|fecha_hora) }}{% if backups[0].reason %} ({{ rotula(MOTIVOS_COPIA.get(backups[0].reason, backups[0].reason|replace('-', ' '))) }}){% endif %} · {{ ngettext('{n} copia', '{n} copias', backups|length) }}.{% else %}{{ _('Todavía no hay ninguna.') }}{% endif %}
     {{ _('Para volver a una: <code>moooney backup --list</code> y <code>moooney backup --restore &lt;fichero&gt;</code>.') }}
     {% if antes_de_actualizar %}<br>{{ _('Antes de la última actualización, tu base se guardó en <code>{copia}</code>.', copia=antes_de_actualizar.path) }}{% endif %}</div>
   <div class="actions">

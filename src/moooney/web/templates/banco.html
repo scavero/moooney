@@ -21,10 +21,10 @@
       <summary>{{ _('No lo lee bien: cambiar el formato o las columnas') }}</summary>
       <div class="campos dos">
         <label>{{ _('Los gastos vienen') }}<select name="invertir"><option value="0">{{ _('en negativo o en su columna') }}</option><option value="1" {{ 'selected' if perfil.invertir }}>{{ _('en positivo') }}</option></select></label>
-        <label>{{ _('Las fechas vienen como') }}<select name="fecha">{% for k, v in ordenes.items() %}<option value="{{ k }}" {{ 'selected' if k == perfil.fecha }}>{{ _(v) }}</option>{% endfor %}</select></label>
+        <label>{{ _('Las fechas vienen como') }}<select name="fecha">{% for k, v in ordenes.items() %}<option value="{{ k }}" {{ 'selected' if k == perfil.fecha }}>{{ rotula(v) }}</option>{% endfor %}</select></label>
         <label>{{ _('Los céntimos van tras') }}<select name="decimal"><option value=",">{{ _('una coma: 1.234,56') }}</option><option value="." {{ 'selected' if perfil.decimal == '.' }}>{{ _('un punto: 1,234.56') }}</option></select></label>
         {% for c, rotulo in columnas.items() %}
-        <label>{{ _(rotulo) }}<select name="col_{{ c }}"><option value="">{{ _('no viene') }}</option>{% for i, texto in opciones %}<option value="{{ i }}" {{ 'selected' if perfil.columnas.get(c) == i }}>{{ texto }}</option>{% endfor %}</select></label>
+        <label>{{ rotula(rotulo) }}<select name="col_{{ c }}"><option value="">{{ _('no viene') }}</option>{% for i, texto in opciones %}<option value="{{ i }}" {{ 'selected' if perfil.columnas.get(c) == i }}>{{ texto }}</option>{% endfor %}</select></label>
         {% endfor %}
       </div>
     </details>

@@ -28,9 +28,9 @@
   {% set subject = a.message.split(':')[0] %}
   {% set rest = a.message[subject|length:] %}
   <tr class="{{ 'seen' if a.acknowledged else '' }}">
-    <td><span class="tag {{ 'crit' if a.severity == 'critical' else 'warn' if a.severity == 'warning' else 'info' }}">{{ _(SEVERITY_LABEL[a.severity]) }}</span></td>
+    <td><span class="tag {{ 'crit' if a.severity == 'critical' else 'warn' if a.severity == 'warning' else 'info' }}">{{ rotula(SEVERITY_LABEL[a.severity]) }}</span></td>
     <td class="when" title="{{ a.date[:7]|mes if a.type.startswith('budget') else a.date }}">{{ a|fecha_aviso }}</td>
-    <td><div class="concept">{{ _(ALERT_TYPE_LABEL.get(a.type, a.type))|mayuscula }}</div><span style="font-weight:500">{{ subject|nombre }}</span>{{ rest }}
+    <td><div class="concept">{{ rotula(ALERT_TYPE_LABEL.get(a.type, a.type))|mayuscula }}</div><span style="font-weight:500">{{ subject|nombre }}</span>{{ rest }}
       {% if a.type.startswith('budget') %} <a href="/transactions?month={{ a.date[:7] }}&category={{ a.dedup_key.split('|')[1]|urlencode }}" style="font-weight:700;white-space:nowrap">{{ _('Ver movimientos') }}</a>
       {% elif a.type in ('anomalous_amount', 'duplicate_charge', 'price_increase', 'bill_rising', 'new_recurring', 'missing_income') %} <a href="/transactions?key={{ subject|urlencode }}" style="font-weight:700;white-space:nowrap">{{ _('Ver comercio') }}</a>
       {% elif a.type == 'bank_fee' %} <a href="/transactions?month={{ a.date[:7] }}&category=Comisiones%20bancarias" style="font-weight:700;white-space:nowrap">{{ _('Ver comisiones') }}</a>{% endif %}</td>
@@ -41,7 +41,7 @@
 <details class="mini-fold">
   <summary id="ack-{{ pending + 1 }}">{{ _('Qué significa cada aviso') }}</summary>
   <dl class="kv" style="margin-top:var(--s1);font-size:14px">
-    {% for type in groups %}<dt>{{ _(ALERT_TYPE_LABEL.get(type, type))|mayuscula }}</dt><dd>{{ _(ALERT_EXPLAIN[type]) if type in ALERT_EXPLAIN }}</dd>{% endfor %}
+    {% for type in groups %}<dt>{{ rotula(ALERT_TYPE_LABEL.get(type, type))|mayuscula }}</dt><dd>{{ rotula(ALERT_EXPLAIN[type]) if type in ALERT_EXPLAIN }}</dd>{% endfor %}
   </dl>
 </details>
 {% elif all %}
@@ -78,7 +78,7 @@
     <tr>
       <td style="min-width:0">
         <a class="name" href="/transactions?key={{ p.key|urlencode }}" style="font-weight:500">{{ p.key|nombre }}</a>
-        <div class="concept" style="margin-top:2px">{% if p.kind == 'step' %}{{ _('cuota {cada_cuánto}, más cara desde el {día}', cada_cuánto=_(p.period_label), día=p.since|fecha) }}{% else %}{{ _('los {n} últimos recibos frente a los anteriores', n=p.n_since) }}{% endif %}</div>
+        <div class="concept" style="margin-top:2px">{% if p.kind == 'step' %}{{ _('cuota {cada_cuánto}, más cara desde el {día}', cada_cuánto=rotula(p.period_label), día=p.since|fecha) }}{% else %}{{ _('los {n} últimos recibos frente a los anteriores', n=p.n_since) }}{% endif %}</div>
         <div class="concept only-mobile">{{ _('antes, {importe}', importe=p.old|eur(2)) }}</div>
       </td>
       <td class="num only-wide" style="color:var(--ink-2);font-weight:400">{{ p.old|eur(2) }}</td>
@@ -103,9 +103,9 @@
         <td style="min-width:0">
           <a class="name" href="/transactions?key={{ r.key|urlencode }}" style="font-weight:500">{{ r.key|nombre }}</a>
           <div class="concept" style="margin-top:2px">{{ r.category|categoria or _('Sin categoría') }} · {{ _('importe fijo') if r.amount_cv <= 0.15 else _('importe variable') }}{% if not r.active %} · {{ _('inactivo') }}{% endif %}</div>
-          <div class="concept only-mobile">{{ _(r.period_label) }} · {{ _('último, {día}', día=r.last_seen|fecha) }}</div>
+          <div class="concept only-mobile">{{ rotula(r.period_label) }} · {{ _('último, {día}', día=r.last_seen|fecha) }}</div>
         </td>
-        <td class="only-wide" style="white-space:nowrap">{{ _(r.period_label) }}</td>
+        <td class="only-wide" style="white-space:nowrap">{{ rotula(r.period_label) }}</td>
         <td class="num {{ 'pos' if r.amount_avg > 0 else '' }}">{{ r.amount_avg|eur(2) }}
           {% if r.key in price_up %}{% set p = price_up[r.key] %}<div class="flag" style="margin-top:2px" title="{{ _('desde el {día}', día=p.since|fecha) }}">{{ p.old|eur(2) }} → {{ p.new|eur(2) }}</div>{% endif %}</td>
         <td class="num only-wide" style="color:var(--ink-2);font-weight:400" title="{{ r.last_seen }}">{{ r.last_seen|fecha }}</td>
