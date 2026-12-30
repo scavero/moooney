@@ -1,0 +1,19 @@
+# Comercios de Portugal. Se suman a comun.yaml, que va delante; la primera que casa gana.
+# Solo marcas y palabras que no se confunden con otra cosa: ante la duda, sin regla. Los casos, en tests/test_paises.py.
+rules:
+  - {pattern: '\bGALP (?:POWER|GAS)\b|\bEDP\b|\bENDESA\b|\bIBERDROLA\b|\bGOLDENERGY\b|\bEPAL\b|\bAGUAS D[EOA]S?\b', category: Vivienda, subcategory: suministros, flow_type: expense}
+  - {pattern: '\bGALP\b|\bREPSOL\b|\bCEPSA\b|\bPRIO ENERGY\b|^BP\b|\bPOSTO DE COMBUSTIVE', category: Transporte, subcategory: combustible, flow_type: expense}
+  - {pattern: '\bPINGO DOCE\b|^CONTINENTE\b|\bMODELO CONTINENTE\b|\bMINIPRECO\b|\bINTERMARCHE\b|\bAUCHAN\b|\bMERCADONA\b|\bAPOLONIA SUPERMERCADOS\b|\bSUPERMERCADOS?\b', category: Alimentacion, subcategory: supermercado, flow_type: expense}
+  - {pattern: '\bCOMBOIOS DE PORTUGAL\b|\bCP COMBOIOS\b|\bMETRO(?:POLITANO)? (?:DE LISBOA|DO PORTO|LISBOA)\b|\bCARRIS\b|\bREDE EXPRESSOS\b|\bSTCP\b|\bFERTAGUS\b|\bTAP (?:AIR|PORTUGAL)\b', category: Transporte, subcategory: transporte publico, flow_type: expense}
+  - {pattern: '\bVIA ?VERDE\b|\bPORTAGE(?:M|NS)\b|\bASCENDI\b', category: Transporte, subcategory: peajes, flow_type: expense}
+  - {pattern: '\bEMEL\b|\bTELPARK\b', category: Transporte, subcategory: parking, flow_type: expense}
+  - {pattern: '\bMEO\b|\bNOS COMUNICACOES\b|\bNOWO\b', category: Vivienda, subcategory: telefonia e internet, flow_type: expense}
+  - {pattern: '\bFARMACIA\b', category: Salud, subcategory: farmacia, flow_type: expense}
+  - {pattern: '\bWORTEN\b|\bRADIO POPULAR\b', category: Compras, subcategory: tecnologia, flow_type: expense}
+  - {pattern: '\bMAXMAT\b', category: Compras, subcategory: hogar y bricolaje, flow_type: expense}
+  - {pattern: '\bFNAC\b', category: Compras, subcategory: online, flow_type: expense}
+  - {pattern: '\bSPORT ZONE\b', category: Compras, subcategory: ropa y calzado, flow_type: expense}
+  - {pattern: '\bLIVRARIA\b', category: Ocio, subcategory: cultura, flow_type: expense}
+  - {pattern: '\bTELEPIZZA\b|\bPADARIA PORTUGUESA\b|\bGLOVO\b', category: Alimentacion, subcategory: restaurantes, flow_type: expense}
+  - {pattern: '\bMULTICARE\b', category: Seguros, subcategory: salud, flow_type: expense}
+  - {pattern: '\bFIDELIDADE (?:SEGUROS|COMPANHIA)\b|\bTELESEGUROS?\b|\bAGEAS\b', category: Seguros, subcategory: otros, flow_type: expense}

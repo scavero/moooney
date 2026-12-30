@@ -6,7 +6,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from moooney import envfile
+from moooney import envfile, pais
 from moooney.analytics import alerts as alerts_mod
 from moooney.analytics import budgets as budgets_mod
 from moooney.analytics import periods
@@ -340,7 +340,7 @@ def categorize(
     paths = _paths(config)
     try:
         taxonomy = load_taxonomy(paths.categories)
-        rules = load_rules(paths.rules, taxonomy=taxonomy)
+        load_rules(paths.rules, taxonomy)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=1) from None
@@ -348,6 +348,7 @@ def categorize(
         conn = repo.connect(settings.paths.db_path)
         try:
             jobs = pending_jobs(conn)[: limit or None]
+            rules = load_rules(paths.rules, taxonomy, pais.guardado(conn))
             n_rules, restantes = apply_rules(conn, jobs, rules, dry_run=True)
         finally:
             conn.close()

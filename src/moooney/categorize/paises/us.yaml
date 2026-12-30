@@ -1,0 +1,17 @@
+# Comercios de Estados Unidos. Se suman a comun.yaml, que va delante; la primera que casa gana.
+# Solo marcas y palabras que no se confunden con otra cosa: ante la duda, sin regla. Los casos, en tests/test_paises.py.
+rules:
+  - {pattern: '\bCOSTCO GAS\b|\bCHEVRON\b|\bEXXON|\bSUNOCO\b|\bVALERO\b|\bCIRCLE K\b|^BP\b', category: Transporte, subcategory: combustible, flow_type: expense}
+  - {pattern: '\bWAL ?MART\b|\bWM SUPERCENTER\b|\bKROGER\b|\bSAFEWAY\b|\bPUBLIX\b|\bTRADER JOE|\bWHOLE ?FOODS\b|\bWHOLEFDS\b|\bWEGMANS\b|\bH E B\b|\bALBERTSONS\b|\bFOOD LION\b|\bCOSTCO WHSE\b|\bAMAZON FRESH\b', category: Alimentacion, subcategory: supermercado, flow_type: expense}
+  - {pattern: '\bLYFT\b|\bAMTRAK\b|\bMTA (?:NYCT|METRO)|\bGREYHOUND LINES\b|\bDELTA AIR\b|\bUNITED AIRLINES\b|\bAMERICAN AIRLINES\b|\bSOUTHWEST AIR|\bJETBLUE\b', category: Transporte, subcategory: transporte publico, flow_type: expense}
+  - {pattern: '\bE ?Z ?PASS\b|\bSUNPASS\b|\bFASTRAK\b', category: Transporte, subcategory: peajes, flow_type: expense}
+  - {pattern: '\bPARKMOBILE\b|\bSPOTHERO\b', category: Transporte, subcategory: parking, flow_type: expense}
+  - {pattern: '\bVERIZON\b|\bT ?MOBILE\b|\bAT T (?:BILL|MOBILITY|PAYMENT|WIRELESS)\b|\bCOMCAST\b|\bXFINITY\b|\bCHARTER COMM|\bCOX COMM', category: Vivienda, subcategory: telefonia e internet, flow_type: expense}
+  - {pattern: '\bCON ?EDISON\b|\bCON ED\b|\bDUKE ENERGY\b|\bDOMINION ENERGY\b|\bNATIONAL GRID\b|\bSOCALGAS\b|\bXCEL ENERGY\b|\bPG E\b', category: Vivienda, subcategory: suministros, flow_type: expense}
+  - {pattern: '\bCVS\b|\bWALGREENS\b|\bRITE AID\b|\bPHARMACY\b', category: Salud, subcategory: farmacia, flow_type: expense}
+  - {pattern: '\bBEST ?BUY\b', category: Compras, subcategory: tecnologia, flow_type: expense}
+  - {pattern: '\bHOME ?DEPOT\b|\bLOWE ?S\b', category: Compras, subcategory: hogar y bricolaje, flow_type: expense}
+  - {pattern: '\bHULU\b|\bPEACOCK TV\b|\bPARAMOUNT ?PLUS\b|\bSIRIUS ?XM\b', category: Suscripciones, subcategory: streaming, flow_type: expense}
+  - {pattern: '\bCHIPOTLE\b|\bCHICK FIL A\b|\bDOORDASH\b|\bGRUBHUB\b|\bDUNKIN\b|\bTACO BELL\b|\bWENDY ?S\b|\bPANERA\b', category: Alimentacion, subcategory: restaurantes, flow_type: expense}
+  - {pattern: '\bPLANET FITNESS\b', category: Ocio, subcategory: deporte, flow_type: expense}
+  - {pattern: '\bGEICO\b|\bPROGRESSIVE (?:INS|CASUALTY)|\bSTATE FARM\b|\bALLSTATE\b', category: Seguros, subcategory: otros, flow_type: expense}

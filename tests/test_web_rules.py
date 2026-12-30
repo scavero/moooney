@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from moooney import pais
 from moooney.categorize import web_rules
 from moooney.categorize.rules import Rule, load_rules, match_rules
 from moooney.categorize.taxonomy import load_taxonomy
@@ -99,6 +100,7 @@ def test_quitar_una_regla_la_deja_como_si_no_hubiera_existido(tmp_path):
         shutil.copy(REPO_CONFIG / f, tmp_path / f)
     paths = service.Paths(tmp_path)
     conn = repo.connect(tmp_path / "x.db")
+    pais.pon(conn, pais.ESPANA)
     claves = ("CAFETERIA INVENTADA", "ZUMOS FALSOS NORTE", "ZUMOS FALSOS SUR", "DEVOLUCION ZUMOS FALSOS NORTE", "SUMOS FALSOS NORTE",
               "ZUMOS A MANO")
     with conn:

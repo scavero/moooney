@@ -2,7 +2,7 @@
 {% block title %}{{ _('Ajustes') }}{% endblock %}
 {% block content %}
 <div class="topbar">
-  <div><h1>{{ _('Ajustes') }}</h1><div class="subtitle">{{ _('Idioma, modelos de IA, modo offline y límite de la tarjeta.') }}</div></div>
+  <div><h1>{{ _('Ajustes') }}</h1><div class="subtitle">{{ _('Idioma, país, modelos de IA, modo offline y límite de la tarjeta.') }}</div></div>
 </div>
 
 {% if notice %}<div class="notice {{ notice_kind or 'ok' }}">{{ notice }}</div>{% endif %}
@@ -18,6 +18,12 @@
     <noscript><button class="btn" type="submit">{{ _('Guardar') }}</button></noscript>
   </form>
   {% if idioma_fijo %}<p class="concept" style="margin:8px 0 0">{{ _('Lo fija la variable de entorno {variable}.', variable='MOOONEY_IDIOMA') }}</p>{% endif %}
+</div>
+
+<div class="card section" id="pais">
+  <h2 style="margin-bottom:4px">{{ _('País') }}</h2>
+  {% include "partials/pais.html" %}
+  <p class="concept" style="margin:8px 0 0">{{ _('Para comparar tus inversiones con su inflación y reconocer sus comercios. Al cambiarlo se repasan las categorías que no has puesto tú.') }}</p>
 </div>
 
 <div class="grid two section">

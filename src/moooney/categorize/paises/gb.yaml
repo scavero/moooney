@@ -1,0 +1,19 @@
+# Comercios de Reino Unido. Se suman a comun.yaml, que va delante; la primera que casa gana.
+# Solo marcas y palabras que no se confunden con otra cosa: ante la duda, sin regla. Los casos, en tests/test_paises.py.
+rules:
+  - {pattern: '\bTESCO MOBILE\b|\bGIFFGAFF\b|\bVIRGIN MEDIA\b|\bTALKTALK\b|\bBT (?:GROUP|BROADBAND|INTERNET)\b|\bEE (?:LIMITED|LTD)\b|\bSKY (?:BROADBAND|MOBILE)\b|\bHYPEROPTIC\b|\bLEBARA\b', category: Vivienda, subcategory: telefonia e internet, flow_type: expense}
+  - {pattern: '\b(?:TESCO|SAINSBURY ?S|ASDA|MORRISONS?)\b.*\b(?:PFS|PETROL|FUEL|PAY AT PUMP)\b|^BP\b', category: Transporte, subcategory: combustible, flow_type: expense}
+  - {pattern: '\b(?:TESCO|SAINSBURY ?S|ASDA|MORRISONS|WAITROSE)\b(?!.*\b(?:BANK|INSURANCE|MONEY|CREDIT|PHARMACY)\b)|\bCO OP (?:GROUP FOOD|FOOD)\b|\bICELAND FOODS\b|\bOCADO\b|\bFARMFOODS\b|\bMARKS (?:AND )?SPENCER (?:SIMPLY )?FOOD', category: Alimentacion, subcategory: supermercado, flow_type: expense}
+  - {pattern: '\bBRITISH GAS\b|\bOCTOPUS ENERGY\b|\bE ON (?:NEXT|ENERGY)\b|\bEDF ENERGY\b|\bSCOTTISH ?POWER\b|\bOVO ENERGY\b|\b(?:THAMES|ANGLIAN|YORKSHIRE|SOUTHERN|WELSH|SCOTTISH) WATER\b|\bSEVERN TRENT\b|\bUNITED UTILITIES\b', category: Vivienda, subcategory: suministros, flow_type: expense}
+  - {pattern: '\bTFL\b|\bTRANSPORT FOR LONDON\b|\bTRAINLINE\b|\bLNER\b|\bSCOTRAIL\b|\bAVANTI WEST COAST\b|\bNATIONAL EXPRESS\b|\bSTAGECOACH\b|\bNATIONAL RAIL\b|\bGREAT WESTERN RAILWAY\b', category: Transporte, subcategory: transporte publico, flow_type: expense}
+  - {pattern: '\bRINGGO\b|\bNCP (?:LIMITED|LTD|CAR PARKS?)\b|\bJUSTPARK\b', category: Transporte, subcategory: parking, flow_type: expense}
+  - {pattern: '\bDART ?CHARGE\b', category: Transporte, subcategory: peajes, flow_type: expense}
+  - {pattern: '\bBOOTS (?:UK|PHARMACY|THE CHEMISTS?|OPTICIANS)\b|^BOOTS$|\bPHARMACY\b|\bSUPERDRUG\b|\bSPECSAVERS\b', category: Salud, subcategory: farmacia, flow_type: expense}
+  - {pattern: '\bB Q\b|\bSCREWFIX\b|\bWICKES\b|\bDUNELM\b|\bHOMEBASE\b', category: Compras, subcategory: hogar y bricolaje, flow_type: expense}
+  - {pattern: '\bCURRYS\b', category: Compras, subcategory: tecnologia, flow_type: expense}
+  - {pattern: '\bARGOS\b|\bJOHN LEWIS (?:PARTNERSHIP|PLC|COM|AND PARTNERS)\b', category: Compras, subcategory: online, flow_type: expense}
+  - {pattern: '\bGREGGS\b|\bCOSTA COFFEE\b|\bPRET A MANGER\b|\bNANDO ?S\b|\bWAGAMAMA\b|\bWETHERSPOON|\bCAFFE NERO\b|\bPIZZA ?EXPRESS\b', category: Alimentacion, subcategory: restaurantes, flow_type: expense}
+  - {pattern: '\bPURE ?GYM\b|\bTHE GYM GROUP\b', category: Ocio, subcategory: deporte, flow_type: expense}
+  - {pattern: '\b(?:ADMIRAL|DIRECT LINE|CHURCHILL|TESCO|ASDA) INSURANCE\b', category: Seguros, subcategory: otros, flow_type: expense}
+  - {pattern: '\bCOUNCIL TAX\b', category: Impuestos y tasas, subcategory: tasas locales, flow_type: expense}
+  - {pattern: '\bDVLA\b', category: Impuestos y tasas, subcategory: trafico, flow_type: expense}

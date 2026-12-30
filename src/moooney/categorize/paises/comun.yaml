@@ -1,0 +1,31 @@
+# Reglas que valen en cualquier país menos España, que lleva las suyas en config/rules.yaml. Detrás van las del país, si las hay.
+# Solo marcas y palabras que no se confunden con otra cosa: ante la duda, sin regla. Los casos, en tests/test_paises.py.
+rules:
+  # --- las que escribe el propio moooney: la operación, siempre en castellano (ingest/operaciones.py) ---
+  - {pattern: '^NOMINA', category: Ingresos, subcategory: nomina, flow_type: income}
+  - {pattern: '^DEVOLUCION NOMINA', category: Ingresos, subcategory: nomina, flow_type: income}
+  - {pattern: '^LIQUIDACION DE TARJETAS DE CREDITO', category: Tarjeta de credito, subcategory: liquidacion, flow_type: card_settlement}
+  - {pattern: '^TRASPASO', category: Transferencias, subcategory: traspaso interno, flow_type: transfer_internal}
+  - {pattern: '^TRANSFERENCIA A PARTICULAR', category: Transferencias, subcategory: a particular, flow_type: transfer_internal}
+  - {pattern: '^TRANSFERENCIA DE PARTICULAR', category: Transferencias, subcategory: desde particular, flow_type: transfer_internal}
+  - {pattern: '^RETIRADA DE EFECTIVO', category: Efectivo, subcategory: retiradas, flow_type: expense}
+  - {pattern: '^INGRESO EN CAJERO', category: Efectivo, subcategory: ingresos, flow_type: income}
+  - {pattern: '^COMISION', category: Comisiones bancarias, subcategory: comisiones, flow_type: expense}
+  - {pattern: '^PAYPAL EUROPE', category: Otros, subcategory: otros, flow_type: expense}  # no dice a quién se pagó
+
+  # --- marcas internacionales ---
+  - {pattern: '\bUBER ?EATS\b|\bDELIVEROO\b|\bJUST ?EAT\b|\bTOO ?GOOD ?TO ?GO\b|\bMC ?DONALDS?\b|\bBURGER KING\b|\bKFC\b|\bSTARBUCKS\b|\bDOMINO ?S PIZZA\b|\bPIZZA HUT\b|\bFIVE GUYS\b', category: Alimentacion, subcategory: restaurantes, flow_type: expense}
+  - {pattern: '\bNETFLIX\b|\bSPOTIFY\b|\bDISNEY ?PLUS\b|\bPRIME ?VIDEO\b|\bAMAZON PRIME\b|\bAMZN ?PRIME\b|\bHBO ?MAX\b|\bYOUTUBE\b|\bAPPLE MUSIC\b|\bDAZN\b|\bDEEZER\b|\bCRUNCHYROLL\b', category: Suscripciones, subcategory: streaming, flow_type: expense}
+  - {pattern: '\bMICROSOFT\b|\bOPENAI\b|\bCHATGPT\b|\bANTHROPIC\b|\bCLAUDE AI\b|\bDROPBOX\b|\bICLOUD\b|\bITUNES\b|\bAPPLE COM BILL\b|\bGOOGLE (?:ONE|CLOUD|STORAGE|WORKSPACE)\b|\bGITHUB\b|\bCANVA\b|\bAMAZON WEB SERVICES\b', category: Suscripciones, subcategory: software y cloud, flow_type: expense}
+  - {pattern: '\bAMAZON\b(?! FRESH)|\bAMZN|\bEBAY\b|\bALIEXPRESS\b|\bTEMU COM\b|^TEMU$|\bSHEIN\b|\bETSY\b|\bVINTED\b', category: Compras, subcategory: online, flow_type: expense}
+  - {pattern: '\bZALANDO\b|\bASOS\b|\bPRIMARK\b|\bUNIQLO\b|\bDECATHLON\b|\bZARA (?:COM|HOME)\b|^ZARA$|\bNIKE\b|\bADIDAS\b', category: Compras, subcategory: ropa y calzado, flow_type: expense}
+  - {pattern: '\bIKEA\b|\bLEROY MERLIN\b', category: Compras, subcategory: hogar y bricolaje, flow_type: expense}
+  - {pattern: '\bMEDIA ?MARKT\b|\bAPPLE STORE\b', category: Compras, subcategory: tecnologia, flow_type: expense}
+  - {pattern: '\bLIDL\b(?! CONNECT)|\bALDI\b(?! (?:TALK|MOBILE))', category: Alimentacion, subcategory: supermercado, flow_type: expense}
+  - {pattern: '^SHELL\b(?! ENERGY)|\bESSO\b', category: Transporte, subcategory: combustible, flow_type: expense}
+  - {pattern: '^UBER\b(?! ONE)|\bRYANAIR\b|\bEASYJET\b|\bWIZZ ?AIR\b|\bLUFTHANSA\b|\bBRITISH AIRWAYS\b|\bAIR FRANCE\b|\bKLM\b|\bEUROSTAR\b|\bFLIXBUS\b|\bBLABLACAR\b', category: Transporte, subcategory: transporte publico, flow_type: expense}
+  - {pattern: '\bPAYBYPHONE\b|\bEASYPARK\b', category: Transporte, subcategory: parking, flow_type: expense}
+  - {pattern: '\bAIRBNB\b|\bBOOKING ?COM\b|\bEXPEDIA\b|\bHOTELS COM\b|\bHOSTELWORLD\b', category: Ocio, subcategory: viajes, flow_type: expense}
+  - {pattern: '\bVODAFONE\b', category: Vivienda, subcategory: telefonia e internet, flow_type: expense}
+  - {pattern: '\bBASIC ?FIT\b', category: Ocio, subcategory: deporte, flow_type: expense}
+  - {pattern: '\bUDEMY\b|\bCOURSERA\b|\bDUOLINGO\b', category: Educacion, subcategory: formacion, flow_type: expense}

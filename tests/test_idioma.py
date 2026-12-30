@@ -12,7 +12,7 @@ from babel.messages.extract import extract_from_dir
 from babel.messages.pofile import read_po
 from fastapi.testclient import TestClient
 
-from moooney import idioma, monedas
+from moooney import idioma, monedas, pais
 from moooney.analytics.forecast import last_balance
 from moooney.categorize.taxonomy import load_taxonomy, nombre_categoria
 from moooney.chat import agent, tools
@@ -137,7 +137,7 @@ def test_nada_se_queda_sin_traducir(client, ingles, monkeypatch, tmp_path):
     paginas["importado"] = client.get("/pipeline")
     paginas["mal fichero"] = client.post("/pipeline/upload", files=[("files", ("a.pdf", b"nada", "application/pdf"))])
     paginas["404"] = client.get("/no-existe", headers={"accept": "text/html"})
-    datos |= {*IRLANDES.decode().split("\n")[0].lower().split(","), "feb.csv", "a.pdf", "Inventado", "Irlanda", *(f"{mayuscula(monedas.nombre(m))} ({c}" for c, m in monedas.MONEDAS.items())}
+    datos |= {*IRLANDES.decode().split("\n")[0].lower().split(","), "feb.csv", "a.pdf", "Inventado", "Irlanda", *(f"{mayuscula(monedas.nombre(m))} ({c}" for c, m in monedas.MONEDAS.items()), *(n for _c, n in pais.lista())}
     for url, r in paginas.items():
         if s := {t for t in _suelto(r.text, datos) if not re.search("INVENTED|MADE UP|FAKE", t)}:  # los conceptos de IRLANDES
             sueltos[url] = s

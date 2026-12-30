@@ -1,0 +1,10 @@
+{# El país de esta base, para elegirlo: en Ajustes y donde haga falta y aún no se sepa. #}
+<form method="post" action="/settings/pais" class="actions" style="align-items:center" hx-boost="false">
+  <label for="pais-codigo" class="sr-only">{{ _('País') }}</label>
+  <select id="pais-codigo" name="codigo" required>
+    {% if pais is none %}<option value="" selected disabled>{{ _('Elige tu país') }}</option>{% endif %}
+    {% for codigo, nombre in paises.lista() %}<option value="{{ codigo }}" {{ 'selected' if codigo == pais }}>{{ nombre }}</option>{% endfor %}
+    <option value="{{ paises.OTRO }}" {{ 'selected' if pais == paises.OTRO }}>{{ _('Otro país') }}</option>
+  </select>
+  <button class="btn {{ 'primary' if pais is none else 'ghost' }}" type="submit">{{ _('Guardar') }}</button>
+</form>

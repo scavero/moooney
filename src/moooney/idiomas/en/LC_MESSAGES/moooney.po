@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-30 00:00+0000\n"
+"POT-Creation-Date: 2026-12-30 17:04+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -1793,12 +1793,12 @@ msgid "traspaso"
 msgstr "transfer"
 
 #: src/moooney/web/app.py
-msgid "tarjeta"
-msgstr "card"
-
-#: src/moooney/web/app.py src/moooney/web/templates/investments.html
 msgid "inversión"
 msgstr "investment"
+
+#: src/moooney/web/app.py
+msgid "tarjeta"
+msgstr "card"
 
 #: src/moooney/web/app.py
 msgid "tarjeta (compras ya contadas)"
@@ -2357,8 +2357,8 @@ msgstr "Couldn’t look up {código}: the funds website isn’t responding. Try 
 
 #: src/moooney/web/app.py
 #, python-brace-format
-msgid "No aparece {código} con precio en euros. Revisa el código."
-msgstr "{código} doesn’t show up with a price in euros. Check the code."
+msgid "No aparece {código} con precio en {moneda}. Revisa el código."
+msgstr "{código} doesn’t show up with a price in {moneda}. Check the code."
 
 #: src/moooney/web/app.py
 msgid "Encontrada: confirma abajo que es la tuya."
@@ -2723,6 +2723,17 @@ msgstr "Key saved"
 #: src/moooney/web/app.py
 msgid "Clave quitada"
 msgstr "Key removed"
+
+#: src/moooney/web/app.py
+#, python-brace-format
+msgid "País guardado. {n} comercio cambia de categoría."
+msgid_plural "País guardado. {n} comercios cambian de categoría."
+msgstr[0] "Country saved. {n} merchant changes category."
+msgstr[1] "Country saved. {n} merchants change category."
+
+#: src/moooney/web/app.py
+msgid "País guardado."
+msgstr "Country saved."
 
 #: src/moooney/web/app.py
 msgid "El límite tiene que ser un número mayor que cero"
@@ -4204,6 +4215,19 @@ msgid "Falta el IPC: pulsa «Actualizar precios e IPC» para compararlo con la i
 msgstr "The CPI is missing: click “Update prices and CPI” to compare with inflation."
 
 #: src/moooney/web/templates/investments.html
+msgid "No se compara con la inflación: moooney aún no tiene el IPC de tu país."
+msgstr "Not compared with inflation: moooney doesn’t have your country’s CPI yet."
+
+#: src/moooney/web/templates/investments.html
+#, python-brace-format
+msgid "No se compara con la inflación: tus cuentas van en {moneda} y el IPC de {país}, en {otra}. Si es otro tu país, <a href=\"/settings#pais\">cámbialo en Ajustes</a>."
+msgstr "Not compared with inflation: your accounts are in {moneda}, and the CPI for {país} is measured in {otra}. If you live somewhere else, <a href=\"/settings#pais\">change it in Settings</a>."
+
+#: src/moooney/web/templates/investments.html
+msgid "¿En qué país vives? Con él se comparan con la inflación."
+msgstr "Which country do you live in? It’s needed to compare them with inflation."
+
+#: src/moooney/web/templates/investments.html
 #, python-brace-format
 msgid "Incluye {importe} en inversiones sin precio, por lo que apuntaste."
 msgstr "Includes {importe} in investments with no price, at the amount you entered."
@@ -4234,6 +4258,7 @@ msgid "Ahorro aparte: otras cuentas y efectivo"
 msgstr "Separate savings: other accounts and cash"
 
 #: src/moooney/web/templates/investments.html
+#: src/moooney/web/templates/partials/pais.html
 #: src/moooney/web/templates/settings.html
 msgid "Guardar"
 msgstr "Save"
@@ -4585,8 +4610,37 @@ msgid "Cómo se calcula"
 msgstr "How it’s worked out"
 
 #: src/moooney/web/templates/investments.html
-msgid "El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos. El listón es cada aportación actualizada con el IPC general del INE desde su mes. Los meses sin IPC publicado usan el último"
-msgstr "The statement doesn’t say how many units you bought: they’re estimated from the price on the day of each contribution, so the value is approximate and doesn’t take off purchase fees or taxes. The benchmark is each contribution updated with Spain’s general CPI (from its statistics office, INE) from its month onwards. Months with no published CPI use the latest one"
+msgid "El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos."
+msgstr "The statement doesn’t say how many units you bought: they’re estimated from the price on the day of each contribution, so the value is approximate and doesn’t take off purchase fees or taxes."
+
+#: src/moooney/web/templates/investments.html
+msgid "el IPC general del INE"
+msgstr "Spain’s general CPI (from its statistics office, INE)"
+
+#: src/moooney/web/templates/investments.html
+#, python-brace-format
+msgid "el IPC de {país}, de la ONS"
+msgstr "the {país} CPI (from the Office for National Statistics, ONS)"
+
+#: src/moooney/web/templates/investments.html
+#, python-brace-format
+msgid "el IPC de {país}, de la BLS"
+msgstr "the {país} CPI (from the Bureau of Labor Statistics, BLS)"
+
+#: src/moooney/web/templates/investments.html
+#, python-brace-format
+msgid "el IPC armonizado de {país}, de Eurostat"
+msgstr "the harmonised CPI for {país} (from Eurostat)"
+
+#: src/moooney/web/templates/investments.html
+#, python-brace-format
+msgid "El listón es cada aportación actualizada con {índice} desde su mes. Los meses sin IPC publicado usan el último"
+msgstr "The benchmark is each contribution updated with {índice} from its month onwards. Months with no published CPI use the latest one"
+
+#: src/moooney/web/templates/investments.html
+#, python-brace-format
+msgid "No se publicó el de {meses}: se estima repartiendo la subida entre el mes de antes y el de después."
+msgstr "There was no figure for {meses}: it’s estimated by spreading the change between the month before and the month after."
 
 #: src/moooney/web/templates/investments.html
 msgid "Lo que compraste antes de tu primer extracto y los traspasos entre fondos solo se conocen si pones lo que dice tu banco: un traspaso se fecha en la primera aportación al fondo que lo recibe y se lleva lo que te costó. Lo que ya tenías cuenta al precio de tu primera aportación visible: lo ganado antes no se ve."
@@ -4627,10 +4681,6 @@ msgstr "{n} not identified"
 #: src/moooney/web/templates/investments.html
 msgid "Movimientos marcados como «Ahorro e inversión». ¿Falta alguno, por ejemplo un traspaso a tu cuenta de ahorro? Cámbiale la categoría en <a href=\"/transactions\">Movimientos</a> y aparecerá aquí."
 msgstr "Transactions marked as “Savings and investment”. Is any missing, such as a transfer to your savings account? Change its category in <a href=\"/transactions\">Transactions</a> and it will show up here."
-
-#: src/moooney/web/templates/investments.html
-msgid "moooney solo busca precios de fondos e inflación en euros. Apunta <a href=\"#inv-banco\">lo que valen hoy</a> y desde ahí suma y resta lo que muevas."
-msgstr "moooney only looks up fund prices and inflation in euros. Enter <a href=\"#inv-banco\">what they’re worth today</a>, and from there it adds and subtracts what you move."
 
 #: src/moooney/web/templates/investments.html
 #, python-brace-format
@@ -5616,6 +5666,14 @@ msgstr "Flow of {comercio}"
 msgid "normalmente lo decide la categoría"
 msgstr "the category usually decides it"
 
+#: src/moooney/web/templates/partials/pais.html
+msgid "Elige tu país"
+msgstr "Choose your country"
+
+#: src/moooney/web/templates/partials/pais.html
+msgid "Otro país"
+msgstr "Another country"
+
 #: src/moooney/web/templates/partials/period_nav.html
 msgid "periodo anterior"
 msgstr "previous period"
@@ -5882,6 +5940,10 @@ msgid "<strong>{n} extracto</strong> en la carpeta sin importar."
 msgid_plural "<strong>{n} extractos</strong> en la carpeta sin importar."
 msgstr[0] "<strong>{n} statement</strong> in the folder not imported yet."
 msgstr[1] "<strong>{n} statements</strong> in the folder not imported yet."
+
+#: src/moooney/web/templates/pipeline.html
+msgid "<strong>¿En qué país vives?</strong> Tu extracto no lo dice, y con él se reconocen más comercios."
+msgstr "<strong>Which country do you live in?</strong> Your statement doesn’t say, and knowing it helps recognise more merchants."
 
 #: src/moooney/web/templates/pipeline.html
 #, python-brace-format
@@ -6482,8 +6544,8 @@ msgid "Lo escribe la app con tus datos de ahora, sin ningún modelo. Las accione
 msgstr "Written by the app from your current data, without any model. Actions are sorted by how much they move a month."
 
 #: src/moooney/web/templates/settings.html
-msgid "Idioma, modelos de IA, modo offline y límite de la tarjeta."
-msgstr "Language, AI models, offline mode and card limit."
+msgid "Idioma, país, modelos de IA, modo offline y límite de la tarjeta."
+msgstr "Language, country, AI models, offline mode and card limit."
 
 #: src/moooney/web/templates/settings.html
 msgid "Modo offline: no se llama a ningún modelo ni proveedor externo. Los movimientos se siguen clasificando con tus reglas y lo ya aprendido."
@@ -6497,6 +6559,15 @@ msgstr "Language"
 #, python-brace-format
 msgid "Lo fija la variable de entorno {variable}."
 msgstr "Set by the environment variable {variable}."
+
+#: src/moooney/web/templates/partials/pais.html
+#: src/moooney/web/templates/settings.html
+msgid "País"
+msgstr "Country"
+
+#: src/moooney/web/templates/settings.html
+msgid "Para comparar tus inversiones con su inflación y reconocer sus comercios. Al cambiarlo se repasan las categorías que no has puesto tú."
+msgstr "Used to compare your investments with its inflation and to recognise its merchants. Changing it goes over the categories you haven’t set yourself."
 
 #: src/moooney/web/templates/settings.html
 msgid "Modelos de IA"

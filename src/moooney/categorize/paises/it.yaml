@@ -1,0 +1,18 @@
+# Comercios de Italia. Se suman a comun.yaml, que va delante; la primera que casa gana.
+# Solo marcas y palabras que no se confunden con otra cosa: ante la duda, sin regla. Los casos, en tests/test_paises.py.
+rules:
+  - {pattern: '\bENI STATION\b|\bAGIP\b|\bTAMOIL\b|\bDISTRIBUTORE CARBURANT', category: Transporte, subcategory: combustible, flow_type: expense}
+  - {pattern: '\bESSELUNGA\b|\bCONAD\b|\bIPERCOOP\b|\bUNICOOP\b|\bCOOP (?:ALLEANZA|LOMBARDIA|LIGURIA)\b|^CARREFOUR\b(?!.*\b(?:BANCA|BANQUE|STATION|CARBURANTI)\b)|\bEUROSPIN\b|\bPAM (?:PANORAMA|LOCAL)\b|\bDESPAR\b|\bINTERSPAR\b|\bEUROSPAR\b|\bPENNY MARKET\b', category: Alimentacion, subcategory: supermercado, flow_type: expense}
+  - {pattern: '\bTRENITALIA\b|\bITALO (?:TRENO|NTV)\b|\bTRENORD\b|\bATAC\b|\bITABUS\b', category: Transporte, subcategory: transporte publico, flow_type: expense}
+  - {pattern: '\bTELEPASS\b|\bAUTOSTRAD[AE]\b', category: Transporte, subcategory: peajes, flow_type: expense}
+  - {pattern: '\bTELECOM ITALIA\b|\bTIM SPA\b|\bWIND ?TRE\b|\bFASTWEB\b|\bILIAD\b|\bHO MOBILE\b|\bPOSTE ?MOBILE\b', category: Vivienda, subcategory: telefonia e internet, flow_type: expense}
+  - {pattern: '\bENEL\b|\bSERVIZIO ELETTRICO NAZIONALE\b|\bHERA COMM\b|\bIREN (?:MERCATO|LUCE)\b|\bEDISON ENERGIA\b|\bENI PLENITUDE\b|\bACEA ENERGIA\b|\bSORGENIA\b', category: Vivienda, subcategory: suministros, flow_type: expense}
+  - {pattern: '\b(?:PARA)?FARMACIA\b', category: Salud, subcategory: farmacia, flow_type: expense}
+  - {pattern: '\bUNIEURO\b|\bEURONICS\b|\bMEDIAWORLD\b', category: Compras, subcategory: tecnologia, flow_type: expense}
+  - {pattern: '\bBRICO ?CENTER\b|\bBRICO IO\b|\bMONDO CONVENIENZA\b', category: Compras, subcategory: hogar y bricolaje, flow_type: expense}
+  - {pattern: '\bOVS\b|\bCALZEDONIA\b', category: Compras, subcategory: ropa y calzado, flow_type: expense}
+  - {pattern: '\bFELTRINELLI\b|\bMONDADORI STORE\b', category: Ocio, subcategory: cultura, flow_type: expense}
+  - {pattern: '\bAUTOGRILL\b|\bGLOVO\b|\bROADHOUSE\b', category: Alimentacion, subcategory: restaurantes, flow_type: expense}
+  - {pattern: '\bUNIPOL ?SAI\b|\bGENERALI ITALIA\b|\bPRIMA ASSICURAZIONI\b', category: Seguros, subcategory: otros, flow_type: expense}
+  - {pattern: '\bBOLLO AUTO\b', category: Impuestos y tasas, subcategory: trafico, flow_type: expense}
+  - {pattern: '\bTARI\b', category: Impuestos y tasas, subcategory: tasas locales, flow_type: expense}

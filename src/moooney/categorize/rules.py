@@ -2,6 +2,7 @@
 
 La lista de config/rules.yaml está ordenada: la primera que casa gana.
 Se casa con re.search sobre la clave normalizada (mayúsculas, sin acentos).
+Esa lista es la de España. Fuera valen las de `paises/`: `comun.yaml` y, si lo hay, el fichero del país.
 """
 
 import re
@@ -12,7 +13,9 @@ from pydantic import BaseModel
 
 from moooney.categorize.taxonomy import Taxonomy
 from moooney.config import config_dir
+from moooney.pais import ESPANA
 
+PAISES = Path(__file__).with_name("paises")
 _COMPILED: dict[str, re.Pattern[str]] = {}
 
 
@@ -44,13 +47,17 @@ def _read_rules(path: Path) -> list[Rule]:
     return [Rule.model_validate(r) for r in data.get("rules", [])]
 
 
-def load_rules(path: Path | None = None, taxonomy: Taxonomy | None = None) -> list[Rule]:
-    """Carga la lista ordenada de reglas y la valida contra la taxonomía."""
+def load_rules(path: Path | None = None, taxonomy: Taxonomy | None = None, pais: str | None = ESPANA) -> list[Rule]:
+    """Carga la lista ordenada de reglas y la valida contra la taxonomía. Sin país todavía (None), solo las comunes."""
     if path is None:
         path = config_dir() / "rules.yaml"
     if not path.exists():
         raise FileNotFoundError(f"no se encuentra la configuracion de reglas: {path}")
-    rules = _read_rules(path)
+    if pais == ESPANA:
+        rules = _read_rules(path)
+    else:
+        suyo = PAISES / f"{(pais or '').lower()}.yaml"
+        rules = _read_rules(PAISES / "comun.yaml") + (_read_rules(suyo) if suyo.is_file() else [])
     # Reglas propias del usuario (comercios de su zona, servicios que usa): fuera de git y con
     # prioridad sobre las generales. Primero las escritas a mano, después las creadas en la web.
     web = path.with_name("rules.web.yaml")

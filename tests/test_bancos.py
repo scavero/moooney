@@ -462,7 +462,7 @@ def test_al_azar_o_se_lee_bien_o_se_avisa(semilla):
 def test_web_el_primer_extracto_ya_se_categoriza(web):
     """Con la base vacía se enseña la demo, y el primer extracto se quedaba sin categorizar ni avisos hasta pulsar un botón."""
     c, s = web
-    destino = c.post("/pipeline/upload", files=[("files", ("a.csv", IRLANDES.replace(b"INVENTED GROCER", b"MERCADONA"), "text/csv"))]).headers["HX-Redirect"]
+    destino = c.post("/pipeline/upload", files=[("files", ("a.csv", IRLANDES.replace(b"INVENTED GROCER", b"LIDL"), "text/csv"))]).headers["HX-Redirect"]
     c.post(destino, data={**_formulario(c.get(destino).text), "cuenta": "Irlanda"})
     _espera(c)
     with repo.connect(s.paths.db_path) as conn:

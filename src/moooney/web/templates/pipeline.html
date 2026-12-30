@@ -21,6 +21,10 @@
 {% if pending_files %}
 <div class="notice">{{ ngettext('<strong>{n} extracto</strong> en la carpeta sin importar.', '<strong>{n} extractos</strong> en la carpeta sin importar.', pending_files) }} <button class="btn small" hx-post="/pipeline/jobs/ingest" hx-target="#job-panel" hx-swap="innerHTML">{{ _('Importar') }}</button></div>
 {% endif %}
+{% if pais is none and status.transactions %}
+<div class="notice">{{ _('<strong>¿En qué país vives?</strong> Tu extracto no lo dice, y con él se reconocen más comercios.') }}
+  <div style="margin-top:8px">{% include "partials/pais.html" %}</div></div>
+{% endif %}
 {% if status.uncategorized %}
 <div class="notice">{{ ngettext('<strong>{n} movimiento</strong> sin categoría.', '<strong>{n} movimientos</strong> sin categoría.', status.uncategorized) }} {% if llm and not offline %}<button class="btn small" hx-post="/pipeline/jobs/categorize" hx-target="#job-panel" hx-swap="innerHTML">{{ _('Categorizar') }}</button>{% else %}<a href="/merchants">{{ _('Ponérsela por comercio') }}</a>{% endif %}</div>
 {% elif merchants.dudosas %}

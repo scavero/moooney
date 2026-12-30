@@ -1,0 +1,15 @@
+# Comercios de Irlanda. Se suman a comun.yaml, que va delante; la primera que casa gana.
+# Solo marcas y palabras que no se confunden con otra cosa: ante la duda, sin regla. Los casos, en tests/test_paises.py.
+rules:
+  - {pattern: '\bTESCO MOBILE\b|\bEIR (?:LTD|LIMITED|MOBILE|BROADBAND)\b|^EIR$|\bEIRCOM\b|\bTHREE IRELAND\b|\bVIRGIN MEDIA\b|\bGOMO\b', category: Vivienda, subcategory: telefonia e internet, flow_type: expense}
+  - {pattern: '\bTESCO\b.*\b(?:PFS|PETROL|FUEL|PAY AT PUMP)\b|\bAPPLEGREEN\b|\bCIRCLE K\b|\bMAXOL\b', category: Transporte, subcategory: combustible, flow_type: expense}
+  - {pattern: '\bTESCO\b(?!.*\b(?:BANK|INSURANCE|MONEY|CREDIT|PHARMACY)\b)|\bDUNNES STORES\b|\bSUPERVALU\b|\bCENTRA\b|\bSPAR\b|\bMUSGRAVE', category: Alimentacion, subcategory: supermercado, flow_type: expense}
+  - {pattern: '\bELECTRIC IRELAND\b|\bBORD GAIS\b|\bSSE AIRTRICITY\b|^ENERGIA\b|\bUISCE EIREANN\b|\bIRISH WATER\b|\bFLOGAS\b', category: Vivienda, subcategory: suministros, flow_type: expense}
+  - {pattern: '\bIRISH RAIL\b|\bIARNROD EIREANN\b|\bBUS EIREANN\b|\bDUBLIN BUS\b|\bLEAP ?CARD\b|\bLUAS\b|\bAER LINGUS\b|\bAIRCOACH\b', category: Transporte, subcategory: transporte publico, flow_type: expense}
+  - {pattern: '\bEFLOW\b', category: Transporte, subcategory: peajes, flow_type: expense}
+  - {pattern: '\bBOOTS (?:RETAIL|IRELAND|PHARMACY|THE CHEMISTS?)\b|^BOOTS$|\bPHARMACY\b|\bSPECSAVERS\b', category: Salud, subcategory: farmacia, flow_type: expense}
+  - {pattern: '\bWOODIES\b|\bWOODIE S\b', category: Compras, subcategory: hogar y bricolaje, flow_type: expense}
+  - {pattern: '\bCURRYS\b|\bHARVEY NORMAN\b', category: Compras, subcategory: tecnologia, flow_type: expense}
+  - {pattern: '\bPENNEYS\b', category: Compras, subcategory: ropa y calzado, flow_type: expense}
+  - {pattern: '\bSUPERMAC ?S\b|\bINSOMNIA COFFEE\b|\bAPACHE PIZZA\b|\bCOSTA COFFEE\b', category: Alimentacion, subcategory: restaurantes, flow_type: expense}
+  - {pattern: '\bVHI (?:HEALTHCARE|INSURANCE)\b|\bLAYA HEALTHCARE\b|\bIRISH LIFE HEALTH\b', category: Seguros, subcategory: salud, flow_type: expense}

@@ -1,0 +1,19 @@
+# Comercios de Alemania. Se suman a comun.yaml, que va delante; la primera que casa gana.
+# Solo marcas y palabras que no se confunden con otra cosa: ante la duda, sin regla. Los casos, en tests/test_paises.py.
+rules:
+  - {pattern: '\bARAL\b|\bTANKSTELLEN?\b', category: Transporte, subcategory: combustible, flow_type: expense}
+  - {pattern: '\bREWE\b|\bEDEKA\b|\bKAUFLAND\b|\bNETTO MARKEN ?DISCO|\bPENNY (?:MARKT|SAGT)\b|\bALNATURA\b|\bTEGUT\b|\bDENNS BIOMARKT\b', category: Alimentacion, subcategory: supermercado, flow_type: expense}
+  - {pattern: '\bDEUTSCHE BAHN\b|\bDB (?:VERTRIEB|FERNVERKEHR|REGIO|BAHN)\b|\bBVG\b|\bMVG\b|\bHVV\b|\bRHEINBAHN\b|\bDEUTSCHLANDTICKET\b', category: Transporte, subcategory: transporte publico, flow_type: expense}
+  - {pattern: '\bPARKHAUS\b|\bAPCOA\b|\bCONTIPARK\b', category: Transporte, subcategory: parking, flow_type: expense}
+  - {pattern: '\bTELEKOM DEUTSCHLAND\b|\bDEUTSCHE TELEKOM\b|\bCONGSTAR\b|\bTELEFONICA GERMANY\b|\bKLARMOBIL\b|\bALDI TALK\b|\bLIDL CONNECT\b|\bDRILLISCH\b', category: Vivienda, subcategory: telefonia e internet, flow_type: expense}
+  - {pattern: '\bVATTENFALL\b|\bE ON ENERGIE\b|\bENBW\b|\bLICHTBLICK\b|\bYELLO STROM\b', category: Vivienda, subcategory: suministros, flow_type: expense}
+  - {pattern: '\w*APOTHEKE\b', category: Salud, subcategory: farmacia, flow_type: expense}
+  - {pattern: '\bOBI (?:BAU|MARKT|GMBH|SAGT)|\bBAUHAUS (?:GMBH|FACHCENTR|SAGT)|\bHORNBACH\b|\bTOOM BAUMARKT\b', category: Compras, subcategory: hogar y bricolaje, flow_type: expense}
+  - {pattern: '\bSATURN (?:ELECTRO|ONLINE)', category: Compras, subcategory: tecnologia, flow_type: expense}
+  - {pattern: '\bOTTO (?:GMBH|VERSAND|PAYMENTS)\b|\bTCHIBO\b', category: Compras, subcategory: online, flow_type: expense}
+  - {pattern: '\bDEICHMANN\b|\bC A MODE\b', category: Compras, subcategory: ropa y calzado, flow_type: expense}
+  - {pattern: '\bTHALIA BUECHER\b|\bHUGENDUBEL\b', category: Ocio, subcategory: cultura, flow_type: expense}
+  - {pattern: '\bLIEFERANDO\b|\bBACKWERK\b|\bVAPIANO\b', category: Alimentacion, subcategory: restaurantes, flow_type: expense}
+  - {pattern: '\bTECHNIKER KRANKENKASSE\b|\bAOK\b|\bBARMER\b', category: Seguros, subcategory: salud, flow_type: expense}
+  - {pattern: '\bHUK COBURG\b|\bALLIANZ VERSICHERUNG|\bDEVK\b', category: Seguros, subcategory: otros, flow_type: expense}
+  - {pattern: '\bKFZ ?STEUER\b|\bKRAFTFAHRZEUGSTEUER\b', category: Impuestos y tasas, subcategory: trafico, flow_type: expense}

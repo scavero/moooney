@@ -14,6 +14,7 @@ from pathlib import Path
 
 import yaml
 
+from moooney import pais
 from moooney.analytics.budgets import materialize_month, save_budgets_config
 from moooney.analytics.goals import add_goal
 from moooney.analytics.recurring import detect_recurring, store_recurring
@@ -272,6 +273,7 @@ def _demo_inversion(conn: sqlite3.Connection, first: str, last: str, now: str) -
 def _populate(conn: sqlite3.Connection, rows: list[dict]) -> None:
     now, tasca = "2026-10-10T12:00:00", _t("TASCA DEL RIO")
     with conn:
+        pais.pon(conn, pais.ESPANA)
         conn.execute(
             "INSERT INTO imports (sha256, filename, imported_at, rows_total, rows_new, date_min, date_max)"
             " VALUES ('demo', ?, ?, ?, ?, ?, ?)",

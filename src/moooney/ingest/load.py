@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from moooney import monedas
+from moooney import monedas, pais
 from moooney.categorize.keys import backfill_clean_keys
 from moooney.config import Settings
 from moooney.db import repo
@@ -191,6 +191,8 @@ def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
     now = datetime.now(UTC).isoformat(timespec="seconds")
     try:  # todo o nada: si algo falla a mitad, el extracto no queda marcado como importado
         conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('moneda', ?)", (moneda,))
+        if pais.guardado(conn) is None:
+            pais.pon(conn, pais.deduce(result.bank, moneda))
         out = _insert(conn, path, sha256, movs, now, rows_total, date_min, date_max, csv_path)
     except BaseException:
         conn.rollback()

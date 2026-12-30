@@ -34,7 +34,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.staticfiles import StaticFiles
 
-from moooney import envfile, idioma, monedas
+from moooney import envfile, idioma, monedas, pais
 from moooney.analytics import alerts as alerts_mod
 from moooney.analytics import budgets as budgets_mod
 from moooney.analytics import duplicates as duplicates_mod
@@ -122,7 +122,8 @@ SOURCE_LABEL = {"user": N_("corregido por ti"), "rule": N_("regla"), "clef": N_(
 PURPOSE_LABEL = {"categorize": N_("categorizar"), "embedding": N_("buscar parecidos"), "second_opinion": N_("segunda opinión"),
                  "report": N_("informe"), "trends": N_("lectura de tendencias"), "chat": N_("pregunta"), "chat_followups": N_("ideas de Pregunta"),
                  "chat_complete": N_("ideas de Pregunta"), "connection_test": N_("probar conexión"), "duplicates": N_("posibles duplicados")}
-WEB_LABEL = {"ft": ("Financial Times", N_("fondos y precios")), "quefondos": ("QueFondos", N_("fondos y precios")), "ine": ("INE", N_("inflación"))}
+WEB_LABEL = {"ft": ("Financial Times", N_("fondos y precios")), "quefondos": ("QueFondos", N_("fondos y precios")), "ine": ("INE", N_("inflación")),
+             "eurostat": ("Eurostat", N_("inflación")), "ons": ("ONS", N_("inflación")), "bls": ("BLS", N_("inflación"))}
 WEB_STATUS_LABEL = {"hit": N_("encontrado"), "miss": N_("sin resultado")}
 MOTIVOS_COPIA = {"manual": N_("manual"), "antes-de-borrar": N_("antes de borrar"), "antes-de-restaurar": N_("antes de restaurar"),
                  "antes-de-deshacer": N_("antes de deshacer"), "antes-de-quitar-repetidos": N_("antes de quitar repetidos")}
@@ -803,7 +804,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     templates.env.filters["miles"] = miles
     templates.env.filters["por_ciento"] = idioma.por_ciento
     templates.env.filters["numero"] = idioma.numero
-    templates.env.globals.update(_=_html, ngettext=_html_n, idioma=idioma, nombre_moneda=monedas.nombre, MOTIVOS_COPIA=MOTIVOS_COPIA)
+    templates.env.globals.update(_=_html, ngettext=_html_n, idioma=idioma, paises=pais, monedas=monedas.MONEDAS, nombre_moneda=monedas.nombre, MOTIVOS_COPIA=MOTIVOS_COPIA)
     templates.env.filters["fecha"] = fecha
     templates.env.globals["redondea"] = redondea  # para restar las cifras tal como se enseñan
     templates.env.filters["fecha_aviso"] = fecha_aviso
@@ -1007,6 +1008,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             "job_running": state.jobs.current(),
             "job_latest": state.jobs.latest(),
             "offline": offline_enabled(),
+            "pais": pais.guardado(conn),
             "demo_mode": active().demo,
             "excel_dir": state.settings.paths.excel_dir,
         }
@@ -1208,7 +1210,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         inf = inv_mod.informe(conn, inv_mod.dia_valor(conn, as_of)) if as_of else None
         track = forecast_mod.savings_track(conn, as_of, first=periods.first_date(conn), inf=inf) if as_of else None
         return render(request, conn, "investments.html", inf=inf, claves=inv_mod.claves(conn), notice=notice,
-                      notice_kind=kind, track=track, balance=forecast_mod.last_balance(conn), redondea=redondea)
+                      notice_kind=kind, track=track, balance=forecast_mod.last_balance(conn), sin_ipc=pais.sin_ipc(conn), redondea=redondea)
 
     def inv_back(texto: str, kind: str = "ok") -> RedirectResponse:
         return RedirectResponse(f"/investments?{urlencode({'notice': texto, 'kind': kind})}", status_code=303)
@@ -1263,7 +1265,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         except ProviderError:  # el detalle queda en web_calls
             return inv_back(_("No se ha podido buscar {código}: la web de fondos no responde. Prueba más tarde.", código=limpio), "warn")
         if not n:
-            return inv_back(_("No aparece {código} con precio en euros. Revisa el código.", código=limpio), "warn")
+            return inv_back(_("No aparece {código} con precio en {moneda}. Revisa el código.", código=limpio, moneda=monedas.nombre(monedas.actual())), "warn")
         return inv_back(_("Encontrada: confirma abajo que es la tuya."))
 
     @app.post("/investments/ignore")
@@ -2297,6 +2299,18 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         if not desde_entorno(idioma.VARIABLE):
             guarda_ajuste(idioma.VARIABLE, codigo)
         return RedirectResponse(auth.safe_next(urlsplit(request.headers.get("referer", "")).path or "/"), status_code=303)
+
+    @app.post("/settings/pais")
+    def settings_pais(request: Request, conn: DB, codigo: Annotated[str, Form()]):
+        if codigo not in pais.PAISES and codigo != pais.OTRO:
+            raise HTTPException(status_code=400)
+        n = 0
+        if codigo != pais.guardado(conn):  # con el mismo no se repasa nada: nadie espera que cambie una categoría
+            with conn:
+                pais.pon(conn, codigo)
+            n = service.reapply_all_rules(conn, active().paths)
+        volver = auth.safe_next(urlsplit(request.headers.get("referer", "")).path or "/settings")
+        return RedirectResponse(f"{volver}?{urlencode({'notice': ngettext('País guardado. {n} comercio cambia de categoría.', 'País guardado. {n} comercios cambian de categoría.', n) if n else _('País guardado.')})}", status_code=303)
 
     @app.post("/settings/offline")
     def settings_offline(enabled: Annotated[int, Form()] = 0):

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import yaml
 
+from moooney import pais
 from moooney.analytics import alerts as alerts_mod
 from moooney.analytics import budgets as budgets_mod
 from moooney.analytics import periods
@@ -208,7 +209,7 @@ def _reclassify_key(conn: sqlite3.Connection, key: str, paths: Paths | None):
     Devuelve su fila de merchants o None si ninguna regla casa."""
     from moooney.categorize.pipeline import _save
 
-    rules = load_rules(paths.rules if paths else None)
+    rules = load_rules(paths.rules if paths else None, pais=pais.guardado(conn))
     match = match_rules(key, rules)
     if match is None:
         return None
@@ -221,7 +222,7 @@ def _reclassify_key(conn: sqlite3.Connection, key: str, paths: Paths | None):
 def reapply_all_rules(conn: sqlite3.Connection, paths: Paths) -> int:
     """Reaplica todas las reglas (generales, locales y web) a lo que no corrigió el usuario, también a lo que está sin
     categoría. Devuelve las claves que cambiaron."""
-    rules = load_rules(paths.rules, taxonomy_for(paths))
+    rules = load_rules(paths.rules, taxonomy_for(paths), pais.guardado(conn))
     cambiadas, _ = refresh_rules(conn, rules)
     nuevas, _ = apply_rules(conn, pending_jobs(conn), rules)
     apply_refunds(conn)  # las devoluciones van con su comercio
@@ -340,7 +341,6 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
                    refresh: bool = False, rebuild: bool = False, retry: bool = False,
                    second_opinion: bool = False, fill_subs: bool = False, limit: int | None = None) -> None:
     taxonomy = taxonomy_for(paths)
-    rules = load_rules(paths.rules, taxonomy=taxonomy)
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
     recorder: CallRecorder | None = None
     cliente: LLMClient | None = None
@@ -354,6 +354,7 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
         return cliente
 
     try:
+        rules = load_rules(paths.rules, taxonomy, pais.guardado(conn))
         if rebuild:
             n_rows, n_mig = rebuild_clean_keys(conn)
             log(ngettext("nombres de comercio recalculados: {n} movimiento cambia de nombre", "nombres de comercio recalculados: {n} movimientos cambian de nombre", n_rows))
@@ -684,7 +685,7 @@ def unrule(conn: sqlite3.Connection, paths: Paths, pattern: str) -> int:
     """Tras quitar una regla: lo que categorizó ella queda como si no hubiera existido. Lo que casa con otra regla pasa a
     esa; lo demás, con sus devoluciones y los comercios que heredaron por parecido, vuelve a no tener categoría para que
     la cascada lo decida. Devuelve cuántos comercios quedan sin categoría."""
-    rules = load_rules(paths.rules, taxonomy=taxonomy_for(paths))
+    rules = load_rules(paths.rules, taxonomy_for(paths), pais.guardado(conn))
     suyas: dict[str, tuple] = {}
     fuera: set[str] = set()
     for key, *era in conn.execute("SELECT key, category, subcategory, flow_type FROM merchants WHERE source = 'rule'"):

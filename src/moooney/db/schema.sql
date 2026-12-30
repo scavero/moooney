@@ -244,3 +244,6 @@ CREATE TABLE IF NOT EXISTS meta (
 -- Desde cuándo las respuestas guardadas llevan marcadas las cifras privadas (llm/ocultos.py): las anteriores no se reenvían
 -- al modelo. Si se ocultan más cifras, clave nueva.
 INSERT OR IGNORE INTO meta (key, value) VALUES ('cifras_ocultas_desde', strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'));
+-- El país (pais.py): en una base nueva aún no se sabe. La que ya tiene movimientos y no lleva esta fila es anterior al ajuste, de España.
+INSERT OR IGNORE INTO meta (key, value) SELECT 'pais', ''
+    WHERE NOT EXISTS (SELECT 1 FROM transactions) AND NOT EXISTS (SELECT 1 FROM transactions_removed);
