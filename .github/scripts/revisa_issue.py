@@ -33,7 +33,7 @@ def encuentra(texto: str) -> list[str]:
     return out
 
 
-def aviso(hallado: list[str], marca: str) -> str:
+def aviso(hallado: list[str], marca: str, repo: str) -> str:
     return f"""{marca}
 **Please check this: it looks like it contains {", ".join(hallado)}.**
 
@@ -45,7 +45,7 @@ This repository is public. If it is real data:
    [GitHub Support](https://support.github.com/) to delete it.
 4. If it was a card number, tell your bank.
 
-A made-up sample is enough: see [ADD_YOUR_BANK.md](../blob/HEAD/docs/ADD_YOUR_BANK.md#make-up-a-sample). This check is
+A made-up sample is enough: see [how to make one up](https://github.com/{repo}/blob/HEAD/docs/ADD_YOUR_BANK.md#make-up-a-sample). This check is
 automatic and can be wrong; if your data is made up, ignore it.
 
 *En castellano: parece que hay un dato bancario real. Bórralo (también del historial de ediciones) y usa uno inventado.*"""
@@ -63,9 +63,10 @@ def main() -> int:
     if not hallado:
         return 0
     marca = f"<!-- revisa-datos:{int(origen['id'])} -->"
-    ruta = f"repos/{os.environ['GITHUB_REPOSITORY']}/issues/{int(issue['number'])}/comments"
+    repo = os.environ["GITHUB_REPOSITORY"]
+    ruta = f"repos/{repo}/issues/{int(issue['number'])}/comments"
     if marca not in gh("--paginate", ruta, "--jq", ".[].body"):
-        gh(ruta, "-f", f"body={aviso(hallado, marca)}")
+        gh(ruta, "-f", f"body={aviso(hallado, marca, repo)}")
         print("aviso puesto")
     return 0
 
