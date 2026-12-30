@@ -35,7 +35,7 @@ moooney only compares what your investments are worth with inflation. It is not 
 ## Where moooney fits
 
 When you want to hand over a bank statement and see how the month will end, without setting up budgets or accounting
-first and without giving anyone your bank login. In exchange: one person, one computer, one currency, no bank connection,
+first and without giving anyone your bank login. In exchange: one person, one computer, no currency conversion, no bank connection,
 and a young project with one maintainer ([limits](RELIABILITY.md#limits)).
 
 Something wrong or outdated here? [Open an issue](https://github.com/scavero/moooney/issues/new/choose).

@@ -92,5 +92,5 @@ uv run pytest --collect-only -q    # count them
   the import screen the first time.
 - Without a balance column the reader has less to check itself with.
 - Automatic categories can be wrong; you can correct them.
-- One currency per installation. Currencies with three decimals are not supported yet. Inflation and fund prices are for
-  euros only.
+- Currencies are never added up or converted, and those with three decimals are not supported yet. Inflation is compared only
+  when your accounts are in your country's currency ([guide](GUIDE.md#country)).
