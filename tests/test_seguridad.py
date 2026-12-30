@@ -19,6 +19,7 @@ from moooney.enrich.settings import EnrichmentSettings
 from moooney.export import _texto
 from moooney.ingest import parse_santander
 from moooney.ingest.formatos import lee_formato
+from moooney.ingest.load import _write_clean_csv
 from moooney.ingest.tablas import lee_tabla
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import BASE_URL_ENV, MODEL_ENV
@@ -293,3 +294,8 @@ def test_buscar_en_duckduckgo_no_pregunta_a_otros(monkeypatch):
     with pytest.raises(ProviderError):
         DuckDuckGoProvider(EnrichmentSettings(), RateLimiter(0)).lookup("TIENDA INVENTADA")
     assert preguntados == ["duckduckgo"]
+
+
+def test_el_csv_limpio_tampoco_lleva_formulas(tmp_path):
+    mov = {"date": "2026-10-01", "value_date": None, "concept": "=HYPERLINK(1)", "amount": -1.0, "balance": None, "account": "****0000"}
+    assert ",'=HYPERLINK(1)," in _write_clean_csv([mov], tmp_path, "0" * 64).read_text(encoding="utf-8")

@@ -134,13 +134,15 @@ def select_new_rows(conn, rows: list[dict]) -> list[dict]:
 
 
 def _write_clean_csv(movs: list[dict], clean_dir: Path, sha256: str) -> Path:
+    from moooney.export import _texto  # aquí: export importa de la web, que importa de este
+
     clean_dir.mkdir(parents=True, exist_ok=True)
     out = clean_dir / f"{date.today():%Y%m%d}_{sha256[:8]}.csv"
     with out.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, TARGET_COLUMNS_FULL, extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         for m in movs:
-            w.writerow(m | {"amount": f"{m['amount']:.2f}", "balance": "" if m["balance"] is None else f"{m['balance']:.2f}"})
+            w.writerow(m | {"concept": _texto(m["concept"]), "amount": f"{m['amount']:.2f}", "balance": "" if m["balance"] is None else f"{m['balance']:.2f}"})
     return out
 
 
