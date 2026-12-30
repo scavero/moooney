@@ -120,11 +120,9 @@ def save_env_value(path: Path, name: str, value: str) -> None:
 def _write_atomic(path: Path, lines: list[str]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
+    tmp.unlink(missing_ok=True)
+    tmp.touch(0o600)  # antes de escribir las claves: en Linux solo lo lee el usuario; en Windows no hace nada
     tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)  # en Windows no hace nada; en Linux solo lo lee el usuario
-    except OSError:
-        pass
     os.replace(tmp, path)
 
 

@@ -2,6 +2,7 @@
 
 import html
 import io
+import os
 import re
 import time
 from pathlib import Path
@@ -262,3 +263,16 @@ def test_una_cookie_o_un_codigo_raros_no_dan_error(app_con_clave, monkeypatch):
         for rara in (b"9\xb2.abc", b"9999999999.\xe9", b"1" * 5000 + b".abc", b"."):
             assert c.get("/transactions", headers={b"Cookie": auth.COOKIE.encode() + b"=" + rara}).status_code == 303
         assert c.post("/login", data={"user": "ana", "password": "clave-de-prueba", "code": "ñ"}).status_code == 401
+
+
+@pytest.mark.skipif(os.name == "nt", reason="en Windows los permisos son de la carpeta")
+def test_las_claves_no_pasan_por_un_fichero_que_lean_otros(tmp_path, monkeypatch):
+    modos, escribe = [], Path.write_text
+
+    def mira(ruta, *args, **kwargs):
+        n = escribe(ruta, *args, **kwargs)
+        modos.append(ruta.stat().st_mode & 0o777)
+        return n
+    monkeypatch.setattr(Path, "write_text", mira)
+    envfile.save_env_value(tmp_path / ".env", "LITELLM_API_KEY", "inventada")
+    assert modos == [0o600] and (tmp_path / ".env").stat().st_mode & 0o777 == 0o600
