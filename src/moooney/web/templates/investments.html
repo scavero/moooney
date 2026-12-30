@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% block title %}Inversiones{% endblock %}
+{% block title %}{{ _('Inversiones') }}{% endblock %}
 {% block content %}
-{% macro puntos(p) %}{{ ('%+.1f'|format(p + 0))|replace('.', ',') }} %{% endmacro %}
+{% macro puntos(p) %}{{ p|por_ciento(1, signo=true) }}{% endmacro %}
 {% macro porc(v) %}{{ puntos((v * 100)|round(1)) }}{% endmacro %}
 {% macro tipo(key, ahorro, texto) %}<form hx-boost="false" method="post" action="/investments/kind"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="ahorro" value="{{ 1 if ahorro else 0 }}"><button class="btn ghost" type="submit">{{ texto }}</button></form>{% endmacro %}
 <div class="topbar">
-  <div><h1>Inversiones</h1>{% set precios = moneda().codigo == "EUR" %}<div class="subtitle">Lo que tienes invertido y ahorrado{{ ", frente al IPC" if precios }} y a dónde llega.</div></div>
-  {% if inf and precios and not snapshot %}<form method="post" action="/investments/refresh"><button class="btn ghost" type="submit" {% if offline %}disabled{% endif %}>Actualizar precios e IPC</button></form>{% endif %}
+  <div><h1>{{ _('Inversiones') }}</h1>{% set precios = moneda().codigo == "EUR" %}<div class="subtitle">{{ _('Lo que tienes invertido y ahorrado, frente al IPC, y a dónde llega.') if precios else _('Lo que tienes invertido y ahorrado y a dónde llega.') }}</div></div>
+  {% if inf and precios and not snapshot %}<form method="post" action="/investments/refresh"><button class="btn ghost" type="submit" {% if offline %}disabled{% endif %}>{{ _('Actualizar precios e IPC') }}</button></form>{% endif %}
 </div>
 {% if notice %}<div class="notice {{ notice_kind or 'ok' }}">{{ notice }}</div>{% endif %}
 
@@ -48,49 +48,49 @@
 {% set apartado = track.apartado %}
 {% set hoy = inf.meses[-1] if inf else none %}
 <div class="card section" id="inv-resumen">
-  <div class="verdict-label">Tus inversiones valen hoy</div>
+  <div class="verdict-label">{{ _('Tus inversiones valen hoy') }}</div>
   <div class="inv-hero">{{ valor|eur }}</div>
   {% if hoy %}{% set gana = redondea(hoy.valor) - redondea(hoy.aportado) %}{# la resta de lo que se enseña, para que cuadre a la vista #}
-  <p style="margin:0"><strong class="{{ 'pos' if gana >= 0 else 'neg' }}">{{ gana|abs|eur }} {{ 'ganados' if gana >= 0 else 'perdidos' }}</strong>{% if hoy.aportado > 0 %} sobre {{ hoy.aportado|eur }} {{ 'que has puesto' if not track.inversion_previa else 'puestos, contando ' ~ (track.inversion_previa|eur) ~ ' que no salen en tus extractos' }}{% endif %}.
-  {% if hoy.liston is not none %}{% set dif = hoy.valor - hoy.liston %}{{ 'Vas ganando a la inflación' if dif >= 0 else 'La inflación te va ganando' }}: <strong class="{{ 'pos' if dif >= 0 else 'neg' }}">{{ dif|abs|eur }} {{ 'por encima' if dif >= 0 else 'por debajo' }}</strong> de lo que haría falta para no perder poder de compra.{% else %}Falta el IPC: pulsa «Actualizar precios e IPC» para compararlo con la inflación.{% endif %}</p>
+  <p style="margin:0"><strong class="{{ 'pos' if gana >= 0 else 'neg' }}">{{ _('{importe} ganados', importe=gana|abs|eur) if gana >= 0 else _('{importe} perdidos', importe=gana|abs|eur) }}</strong>{% if hoy.aportado > 0 %} {{ _('sobre {importe} que has puesto', importe=hoy.aportado|eur) if not track.inversion_previa else _('sobre {importe} puestos, contando {previo} que no salen en tus extractos', importe=hoy.aportado|eur, previo=track.inversion_previa|eur) }}{% endif %}.
+  {% if hoy.liston is not none %}{% set dif = hoy.valor - hoy.liston %}{{ _('Vas ganando a la inflación: <strong class="pos">{importe} por encima</strong> de lo que haría falta para no perder poder de compra.', importe=dif|abs|eur) if dif >= 0 else _('La inflación te va ganando: <strong class="neg">{importe} por debajo</strong> de lo que haría falta para no perder poder de compra.', importe=dif|abs|eur) }}{% else %}{{ _('Falta el IPC: pulsa «Actualizar precios e IPC» para compararlo con la inflación.') }}{% endif %}</p>
   {% endif %}
-  {% if track.sin_valorar and precios %}<p class="concept" style="margin:4px 0 0">Incluye {{ track.sin_valorar|eur }} en inversiones sin precio, por lo que {{ 'apuntaste' if track.sin_precio_apuntado else 'aportaste' }}. <a href="#inv-list">Identificarlas ↓</a></p>{% endif %}
+  {% if track.sin_valorar and precios %}<p class="concept" style="margin:4px 0 0">{{ _('Incluye {importe} en inversiones sin precio, por lo que apuntaste.', importe=track.sin_valorar|eur) if track.sin_precio_apuntado else _('Incluye {importe} en inversiones sin precio, por lo que aportaste.', importe=track.sin_valorar|eur) }} <a href="#inv-list">{{ _('Identificarlas ↓') }}</a></p>{% endif %}
   {% if not snapshot %}<details class="mini-fold" id="inv-banco">
-    <summary>¿No coincide con tu banco? Corrígelo</summary>
+    <summary>{{ _('¿No coincide con tu banco? Corrígelo') }}</summary>
     <form hx-boost="false" method="post" action="/investments/today">
-      <p class="concept">Pon lo que te dice el banco que tienes hoy. Desde ahí sube y baja solo, con el precio y con lo que muevas. Si falta en un fondo y sobra en otro, cuenta como un traspaso entre ellos. Vacío: se calcula con tus extractos.</p>
+      <p class="concept">{{ _('Pon lo que te dice el banco que tienes hoy. Desde ahí sube y baja solo, con el precio y con lo que muevas. Si falta en un fondo y sobra en otro, cuenta como un traspaso entre ellos. Vacío: se calcula con tus extractos.') }}</p>
       <div class="inv-banco">
         {% for f in (inf.fondos if inf else []) %}<label class="date-field">{{ f.name }} ({{ moneda().simbolo }})<input type="hidden" name="ref" value="{{ f.ref }}"><input type="number" inputmode="decimal" name="vale" min="0" step="any" value="{{ '%.*f'|format(moneda().decimales, f.valor) if f.apuntado else '' }}" placeholder="{{ '%.*f'|format(moneda().decimales, f.valor) }}"></label>
         {% endfor %}
-        <label class="date-field">{{ "Cripto y otras sin precio" if precios else "Inversiones" }} ({{ moneda().simbolo }})<input type="number" inputmode="decimal" name="sin_precio" min="0" step="any" value="{{ '%.*f'|format(moneda().decimales, track.sin_valorar) if track.sin_precio_apuntado else '' }}"></label>
-        <label class="date-field">Ahorro aparte: otras cuentas y efectivo ({{ moneda().simbolo }})<input type="number" inputmode="decimal" name="aparte" min="0" step="any" value="{{ '%.*f'|format(moneda().decimales, aparte) if track.aparte_apuntado else '' }}"></label>
+        <label class="date-field">{{ _('Cripto y otras sin precio') if precios else _('Inversiones') }} ({{ moneda().simbolo }})<input type="number" inputmode="decimal" name="sin_precio" min="0" step="any" value="{{ '%.*f'|format(moneda().decimales, track.sin_valorar) if track.sin_precio_apuntado else '' }}"></label>
+        <label class="date-field">{{ _('Ahorro aparte: otras cuentas y efectivo') }} ({{ moneda().simbolo }})<input type="number" inputmode="decimal" name="aparte" min="0" step="any" value="{{ '%.*f'|format(moneda().decimales, aparte) if track.aparte_apuntado else '' }}"></label>
       </div>
-      <button class="btn primary" type="submit">Guardar</button>
+      <button class="btn primary" type="submit">{{ _('Guardar') }}</button>
     </form>
   </details>{% endif %}
 </div>
 {% endif %}
 {% if inf %}{% set a = inf.anio %}{% set propio = a.hoy if a.propio is none else a.propio %}
 <div class="grid kpis section" id="inv-anio">
-  <div class="card kpi"><div class="label">IPC acumulado en {{ a.anio }}</div><div class="value">{{ porc(a.ipc) if a.ipc is not none else '—' }}</div>
-    <div class="hint">{% if a.hasta %}{{ 'enero' if a.hasta[5:] == '01' else 'de enero a ' ~ (a.hasta|mes).split()[0] }}, lo último publicado{% else %}aún no se ha publicado ningún mes{% endif %}</div></div>
-  <div class="card kpi"><div class="label">Tu revalorización en {{ a.anio }}</div><div class="value {{ '' if a.propio is none else 'pos' if a.propio >= a.ipc else 'neg' }}">{{ porc(propio) if propio is not none else '—' }}</div>
-    <div class="hint">{% if a.propio is not none %}{% set dif = ((a.propio * 100)|round(1) - (a.ipc * 100)|round(1))|round(1) %}en los mismos meses: {{ ('%.1f'|format(dif|abs))|replace('.', ',') }} puntos {{ 'por encima' if dif >= 0 else 'por debajo' }} del IPC · hasta hoy, {{ porc(a.hoy) }}{% elif a.hoy is not none %}hasta hoy{{ ', solo en los meses con inversiones: no se compara con el IPC' if a.hasta }}{% else %}hace falta más de un mes invertido{% endif %}</div></div>
+  <div class="card kpi"><div class="label">{{ _('IPC acumulado en {año}', año=a.anio) }}</div><div class="value">{{ porc(a.ipc) if a.ipc is not none else '—' }}</div>
+    <div class="hint">{% if a.hasta %}{{ _('enero, lo último publicado') if a.hasta[5:] == '01' else _('de enero a {mes}, lo último publicado', mes=idioma.nombre_mes(a.hasta[5:7]|int)) }}{% else %}{{ _('aún no se ha publicado ningún mes') }}{% endif %}</div></div>
+  <div class="card kpi"><div class="label">{{ _('Tu revalorización en {año}', año=a.anio) }}</div><div class="value {{ '' if a.propio is none else 'pos' if a.propio >= a.ipc else 'neg' }}">{{ porc(propio) if propio is not none else '—' }}</div>
+    <div class="hint">{% if a.propio is not none %}{% set dif = ((a.propio * 100)|round(1) - (a.ipc * 100)|round(1))|round(1) %}{{ _('en los mismos meses: {n} puntos por encima del IPC', n=dif|abs|numero(1)) if dif >= 0 else _('en los mismos meses: {n} puntos por debajo del IPC', n=dif|abs|numero(1)) }} · {{ _('hasta hoy, {pct}', pct=porc(a.hoy)) }}{% elif a.hoy is not none %}{{ _('hasta hoy, solo en los meses con inversiones: no se compara con el IPC') if a.hasta else _('hasta hoy') }}{% else %}{{ _('hace falta más de un mes invertido') }}{% endif %}</div></div>
 </div>
 {% endif %}
 {% if inf and inf.meses|length > 1 %}
 <div class="card section" id="inv-ipc">
-  <div class="inv-cab"><h2>Tú contra el IPC</h2>
-    <div class="segmented" role="group" aria-label="Periodo de la gráfica"><button type="button" data-rango="anio" aria-pressed="true">Este año</button><button type="button" data-rango="12" aria-pressed="false">12 meses</button><button type="button" data-rango="todo" aria-pressed="false">Todo</button></div></div>
+  <div class="inv-cab"><h2>{{ _('Tú contra el IPC') }}</h2>
+    <div class="segmented" role="group" aria-label="{{ _('Periodo de la gráfica') }}"><button type="button" data-rango="anio" aria-pressed="true">{{ _('Este año') }}</button><button type="button" data-rango="12" aria-pressed="false">{{ _('12 meses') }}</button><button type="button" data-rango="todo" aria-pressed="false">{{ _('Todo') }}</button></div></div>
   <p class="inv-leyenda" id="ipc-leyenda" aria-live="polite"></p>
-  <div class="chart-box small"><canvas id="chart-ipc" role="img" aria-label="Revalorización acumulada de tus inversiones y subida acumulada del IPC. Las mismas cifras, mes a mes, en la tabla de abajo"></canvas></div>
-  <details class="mini-fold"><summary>Mes a mes, en una tabla</summary>
+  <div class="chart-box small"><canvas id="chart-ipc" role="img" aria-label="{{ _('Revalorización acumulada de tus inversiones y subida acumulada del IPC. Las mismas cifras, mes a mes, en la tabla de abajo') }}"></canvas></div>
+  <details class="mini-fold"><summary>{{ _('Mes a mes, en una tabla') }}</summary>
   <div class="scroll-x"><table class="inv-tabla" data-more="12">
-    <tr><th>Mes</th><th class="num inv-ancho">Valor</th><th class="num">Inversiones</th><th class="num">IPC</th><th class="num">Diferencia</th></tr>
+    <tr><th>{{ _('Mes') }}</th><th class="num inv-ancho">{{ _('Valor') }}</th><th class="num">{{ _('Inversiones') }}</th><th class="num">{{ _('IPC') }}</th><th class="num">{{ _('Diferencia') }}</th></tr>
     {% for m in inf.meses|reverse %}
-    <tr><td>{{ m.month|mes }}{% if loop.first %} <span class="concept">en curso</span>{% endif %}<div class="concept inv-movil">{{ m.valor|eur }}</div></td><td class="num inv-ancho">{{ m.valor|eur }}</td>
+    <tr><td>{{ m.month|mes }}{% if loop.first %} <span class="concept">{{ _('en curso') }}</span>{% endif %}<div class="concept inv-movil">{{ m.valor|eur }}</div></td><td class="num inv-ancho">{{ m.valor|eur }}</td>
       <td class="num">{{ porc(m.rento) if m.rento is not none else '—' }}</td>
-      <td class="num">{{ porc(m.ipc) if m.ipc is not none else 'sin publicar' if inf.ultimo_ipc and m.month > inf.ultimo_ipc else '—' }}</td>
+      <td class="num">{{ porc(m.ipc) if m.ipc is not none else _('sin publicar') if inf.ultimo_ipc and m.month > inf.ultimo_ipc else '—' }}</td>
       <td class="num">{% if m.rento is not none and m.ipc is not none %}{% set dif = ((m.rento * 100)|round(1) - (m.ipc * 100)|round(1))|round(1) %}<span class="{{ 'pos' if dif >= 0 else 'neg' }}">{{ puntos(dif) }}</span>{% else %}—{% endif %}</td></tr>
     {% endfor %}
   </table></div>
@@ -98,55 +98,55 @@
 </div>
 
 <div class="card section">
-  <h2 style="margin-bottom:var(--s1)">Tu cartera</h2>
+  <h2 style="margin-bottom:var(--s1)">{{ _('Tu cartera') }}</h2>
   <div class="scroll-x"><table class="inv-tabla">
-    <tr><th>Inversión</th><th class="num inv-ancho">Has puesto</th><th class="num">Vale</th><th class="num">Ganancia</th><th class="num inv-ancho">En un año</th></tr>
+    <tr><th>{{ _('Inversión') }}</th><th class="num inv-ancho">{{ _('Has puesto') }}</th><th class="num">{{ _('Vale') }}</th><th class="num">{{ _('Ganancia') }}</th><th class="num inv-ancho">{{ _('En un año') }}</th></tr>
     {% for f in inf.fondos %}{% set g = redondea(f.valor) - redondea(f.aportado) %}{% set parte = f.valor / valor * 100 if valor else 0 %}
     <tr><td><span style="font-weight:500">{{ f.name }}</span>
-      <div class="bar" role="img" aria-label="{{ '%.0f'|format(parte) }} % de tus inversiones"><span style="width:{{ '%.1f'|format(parte) }}%"></span></div>
-      <div class="concept">{{ '%.0f'|format(parte) }} % · {{ f.code }} · precio del {{ f.fecha_precio|fecha }}{% if f.apuntado %} · según tu banco el {{ f.apuntado|fecha }}{% endif %}{% if f.sin_precio %} · {{ f.sin_precio|cuantos('aportación sin precio, no cuenta', 'aportaciones sin precio, no cuentan') }}{% endif %}</div>
-      <div class="concept inv-movil">{% if f.aportado > 0 %}Has puesto {{ f.aportado|eur }}{% endif %}{% if f.un_anio %}{{ ' · en' if f.aportado > 0 else 'En' }} un año, {{ porc(f.un_anio[0]) }}{% endif %}</div>
-      {% for t in f.traspasos %}<div class="concept">{{ 'Traspaso a ' ~ t.a if t.de == f.name else 'Traspaso desde ' ~ t.de }}: {{ t.euros|eur }} hacia el {{ t.dia|fecha(true) }}</div>{% endfor %}
-      {% if f.incompleto %}<div class="flag">Has reembolsado más de lo que se ve entrar: el valor puede quedarse corto. <a href="#inv-banco">Corrígelo con lo que dice tu banco</a>.</div>{% endif %}</td>
+      <div class="bar" role="img" aria-label="{{ _('{pct} de tus inversiones', pct=parte|por_ciento) }}"><span style="width:{{ '%.1f'|format(parte) }}%"></span></div>
+      <div class="concept">{{ parte|por_ciento }} · {{ f.code }} · {{ _('precio del {día}', día=f.fecha_precio|fecha) }}{% if f.apuntado %} · {{ _('según tu banco el {día}', día=f.apuntado|fecha) }}{% endif %}{% if f.sin_precio %} · {{ ngettext('{n} aportación sin precio, no cuenta', '{n} aportaciones sin precio, no cuentan', f.sin_precio) }}{% endif %}</div>
+      <div class="concept inv-movil">{% if f.aportado > 0 %}{{ _('Has puesto {importe}', importe=f.aportado|eur) }}{% endif %}{% if f.un_anio %}{% set anual = _('en un año, {pct}', pct=porc(f.un_anio[0])) %}{{ ' · ' ~ anual if f.aportado > 0 else anual|mayuscula }}{% endif %}</div>
+      {% for t in f.traspasos %}<div class="concept">{{ _('Traspaso a {fondo}: {importe} hacia el {día}', fondo=t.a, importe=t.euros|eur, día=t.dia|fecha(true)) if t.de == f.name else _('Traspaso desde {fondo}: {importe} hacia el {día}', fondo=t.de, importe=t.euros|eur, día=t.dia|fecha(true)) }}</div>{% endfor %}
+      {% if f.incompleto %}<div class="flag">{{ _('Has reembolsado más de lo que se ve entrar: el valor puede quedarse corto. <a href="#inv-banco">Corrígelo con lo que dice tu banco</a>.') }}</div>{% endif %}</td>
       <td class="num inv-ancho">{{ f.aportado|eur if f.aportado > 0 else '—' }}</td><td class="num"><strong>{{ f.valor|eur }}</strong></td>
       <td class="num"><span class="{{ 'pos' if g >= 0 else 'neg' }}">{{ '+' if g >= 0 }}{{ g|eur }}</span>{% if f.aportado > 0 %}<div class="concept">{{ porc(g / f.aportado) }}</div>{% endif %}</td>
-      <td class="num inv-ancho">{% if f.un_anio %}{{ porc(f.un_anio[0]) }}<div class="concept">IPC {{ porc(f.un_anio[1]) }}</div>{% else %}—{% endif %}</td></tr>
+      <td class="num inv-ancho">{% if f.un_anio %}{{ porc(f.un_anio[0]) }}<div class="concept">{{ _('IPC') }} {{ porc(f.un_anio[1]) }}</div>{% else %}—{% endif %}</td></tr>
     {% endfor %}
-    {% if track and track.sin_valorar %}<tr><td><span style="font-weight:500">Sin precio</span><div class="concept">Cripto y otras, por lo que {{ 'apuntaste' if track.sin_precio_apuntado else 'aportaste' }}</div></td><td class="num inv-ancho">—</td><td class="num"><strong>{{ track.sin_valorar|eur }}</strong></td><td class="num">—</td><td class="num inv-ancho">—</td></tr>{% endif %}
+    {% if track and track.sin_valorar %}<tr><td><span style="font-weight:500">{{ _('Sin precio') }}</span><div class="concept">{{ _('Cripto y otras, por lo que apuntaste') if track.sin_precio_apuntado else _('Cripto y otras, por lo que aportaste') }}</div></td><td class="num inv-ancho">—</td><td class="num"><strong>{{ track.sin_valorar|eur }}</strong></td><td class="num">—</td><td class="num inv-ancho">—</td></tr>{% endif %}
   </table></div>
 </div>
 {% endif %}
 {% if track %}
 <div class="card section" id="ahorro">
-  <h2 style="margin-bottom:4px">Cuánto tienes y a dónde llega</h2>
-  {% macro reparto(inversion, aparte) %}{{ inversion|eur }} al mes a inversión{% if aparte > 0 %} y {{ aparte|eur }} a ahorro aparte{% elif aparte %} y sacar {{ aparte|abs|eur }} de tu ahorro aparte{% endif %}{% endmacro %}
-  {% if track.meses_media %}<p style="margin:0 0 var(--s2)">Si sigues como en {{ 'el último mes completo' if track.meses_media == 1 else 'los %d últimos meses completos'|format(track.meses_media) }}: {{ reparto(track.media_inversion, track.media_aparte) }}, con la cuenta {{ 'subiendo' if track.media_cuenta >= 0 else 'bajando' }} {{ track.media_cuenta|abs|eur }} al mes.</p>{% endif %}
+  <h2 style="margin-bottom:4px">{{ _('Cuánto tienes y a dónde llega') }}</h2>
+  {% macro reparto(inversion, aparte) %}{% set datos = {'importe': inversion|eur, 'aparte': aparte|abs|eur} %}{{ _('{importe} al mes a inversión y {aparte} a ahorro aparte', **datos) if aparte > 0 else _('{importe} al mes a inversión y sacar {aparte} de tu ahorro aparte', **datos) if aparte else _('{importe} al mes a inversión', importe=datos.importe) }}{% endmacro %}
+  {% if track.meses_media %}<p style="margin:0 0 var(--s2)">{% set datos = {'reparto': reparto(track.media_inversion, track.media_aparte), 'importe': track.media_cuenta|abs|eur} %}{{ ngettext('Si sigues como en el último mes completo: {reparto}, con la cuenta subiendo {importe} al mes.', 'Si sigues como en los {n} últimos meses completos: {reparto}, con la cuenta subiendo {importe} al mes.', track.meses_media, **datos) if track.media_cuenta >= 0 else ngettext('Si sigues como en el último mes completo: {reparto}, con la cuenta bajando {importe} al mes.', 'Si sigues como en los {n} últimos meses completos: {reparto}, con la cuenta bajando {importe} al mes.', track.meses_media, **datos) }}</p>{% endif %}
   <div class="inv-ajustes">
-    <label class="date-field">Proyección <select id="save-years"><option value="0">Solo hasta hoy</option><option value="5" selected>A 5 años</option><option value="10">A 10 años</option><option value="20">A 20 años</option><option value="30">A 30 años</option></select></label>
-    <label class="date-field">Rentabilidad al año (%) <input id="save-rate" type="number" inputmode="decimal" min="-20" max="30" step="0.5" value="4"></label>
+    <label class="date-field">{{ _('Proyección') }} <select id="save-years"><option value="0">{{ _('Solo hasta hoy') }}</option><option value="5" selected>{{ _('A 5 años') }}</option><option value="10">{{ _('A 10 años') }}</option><option value="20">{{ _('A 20 años') }}</option><option value="30">{{ _('A 30 años') }}</option></select></label>
+    <label class="date-field">{{ _('Rentabilidad al año (%)') }} <input id="save-rate" type="number" inputmode="decimal" min="-20" max="30" step="0.5" value="4"></label>
   </div>
-  <div class="chart-box small"><canvas id="chart-inv" role="img" aria-label="Valor de las inversiones, {{ "listón del IPC, " if precios }}lo aportado y el ahorro, mes a mes, y su proyección"></canvas></div>
-  <fieldset class="inv-lineas"><legend class="sr-only">Líneas de la gráfica</legend>
-    <label><input type="checkbox" data-linea="valor" checked><i style="background:var(--chart-1)"></i>Inversiones</label>
-    {% if hoy and hoy.liston is not none %}<label><input type="checkbox" data-linea="liston" checked><i style="background:var(--chart-6)"></i>Para empatar al IPC</label>{% endif %}
-    <label><input type="checkbox" data-linea="aportado" checked><i style="background:var(--chart-3)"></i>Lo aportado</label>
-    {% if track.aparte|select|list %}<label><input type="checkbox" data-linea="aparte" checked><i style="background:var(--chart-7)"></i>Ahorro aparte</label>{% endif %}
-    <label><input type="checkbox" data-linea="saldo"><i style="background:var(--chart-4)"></i>Saldo de la cuenta</label>
+  <div class="chart-box small"><canvas id="chart-inv" role="img" aria-label="{{ _('Valor de las inversiones, listón del IPC, lo aportado y el ahorro, mes a mes, y su proyección') if precios else _('Valor de las inversiones, lo aportado y el ahorro, mes a mes, y su proyección') }}"></canvas></div>
+  <fieldset class="inv-lineas"><legend class="sr-only">{{ _('Líneas de la gráfica') }}</legend>
+    <label><input type="checkbox" data-linea="valor" checked><i style="background:var(--chart-1)"></i>{{ _('Inversiones') }}</label>
+    {% if hoy and hoy.liston is not none %}<label><input type="checkbox" data-linea="liston" checked><i style="background:var(--chart-6)"></i>{{ _('Para empatar al IPC') }}</label>{% endif %}
+    <label><input type="checkbox" data-linea="aportado" checked><i style="background:var(--chart-3)"></i>{{ _('Lo aportado') }}</label>
+    {% if track.aparte|select|list %}<label><input type="checkbox" data-linea="aparte" checked><i style="background:var(--chart-7)"></i>{{ _('Ahorro aparte') }}</label>{% endif %}
+    <label><input type="checkbox" data-linea="saldo"><i style="background:var(--chart-4)"></i>{{ _('Saldo de la cuenta') }}</label>
   </fieldset>
   <p id="save-out" style="margin:var(--s2) 0" aria-live="polite"></p>
   <details class="mini-fold">
-    <summary>De dónde sale ese dinero</summary>
-  <p style="margin:0 0 var(--s2)">Desde {{ track.months[0]|mes }} has ahorrado <strong>{{ (cuenta + apartado + invertido)|eur }}</strong>, lo que ha entrado menos lo que has gastado. Has puesto {{ invertido|eur }} en inversión{% if apartado > 0 %} y {{ apartado|eur }} en ahorro aparte{% elif apartado < 0 %} y has sacado {{ apartado|abs|eur }} de tu ahorro aparte{% endif %}.
-    {% if track.saldo_inicial is not none %}El saldo de la cuenta ha pasado de {{ track.saldo_inicial|eur }} a {{ track.saldo[-1]|eur }}{% if track.sin_explicar|abs >= 1 %}: {{ track.sin_explicar|abs|eur }} {{ 'más' if track.sin_explicar > 0 else 'menos' }} de lo que sale con esas cifras, por traspasos con otras cuentas tuyas, compras con tarjeta que aún no te han cobrado o días que faltan en tus extractos{% endif %}.{% endif %}
-    {% if track.aparte_visto is not none %}{% set visto = redondea(track.aparte_visto) %}{% set dicho = redondea(track.aparte_previo + track.aparte_visto) %}En tu ahorro aparte hay {{ (dicho - visto)|eur }} que no salen en tus extractos: apuntaste {{ dicho|eur }} y hasta ese día {% if visto >= 0 %}solo se ven entrar {{ visto|eur }}{% else %}habías sacado {{ visto|abs|eur }} más de lo que se ve entrar{% endif %}.
-    {% elif track.aparte_previo %}Tu ahorro aparte ya tenía al menos {{ track.aparte_previo|eur }} antes de tu primer extracto, porque has sacado más de lo que se ve entrar{% if track.aparte_apuntado %}.{% else %}: hoy quedan como mínimo {{ aparte|eur }}.{% endif %}{% endif %}
-    {% if track.aparte_apuntado %}Hoy tiene {{ aparte|eur }}, según lo que apuntaste el {{ track.aparte_apuntado|fecha }}{% if track.aparte_sin_rastro %}: otros {{ track.aparte_sin_rastro|eur }} salieron de ahí sin pasar por tu cuenta{% endif %}.{% endif %}</p>
+    <summary>{{ _('De dónde sale ese dinero') }}</summary>
+  <p style="margin:0 0 var(--s2)">{{ _('Desde {mes} has ahorrado <strong>{importe}</strong>, lo que ha entrado menos lo que has gastado.', mes=track.months[0]|mes, importe=(cuenta + apartado + invertido)|eur) }} {% set datos = {'importe': invertido|eur, 'aparte': apartado|abs|eur} %}{{ _('Has puesto {importe} en inversión y {aparte} en ahorro aparte.', **datos) if apartado > 0 else _('Has puesto {importe} en inversión y has sacado {aparte} de tu ahorro aparte.', **datos) if apartado < 0 else _('Has puesto {importe} en inversión.', importe=invertido|eur) }}
+    {% if track.saldo_inicial is not none %}{% set datos = {'antes': track.saldo_inicial|eur, 'ahora': track.saldo[-1]|eur, 'importe': track.sin_explicar|abs|eur} %}{{ _('El saldo de la cuenta ha pasado de {antes} a {ahora}.', antes=datos.antes, ahora=datos.ahora) if track.sin_explicar|abs < 1 else _('El saldo de la cuenta ha pasado de {antes} a {ahora}: {importe} más de lo que sale con esas cifras, por traspasos con otras cuentas tuyas, compras con tarjeta que aún no te han cobrado o días que faltan en tus extractos.', **datos) if track.sin_explicar > 0 else _('El saldo de la cuenta ha pasado de {antes} a {ahora}: {importe} menos de lo que sale con esas cifras, por traspasos con otras cuentas tuyas, compras con tarjeta que aún no te han cobrado o días que faltan en tus extractos.', **datos) }}{% endif %}
+    {% if track.aparte_visto is not none %}{% set visto = redondea(track.aparte_visto) %}{% set dicho = redondea(track.aparte_previo + track.aparte_visto) %}{% set datos = {'importe': (dicho - visto)|eur, 'apuntado': dicho|eur, 'visto': visto|abs|eur} %}{{ _('En tu ahorro aparte hay {importe} que no salen en tus extractos: apuntaste {apuntado} y hasta ese día solo se ven entrar {visto}.', **datos) if visto >= 0 else _('En tu ahorro aparte hay {importe} que no salen en tus extractos: apuntaste {apuntado} y hasta ese día habías sacado {visto} más de lo que se ve entrar.', **datos) }}
+    {% elif track.aparte_previo %}{{ _('Tu ahorro aparte ya tenía al menos {importe} antes de tu primer extracto, porque has sacado más de lo que se ve entrar.', importe=track.aparte_previo|eur) if track.aparte_apuntado else _('Tu ahorro aparte ya tenía al menos {importe} antes de tu primer extracto, porque has sacado más de lo que se ve entrar: hoy quedan como mínimo {quedan}.', importe=track.aparte_previo|eur, quedan=aparte|eur) }}{% endif %}
+    {% if track.aparte_apuntado %}{{ _('Hoy tiene {importe}, según lo que apuntaste el {día}: otros {otros} salieron de ahí sin pasar por tu cuenta.', importe=aparte|eur, día=track.aparte_apuntado|fecha, otros=track.aparte_sin_rastro|eur) if track.aparte_sin_rastro else _('Hoy tiene {importe}, según lo que apuntaste el {día}.', importe=aparte|eur, día=track.aparte_apuntado|fecha) }}{% endif %}</p>
   </details>
   <details class="mini-fold">
-    <summary>Cómo se calcula</summary>
+    <summary>{{ _('Cómo se calcula') }}</summary>
     <div class="concept">
-      {% if precios %}<p>El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos. El listón es cada aportación actualizada con el IPC general del INE desde su mes. Los meses sin IPC publicado usan el último{% if inf and inf.ultimo_ipc %} ({{ inf.ultimo_ipc|mes }}){% endif %}. Lo que compraste antes de tu primer extracto y los traspasos entre fondos solo se conocen si pones lo que dice tu banco: un traspaso se fecha en la primera aportación al fondo que lo recibe y se lleva lo que te costó. Lo que ya tenías cuenta al precio de tu primera aportación visible: lo ganado antes no se ve.</p>{% endif %}
-      <p>Línea continua: lo que ya ha pasado. Discontinua: si sigues a tu ritmo. Lo que ahorras al mes es la media de esos meses, con las pagas extra y los gastos sueltos{% if track.meses_media >= 6 %}; lo que va a inversión y a ahorro aparte, la media sin los meses más altos ni los más bajos, para no repetir cada mes una aportación suelta{% endif %}. La rentabilidad es una suposición tuya, no una previsión, y solo se aplica a las inversiones: la cuenta y el ahorro aparte crecen con lo que metes. Si el ritmo vacía la cuenta, desde ese mes solo se aparta lo que ahorras.{% if precios %} El listón del IPC no se proyecta.{% endif %}</p>
+      {% if precios %}<p>{{ _('El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos. El listón es cada aportación actualizada con el IPC general del INE desde su mes. Los meses sin IPC publicado usan el último') }}{% if inf and inf.ultimo_ipc %} ({{ inf.ultimo_ipc|mes }}){% endif %}. {{ _('Lo que compraste antes de tu primer extracto y los traspasos entre fondos solo se conocen si pones lo que dice tu banco: un traspaso se fecha en la primera aportación al fondo que lo recibe y se lleva lo que te costó. Lo que ya tenías cuenta al precio de tu primera aportación visible: lo ganado antes no se ve.') }}</p>{% endif %}
+      <p>{{ _('Línea continua: lo que ya ha pasado. Discontinua: si sigues a tu ritmo. Lo que ahorras al mes es la media de esos meses, con las pagas extra y los gastos sueltos') }}{% if track.meses_media >= 6 %}; {{ _('lo que va a inversión y a ahorro aparte, la media sin los meses más altos ni los más bajos, para no repetir cada mes una aportación suelta') }}{% endif %}. {{ _('La rentabilidad es una suposición tuya, no una previsión, y solo se aplica a las inversiones: la cuenta y el ahorro aparte crecen con lo que metes. Si el ritmo vacía la cuenta, desde ese mes solo se aparta lo que ahorras.') }}{% if precios %} {{ _('El listón del IPC no se proyecta.') }}{% endif %}</p>
     </div>
   </details>
 </div>
@@ -155,54 +155,54 @@
 <div class="card section" id="inv-list">
   {% set pendientes = claves|rejectattr('ahorro')|selectattr('state', 'in', [none, 'propuesta'])|list %}
   <details class="fold"{% if pendientes or not inf %} open{% endif %}>
-  <summary><h2>De qué movimientos sale</h2><span class="concept">{{ claves|length|cuantos('concepto') }} de tu banco{% if pendientes and precios %} · {{ pendientes|length }} sin identificar{% endif %}</span></summary>
-  <p class="concept" style="margin:var(--s1) 0 var(--s2)">Movimientos marcados como «Ahorro e inversión». ¿Falta alguno, por ejemplo un traspaso a tu cuenta de ahorro? Cámbiale la categoría en <a href="/transactions">Movimientos</a> y aparecerá aquí.</p>
+  <summary><h2>{{ _('De qué movimientos sale') }}</h2><span class="concept">{{ ngettext('{n} concepto de tu banco', '{n} conceptos de tu banco', claves|length) }}{% if pendientes and precios %} · {{ _('{n} sin identificar', n=pendientes|length) }}{% endif %}</span></summary>
+  <p class="concept" style="margin:var(--s1) 0 var(--s2)">{{ _('Movimientos marcados como «Ahorro e inversión». ¿Falta alguno, por ejemplo un traspaso a tu cuenta de ahorro? Cámbiale la categoría en <a href="/transactions">Movimientos</a> y aparecerá aquí.') }}</p>
   {% set nuevas = claves|rejectattr('ahorro')|selectattr('state', 'none')|list %}
-  {% if not precios %}<div class="notice">moooney solo busca precios de fondos e inflación en euros. Apunta <a href="#inv-banco">lo que valen hoy</a> y desde ahí suma y resta lo que muevas.</div>
+  {% if not precios %}<div class="notice">{{ _('moooney solo busca precios de fondos e inflación en euros. Apunta <a href="#inv-banco">lo que valen hoy</a> y desde ahí suma y resta lo que muevas.') }}</div>
   {% elif nuevas and not snapshot %}
-  <div class="notice">Hay {{ nuevas|length }} sin identificar. Para {{ 'buscarla' if nuevas|length == 1 else 'buscarlas' }} se envía al Financial Times solo este texto, sin importes ni fechas:
-    {% for c in nuevas if c.query %}<strong>{{ c.query }}</strong>{{ ', ' if not loop.last }}{% else %}nada ({{ 'el concepto no dice' if nuevas|length == 1 else 'los conceptos no dicen' }} qué fondo es){% endfor %}.
-    <div class="actions" style="margin-top:8px"><button class="btn primary" hx-post="/investments/discover" hx-target="#job-panel" hx-swap="innerHTML" {% if offline %}disabled{% endif %}>Buscar qué inversiones son</button></div></div>
+  <div class="notice">{{ ngettext('Hay {n} sin identificar. Para buscarla se envía al Financial Times solo este texto, sin importes ni fechas:', 'Hay {n} sin identificar. Para buscarlas se envía al Financial Times solo este texto, sin importes ni fechas:', nuevas|length) }}
+    {% for c in nuevas if c.query %}<strong>{{ c.query }}</strong>{{ ', ' if not loop.last }}{% else %}{{ ngettext('nada (el concepto no dice qué fondo es)', 'nada (los conceptos no dicen qué fondo es)', nuevas|length) }}{% endfor %}.
+    <div class="actions" style="margin-top:8px"><button class="btn primary" hx-post="/investments/discover" hx-target="#job-panel" hx-swap="innerHTML" {% if offline %}disabled{% endif %}>{{ _('Buscar qué inversiones son') }}</button></div></div>
   {% endif %}
-  {% if offline and precios and not snapshot %}<div class="flag">Modo offline: no se pueden buscar fondos ni precios. <a href="/settings">Ver en Ajustes</a></div>{% endif %}
+  {% if offline and precios and not snapshot %}<div class="flag">{{ _('Modo offline: no se pueden buscar fondos ni precios. <a href="/settings">Ver en Ajustes</a>') }}</div>{% endif %}
   {% for c in claves %}
   <div style="padding:var(--s2) 0;border-top:1px solid var(--line-soft)">
     <div style="display:flex;justify-content:space-between;gap:var(--s2);flex-wrap:wrap">
       <div><strong>{{ c.key|nombre }}</strong>
-        <div class="concept">{% if c.ahorro %}<span class="tag ok">ahorro</span> en otra cuenta o en efectivo, no se revaloriza{% elif c.state == 'confirmada' %}<span class="tag ok">identificada</span> {{ c.name }} · {{ c.code }}{% elif c.state == 'ignorada' %}<span class="tag info">no se sigue</span>{% elif c.state == 'propuesta' %}<span class="tag warn">{{ 'por confirmar' if c.candidatos else 'no encontrada' }}</span>{% else %}<span class="tag info">{{ "sin buscar" if precios else "inversión" }}</span>{% endif %}</div></div>
-      <div class="num"><strong>{{ c.aportado|eur }}</strong><div class="concept">{{ c.n }} movimiento{{ '' if c.n == 1 else 's' }}, el último el {{ c.ultimo|fecha(true) }}</div></div>
+        <div class="concept">{% if c.ahorro %}<span class="tag ok">{{ _('ahorro') }}</span> {{ _('en otra cuenta o en efectivo, no se revaloriza') }}{% elif c.state == 'confirmada' %}<span class="tag ok">{{ _('identificada') }}</span> {{ c.name }} · {{ c.code }}{% elif c.state == 'ignorada' %}<span class="tag info">{{ _('no se sigue') }}</span>{% elif c.state == 'propuesta' %}<span class="tag warn">{{ _('por confirmar') if c.candidatos else _('no encontrada') }}</span>{% else %}<span class="tag info">{{ _('sin buscar') if precios else _('inversión') }}</span>{% endif %}</div></div>
+      <div class="num"><strong>{{ c.aportado|eur }}</strong><div class="concept">{{ ngettext('{n} movimiento, el último el {día}', '{n} movimientos, el último el {día}', c.n, día=c.ultimo|fecha(true)) }}</div></div>
     </div>
-    <details class="mini-fold"><summary>Ver movimientos</summary>
+    <details class="mini-fold"><summary>{{ _('Ver movimientos') }}</summary>
       <table data-more="12">{% for t in c.movimientos %}<tr><td>{{ t.date|fecha(true) }}</td><td class="num">{{ t.amount|eur(2) }}</td></tr>{% endfor %}</table>
-      <a href="/transactions?key={{ c.key|urlencode }}">Abrir en Movimientos</a></details>
+      <a href="/transactions?key={{ c.key|urlencode }}">{{ _('Abrir en Movimientos') }}</a></details>
     {% if not snapshot %}
     {% if not c.ahorro and c.state == 'propuesta' and c.candidatos and precios %}
     <form hx-boost="false" method="post" action="/investments/confirm" style="margin-top:var(--s1)">
       <input type="hidden" name="key" value="{{ c.key }}">
-      <fieldset style="border:0;padding:0;margin:0"><legend>¿Es alguna de estas? Compara el ISIN con el de tu banco: hay clases casi iguales.</legend>
+      <fieldset style="border:0;padding:0;margin:0"><legend>{{ _('¿Es alguna de estas? Compara el ISIN con el de tu banco: hay clases casi iguales.') }}</legend>
       {% for o in c.candidatos %}<label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="radio" name="ref" value="{{ o.ref }}" required {% if loop.first %}checked{% endif %}> <span>{{ o.name }} <span class="concept">{{ o.code }}</span></span></label>{% endfor %}
       </fieldset>
-      <button class="btn primary" type="submit" {% if offline %}disabled{% endif %}>Sí, es esta</button>
+      <button class="btn primary" type="submit" {% if offline %}disabled{% endif %}>{{ _('Sí, es esta') }}</button>
     </form>
     {% endif %}
     <div class="actions" style="margin-top:var(--s1);align-items:center">
       {% if c.ahorro %}
-      {{ tipo(c.key, false, 'Es una inversión') }}
+      {{ tipo(c.key, false, _('Es una inversión')) }}
       {% elif c.state in ('confirmada', 'ignorada') %}
-      <form hx-boost="false" method="post" action="/investments/forget"><input type="hidden" name="key" value="{{ c.key }}"><button class="btn ghost" type="submit">{{ 'Cambiar' if c.state == 'confirmada' else 'Volver a seguirla' }}</button></form>
-      {% if c.state == 'ignorada' %}{{ tipo(c.key, true, 'Es ahorro, no inversión') }}{% endif %}
+      <form hx-boost="false" method="post" action="/investments/forget"><input type="hidden" name="key" value="{{ c.key }}"><button class="btn ghost" type="submit">{{ _('Cambiar') if c.state == 'confirmada' else _('Volver a seguirla') }}</button></form>
+      {% if c.state == 'ignorada' %}{{ tipo(c.key, true, _('Es ahorro, no inversión')) }}{% endif %}
       {% else %}
       {% if precios %}<form hx-boost="false" method="post" action="/investments/code" class="actions" style="align-items:center"><input type="hidden" name="key" value="{{ c.key }}">
-        <label for="code-{{ loop.index }}" class="concept">{{ 'No es ninguna, su código es' if c.candidatos else 'Código (ISIN, o N… si es un plan)' }}</label>
+        <label for="code-{{ loop.index }}" class="concept">{{ _('No es ninguna, su código es') if c.candidatos else _('Código (ISIN, o N… si es un plan)') }}</label>
         <input id="code-{{ loop.index }}" type="text" name="code" required maxlength="20" autocomplete="off" spellcheck="false" placeholder="ES0123456784" style="width:180px">
-        <button class="btn ghost" type="submit" {% if offline %}disabled{% endif %}>Buscar código</button></form>{% endif %}
-      <form hx-boost="false" method="post" action="/investments/ignore"><input type="hidden" name="key" value="{{ c.key }}"><button class="btn ghost" type="submit">No seguirla</button></form>
-      {{ tipo(c.key, true, 'Es ahorro, no inversión') }}
+        <button class="btn ghost" type="submit" {% if offline %}disabled{% endif %}>{{ _('Buscar código') }}</button></form>{% endif %}
+      <form hx-boost="false" method="post" action="/investments/ignore"><input type="hidden" name="key" value="{{ c.key }}"><button class="btn ghost" type="submit">{{ _('No seguirla') }}</button></form>
+      {{ tipo(c.key, true, _('Es ahorro, no inversión')) }}
       {% endif %}
     </div>
     {% endif %}
   </div>
-  {% else %}<p class="muted">Todavía no hay movimientos marcados como inversión.</p>{% endfor %}
+  {% else %}<p class="muted">{{ _('Todavía no hay movimientos marcados como inversión.') }}</p>{% endfor %}
   </details>
 </div>
 <div id="job-panel"></div>
@@ -213,7 +213,7 @@
 {% if inf %}
 // Revalorización e IPC encadenados mes a mes desde cero. El IPC acaba en el último mes publicado.
 function pintaIpc(lee, guarda) {
-  const { color, mes, mk, ejeX } = window.Graf;
+  const { color, mes, mk, ejeX, pct } = window.Graf;
   const box = document.getElementById('chart-ipc'); if (!box) return;
   const botones = [...document.querySelectorAll('[data-rango]')];
   if (!box._init) {
@@ -227,16 +227,16 @@ function pintaIpc(lee, guarda) {
   const encadena = serie => { let a = 1; return [0, ...serie.slice(desde).map(v => v === null ? null : ((a *= 1 + v) - 1) * 100)]; };
   const tuyo = encadena({{ inf.meses|map(attribute='rento')|list|tojson }}), ipc = encadena({{ inf.meses|map(attribute='ipc')|list|tojson }});
   const meses = m.slice(desde - 1);
-  const porc = v => (v < 0 ? '−' : '+') + Math.abs(v).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+  const porc = v => (v < 0 ? '−' : '+') + pct(Math.abs(v), 1);
   const fin = a => { let i = a.length - 1; while (i > 0 && a[i] === null) i--; return i; };
-  const marca = (i, texto, a) => '<span><i style="background:var(--chart-' + i + ')"></i>' + texto + ' <strong>' + (fin(a) ? porc(a[fin(a)]) : 'sin publicar') + '</strong>'
-    + (fin(a) && fin(a) < a.length - 1 ? ' <span class="concept">hasta ' + mes(meses[fin(a)]) + '</span>' : '') + '</span>';
-  document.getElementById('ipc-leyenda').innerHTML = marca(1, 'Tus inversiones', tuyo) + marca(6, 'IPC', ipc);
+  const marca = (i, texto, a) => '<span><i style="background:var(--chart-' + i + ')"></i>' + texto + ' <strong>' + (fin(a) ? porc(a[fin(a)]) : {{ _('sin publicar')|tojson }}) + '</strong>'
+    + (fin(a) && fin(a) < a.length - 1 ? ' <span class="concept">' + {{ _('hasta {mes}')|tojson }}.replace('{mes}', mes(meses[fin(a)])) + '</span>' : '') + '</span>';
+  document.getElementById('ipc-leyenda').innerHTML = marca(1, {{ _('Tus inversiones')|tojson }}, tuyo) + marca(6, {{ _('IPC')|tojson }}, ipc);
   const linea = (label, data, i, extra) => ({ label, data, borderColor: color(i), backgroundColor: color(i), borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, ...extra });
   mk('chart-ipc', { type: 'line', data: { labels: meses.map(mes), datasets: [
-      linea('Tus inversiones', tuyo, 1, { fill: { target: 1, above: color(1) + '1f', below: color(6) + '1f' } }), linea('IPC', ipc, 6) ] },
+      linea({{ _('Tus inversiones')|tojson }}, tuyo, 1, { fill: { target: 1, above: color(1) + '1f', below: color(6) + '1f' } }), linea({{ _('IPC')|tojson }}, ipc, 6) ] },
     options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + porc(c.raw) } } },
-      scales: { x: ejeX(8), y: { ticks: { maxTicksLimit: 6, callback: v => v.toLocaleString('es-ES').replace('-', '−') + ' %' }, grid: { color: color('chart-grid') }, border: { display: false } } } } });
+      scales: { x: ejeX(8), y: { ticks: { maxTicksLimit: 6, callback: v => pct(v, 2, 0) }, grid: { color: color('chart-grid') }, border: { display: false } } } } });
 }
 {% endif %}
 // Lo que ya ha pasado, en euros, y, si se pide, la proyección. Los ajustes se recuerdan en este navegador.
@@ -253,7 +253,7 @@ window.renderCharts = function () {
       c.addEventListener('change', () => { guarda(c.dataset.linea, c.checked ? '1' : '0'); window.renderCharts(); }); });
   }
   const tr = {{ track|tojson }}, H = tr.months.length, ult = a => a[a.length - 1];
-  const { eur, color, mes, mk, ejeX, ejeEur } = window.Graf;
+  const { eur, pct, color, mes, mk, ejeX, ejeEur } = window.Graf;
   {% if inf %}pintaIpc(lee, guarda);{% endif %}
   const rate = Math.min(30, Math.max(-20, parseFloat(String(el('save-rate').value).replace(',', '.')) || 0)) / 100,  // el rango del campo
      n = +el('save-years').value * 12;
@@ -276,16 +276,23 @@ window.renderCharts = function () {
     d.months.push(y + '-' + String(mo).padStart(2, '0')); d.valor.push(pot); d.aportado.push(puesto); d.aparte.push(aparte); d.saldo.push(cuenta);
   }
   const gana = Math.round(pot) - Math.round(puesto);
-  el('save-out').innerHTML = !n ? '' : 'En ' + n / 12 + ' años, si sigues así: tus inversiones llegarían a <strong>' + eur(pot) + '</strong> (' + (puesto > 0 ? eur(puesto) + ' aportados y ' : '')
-    + eur(Math.abs(gana)) + (gana < 0 ? ' perdidos' : ' ganados') + ', suponiendo un ' + (rate * 100).toLocaleString('es-ES') + ' % al año)'
-    + (aparte ? ', tu ahorro aparte a <strong>' + eur(aparte) + '</strong>' : '') + ' y tu cuenta a <strong>' + eur(cuenta) + '</strong>.'
-    + (suelo ? ' A este ritmo la cuenta se agota en ' + suelo + (suelo === 1 ? ' mes' : ' meses') + ': desde entonces solo puedes apartar lo que ahorras, ' + eur(Math.max(0, neto)) + ' al mes en vez de ' + eur(total) + '.' : '');
+  const frases = {{ {
+    'años': _('En {n} años, si sigues así:'), 'valor': _('tus inversiones llegarían a <strong>{valor}</strong>'),
+    'ganados': _('({aportado} aportados y {ganado} ganados, suponiendo un {pct} al año)'), 'perdidos': _('({aportado} aportados y {ganado} perdidos, suponiendo un {pct} al año)'),
+    'solo ganados': _('({ganado} ganados, suponiendo un {pct} al año)'), 'solo perdidos': _('({ganado} perdidos, suponiendo un {pct} al año)'),
+    'cuenta': _(' y tu cuenta a <strong>{cuenta}</strong>.'), 'aparte y cuenta': _(', tu ahorro aparte a <strong>{aparte}</strong> y tu cuenta a <strong>{cuenta}</strong>.'),
+    'un mes': _(' A este ritmo la cuenta se agota en {meses} mes: desde entonces solo puedes apartar lo que ahorras, {ahorro} al mes en vez de {total}.'),
+    'varios meses': _(' A este ritmo la cuenta se agota en {meses} meses: desde entonces solo puedes apartar lo que ahorras, {ahorro} al mes en vez de {total}.')
+  }|tojson }}, datos = { n: n / 12, valor: eur(pot), aportado: eur(puesto), ganado: eur(Math.abs(gana)), pct: pct(rate * 100, 2, 0), aparte: eur(aparte), cuenta: eur(cuenta),
+    meses: suelo, ahorro: eur(Math.max(0, neto)), total: eur(total) };
+  el('save-out').innerHTML = !n ? '' : (frases['años'] + ' ' + frases.valor + ' ' + frases[(puesto > 0 ? '' : 'solo ') + (gana < 0 ? 'perdidos' : 'ganados')]
+    + frases[aparte ? 'aparte y cuenta' : 'cuenta'] + (suelo ? frases[suelo === 1 ? 'un mes' : 'varios meses'] : '')).replace(/\{([^}]+)\}/g, (_todo, k) => datos[k]);
   const linea = (k, label, i, extra) => ({ k, label, data: d[k], borderColor: color(i), backgroundColor: color(i), borderWidth: 2, pointRadius: 0, tension: .2,
     segment: { borderDash: c => c.p1DataIndex >= H ? [6, 4] : undefined }, ...extra });
   const activas = new Set(lineas.filter(c => c.checked).map(c => c.dataset.linea));
   mk('chart-inv', { type: 'line', data: { labels: d.months.map(mes), datasets: [
-      linea('valor', 'Inversiones', 1), linea('liston', 'Para empatar al IPC', 6), linea('aportado', 'Lo aportado', 3, { borderWidth: 1.5 }),
-      linea('aparte', 'Ahorro aparte', 7), linea('saldo', 'Saldo de la cuenta', 4) ].filter(x => activas.has(x.k)) },
+      linea('valor', {{ _('Inversiones')|tojson }}, 1), linea('liston', {{ _('Para empatar al IPC')|tojson }}, 6), linea('aportado', {{ _('Lo aportado')|tojson }}, 3, { borderWidth: 1.5 }),
+      linea('aparte', {{ _('Ahorro aparte')|tojson }}, 7), linea('saldo', {{ _('Saldo de la cuenta')|tojson }}, 4) ].filter(x => activas.has(x.k)) },
     options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + eur(c.raw) } } },
       scales: { x: ejeX(8), y: { ...ejeEur(), afterFit: s => { s.width = Math.max(s.width, 76); } } } } });  // Chart.js mide los rótulos algo estrechos y cortaba «45.000 €»
 };

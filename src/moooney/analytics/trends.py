@@ -30,7 +30,7 @@ from moooney import idioma
 from moooney.analytics.periods import meses_entre
 from moooney.categorize.taxonomy import con_tildes
 from moooney.dinero import MAX_PCT, eur, redondea
-from moooney.idioma import MESES, _, escribe_en, mes_y_anio, por_ciento
+from moooney.idioma import _, mes_y_anio, por_ciento
 from moooney.monedas import umbral
 
 MIN_MONTHS = 6     # con menos meses completos no se dice nada
@@ -260,7 +260,6 @@ def cambian(trends: list[Trend]) -> list[Trend]:
     return [t for t in con_categoria(trends) if not t.estable]
 
 
-@escribe_en("es")
 def frase_ahorro(track: dict) -> str:
     """Lo ahorrado y lo aportado a inversión desde el primer dato y en el último año (`track`: forecast.savings_track), hasta el
     último mes completo: a mitad de mes falta la nómina y parece que no se ahorra. Vacía si no hay ninguno. La escribe la app:
@@ -274,42 +273,44 @@ def frase_ahorro(track: dict) -> str:
         if len(serie) <= 12:
             return ""
         v = redondea(serie[-1] - serie[-13])
-        return f"; en los últimos 12 meses, {eur(abs(v))} {bien if v >= 0 else mal}"
+        return (bien if v >= 0 else mal).format(importe=eur(abs(v)))
 
     total, inv, resto = redondea(ahorrado[-1]), redondea(invertido[-1]), redondea(cuenta[-1])
-    out = [f"Hasta {nombre_mes(meses[-1])}, último mes completo, "
-           + (f"has ahorrado {eur(abs(total))}" if total >= 0 else f"has gastado {eur(abs(total))} más de lo que has ingresado")
-           + f" desde {nombre_mes(meses[0])}" + anio(ahorrado, "ahorrados", "gastados de más")]
+    datos = {"hasta": nombre_mes(meses[-1]), "importe": eur(abs(total)), "desde": nombre_mes(meses[0])}
+    out = [(_("Hasta {hasta}, último mes completo, has ahorrado {importe} desde {desde}", **datos) if total >= 0
+            else _("Hasta {hasta}, último mes completo, has gastado {importe} más de lo que has ingresado desde {desde}", **datos))
+           + anio(ahorrado, _("; en los últimos 12 meses, {importe} ahorrados"), _("; en los últimos 12 meses, {importe} gastados de más"))]
     if any(redondea(x) for x in invertido):
-        out.append((f"En ese tiempo has aportado {eur(abs(inv))} a inversión" if inv >= 0 else f"En ese tiempo has sacado de inversión {eur(abs(inv))} más de lo que has aportado")
-                   + anio(invertido, "aportados", "sacados"))
+        out.append((_("En ese tiempo has aportado {importe} a inversión", importe=eur(inv)) if inv >= 0
+                    else _("En ese tiempo has sacado de inversión {importe} más de lo que has aportado", importe=eur(-inv)))
+                   + anio(invertido, _("; en los últimos 12 meses, {importe} aportados"), _("; en los últimos 12 meses, {importe} sacados")))
     if resto < 0 and total >= 0:
-        out.append(f"Entre inversión y ahorro aparte has apartado {eur(abs(resto))} más de lo que has ahorrado")
+        out.append(_("Entre inversión y ahorro aparte has apartado {importe} más de lo que has ahorrado", importe=eur(-resto)))
     return ". ".join(out) + "."
 
 
-@escribe_en("es")
 def frases(total: Trend, trends: list[Trend]) -> dict[str, list[str]]:
     """La lectura de las tendencias: cada frase, con sus cifras puestas. `trends`, por euros de cambio."""
     def cambio(t: Trend) -> str:
         error = t.error or 0 if t.change is not None else 0  # de un gasto nuevo, el error es el de cuando no existía
         return f"**{t.name}**: {describe(t)}." + (
-            " Es tan irregular que no se puede prever." if error >= 1
-            else f" Es un gasto muy irregular: al preverlo, el error habitual es del {error * 100:.0f} %." if error > 0.30 else "")
+            _(" Es tan irregular que no se puede prever.") if error >= 1
+            else _(" Es un gasto muy irregular: al preverlo, el error habitual es del {pct}.", pct=por_ciento(error * 100)) if error > 0.30 else "")
 
     trends = con_categoria(trends)
     cambian = [t for t in trends if t.step or not t.estable][:4]
     meses = {int(m[5:7]) for m, *_ in total.forecast}
-    picos = [f"**{t.name}**: suele tener pico en {MESES[c - 1]}, un {p * 100:.0f} % por encima de su media."
+    picos = [_("**{categoría}**: suele tener pico en {mes}, un {pct} por encima de su media.", categoría=t.name, mes=idioma.nombre_mes(c), pct=por_ciento(p * 100))
              for t in trends for c, p in t.peaks if c in meses][:3]
-    previsto = "; ".join(f"{eur(v)} en {nombre_mes(m)} (entre {eur(lo)} y {eur(hi)})" for m, v, lo, hi in total.forecast)
+    previsto = "; ".join(_("{importe} en {mes} (entre {mínimo} y {máximo})", importe=eur(v), mes=nombre_mes(m), mínimo=eur(lo), máximo=eur(hi)) for m, v, lo, hi in total.forecast)
     puntual = sorted((t for t in trends if t.core is not None and t.core < 0.995 and t.level > 0), key=lambda t: t.level * (t.core - 1))[:3]
     return {
-        "Lo que está cambiando": [cambio(total), *(cambio(t) for t in cambian)],
-        "Lo que viene": [f"**Gasto total previsto**: {previsto}.", *(picos or ["Ninguna categoría tiene un pico de temporada en esos meses."])],
-        "Dónde mirar": [f"**{t.name}**: {eur(t.level)} al mes en los {12 if t.yearly else 3} últimos meses. El {t.core * 100:.0f} % va a comercios a los que "
-                        "vuelves casi todos los meses; el resto son compras puntuales." for t in puntual] or ["Todo tu gasto va a comercios a los que vuelves casi todos los meses." if trends
-                                            else "Pon categoría a tus comercios para ver en qué se te va."],
+        _("Lo que está cambiando"): [cambio(total), *(cambio(t) for t in cambian)],
+        _("Lo que viene"): [_("**Gasto total previsto**: {previsto}.", previsto=previsto), *(picos or [_("Ninguna categoría tiene un pico de temporada en esos meses.")])],
+        _("Dónde mirar"): [_("**{categoría}**: {importe} al mes en los {n} últimos meses. El {pct} va a comercios a los que vuelves casi todos los meses; "
+                             "el resto son compras puntuales.", categoría=t.name, importe=eur(t.level), n=12 if t.yearly else 3, pct=por_ciento(t.core * 100))
+                           for t in puntual] or [_("Todo tu gasto va a comercios a los que vuelves casi todos los meses.") if trends
+                                                 else _("Pon categoría a tus comercios para ver en qué se te va.")],
     }
 
 

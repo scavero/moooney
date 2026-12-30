@@ -23,6 +23,7 @@ from moooney.analytics.forecast import full_months_before
 from moooney.analytics.metrics import _spend_by_category
 from moooney.analytics.recurring import fixed_keys, gastos_fijos
 from moooney.dinero import eur, redondea
+from moooney.idioma import _
 from moooney.monedas import umbral
 
 BASE_MONTHS = 6
@@ -140,25 +141,25 @@ def list_goals(conn: sqlite3.Connection) -> list[Goal]:
 
 def _check_amount(value: float) -> None:
     if not 0 <= value <= umbral(MAX_AMOUNT):  # tampoco deja pasar un NaN
-        raise ValueError(f"los importes van de 0 a {eur(umbral(MAX_AMOUNT))}")
+        raise ValueError(_("los importes van de 0 a {máximo}", máximo=eur(umbral(MAX_AMOUNT))))
 
 
 def add_goal(conn: sqlite3.Connection, name: str, target: float, saved: float = 0.0,
              deadline: str | None = None) -> int:
     name = " ".join(name.split())[:60]
     if not name:
-        raise ValueError("ponle un nombre a la meta")
+        raise ValueError(_("ponle un nombre a la meta"))
     if target <= 0:
-        raise ValueError("la meta tiene que ser mayor que cero")
+        raise ValueError(_("la meta tiene que ser mayor que cero"))
     _check_amount(target)
     _check_amount(saved)
     if deadline:
         try:
             datetime.strptime(deadline, "%Y-%m")
         except ValueError:
-            raise ValueError("la fecha va como AAAA-MM") from None
+            raise ValueError(_("la fecha va como AAAA-MM")) from None
         if deadline < date.today().isoformat()[:7]:
-            raise ValueError("la fecha ya ha pasado")
+            raise ValueError(_("la fecha ya ha pasado"))
     with conn:
         cur = conn.execute(
             "INSERT INTO goals (name, target, saved, deadline, created_at) VALUES (?, ?, ?, ?, ?)",

@@ -496,7 +496,7 @@ body:has(#budgets, #recurrentes) { overflow-anchor: none; }
 .job .log.job-log { max-height: 200px; margin-top: var(--s2); display: flex; flex-direction: column-reverse; }
 .pill.ok { background: var(--surface); color: var(--dominant); }
 .upload.busy .dropzone { cursor: not-allowed; }
-.upload.busy .dz-title::after { content: " · espera a que termine el trabajo en marcha"; font-weight: 400; color: var(--ink-2); }
+.upload.busy .dz-title::after { content: " · " attr(data-ocupado); font-weight: 400; color: var(--ink-2); }
 .toast a { color: inherit; text-decoration: underline; margin-left: var(--s1); }
 
 /* ---------- tabla mes a mes: intensidad ---------- */
@@ -744,8 +744,8 @@ tr:hover td.sticky { background: linear-gradient(var(--tint), var(--tint)), var(
   .budget-table tr > td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
   .budget-table tr > td:nth-child(3), .budget-table tr > td:nth-child(4) { grid-row: 3; text-align: left; font-size: 13px; }
   .budget-table tr > td:nth-child(4) { text-align: right; }
-  .budget-table tr > td:nth-child(3)::before { content: "Queda "; color: var(--ink-3); font-weight: 400; }
-  .budget-table tr > td:nth-child(4)::before { content: "Proyección "; color: var(--ink-3); font-weight: 400; }
+  .budget-table tr > td:nth-child(3)::before { content: attr(data-rotulo) " "; color: var(--ink-3); font-weight: 400; }
+  .budget-table tr > td:nth-child(4)::before { content: attr(data-rotulo) " "; color: var(--ink-3); font-weight: 400; }
 }
 
 /* ---------- móvil: pestañas de sección, periodo y fechas ---------- */
@@ -830,7 +830,7 @@ main code { font-size: max(.9em, 12px); }
   .trend-table tr:has(> th) { display: none; }
   .trend-table td { display: block; border: 0; padding: 0; min-width: 0; }
   .trend-table .t-previsto { grid-column: 2; grid-row: 1; }
-  .trend-table .t-previsto .concept::before { content: "previsto: "; }
+  .trend-table .t-previsto .concept::before { content: attr(data-rotulo) " "; }
   .trend-table :is(.t-mini, .t-frase) { grid-column: 1 / -1; }
   .trend-table .t-mini { width: auto; }
   .trend-table .mini { height: 28px; }

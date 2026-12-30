@@ -6,7 +6,9 @@ la página enseña el valor y, si ese texto vuelve a un modelo como contexto de 
 
 import re
 
+from moooney import idioma
 from moooney.dinero import eur
+from moooney.idioma import N_, _, ngettext
 from moooney.monedas import actual, con_unidad
 
 _HUECO = r"\{\{\s*([\w\\]+)\s*\}\}(?:(\**)\s*(?:UNIDAD|meses\b))?"  # el valor ya lleva su unidad; a veces escapan el «_»
@@ -14,7 +16,8 @@ _RELLENO = re.compile(r"⟦(\w+)=([^⟧]*)⟧")
 _IMPORTE = r"(\d[\d.]*(?:,\d+)?)\s*UNIDAD"
 _NUMERO = re.compile(r"\d+(?:\.\d+)?")  # en el JSON de las consultas
 _INTERNO = re.compile(r"(?<=[a-z0-9])\\?_(?=[a-z0-9])")  # «gasto_previsto»: el nombre de un campo, que el modelo a veces copia
-SIN_DATO = "(cifra no disponible; mírala en Inversiones)"
+SIN_DATO = N_("(cifra no disponible; mírala en Inversiones)")
+_CIFRA = r"\d(?:[\d.,]*\d)?"
 
 # De `forecast.savings_summary`: lo que hay en las cuentas y en inversiones, y aquello de lo que se deduciría restando.
 _SALDOS = ("saldo_real_cuenta", "total_en_cuenta_ahorro_aparte_e_inversiones", "saldo_real_tras_ese_gasto", "saldo_real_al_empezar", "saldo_movido_por_traspasos_propios_tarjeta_sin_cobrar_o_dias_sin_extracto",
@@ -67,6 +70,38 @@ class Ocultos(dict[str, str]):
             n = m[1].replace("\\", "")
             return (f"⟦{n}={self[n]}⟧" if n in self else SIN_DATO) + (m[2] or "")
         return con_unidad(_HUECO).sub(pon, texto)
+
+
+# ---------- otro idioma: un modelo lee y escribe las cifras en castellano, que es como se comprueban, y se cambian al enseñarlas ----------
+
+
+def _separa(cifra: str) -> tuple[float, int]:
+    """(valor, decimales), venga con coma o con punto: una o dos cifras tras el último separador son decimales; tres, miles."""
+    entero, _sep, cola = re.fullmatch(r"([\d.,]*?)(?:([.,])(\d{1,2}))?", cifra).groups()
+    return float(re.sub(r"[.,]", "", entero) + "." + (cola or "0")), len(cola or "")
+
+
+def a_castellano(texto: str) -> str:
+    """Los importes de un texto («€1,234.50», «1,234.50 €») como los espera `Ocultos`: «1.234,50 €»."""
+    if idioma.actual() == idioma.CASTELLANO:
+        return texto
+    simbolo = re.escape(actual().simbolo)
+
+    def pon(m: re.Match) -> str:
+        with idioma.escribe_en(idioma.CASTELLANO):
+            return eur(*_separa(m[1] or m[2])).replace("\u00a0", " ")
+    return re.sub(rf"{simbolo}\s?({_CIFRA})|({_CIFRA})\s?{simbolo}", pon, texto)
+
+
+def al_idioma(texto: str) -> str:
+    """El texto de un modelo, ya comprobado, con las cifras como se escriben en el idioma puesto."""
+    if idioma.actual() == idioma.CASTELLANO:
+        return texto
+    texto = texto.replace(SIN_DATO, _(SIN_DATO))
+    texto = re.sub(r"=(\d+) meses⟧", lambda m: "=" + ngettext("{n} mes", "{n} meses", int(m[1])) + "⟧", texto)
+    texto = con_unidad(rf"({_CIFRA})\s*UNIDAD").sub(lambda m: eur(*_separa(m[1])), texto)
+    # lo que queda sin moneda detrás: «entre 1.200 y 1.400 €», «5,2 %». Lo escrito a la inglesa («1,234», «5.2») no casa
+    return re.sub(r"(?<![\d.,\w])(?:\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{1,2})(?![\d.,]*\d)", lambda m: idioma.numero(*_separa(m[0])), texto)
 
 
 def visible(texto: str) -> str:

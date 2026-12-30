@@ -5,11 +5,11 @@
   <td style="min-width:0">
     <a class="name" href="/transactions?key={{ m.key|urlencode }}" style="font-weight:500">{{ m.key|nombre }}</a>
     <div class="concept" style="margin-top:2px">
-      {% if saved %}<span style="color:var(--dominant);font-weight:800">✓ corregido por ti · {{ saved|miles }} mov.</span>
-      {% elif mdoubt %}<span class="doubt {{ 'low' if mconf < 0.5 else '' }}">Dudoso ({{ SOURCE_LABEL.get(m.source, m.source) }}, {{ '%.2f'|format(mconf)|replace('.', ',') }})</span>
-      {% else %}{{ SOURCE_LABEL.get(m.source, m.source) if m.category else 'Sin categoría' }}{% endif %}
-      · último <span title="{{ m.last_date }}">{{ m.last_date|fecha if m.last_date else '—' }}</span>
-      {% if m.web_summary %} · web ({{ m.web_provider }}): {{ m.web_summary }}{% endif %}
+      {% if saved %}<span style="color:var(--dominant);font-weight:800">✓ {{ _('corregido por ti') }} · {{ _('{n} mov.', n=saved|miles) }}</span>
+      {% elif mdoubt %}<span class="doubt {{ 'low' if mconf < 0.5 else '' }}">{{ _('Dudoso') }} ({{ _(SOURCE_LABEL.get(m.source, m.source)) }}, {{ mconf|numero(2) }})</span>
+      {% else %}{{ _(SOURCE_LABEL.get(m.source, m.source)) if m.category else _('Sin categoría') }}{% endif %}
+      · {{ _('último') }} <span title="{{ m.last_date }}">{{ m.last_date|fecha if m.last_date else '—' }}</span>
+      {% if m.web_summary %} · {{ _('web') }} ({{ m.web_provider }}): {{ m.web_summary }}{% endif %}
     </div>
   </td>
   <td class="num">{{ m.n|miles }}</td>
@@ -17,19 +17,19 @@
   <td>
     {# Un solo desplegable «Categoría → subcategoría» que guarda al cambiar. El flujo va aparte y normalmente lo decide la categoría. #}
     <form class="inline-form" hx-post="/merchants/{{ m.key|urlencode }}/category" hx-trigger="change" hx-target="closest tr" hx-swap="outerHTML" style="display:block">
-      <label for="mc-{{ loop.index if loop is defined else m.key|replace(' ', '_') }}" style="position:absolute;left:-9999px">Categoría y subcategoría de {{ m.key|nombre }}</label>
+      <label for="mc-{{ loop.index if loop is defined else m.key|replace(' ', '_') }}" style="position:absolute;left:-9999px">{{ _('Categoría y subcategoría de {comercio}', comercio=m.key|nombre) }}</label>
       <select id="mc-{{ loop.index if loop is defined else m.key|replace(' ', '_') }}" name="category" class="quiet cat-select {{ 'doubt' if mdoubt and not saved else '' }}" style="max-width:none">
         {{ cat_actual(taxonomy, m.category, m.subcategory) }}
       </select>
     </form>
   </td>
   <td>
-    {% if not m.category %}<span class="muted">{{ FLOW_LABEL.get(m.flow_type, m.flow_type) }}</span>{% else %}
+    {% if not m.category %}<span class="muted">{{ _(FLOW_LABEL.get(m.flow_type, m.flow_type)) }}</span>{% else %}
     <form class="inline-form" hx-post="/merchants/{{ m.key|urlencode }}/category" hx-trigger="change" hx-target="closest tr" hx-swap="outerHTML" style="display:block">
       <input type="hidden" name="category" value="{{ m.category }}">
-      <label for="mf-{{ loop.index if loop is defined else m.key|replace(' ', '_') }}" style="position:absolute;left:-9999px">Flujo de {{ m.key|nombre }}</label>
-      <select id="mf-{{ loop.index if loop is defined else m.key|replace(' ', '_') }}" name="flow_type" class="quiet muted" title="normalmente lo decide la categoría" style="max-width:none">
-        {% for f in taxonomy.flow_types %}<option value="{{ f }}" {{ 'selected' if f == m.flow_type else '' }}>{{ FLOW_LABEL.get(f, f) }}</option>{% endfor %}
+      <label for="mf-{{ loop.index if loop is defined else m.key|replace(' ', '_') }}" style="position:absolute;left:-9999px">{{ _('Flujo de {comercio}', comercio=m.key|nombre) }}</label>
+      <select id="mf-{{ loop.index if loop is defined else m.key|replace(' ', '_') }}" name="flow_type" class="quiet muted" title="{{ _('normalmente lo decide la categoría') }}" style="max-width:none">
+        {% for f in taxonomy.flow_types %}<option value="{{ f }}" {{ 'selected' if f == m.flow_type else '' }}>{{ _(FLOW_LABEL.get(f, f)) }}</option>{% endfor %}
       </select>
     </form>{% endif %}
   </td>

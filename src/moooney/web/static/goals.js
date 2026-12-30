@@ -4,13 +4,12 @@
   const src = document.getElementById('sim-data');
   if (!src) return;
   const data = JSON.parse(src.textContent);
-  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre',
-    'octubre', 'noviembre', 'diciembre'];
+  const _ = Graf._;
   const fmt = (v) => Graf.eur(Math.round(v));
   const addMonths = (ym, n) => {
     const [y, m0] = ym.split('-').map(Number);
     const m = m0 - 1 + n;
-    return MESES[m % 12] + ' ' + (y + Math.floor(m / 12));
+    return Graf.mesLargo((y + Math.floor(m / 12)) + '-' + String(m % 12 + 1).padStart(2, '0'));
   };
 
   function render() {
@@ -26,7 +25,7 @@
     value.textContent = fmt(net);
     value.className = 'value ' + (net >= 0 ? 'pos' : 'neg');
     document.getElementById('sim-delta').textContent =
-      extra > 0 ? fmt(extra) + ' más al mes, ' + fmt(extra * 12) + ' al año' : 'como ahora';
+      extra > 0 ? _('{mes} más al mes, {año} al año', { mes: fmt(extra), año: fmt(extra * 12) }) : _('como ahora');
     const box = document.getElementById('sim-goals');
     box.replaceChildren();
     data.goals.filter((g) => g.missing > 0).forEach((g) => {
@@ -35,12 +34,13 @@
       name.textContent = g.name;
       line.append(name);
       if (net <= 0) {
-        line.append(': así tampoco llegas.');
+        line.append(_(': así tampoco llegas.'));
       } else if (g.missing / net > 1200) {  // como MAX_MONTHS en analytics/goals.py
-        line.append(': tardarías más de 100 años.');
+        line.append(_(': tardarías más de 100 años.'));
       } else {
         const n = Math.ceil(g.missing / net);
-        line.append(': llegarías en ' + addMonths(data.month, n) + ' (' + n + (n === 1 ? ' mes' : ' meses') + ')');
+        const datos = { mes: addMonths(data.month, n), n };
+        line.append(n === 1 ? _(': llegarías en {mes} ({n} mes)', datos) : _(': llegarías en {mes} ({n} meses)', datos));
       }
       box.append(line);
     });

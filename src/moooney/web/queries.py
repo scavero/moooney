@@ -144,7 +144,7 @@ def trends_analysis(conn: sqlite3.Connection, as_of: str, first: str | None) -> 
     since = itemized_since(conn)
     desde = {c: sum(m < since.get(c, "") for m in months) for c in series}
     rows = [t for c, xs in series.items() if (t := trends_mod.analyze(c, xs[desde[c]:], months[desde[c]:], ahead)) is not None]
-    total = trends_mod.analyze("Gasto total", [sum(v) for v in zip(*series.values(), strict=True)], months, ahead)
+    total = trends_mod.analyze(_("Gasto total"), [sum(v) for v in zip(*series.values(), strict=True)], months, ahead)
     share = core_share(conn, months[-12:])
     for t in rows:
         t.core = share.get(t.name)

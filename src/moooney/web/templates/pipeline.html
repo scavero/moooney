@@ -42,7 +42,7 @@
           hx-on::after-request="this.reset(); document.getElementById('upload-names').textContent = document.getElementById('upload-names').dataset.hint">
       <label class="dropzone" id="dropzone">
         <input type="file" name="files" accept=".xlsx,.xls,.csv,.pdf,.ofx,.qfx,.qif,.xml,.sta,.940,.mt940,.n43,.q43,.c43,.aeb,.csb,.txt" multiple class="visually-hidden" id="upload-input">
-        <span class="dz-title"><span class="dz-mouse">{{ _('Arrastra aquí tus extractos o <span class="dz-link">elígelos</span>') }}</span><span class="dz-touch dz-link">{{ _('Elige tus extractos') }}</span></span>
+        <span class="dz-title" data-ocupado="{{ _('espera a que termine el trabajo en marcha') }}"><span class="dz-mouse">{{ _('Arrastra aquí tus extractos o <span class="dz-link">elígelos</span>') }}</span><span class="dz-touch dz-link">{{ _('Elige tus extractos') }}</span></span>
         <span class="dz-hint" id="upload-names" aria-live="polite" data-hint="{{ _('Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB.') }}">{{ _('Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB.') }}</span>
       </label>
     </form>

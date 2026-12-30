@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Pregunta{% endblock %}
+{% block title %}{{ _('Pregunta') }}{% endblock %}
 {% block content %}
 <div class="topbar">
-  <div><h1>Pregunta</h1><div class="subtitle">Pregunta por tus gastos o pide consejo. El asistente consulta tus totales por mes, categoría y comercio; nunca ve movimientos sueltos. Mientras escribes, te propone cómo terminar la frase.</div></div>
+  <div><h1>{{ _('Pregunta') }}</h1><div class="subtitle">{{ _('Pregunta por tus gastos o pide consejo. El asistente consulta tus totales por mes, categoría y comercio; nunca ve movimientos sueltos. Mientras escribes, te propone cómo terminar la frase.') }}</div></div>
   {% if messages %}
-  <form method="post" action="/chat/clear"><button class="btn ghost" type="submit" {% if snapshot %}disabled{% endif %}>Nueva conversación</button></form>
+  <form method="post" action="/chat/clear"><button class="btn ghost" type="submit" {% if snapshot %}disabled{% endif %}>{{ _('Nueva conversación') }}</button></form>
   {% endif %}
 </div>
 
 {% if snapshot %}
-<div class="notice section">En la demo publicada no hay modelo: el asistente funciona en tu equipo, con <code>moooney web</code> y un modelo puesto en Ajustes.</div>
+<div class="notice section">{{ _('En la demo publicada no hay modelo: el asistente funciona en tu equipo, con <code>moooney web</code> y un modelo puesto en Ajustes.') }}</div>
 {% elif not has_llm %}
-<div class="notice warn section">El asistente necesita el modelo de texto: {{ 'estás en modo offline' if offline else 'aún no has elegido ninguno' }}. <a href="/settings">Ir a Ajustes</a></div>
+<div class="notice warn section">{{ _('El asistente necesita el modelo de texto: estás en modo offline.') if offline else _('El asistente necesita el modelo de texto: aún no has elegido ninguno.') }} <a href="/settings">{{ _('Ir a Ajustes') }}</a></div>
 {% endif %}
 
 <div class="card section chat">
@@ -23,7 +23,7 @@
   </div>
 
   <div class="chat-suggest" id="chat-suggest" {% if messages %}hidden{% endif %}>
-    <p class="muted">Algunas ideas para empezar:</p>
+    <p class="muted">{{ _('Algunas ideas para empezar:') }}</p>
     {% for s in suggestions %}
     <button class="chip ghost" type="button" hx-post="/chat" hx-vals='{{ {"question": s}|tojson }}' hx-target="#chat-log"
             hx-swap="beforeend show:#chat-form:bottom" hx-indicator="#chat-wait" hx-disabled-elt="#chat-form button, #chat-suggest button"
@@ -35,20 +35,20 @@
   <div id="chat-next" class="chat-suggest"
        hx-on::after-settle="if (!document.querySelector('#chat-log > *')) document.getElementById('chat-suggest').hidden = !!this.querySelector('button')"{% if followups and has_llm and not snapshot %} hx-get="/chat/next" hx-trigger="load" hx-swap="innerHTML" hx-on::before-swap="if (event.detail.requestConfig.elt === this &amp;&amp; document.getElementById('chat-q').value) event.detail.shouldSwap = false"{% endif %}>{% include "partials/chat_next.html" %}</div>
 
-  <div id="chat-wait" class="chat-wait htmx-indicator"><span class="spinner"></span> Consultando tus datos y redactando… suele tardar unos segundos.</div>
+  <div id="chat-wait" class="chat-wait htmx-indicator"><span class="spinner"></span> {{ _('Consultando tus datos y redactando… suele tardar unos segundos.') }}</div>
 
   <form id="chat-form" class="chat-form" hx-post="/chat" hx-target="#chat-log" hx-swap="beforeend show:#chat-form:bottom"
         hx-indicator="#chat-wait" hx-disabled-elt="#chat-form button, #chat-suggest button, #chat-next button"
         hx-on::after-request="if (event.detail.successful && event.detail.elt === this) { if (!event.detail.xhr.responseText.includes('chat-err')) this.reset(); document.getElementById('chat-suggest').hidden = true; this.querySelector('input').focus(); }">
-    <label for="chat-q" style="position:absolute;left:-9999px">Tu pregunta</label>
+    <label for="chat-q" style="position:absolute;left:-9999px">{{ _('Tu pregunta') }}</label>
     <input id="chat-q" type="text" name="question" required maxlength="600" autocomplete="off"
-           placeholder="p. ej. ¿gasto al mes en supermercado?" {% if snapshot or not has_llm %}disabled{% else %}
+           placeholder="{{ _('p. ej. ¿gasto al mes en supermercado?') }}" {% if snapshot or not has_llm %}disabled{% else %}
            hx-post="/chat/complete" hx-trigger="input changed delay:450ms" hx-target="#chat-next" hx-swap="innerHTML"
            hx-sync="this:replace" hx-indicator="#chat-next" hx-disabled-elt="#chat-next"
            hx-on::before-request="if (document.getElementById('chat-wait').classList.contains('htmx-request')) event.preventDefault()"
            hx-on::before-swap="if (document.getElementById('chat-wait').classList.contains('htmx-request')) event.detail.shouldSwap = false"{% endif %}>
-    <button class="btn primary" type="submit" {% if snapshot or not has_llm %}disabled{% endif %}>Preguntar</button>
+    <button class="btn primary" type="submit" {% if snapshot or not has_llm %}disabled{% endif %}>{{ _('Preguntar') }}</button>
   </form>
-  <p class="concept" style="margin-top:12px">Responde {{ model_name }} desde tu servidor de modelos. Cada llamada queda en la auditoría. No es un asesor financiero.</p>
+  <p class="concept" style="margin-top:12px">{{ _('Responde {modelo} desde tu servidor de modelos. Cada llamada queda en la auditoría. No es un asesor financiero.', modelo=model_name) }}</p>
 </div>
 {% endblock %}

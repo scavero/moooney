@@ -12,10 +12,11 @@ from datetime import datetime
 
 from moooney.chat import tools as tools_mod
 from moooney.dinero import eur
-from moooney.idioma import escribe_en
+from moooney.idioma import CASTELLANO, N_, _, actual, escribe_en, para_un_modelo
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
-from moooney.llm.ocultos import para_modelo
+from moooney.llm.ocultos import a_castellano, al_idioma, para_modelo
+from moooney.monedas import actual as moneda
 from moooney.monedas import con_unidad, en_su_moneda, umbral
 
 MAX_ROUNDS = 5  # consultas encadenadas como mucho por pregunta
@@ -71,18 +72,17 @@ NUDGE_HUECOS = ("Esto no sale de ninguna consulta: {}. Escribe otra vez la respu
 _IMPORTE = r"\d\s*UNIDAD"
 
 _SUGERENCIAS = [
-    "¿Cómo voy este mes?",
-    "¿En qué gasto más que de costumbre?",
-    "¿Qué recibos o suscripciones me han subido?",
-    "¿Dónde podría recortar {cien} al mes?",
-    "¿Cuándo llego a mis metas?",
-    "¿Cómo va este año frente al anterior?",
+    N_("¿Cómo voy este mes?"),
+    N_("¿En qué gasto más que de costumbre?"),
+    N_("¿Qué recibos o suscripciones me han subido?"),
+    N_("¿Dónde podría recortar {cien} al mes?"),
+    N_("¿Cuándo llego a mis metas?"),
+    N_("¿Cómo va este año frente al anterior?"),
 ]
 
 
-@escribe_en("es")
 def sugerencias() -> list[str]:
-    return [s.format(cien=eur(umbral(100)).replace("\u00a0", " ")) for s in _SUGERENCIAS]
+    return [_(s).format(cien=eur(umbral(100)).replace("\u00a0", " ")) for s in _SUGERENCIAS]
 
 
 @dataclass
@@ -99,13 +99,13 @@ def _model(settings: LLMSettings) -> str:
 def check_question(question: str) -> str:
     q = " ".join(question.split())
     if not q:
-        raise ValueError("escribe una pregunta")
+        raise ValueError(_("escribe una pregunta"))
     if len(q) > MAX_QUESTION_CHARS:
-        raise ValueError(f"la pregunta es demasiado larga (máximo {MAX_QUESTION_CHARS} caracteres)")
+        raise ValueError(_("la pregunta es demasiado larga (máximo {n} caracteres)", n=MAX_QUESTION_CHARS))
     try:
         assert_safe_text(q, max_chars=MAX_QUESTION_CHARS)
     except AnonymizeError as e:
-        raise ValueError(f"no envío eso al modelo: {e}. Quita números de cuenta o tarjeta") from e
+        raise ValueError(_("no envío eso al modelo: {motivo}. Quita números de cuenta o tarjeta", motivo=e)) from e
     return q
 
 
@@ -114,6 +114,7 @@ def announces_tool(content: str) -> bool:
     return len(content) < 200 and any(t.name in content for t in tools_mod.TOOLS)
 
 
+@escribe_en(CASTELLANO)
 def run_tool(ctx: tools_mod.Context, name: str, raw_args: str | dict | None) -> str:
     """Ejecuta una consulta y devuelve el JSON para el modelo (o un error que pueda corregir)."""
     tool = tools_mod.BY_NAME.get(name)
@@ -137,16 +138,24 @@ def run_tool(ctx: tools_mod.Context, name: str, raw_args: str | dict | None) -> 
         return json.dumps({"error": "el resultado contenía algo que no puede salir de la máquina"})
 
 
-@escribe_en("es")
+def _instrucciones(ctx: tools_mod.Context) -> str:
+    """Van en castellano, con sus cifras; solo la respuesta va en el idioma de la página."""
+    lengua, prompt = para_un_modelo(), en_su_moneda(SYSTEM_PROMPT)
+    if actual() != CASTELLANO:
+        prompt = prompt.replace("Respondes en español", f"Respondes en {lengua}") + (
+            f"\n\nEscribe toda la respuesta en {lengua}, aunque estas instrucciones y los datos estén en español, y deja tal cual los nombres de "
+            "categorías y comercios. Los importes, en cambio, siempre como te los dan: 1.234,56 €. La aplicación los pasa a su idioma.").replace("€", moneda().simbolo)
+    with escribe_en(CASTELLANO):
+        return prompt + "\n\nDatos disponibles (JSON):\n" + json.dumps(tools_mod.overview(ctx), ensure_ascii=False)
+
+
 def ask(client: LLMClient, settings: LLMSettings, ctx: tools_mod.Context, question: str,
         history: list[dict] | None = None) -> Answer:
     q = check_question(question)
-    system = en_su_moneda(SYSTEM_PROMPT) + "\n\nDatos disponibles (JSON):\n" + json.dumps(
-        tools_mod.overview(ctx), ensure_ascii=False)
-    messages: list[dict] = [{"role": "system", "content": system}]
+    messages: list[dict] = [{"role": "system", "content": _instrucciones(ctx)}]
     for h in (history or [])[-HISTORY_TURNS * 2:]:
-        messages.append({"role": h["role"], "content": h["content"]})
-    messages.append({"role": "user", "content": q})
+        messages.append({"role": h["role"], "content": a_castellano(h["content"])})
+    messages.append({"role": "user", "content": a_castellano(q)})
     schemas = [t.schema() for t in tools_mod.TOOLS]
     used: list[str] = []
     model = _model(settings)
@@ -160,7 +169,7 @@ def ask(client: LLMClient, settings: LLMSettings, ctx: tools_mod.Context, questi
                               extra={"temperature": 0} | (settings.chat_extra or {}) | ({"tool_choice": "required"} if obliga and not last else {}))
         obliga = False
         calls = msg.get("tool_calls") or []
-        content = (msg.get("content") or "").strip()
+        content = a_castellano((msg.get("content") or "").strip())
         inventados = ctx.ocultos.inventados(content, fuentes) if ctx.ocultos and not calls else []
         aviso = None
         if not calls and not last:
@@ -178,21 +187,21 @@ def ask(client: LLMClient, settings: LLMSettings, ctx: tools_mod.Context, questi
             continue
         if not calls or last:
             if not content:
-                raise LLMError("el modelo no ha devuelto respuesta")
+                raise LLMError(_("el modelo no ha devuelto respuesta"))
             if not used and con_unidad(_IMPORTE).search(content):  # ni obligándolo ha consultado: cifras inventadas no se enseñan
-                raise LLMError("ha dado cifras sin consultar tus datos. Vuelve a preguntarlo")
+                raise LLMError(_("ha dado cifras sin consultar tus datos. Vuelve a preguntarlo"))
             if inventados:
-                raise LLMError("ha escrito importes que no salen de tus datos. Vuelve a preguntarlo de otra forma")
-            return Answer(content=ctx.ocultos.rellena(content), tools_used=used)
+                raise LLMError(_("ha escrito importes que no salen de tus datos. Vuelve a preguntarlo de otra forma"))
+            return Answer(content=al_idioma(ctx.ocultos.rellena(content)), tools_used=used)
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})
         for call in calls:
             fn = call.get("function") or {}
             name = fn.get("name", "")
             used.append(name)
-            out = run_tool(ctx, name, fn.get("arguments"))
+            out = a_castellano(run_tool(ctx, name, fn.get("arguments")))  # los avisos se guardan en el idioma de la página
             fuentes += " " + out
             messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": out})
-    raise LLMError("el modelo no ha terminado de responder")  # pragma: no cover
+    raise LLMError(_("el modelo no ha terminado de responder"))  # pragma: no cover
 
 
 # ---------- historial ----------

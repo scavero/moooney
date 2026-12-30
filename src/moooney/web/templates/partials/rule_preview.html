@@ -1,8 +1,8 @@
 {% if error %}<span>{{ error }}</span>
-{% elif not pv.total %}<span>Ninguno de tus comercios encaja con «{{ text }}». La regla servirá para los que lleguen.</span>
-{% else %}<span>Encaja con <strong style="color:var(--ink-2)">{{ pv.total|cuantos('comercio') }}</strong>{% if pv.user %} ({{ pv.user|cuantos('corregido') }} por ti, que no {{ 'cambia' if pv.user == 1 else 'cambian' }}){% endif %} · {{ pv.movimientos|cuantos('movimiento') }}:</span>
+{% elif not pv.total %}<span>{{ _('Ninguno de tus comercios encaja con «{texto}». La regla servirá para los que lleguen.', texto=text) }}</span>
+{% else %}<span>{{ ngettext('Encaja con <strong>{n} comercio</strong>', 'Encaja con <strong>{n} comercios</strong>', pv.total) }}{% if pv.user %} ({{ ngettext('{n} corregido por ti, que no cambia', '{n} corregidos por ti, que no cambian', pv.user) }}){% endif %} · {{ ngettext('{n} movimiento', '{n} movimientos', pv.movimientos) }}:</span>
 <ul style="margin:4px 0 0;padding-left:20px">
-  {% for r in pv.sample %}<li>{{ r.key|nombre }} <span class="muted">· {{ r.category or 'sin categoría' }} · {{ r.n|miles }} mov.{% if r.source == 'user' %} · corregido por ti{% endif %}</span></li>{% endfor %}
-  {% if pv.total > pv.sample|length %}<li class="muted">y {{ (pv.total - pv.sample|length)|miles }} más</li>{% endif %}
+  {% for r in pv.sample %}<li>{{ r.key|nombre }} <span class="muted">· {{ r.category or _('sin categoría') }} · {{ _('{n} mov.', n=r.n|miles) }}{% if r.source == 'user' %} · {{ _('corregido por ti') }}{% endif %}</span></li>{% endfor %}
+  {% if pv.total > pv.sample|length %}<li class="muted">{{ _('y {n} más', n=(pv.total - pv.sample|length)|miles) }}</li>{% endif %}
 </ul>
 {% endif %}

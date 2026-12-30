@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Tendencias{% endblock %}
+{% block title %}{{ _('Tendencias') }}{% endblock %}
 {% block content %}
 <div class="topbar">
-  <div><h1>Tendencias y previsión</h1><div class="subtitle">Datos hasta <strong title="{{ as_of }}">{{ as_of|fecha }}</strong>. Las comparaciones usan solo meses completos.</div></div>
+  <div><h1>{{ _('Tendencias y previsión') }}</h1><div class="subtitle">{{ _('Datos hasta <strong>{día}</strong>. Las comparaciones usan solo meses completos.', día=as_of|fecha) }}</div></div>
 </div>
 
 {# La tira de métricas, arriba del todo (el usuario la pidió aquí): una fila con el dato útil de cada
@@ -12,24 +12,24 @@
 <div class="jumps">
 <details class="card jump" id="trend-reading">
   <summary>
-    <span class="jlabel">Lectura</span>
+    <span class="jlabel">{{ _('Lectura') }}</span>
     {% set con_cat = tr.trends|rejectattr('name', 'equalto', '(sin categoría)')|list if tr.total else [] %}
     {% set suben = con_cat|rejectattr('estable')|selectattr('change_eur', 'gt', 0)|list|length if tr.total else 0 %}
     {% set bajan = con_cat|rejectattr('estable')|selectattr('change_eur', 'lt', 0)|list|length if tr.total else 0 %}
-    <strong class="jvalue">{{ suben }} {{ 'sube' if suben == 1 else 'suben' }}</strong>
-    <span class="concept">y {{ bajan }} {{ 'baja' if bajan == 1 else 'bajan' }}: qué viene y dónde mirar</span>
+    <strong class="jvalue">{{ ngettext('{n} sube', '{n} suben', suben) }}</strong>
+    <span class="concept">{{ ngettext('y {n} baja: qué viene y dónde mirar', 'y {n} bajan: qué viene y dónde mirar', bajan) }}</span>
   </summary>
-  <div class="prose" style="font-size:15px">{% if frase_ahorro %}<p><strong>Tu ahorro.</strong> {{ frase_ahorro }}</p>{% endif %}{{ lectura|safe or 'Hacen falta 6 meses completos para leer tus tendencias.' }}</div>
+  <div class="prose" style="font-size:15px">{% if frase_ahorro %}<p><strong>{{ _('Tu ahorro.') }}</strong> {{ frase_ahorro }}</p>{% endif %}{{ lectura|safe or _('Hacen falta 6 meses completos para leer tus tendencias.') }}</div>
 </details>
 
 {# Evolución por categoría: plegada por defecto; se abre sola cuando se llega pidiendo una categoría
    (cat_pedida) o con su ancla, porque entonces es justo lo que se viene a ver. #}
 <details class="card jump" id="evolucion"{{ ' open' if cat_pedida else '' }}>
   <summary>
-    <span class="jlabel">Evolución</span>
+    <span class="jlabel">{{ _('Evolución') }}</span>
     {# la categoría del titular es la de la gráfica: la pedida o, si no, la que más está cambiando (app.py) #}
-    <strong class="jvalue" id="evo-valor">{% if not cat_trend %}—{% elif cat_trend.estable %}Estable{% else %}{{ '+' if cat_trend.change_eur > 0 }}{{ cat_trend.change_eur|eur }}/mes{% endif %}</strong>
-    <span class="concept" id="evo-nombre">{{ category if tr.total else 'hacen falta 6 meses' }}</span>
+    <strong class="jvalue" id="evo-valor">{% if not cat_trend %}—{% elif cat_trend.estable %}{{ _('Estable') }}{% else %}{{ _('{importe}/mes', importe=('+' if cat_trend.change_eur > 0 else '') ~ cat_trend.change_eur|eur) }}{% endif %}</strong>
+    <span class="concept" id="evo-nombre">{{ category if tr.total else _('hacen falta 6 meses') }}</span>
   </summary>
   {# Elegir otra categoría cambia solo este bloque y el titular; la gráfica de debajo sigue siendo la misma y pasa de unas barras a otras. #}
   <div id="evo" hx-target="#evo" hx-select="#evo" hx-select-oob="#evo-valor,#evo-nombre" hx-swap="outerHTML show:none">
@@ -37,15 +37,15 @@
     <div class="chips" style="margin:0">
       {% for c in categories[:8] %}<a id="evo-{{ loop.index }}" class="chip {{ 'on' if c == category else 'ghost' }}"{% if c == category %} aria-current="true"{% endif %} href="/trends?category={{ c|urlencode }}">{{ c }}</a>{% endfor %}
       {% if categories|length > 8 %}
-      <label for="cat-more" style="position:absolute;left:-9999px">Más categorías</label>
-      <select id="cat-more" name="category" class="quiet" hx-get="/trends" hx-trigger="change" hx-push-url="true"><option value="">Más…</option>{% for c in categories[8:] %}<option value="{{ c }}" {{ 'selected' if c == category else '' }}>{{ c }}</option>{% endfor %}</select>
+      <label for="cat-more" style="position:absolute;left:-9999px">{{ _('Más categorías') }}</label>
+      <select id="cat-more" name="category" class="quiet" hx-get="/trends" hx-trigger="change" hx-push-url="true"><option value="">{{ _('Más…') }}</option>{% for c in categories[8:] %}<option value="{{ c }}" {{ 'selected' if c == category else '' }}>{{ c }}</option>{% endfor %}</select>
       {% endif %}
     </div>
   </div>
-  <div class="concept" style="margin-bottom:12px">Cada barra es un mes{% if months12[-1] not in completos %}, y la clara, el mes a medias{% endif %}. La línea es la media de 3 meses; los puntos, la previsión con su rango. Pulsa una barra para ver sus movimientos.</div>
+  <div class="concept" style="margin-bottom:12px">{{ _('Cada barra es un mes') }}{% if months12[-1] not in completos %}, {{ _('y la clara, el mes a medias') }}{% endif %}. {{ _('La línea es la media de 3 meses; los puntos, la previsión con su rango. Pulsa una barra para ver sus movimientos.') }}</div>
   <script type="application/json" id="cat-data">{{ {'cat': category, 'nombre': category|tildes, 'gasto': cat_values, 'media': cat_avg, 'prev': cat_trend.forecast if cat_trend else []}|tojson }}</script>
   </div>
-  <div class="chart-box small"><canvas id="chart-cat" role="img" aria-label="Gasto mensual de una categoría"></canvas></div>
+  <div class="chart-box small"><canvas id="chart-cat" role="img" aria-label="{{ _('Gasto mensual de una categoría') }}"></canvas></div>
 </details>
 
 {# Referencia plegada: solvencia, reparto de 12 meses, entradas/salidas y mapa mes a mes. Sin JS todo se
@@ -53,17 +53,16 @@
 {% include "partials/solvency.html" %}
 
 {% set n_completos = completos|length %}
-{% set en_meses = 'en ' ~ n_completos ~ (' mes completo' if n_completos == 1 else ' meses completos') %}
 <details class="card jump">
   <summary>
-    <span class="jlabel">Dónde se ha ido</span>
+    <span class="jlabel">{{ _('Dónde se ha ido') }}</span>
     <strong class="jvalue">{{ share[0][0] if share else '—' }}</strong>
-    <span class="concept">{{ ('%.0f'|format(share[0][2]) ~ ' % del gasto, ' ~ en_meses) if share else 'cuando haya un mes completo' }}</span>
+    <span class="concept">{{ ngettext('{pct} del gasto, en {n} mes completo', '{pct} del gasto, en {n} meses completos', n_completos, pct=share[0][2]|por_ciento) if share else _('cuando haya un mes completo') }}</span>
   </summary>
-  <div class="concept" style="margin:var(--s1) 0 var(--s2)">Pulsa una categoría para ver sus movimientos.</div>
+  <div class="concept" style="margin:var(--s1) 0 var(--s2)">{{ _('Pulsa una categoría para ver sus movimientos.') }}</div>
   <div class="scroll-x">
   <table data-more="8">
-    <tr><th><span class="sr-only">Categoría</span></th><th class="num">Total</th><th class="num">Al mes</th></tr>
+    <tr><th><span class="sr-only">{{ _('Categoría') }}</span></th><th class="num">{{ _('Total') }}</th><th class="num">{{ _('Al mes') }}</th></tr>
     {% for c, total, p in share %}
     <tr>
       <td style="width:45%"><a href="/transactions?category={{ c|urlencode }}" style="font-weight:500">{{ c }}</a><span class="concept" style="margin-left:8px">{{ (p / 100)|pct }}</span><div class="bar thin"><span style="width:{{ [[p, 0]|max, 100]|min }}%"></span></div></td>
@@ -77,24 +76,24 @@
 
 <details class="card jump">
   <summary>
-    <span class="jlabel">Entra y sale</span>
+    <span class="jlabel">{{ _('Entra y sale') }}</span>
     <strong class="jvalue">{{ track.media_neto|eur if track.meses_media else '—' }}</strong>
-    <span class="concept">{% if track.meses_media %}ahorro neto medio al mes, en {{ track.meses_media|cuantos('mes completo', 'meses completos') }}{% else %}cuando haya un mes completo{% endif %}</span>
+    <span class="concept">{% if track.meses_media %}{{ ngettext('ahorro neto medio al mes, en {n} mes completo', 'ahorro neto medio al mes, en {n} meses completos', track.meses_media) }}{% else %}{{ _('cuando haya un mes completo') }}{% endif %}</span>
   </summary>
-  <div class="concept" style="margin:var(--s1) 0 var(--s2)">La línea es el ahorro. Pulsa un mes para abrir su resumen.</div>
-  <div class="chart-box small"><canvas id="chart-flows" role="img" aria-label="Ingresos, gastos y ahorro de los últimos 12 meses"></canvas></div>
+  <div class="concept" style="margin:var(--s1) 0 var(--s2)">{{ _('La línea es el ahorro. Pulsa un mes para abrir su resumen.') }}</div>
+  <div class="chart-box small"><canvas id="chart-flows" role="img" aria-label="{{ _('Ingresos, gastos y ahorro de los últimos 12 meses') }}"></canvas></div>
 </details>
 
 <details class="card jump" id="mapa">
   <summary>
-    <span class="jlabel">Gasto medio</span>
+    <span class="jlabel">{{ _('Gasto medio') }}</span>
     <strong class="jvalue">{{ ((share|map(attribute=1)|sum) / n_completos)|eur if share else '—' }}</strong>
-    <span class="concept">{{ 'al mes, ' ~ en_meses ~ ': el mapa' if share else 'cuando haya un mes completo' }}</span>
+    <span class="concept">{{ ngettext('al mes, en {n} mes completo: el mapa', 'al mes, en {n} meses completos: el mapa', n_completos) if share else _('cuando haya un mes completo') }}</span>
   </summary>
-  <div class="concept" style="margin:var(--s1) 0 var(--s2)">Pulsa una categoría para verla arriba.</div>
+  <div class="concept" style="margin:var(--s1) 0 var(--s2)">{{ _('Pulsa una categoría para verla arriba.') }}</div>
   <div class="scroll-x">
   <table class="heat-table" data-more="12">
-    <tr><th class="sticky">Categoría</th>{% for m in meses_mapa %}<th class="num">{{ m|mes(true) }}{% if m not in completos %}<br><span class="concept" style="text-transform:none;letter-spacing:0">a medias</span>{% endif %}</th>{% endfor %}<th class="num">Media 3m</th></tr>
+    <tr><th class="sticky">{{ _('Categoría') }}</th>{% for m in meses_mapa %}<th class="num">{{ m|mes(true) }}{% if m not in completos %}<br><span class="concept" style="text-transform:none;letter-spacing:0">{{ _('a medias') }}</span>{% endif %}</th>{% endfor %}<th class="num">{{ _('Media 3m') }}</th></tr>
     {% for c, values, avg3 in table %}
     <tr>
       <td class="sticky" style="white-space:nowrap"><a href="/trends?category={{ c|urlencode }}" style="font-weight:500">{{ c }}</a></td>
@@ -117,39 +116,39 @@
 
 <div class="grid kpis section">
   {% if fme %}
-  <div class="card kpi"><div class="label">Gasto previsto fin de mes</div><div class="value">{{ fme.expenses|eur }}</div>
-    <div class="hint">llevas {{ fme.spent|eur }} · quedan {{ fme.fixed_pending|eur }} fijos y ≈{{ (redondea(fme.expenses) - redondea(fme.spent) - redondea(fme.fixed_pending))|eur }} variables{% for c, d in fme.sin_extracto.items() %} · el extracto de {{ c }} llega al {{ d|fecha(false) }}{% endfor %}</div></div>
-  <div class="card kpi"><div class="label">Ahorro previsto fin de mes</div><div class="value {{ 'pos' if fme.net >= 0 else 'neg' }}">{{ fme.net|eur }}</div>
-    <div class="hint">con {{ fme.income|eur }} de ingresos previstos</div></div>
+  <div class="card kpi"><div class="label">{{ _('Gasto previsto fin de mes') }}</div><div class="value">{{ fme.expenses|eur }}</div>
+    <div class="hint">{{ _('llevas {gastado} · quedan {fijos} fijos y ≈{variables} variables', gastado=fme.spent|eur, fijos=fme.fixed_pending|eur, variables=(redondea(fme.expenses) - redondea(fme.spent) - redondea(fme.fixed_pending))|eur) }}{% for c, d in fme.sin_extracto.items() %} · {{ _('el extracto de {cuenta} llega al {día}', cuenta=c, día=d|fecha(false)) }}{% endfor %}</div></div>
+  <div class="card kpi"><div class="label">{{ _('Ahorro previsto fin de mes') }}</div><div class="value {{ 'pos' if fme.net >= 0 else 'neg' }}">{{ fme.net|eur }}</div>
+    <div class="hint">{{ _('con {importe} de ingresos previstos', importe=fme.income|eur) }}</div></div>
   {% endif %}
-  <div class="card kpi"><div class="label">Colchón</div><div class="value">{% if runway is not none %}{{ ('%.1f'|format(runway))|replace('.', ',') }} meses{% else %}—{% endif %}</div>
-    <div class="hint">saldo {{ balance|eur }} entre el gasto medio mensual</div></div>
+  <div class="card kpi"><div class="label">{{ _('Colchón') }}</div><div class="value">{% if runway is not none %}{{ _('{n} meses', n=runway|numero(1)) }}{% else %}—{% endif %}</div>
+    <div class="hint">{{ _('saldo {importe} entre el gasto medio mensual', importe=balance|eur) }}</div></div>
 </div>
 
 {% macro fila(t) %}
-      <td class="t-nombre">{{ caller() }}<div class="concept"><span title="media de los {{ 12 if t.yearly else 3 }} últimos meses completos">{{ t.level|eur }} al mes</span>{% if t.core is not none %}<span class="only-wide"> · {{ '%.0f'|format(t.core * 100) }} % de fondo</span>{% endif %}</div></td>
+      <td class="t-nombre">{{ caller() }}<div class="concept"><span title="{{ _('media de los {n} últimos meses completos', n=12 if t.yearly else 3) }}">{{ _('{importe} al mes', importe=t.level|eur) }}</span>{% if t.core is not none %}<span class="only-wide"> · {{ _('{pct} de fondo', pct=(t.core * 100)|por_ciento) }}</span>{% endif %}</div></td>
       {% set g = mini(t.serie, t.forecast, tr.hueco) %}
       <td class="t-mini"><svg class="mini" viewBox="0 0 100 {{ g.alto }}" height="{{ g.alto }}" preserveAspectRatio="none" aria-hidden="true"><path class="banda" d="{{ g.banda }}"/><path class="prevista" d="{{ g.prevista }}"/><path class="linea" d="{{ g.linea }}"/></svg></td>
       <td class="t-frase {{ '' if t.estable or t.change is none else 'neg' if t.change_eur > 0 else 'pos' }}">{{ describe(t)|mayuscula }}</td>
-      <td class="t-previsto num">{{ t.forecast[0][1]|eur }}<div class="concept">{{ (t.forecast[0][2]|eur).split('\u00a0')[0] }}–{{ t.forecast[0][3]|eur }}</div></td>
+      <td class="t-previsto num">{{ t.forecast[0][1]|eur }}<div class="concept" data-rotulo="{{ _('previsto:') }}">{{ entre(t.forecast[0][2], t.forecast[0][3]) }}</div></td>
 {% endmacro %}
 <div class="card section" id="cambiando">
-  <h2 style="margin-bottom:4px">Qué está cambiando</h2>
+  <h2 style="margin-bottom:4px">{{ _('Qué está cambiando') }}</h2>
   {% if tr.total %}
-  <p class="concept" style="margin:0 0 var(--s2)" title="Cada categoría compara sus 12 últimos meses con los 12 anteriores, así la época del año no engaña; con menos de 24 meses comparables se comparan 3 con 3 y es provisional. El rango sale de cuánto se habría equivocado la previsión en los meses que ya se conocen.">Sobre {{ tr.n }} meses completos. La previsión da un rango en el que el gasto cae 8 de cada 10 veces.</p>
-  {% if tr.total.core is not none %}<p style="margin:0 0 var(--s2)"><strong>De cada {{ umbral(100)|eur }} que gastas, {{ (tr.total.core * umbral(100))|round|int|miles }} son de fondo:</strong> van a comercios a los que vuelves casi todos los meses.{% if tr.total.core < 0.995 %} El resto son compras puntuales, las más fáciles de recortar.{% endif %}</p>{% endif %}
-  {% if tr.since %}<p class="concept" style="margin:0 0 var(--s2)">{% for m, cs in tr.since.items()|groupby(1) %}{{ cs|map(attribute=0)|sort|join(', ') }}: solo desde {{ m|mes }}. Antes, lo que comprabas con la tarjeta iba junto en su cobro mensual y no se puede comparar.{% endfor %}</p>{% endif %}
+  <p class="concept" style="margin:0 0 var(--s2)" title="{{ _('Cada categoría compara sus 12 últimos meses con los 12 anteriores, así la época del año no engaña; con menos de 24 meses comparables se comparan 3 con 3 y es provisional. El rango sale de cuánto se habría equivocado la previsión en los meses que ya se conocen.') }}">{{ _('Sobre {n} meses completos. La previsión da un rango en el que el gasto cae 8 de cada 10 veces.', n=tr.n) }}</p>
+  {% if tr.total.core is not none %}<p style="margin:0 0 var(--s2)">{{ _('<strong>De cada {cien} que gastas, {fondo} son de fondo:</strong> van a comercios a los que vuelves casi todos los meses.', cien=umbral(100)|eur, fondo=(tr.total.core * umbral(100))|round|int|miles) }}{% if tr.total.core < 0.995 %} {{ _('El resto son compras puntuales, las más fáciles de recortar.') }}{% endif %}</p>{% endif %}
+  {% if tr.since %}<p class="concept" style="margin:0 0 var(--s2)">{% for m, cs in tr.since.items()|groupby(1) %}{{ _('{categorías}: solo desde {mes}. Antes, lo que comprabas con la tarjeta iba junto en su cobro mensual y no se puede comparar.', categorías=cs|map(attribute=0)|sort|join(', '), mes=m|mes) }}{% endfor %}</p>{% endif %}
   <div class="scroll-x">
   <table class="trend-table" data-more="7">
-    <tr><th>Categoría</th><th>Últimos {{ tr.total.serie|length }} meses</th><th>Tendencia</th><th class="num">{{ tr.ahead[0]|mes(true) }}, previsto</th></tr>
-    <tr class="total">{% call fila(tr.total) %}<strong>Gasto total</strong>{% endcall %}</tr>
+    <tr><th>{{ _('Categoría') }}</th><th>{{ _('Últimos {n} meses', n=tr.total.serie|length) }}</th><th>{{ _('Tendencia') }}</th><th class="num">{{ _('{mes}, previsto', mes=tr.ahead[0]|mes(true)) }}</th></tr>
+    <tr class="total">{% call fila(tr.total) %}<strong>{{ _('Gasto total') }}</strong>{% endcall %}</tr>
     {% for t in tr.trends %}
     <tr>{% call fila(t) %}<a href="/trends?category={{ t.name|urlencode }}" style="font-weight:500">{{ t.name }}</a>{% endcall %}</tr>
     {% endfor %}
   </table>
   </div>
   {% else %}
-  <p class="muted">Hacen falta al menos 6 meses completos para hablar de tendencias; hay {{ tr.n }}.</p>
+  <p class="muted">{{ _('Hacen falta al menos 6 meses completos para hablar de tendencias; hay {n}.', n=tr.n) }}</p>
   {% endif %}
 </div>
 
@@ -175,21 +174,21 @@ window.renderCharts = function () {
   const axis = [...months, ...fc.map(f => f[0]).filter(m => !months.includes(m))];
   const at = i => axis.map(m => { const f = fc.find(f => f[0] === m); return f ? f[i] : null; });
   const banda = { type: 'line', borderWidth: 0, pointRadius: 0, pointHitRadius: 0, backgroundColor: sale + '26' };
-  document.getElementById('chart-cat').setAttribute('aria-label', 'Gasto mensual en ' + evo.nombre + ', media de 3 meses completos y previsión');
+  document.getElementById('chart-cat').setAttribute('aria-label', {{ _('Gasto mensual en {categoría}, media de 3 meses completos y previsión')|tojson }}.replace('{categoría}', evo.nombre));
   mk('chart-cat', { data: { labels: axis.map(mes), datasets: [
-      { type: 'line', label: 'media de 3 meses', data: evo.media, borderColor: color('ink-2'), backgroundColor: color('ink-2'), tension: .3, pointRadius: 0, borderWidth: 1.5 },
+      { type: 'line', label: {{ _('media de 3 meses')|tojson }}, data: evo.media, borderColor: color('ink-2'), backgroundColor: color('ink-2'), tension: .3, pointRadius: 0, borderWidth: 1.5 },
       ...(fc.length ? [
-        { type: 'line', label: 'previsión', data: at(1), borderColor: sale, backgroundColor: sale, borderDash: [2, 4], borderWidth: 2, pointRadius: 3 },
-        { ...banda, label: 'rango bajo', data: at(2), fill: false },
-        { ...banda, label: 'rango probable', data: at(3), fill: '-1' } ] : []),
+        { type: 'line', label: {{ _('previsión')|tojson }}, data: at(1), borderColor: sale, backgroundColor: sale, borderDash: [2, 4], borderWidth: 2, pointRadius: 3 },
+        { ...banda, label: {{ _('rango bajo')|tojson }}, data: at(2), fill: false },
+        { ...banda, label: {{ _('rango probable')|tojson }}, data: at(3), fill: '-1' } ] : []),
       { type: 'bar', label: evo.nombre, data: evo.gasto, backgroundColor: months.map(m => sale + (m === aMedias ? '40' : 'a6')) } ] },
     options: { scales: { x: ejeX(), y: ejeEur() }, ...sobre(i => i < months.length && go('/transactions?month=' + months[i] + '&category=' + encodeURIComponent(evo.cat))),
       plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + eur(c.raw) } } } } });
   const flows = {{ flows|tojson }};
   mk('chart-flows', { data: { labels: flows.months.map(mes), datasets: [
-      { type: 'line', label: 'Ahorro', data: flows.ahorro, borderColor: color('ink'), backgroundColor: color('ink'), borderWidth: 2, pointRadius: 3 },
-      { type: 'bar', label: 'Ingresos', data: flows.ingresos, backgroundColor: color('entra') + 'a6' },
-      { type: 'bar', label: 'Gastos', data: flows.gastos, backgroundColor: sale + 'a6' } ] },
+      { type: 'line', label: {{ _('Ahorro')|tojson }}, data: flows.ahorro, borderColor: color('ink'), backgroundColor: color('ink'), borderWidth: 2, pointRadius: 3 },
+      { type: 'bar', label: {{ _('Ingresos')|tojson }}, data: flows.ingresos, backgroundColor: color('entra') + 'a6' },
+      { type: 'bar', label: {{ _('Gastos')|tojson }}, data: flows.gastos, backgroundColor: sale + 'a6' } ] },
     options: { scales: { x: ejeX(), y: ejeEur() }, ...sobre(i => go('/?month=' + flows.months[i])),
       plugins: { tooltip: { callbacks: { label: c => c.dataset.label + ': ' + eur(c.raw, 2) } } } } });
 };

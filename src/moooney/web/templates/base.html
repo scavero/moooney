@@ -66,13 +66,13 @@
   {% if not snapshot %}<link rel="manifest" href="/static/manifest.webmanifest">{% endif %}
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/vendor/fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="/static/app.css?v=124">
+  <link rel="stylesheet" href="/static/app.css?v=125">
   <link rel="stylesheet" href="/static/solvency.css?v=5">
   <script>{% if not snapshot %}if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(function () {}); {% endif %}window.addEventListener('beforeinstallprompt', function (e) { window.moooneyInstall = e; });</script>
   <script src="/static/vendor/htmx.min.js" defer></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
   <script>window.TEXTOS = {{ idioma.para_js()|tojson }};</script>
-  <script src="/static/summary.js?v=29"></script>
+  <script src="/static/summary.js?v=30"></script>
   {# Sin caché de historial en localStorage: guardaría el HTML con importes de las últimas páginas; al volver atrás se pide al servidor. #}
   <meta name="htmx-config" content='{"historyCacheSize":0}'>
   <script>

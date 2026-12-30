@@ -16,6 +16,7 @@
 
   // Lo que comparten todas las gráficas de Chart.js: colores del tema, rejilla, leyenda y ficha al pasar por encima.
   var Graf = window.Graf = {
+    _: _,
     eur: function (v, d) {
       // como `eur` en dinero.py: el mismo símbolo, delante o detrás, y los decimales que tenga la moneda
       var m = document.querySelector('[data-simbolo]').dataset; d = Math.min(d || 0, m.decimales);
@@ -23,8 +24,11 @@
       if (!('delante' in m)) return n + '\u00a0' + m.simbolo;
       return n.replace(/^−?/, '$&' + m.simbolo.replace('$', '$$$$') + (/\p{L}$/u.test(m.simbolo) ? '\u00a0' : ''));
     },
+    // de «4,5» a «4,5 %»; `minimo`, los decimales que salen siempre
+    pct: function (v, d, minimo) { return new Intl.NumberFormat(es ? 'es-ES' : idioma, { style: 'percent', maximumFractionDigits: d || 0, minimumFractionDigits: minimo === undefined ? d || 0 : minimo }).format(v / 100).replace('-', '−'); },
     color: function (n) { return getComputedStyle(document.documentElement).getPropertyValue(typeof n === 'number' ? '--chart-' + n : '--' + n).trim(); },
     mes: function (m) { return !es ? fecha(m, { month: 'short', year: 'numeric' }) : MESES[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4); },
+    mesLargo: function (m) { return es ? fecha(m, { month: 'long' }) + ' ' + m.slice(0, 4) : fecha(m, { month: 'long', year: 'numeric' }); },
     ejeEur: function () { return { beginAtZero: true, ticks: { maxTicksLimit: 5, callback: function (v) { return Graf.eur(v); } }, grid: { color: Graf.color('chart-grid') }, border: { display: false } }; },
     ejeX: function (n) { return { grid: { display: false }, ticks: { maxTicksLimit: n || 12, maxRotation: 0 }, border: { color: Graf.color('line-soft') } }; },
     mk: function (id, cfg) {

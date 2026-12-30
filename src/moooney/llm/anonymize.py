@@ -7,6 +7,8 @@ que un dato personal en un modelo.
 
 import re
 
+from moooney.idioma import N_, _
+
 
 class AnonymizeError(ValueError):
     """El state contiene algo que no debe salir de la máquina."""
@@ -28,26 +30,26 @@ _MANY_DECIMALS = re.compile(r"\d+\.\d{3,}")
 MAX_STATE_CHARS = 3500
 
 _CHECKS = [
-    (_IBAN, "algo con forma de IBAN"),
-    (_LONG_DIGITS, "una secuencia de 8+ digitos"),
-    (_DIGIT_GROUPS, "grupos de digitos tipo tarjeta"),
-    (_NIE, "algo con forma de NIE"),
-    (_PHONE, "algo con forma de telefono"),
-    (_EMAIL, "algo con forma de correo"),
+    (_IBAN, N_("algo con forma de IBAN")),
+    (_LONG_DIGITS, N_("una secuencia de 8+ digitos")),
+    (_DIGIT_GROUPS, N_("grupos de digitos tipo tarjeta")),
+    (_NIE, N_("algo con forma de NIE")),
+    (_PHONE, N_("algo con forma de telefono")),
+    (_EMAIL, N_("algo con forma de correo")),
 ]
 
 
 def _check(text: str, what: str, checks) -> None:
     for regex, desc in checks:
         if regex.search(text):
-            raise AnonymizeError(f"{what} contiene {desc}")
+            raise AnonymizeError(_("{texto} contiene {dato}", texto=what, dato=_(desc)))
 
 
 def assert_safe_text(text: str, *, max_chars: int) -> str:
     """Mismas barreras que un state, con un tope de longitud propio (informes)."""
-    _check(text, "el texto", _CHECKS)
+    _check(text, _("el texto"), _CHECKS)
     if len(text) > max_chars:
-        raise AnonymizeError(f"el texto supera {max_chars} caracteres")
+        raise AnonymizeError(_("el texto supera {n} caracteres", n=max_chars))
     return text
 
 

@@ -168,7 +168,11 @@ El castellano del código es la clave de cada traducción. `idioma.py` elige el 
 `summary.js` lleva su propia `_()` con las frases que la página le pasa. Lo que lee un modelo se escribe siempre en castellano
 (`escribe_en("es")`).
 
-Hoy, en inglés: Resumen, Movimientos, Importar y Ajustes. `test_idioma.py` dibuja esas páginas y falla si queda texto sin traducir.
+Hoy, en inglés: todas las páginas; no los nombres de las categorías. `test_idioma.py` las dibuja y falla si queda texto sin traducir, también si
+lo escribe la hoja de estilos (`content:`).
+
+A un modelo se le habla siempre en castellano y con cifras «1.234,56 €», que es como se comprueban; solo se le pide la respuesta en el idioma de la
+página. Las cifras se cambian de formato después de comprobarlas (`a_castellano` y `al_idioma`, en `llm/ocultos.py`).
 
 Al añadir o cambiar una frase, se sacan todas y se traducen las nuevas (`msgstr ""`):
 

@@ -20,9 +20,10 @@ from pathlib import Path
 import yaml
 
 from moooney.categorize.rules import Rule
+from moooney.idioma import N_, _
 
 FILENAME = "rules.web.yaml"
-MODES = {"empieza": "empieza por", "contiene": "contiene"}
+MODES = {"empieza": N_("empieza por"), "contiene": N_("contiene")}
 HEADER = (
     "# Reglas creadas desde la web (Comercios → Tus reglas). Las reescribe la web: para reglas\n"
     "# escritas a mano usa rules.local.yaml, que tiene prioridad sobre estas.\n"
@@ -43,7 +44,7 @@ def normalize_text(text: str) -> str:
 def build_pattern(text: str, mode: str) -> str:
     norm = normalize_text(text)
     if len(norm) < 3:
-        raise ValueError("escribe al menos 3 letras")
+        raise ValueError(_("escribe al menos 3 letras"))
     if mode not in MODES:
         raise ValueError(f"modo desconocido: {mode}")
     return ("^" if mode == "empieza" else "") + _escape(norm)
@@ -59,8 +60,8 @@ def describe(pattern: str) -> tuple[str, str]:
     body = pattern[1:] if pattern.startswith("^") else pattern
     plain = re.sub(r"\\(.)", r"\1", body)
     if _escape(plain) == body:
-        return (MODES["empieza"] if pattern.startswith("^") else MODES["contiene"]), plain
-    return "expresión", pattern
+        return _(MODES["empieza"] if pattern.startswith("^") else MODES["contiene"]), plain
+    return _("expresión"), pattern
 
 
 def read(path: Path) -> list[Rule]:

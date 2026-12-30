@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Avisos{% endblock %}
+{% block title %}{{ _('Avisos') }}{% endblock %}
 {# Avisos pendientes y, debajo, los recurrentes con su calendario de cargos: una sola página. #}
 {% block content %}
 <div class="topbar">
-  <div><h1>Avisos</h1><div class="subtitle">Lo que conviene mirar y, debajo, <a href="#recurrentes">los recurrentes y su calendario de cargos</a>.</div></div>
+  <div><h1>{{ _('Avisos') }}</h1><div class="subtitle">{{ _('Lo que conviene mirar y, debajo, <a href="#recurrentes">los recurrentes y su calendario de cargos</a>.') }}</div></div>
   <div class="actions">
-    {% if alerts_counts.total %}<form method="post" action="/alerts/ack-all"><button class="btn ghost" type="submit">Marcar todos como vistos</button></form>{% endif %}
+    {% if alerts_counts.total %}<form method="post" action="/alerts/ack-all"><button class="btn ghost" type="submit">{{ _('Marcar todos como vistos') }}</button></form>{% endif %}
   </div>
 </div>
 
 {% set keep = '&inactive=1' if inactive else '' %}
 <div class="filters" style="margin-bottom:var(--s2)">
-  <div class="segmented" role="group" aria-label="Qué avisos ver">
-    <a class="{{ '' if all else 'on' }}"{% if not all %} aria-current="true"{% endif %} href="/alerts?severity={{ severity }}{{ keep }}">Pendientes</a>
-    <a class="{{ 'on' if all else '' }}"{% if all %} aria-current="true"{% endif %} href="/alerts?all=1&severity={{ severity }}{{ keep }}">Con los vistos</a>
+  <div class="segmented" role="group" aria-label="{{ _('Qué avisos ver') }}">
+    <a class="{{ '' if all else 'on' }}"{% if not all %} aria-current="true"{% endif %} href="/alerts?severity={{ severity }}{{ keep }}">{{ _('Pendientes') }}</a>
+    <a class="{{ 'on' if all else '' }}"{% if all %} aria-current="true"{% endif %} href="/alerts?all=1&severity={{ severity }}{{ keep }}">{{ _('Con los vistos') }}</a>
   </div>
 </div>
 
@@ -23,66 +23,66 @@
 {% set pending = rows|rejectattr('acknowledged')|list|length %}
 {% if rows %}
 <table class="alert-table" data-more="8">
-  <tr><th>Nivel</th><th>Fecha</th><th>Qué pasa</th><th><span class="sr-only">Marcar como visto</span></th></tr>
+  <tr><th>{{ _('Nivel') }}</th><th>{{ _('Fecha') }}</th><th>{{ _('Qué pasa') }}</th><th><span class="sr-only">{{ _('Marcar como visto') }}</span></th></tr>
   {% for a in rows %}
   {% set subject = a.message.split(':')[0] %}
   {% set rest = a.message[subject|length:] %}
   <tr class="{{ 'seen' if a.acknowledged else '' }}">
-    <td><span class="tag {{ 'crit' if a.severity == 'critical' else 'warn' if a.severity == 'warning' else 'info' }}">{{ SEVERITY_LABEL[a.severity] }}</span></td>
+    <td><span class="tag {{ 'crit' if a.severity == 'critical' else 'warn' if a.severity == 'warning' else 'info' }}">{{ _(SEVERITY_LABEL[a.severity]) }}</span></td>
     <td class="when" title="{{ a.date[:7]|mes if a.type.startswith('budget') else a.date }}">{{ a|fecha_aviso }}</td>
-    <td><div class="concept">{{ ALERT_TYPE_LABEL.get(a.type, a.type)|capitalize }}</div><span style="font-weight:500">{{ subject|nombre }}</span>{{ rest }}
-      {% if a.type.startswith('budget') %} <a href="/transactions?month={{ a.date[:7] }}&category={{ subject|urlencode }}" style="font-weight:700;white-space:nowrap">Ver movimientos</a>
-      {% elif a.type in ('anomalous_amount', 'duplicate_charge', 'price_increase', 'bill_rising', 'new_recurring', 'missing_income') %} <a href="/transactions?key={{ subject|urlencode }}" style="font-weight:700;white-space:nowrap">Ver comercio</a>
-      {% elif a.type == 'bank_fee' %} <a href="/transactions?month={{ a.date[:7] }}&category=Comisiones%20bancarias" style="font-weight:700;white-space:nowrap">Ver comisiones</a>{% endif %}</td>
-    <td class="num">{% if not a.acknowledged %}<button id="ack-{{ loop.index }}" class="btn small" hx-post="/alerts/{{ a.id }}/ack?all={{ all }}&severity={{ severity|urlencode }}&inactive={{ inactive }}" hx-target="body">Entendido</button>{% else %}<span class="concept">visto</span>{% endif %}</td>
+    <td><div class="concept">{{ _(ALERT_TYPE_LABEL.get(a.type, a.type))|mayuscula }}</div><span style="font-weight:500">{{ subject|nombre }}</span>{{ rest }}
+      {% if a.type.startswith('budget') %} <a href="/transactions?month={{ a.date[:7] }}&category={{ subject|urlencode }}" style="font-weight:700;white-space:nowrap">{{ _('Ver movimientos') }}</a>
+      {% elif a.type in ('anomalous_amount', 'duplicate_charge', 'price_increase', 'bill_rising', 'new_recurring', 'missing_income') %} <a href="/transactions?key={{ subject|urlencode }}" style="font-weight:700;white-space:nowrap">{{ _('Ver comercio') }}</a>
+      {% elif a.type == 'bank_fee' %} <a href="/transactions?month={{ a.date[:7] }}&category=Comisiones%20bancarias" style="font-weight:700;white-space:nowrap">{{ _('Ver comisiones') }}</a>{% endif %}</td>
+    <td class="num">{% if not a.acknowledged %}<button id="ack-{{ loop.index }}" class="btn small" hx-post="/alerts/{{ a.id }}/ack?all={{ all }}&severity={{ severity|urlencode }}&inactive={{ inactive }}" hx-target="body">{{ _('Entendido') }}</button>{% else %}<span class="concept">{{ _('visto') }}</span>{% endif %}</td>
   </tr>
   {% endfor %}
 </table>
 <details class="mini-fold">
-  <summary id="ack-{{ pending + 1 }}">Qué significa cada aviso</summary>
+  <summary id="ack-{{ pending + 1 }}">{{ _('Qué significa cada aviso') }}</summary>
   <dl class="kv" style="margin-top:var(--s1);font-size:14px">
-    {% for type in groups %}<dt>{{ ALERT_TYPE_LABEL.get(type, type)|capitalize }}</dt><dd>{{ ALERT_EXPLAIN.get(type, '') }}</dd>{% endfor %}
+    {% for type in groups %}<dt>{{ _(ALERT_TYPE_LABEL.get(type, type))|mayuscula }}</dt><dd>{{ _(ALERT_EXPLAIN[type]) if type in ALERT_EXPLAIN }}</dd>{% endfor %}
   </dl>
 </details>
 {% elif all %}
-<div class="notice ok">Todavía no ha habido ningún aviso.</div>
+<div class="notice ok">{{ _('Todavía no ha habido ningún aviso.') }}</div>
 {% else %}
-<div class="notice ok" id="ack-1" tabindex="-1"><strong>Nada pendiente.</strong></div>
+<div class="notice ok" id="ack-1" tabindex="-1"><strong>{{ _('Nada pendiente.') }}</strong></div>
 {% endif %}
 
 <div class="plan-part" id="recurrentes">
   <div class="topbar" style="margin-bottom:var(--s3)">
-    <div><h2 style="margin-bottom:4px">Recurrentes</h2><div class="subtitle">Cargos e ingresos que se repiten con un periodo reconocible. Datos hasta <strong title="{{ as_of }}">{{ as_of|fecha }}</strong>.</div></div>
-    <div class="segmented" role="group" aria-label="Qué recurrentes ver">
-      <a class="{{ '' if inactive else 'on' }}"{% if not inactive %} aria-current="true"{% endif %} href="/alerts?all={{ all }}&severity={{ severity }}#recurrentes">Activos</a>
-      <a class="{{ 'on' if inactive else '' }}"{% if inactive %} aria-current="true"{% endif %} href="/alerts?all={{ all }}&severity={{ severity }}&inactive=1#recurrentes">Con inactivos</a>
-      <a href="/recurring.ics" title="Próximos tres meses, para importar en tu agenda">Calendario (.ics)</a>
+    <div><h2 style="margin-bottom:4px">{{ _('Recurrentes') }}</h2><div class="subtitle">{{ _('Cargos e ingresos que se repiten con un periodo reconocible. Datos hasta <strong>{día}</strong>.', día=as_of|fecha) }}</div></div>
+    <div class="segmented" role="group" aria-label="{{ _('Qué recurrentes ver') }}">
+      <a class="{{ '' if inactive else 'on' }}"{% if not inactive %} aria-current="true"{% endif %} href="/alerts?all={{ all }}&severity={{ severity }}#recurrentes">{{ _('Activos') }}</a>
+      <a class="{{ 'on' if inactive else '' }}"{% if inactive %} aria-current="true"{% endif %} href="/alerts?all={{ all }}&severity={{ severity }}&inactive=1#recurrentes">{{ _('Con inactivos') }}</a>
+      <a href="/recurring.ics" title="{{ _('Próximos tres meses, para importar en tu agenda') }}">{{ _('Calendario (.ics)') }}</a>
     </div>
   </div>
 </div>
 
 <div class="grid kpis section">
-  <div class="card kpi"><div class="label">Gasto fijo mensual</div><div class="value">{{ fijos|sum(2)|eur }}</div><div class="hint">{{ fijos|length }} {{ 'recibo o suscripción' if fijos|length == 1 else 'recibos y suscripciones' }}</div></div>
-  <div class="card kpi"><div class="label">Próximos 30 días</div><div class="value">{{ charges_total|eur }}</div><div class="hint">{{ charges_n }} {{ 'cargo previsto' if charges_n == 1 else 'cargos previstos' }} hasta el <span title="{{ horizon }}">{{ horizon|fecha(false) }}</span>{% if ya_tocaban %}; {{ ya_tocaban }} ya {{ 'tocaba' if ya_tocaban == 1 else 'tocaban' }}{% endif %}</div></div>
+  <div class="card kpi"><div class="label">{{ _('Gasto fijo mensual') }}</div><div class="value">{{ fijos|sum(2)|eur }}</div><div class="hint">{{ ngettext('{n} recibo o suscripción', '{n} recibos y suscripciones', fijos|length) }}</div></div>
+  <div class="card kpi"><div class="label">{{ _('Próximos 30 días') }}</div><div class="value">{{ charges_total|eur }}</div><div class="hint">{{ ngettext('{n} cargo previsto hasta el {día}', '{n} cargos previstos hasta el {día}', charges_n, día=horizon|fecha(false)) }}{% if ya_tocaban %}; {{ ngettext('{n} ya tocaba', '{n} ya tocaban', ya_tocaban) }}{% endif %}</div></div>
 </div>
 
 {% if price_up %}
 {% set subidas = price_up.values()|list %}
 <div class="card section">
-  <h2 style="margin-bottom:4px">Lo que te ha subido</h2>
-  <div class="concept" style="margin-bottom:8px">{{ subidas|length }} {{ 'recibo cuesta' if subidas|length == 1 else 'recibos cuestan' }} más que antes: unos <strong style="color:var(--ink-2)">{{ subidas|sum(attribute='delta_year')|eur }} más al año</strong> si {{ 'sigue' if subidas|length == 1 else 'siguen' }} así. Buen momento para revisar la tarifa o darlo de baja.</div>
+  <h2 style="margin-bottom:4px">{{ _('Lo que te ha subido') }}</h2>
+  <div class="concept" style="margin-bottom:8px">{{ ngettext('{n} recibo cuesta más que antes: unos <strong>{importe} más al año</strong> si sigue así. Buen momento para revisar la tarifa o darlo de baja.', '{n} recibos cuestan más que antes: unos <strong>{importe} más al año</strong> si siguen así. Buen momento para revisar la tarifa o darlos de baja.', subidas|length, importe=subidas|sum(attribute='delta_year')|eur) }}</div>
   <div class="scroll-x">
   <table class="rec-table" data-more="8">
-    <tr><th>Recibo</th><th class="num only-wide">Antes</th><th class="num">Ahora</th><th class="num">Al año</th></tr>
+    <tr><th>{{ _('Recibo') }}</th><th class="num only-wide">{{ _('Antes') }}</th><th class="num">{{ _('Ahora') }}</th><th class="num">{{ _('Al año') }}</th></tr>
     {% for p in subidas %}
     <tr>
       <td style="min-width:0">
         <a class="name" href="/transactions?key={{ p.key|urlencode }}" style="font-weight:500">{{ p.key|nombre }}</a>
-        <div class="concept" style="margin-top:2px">{% if p.kind == 'step' %}cuota {{ p.period_label }}, más cara desde el <span title="{{ p.since }}">{{ p.since|fecha }}</span>{% else %}los {{ p.n_since }} últimos recibos frente a los anteriores{% endif %}</div>
-        <div class="concept only-mobile">antes, {{ p.old|eur(2) }}</div>
+        <div class="concept" style="margin-top:2px">{% if p.kind == 'step' %}{{ _('cuota {cada_cuánto}, más cara desde el {día}', cada_cuánto=_(p.period_label), día=p.since|fecha) }}{% else %}{{ _('los {n} últimos recibos frente a los anteriores', n=p.n_since) }}{% endif %}</div>
+        <div class="concept only-mobile">{{ _('antes, {importe}', importe=p.old|eur(2)) }}</div>
       </td>
       <td class="num only-wide" style="color:var(--ink-2);font-weight:400">{{ p.old|eur(2) }}</td>
-      <td class="num">{{ p.new|eur(2) }} <span class="flag" style="display:inline-block;white-space:nowrap">+{{ '%.0f'|format(p.pct) }} %</span></td>
+      <td class="num">{{ p.new|eur(2) }} <span class="flag" style="display:inline-block;white-space:nowrap">+{{ p.pct|por_ciento }}</span></td>
       <td class="num neg">+{{ p.delta_year|eur }}</td>
     </tr>
     {% endfor %}
@@ -93,41 +93,41 @@
 
 <div class="grid three section">
   <div class="card">
-    <h2 style="margin-bottom:4px">{{ 'Todos los recurrentes' if inactive else 'Recurrentes activos' }}</h2>
-    <div class="concept" style="margin-bottom:8px">{{ rows_rec|length }} en total. Pulsa un nombre para ver sus movimientos.{% if price_up %} Los marcados en ámbar han subido de precio.{% endif %}</div>
+    <h2 style="margin-bottom:4px">{{ _('Todos los recurrentes') if inactive else _('Recurrentes activos') }}</h2>
+    <div class="concept" style="margin-bottom:8px">{{ _('{n} en total. Pulsa un nombre para ver sus movimientos.', n=rows_rec|length) }}{% if price_up %} {{ _('Los marcados en ámbar han subido de precio.') }}{% endif %}</div>
     <div class="scroll-x">
     <table class="rec-table" data-more="8">
-      <tr><th>Concepto</th><th class="only-wide">Periodo</th><th class="num">Importe</th><th class="num only-wide">Último</th><th class="num">Próximo</th></tr>
+      <tr><th>{{ _('Concepto') }}</th><th class="only-wide">{{ _('Periodo') }}</th><th class="num">{{ _('Importe') }}</th><th class="num only-wide">{{ _('Último') }}</th><th class="num">{{ _('Próximo') }}</th></tr>
       {% for r in rows_rec %}
       <tr class="{{ '' if r.active else 'inactive' }}">
         <td style="min-width:0">
           <a class="name" href="/transactions?key={{ r.key|urlencode }}" style="font-weight:500">{{ r.key|nombre }}</a>
-          <div class="concept" style="margin-top:2px">{{ r.category or 'Sin categoría' }} · {{ 'importe fijo' if r.amount_cv <= 0.15 else 'importe variable' }}{% if not r.active %} · inactivo{% endif %}</div>
-          <div class="concept only-mobile">{{ r.period_label }} · último, {{ r.last_seen|fecha }}</div>
+          <div class="concept" style="margin-top:2px">{{ r.category or _('Sin categoría') }} · {{ _('importe fijo') if r.amount_cv <= 0.15 else _('importe variable') }}{% if not r.active %} · {{ _('inactivo') }}{% endif %}</div>
+          <div class="concept only-mobile">{{ _(r.period_label) }} · {{ _('último, {día}', día=r.last_seen|fecha) }}</div>
         </td>
-        <td class="only-wide" style="white-space:nowrap">{{ r.period_label }}</td>
+        <td class="only-wide" style="white-space:nowrap">{{ _(r.period_label) }}</td>
         <td class="num {{ 'pos' if r.amount_avg > 0 else '' }}">{{ r.amount_avg|eur(2) }}
-          {% if r.key in price_up %}{% set p = price_up[r.key] %}<div class="flag" style="margin-top:2px" title="{{ 'desde el ' ~ p.since }}">{{ p.old|eur(2) }} → {{ p.new|eur(2) }}</div>{% endif %}</td>
+          {% if r.key in price_up %}{% set p = price_up[r.key] %}<div class="flag" style="margin-top:2px" title="{{ _('desde el {día}', día=p.since|fecha) }}">{{ p.old|eur(2) }} → {{ p.new|eur(2) }}</div>{% endif %}</td>
         <td class="num only-wide" style="color:var(--ink-2);font-weight:400" title="{{ r.last_seen }}">{{ r.last_seen|fecha }}</td>
         <td class="num" title="{{ r.next_expected }}">{{ r.next_expected|fecha }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="5" class="muted">Todavía no hay recurrentes detectados.</td></tr>
+      <tr><td colspan="5" class="muted">{{ _('Todavía no hay recurrentes detectados.') }}</td></tr>
       {% endfor %}
     </table>
     </div>
   </div>
   <div class="card">
-    <h2 style="margin-bottom:4px">Calendario de cargos</h2>
-    <div class="concept" style="margin-bottom:8px">Próximos 30 días{% if balance is not none %}, con lo que iría quedando en la cuenta sin contar tu gasto de cada día{% endif %}. De las tarjetas, lo que ya has gastado y aún no te han cobrado; los recibos que pagas con ellas restan el día de la compra.</div>
+    <h2 style="margin-bottom:4px">{{ _('Calendario de cargos') }}</h2>
+    <div class="concept" style="margin-bottom:8px">{{ _('Próximos 30 días') }}{% if balance is not none %}, {{ _('con lo que iría quedando en la cuenta sin contar tu gasto de cada día') }}{% endif %}. {{ _('De las tarjetas, lo que ya has gastado y aún no te han cobrado; los recibos que pagas con ellas restan el día de la compra.') }}</div>
     {% if calendar %}
     <div class="scroll-x">
     <table class="cal-table" data-more="8">
-      <tr><th>Día</th><th>Cargo</th><th class="num amt">Importe</th>{% if balance is not none %}<th class="num">Queda</th>{% endif %}</tr>
+      <tr><th>{{ _('Día') }}</th><th>{{ _('Cargo') }}</th><th class="num amt">{{ _('Importe') }}</th>{% if balance is not none %}<th class="num">{{ _('Queda') }}</th>{% endif %}</tr>
       {% for r in calendar %}
       <tr>
         <td class="day"{% if not r.faltan %} title="{{ r.next_expected }}"{% endif %}>{{ '—' if r.faltan else r.next_expected|fecha(false) }}</td>
-        <td class="k"><a href="/transactions?{{ 'account=' ~ r.account|urlencode if r.account else 'key=' ~ r.key|urlencode }}" style="font-weight:500">{{ r.key|nombre }}</a><div class="concept only-narrow {{ 'pos' if r.amount_avg > 0 else '' }}">{{ r.amount_avg|eur(2) }}</div>{% if r.faltan %}<div class="concept">{{ r.faltan|cuantos('movimiento que aún no se ve', 'movimientos que aún no se ven') }}: su extracto acaba el {{ r.visto|fecha(false) }}</div>{% endif %}</td>
+        <td class="k"><a href="/transactions?{{ 'account=' ~ r.account|urlencode if r.account else 'key=' ~ r.key|urlencode }}" style="font-weight:500">{{ r.key|nombre }}</a><div class="concept only-narrow {{ 'pos' if r.amount_avg > 0 else '' }}">{{ r.amount_avg|eur(2) }}</div>{% if r.faltan %}<div class="concept">{{ ngettext('{n} movimiento que aún no se ve: su extracto acaba el {día}', '{n} movimientos que aún no se ven: su extracto acaba el {día}', r.faltan, día=r.visto|fecha(false)) }}</div>{% endif %}</td>
         <td class="num amt {{ 'inc' if r.amount_avg > 0 else 'exp' }}">{{ r.amount_avg|eur(2) }}</td>
         {% if balance is not none %}<td class="num run {{ 'neg' if r.queda < 0 else '' }}">{{ r.queda|eur }}</td>{% endif %}
       </tr>
@@ -135,7 +135,7 @@
     </table>
     </div>
     {% else %}
-    <p class="muted">Nada previsto en los próximos 30 días.</p>
+    <p class="muted">{{ _('Nada previsto en los próximos 30 días.') }}</p>
     {% endif %}
   </div>
 </div>

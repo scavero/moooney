@@ -1,5 +1,12 @@
 # Cambios
 
+## 2.7.0 · 2026-12-30
+
+- **Todas las páginas, en inglés**: también Plan, Tendencias, Inversiones, Avisos, Pregunta, Comercios y el informe del mes, con sus frases y sus
+  gráficas. Los nombres de las categorías y la demo siguen en castellano por ahora.
+- *Pregunta* responde en el idioma de la página. Sus cifras se comprueban contra tus datos igual que antes, estén escritas «1.235 €» o «€1,235».
+- En castellano, los porcentajes de mil o más llevan su punto: «+1.100 %».
+
 ## 2.6.0 · 2026-12-30
 
 - **En inglés: Resumen, Movimientos, Importar y Ajustes.** Se elige en *Ajustes* («Idioma»). El resto de páginas y los nombres de las categorías

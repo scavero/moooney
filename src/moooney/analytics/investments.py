@@ -19,6 +19,7 @@ from moooney.categorize.normalize import titulos
 from moooney.enrich.markets import DGS, Candidato, Mercados, candidatos_json
 from moooney.enrich.providers import ProviderError
 from moooney.enrich.query import build_fund_query
+from moooney.idioma import _, ngettext
 from moooney.monedas import guardada
 
 AHORRO = "cuenta de ahorro o efectivo"  # subcategoría de «Ahorro e inversion» que no se revaloriza
@@ -226,16 +227,16 @@ def calcula(fondos: list[tuple[str, str, str, Serie, Serie]], ipc: Serie, hoy: s
         dia = min(periods.month_bounds(m)[1], hoy)
         valor = valor_en(dia, True)
         aportado = liston = 0.0
-        for _, tramos in vivos:
+        for _i, tramos in vivos:
             hasta = [t for t in tramos if t[0] <= dia]
             if hasta:
-                aportado += sum(a for _, a, _ in hasta)
+                aportado += sum(a for _d, a, _k in hasta)
                 if ipc:
                     liston += sum(a * _ipc_en(ipc, m) / _ipc_en(ipc, d[:7]) for d, a, _ in hasta)
         rento = None
         if meses and meses[-1].valor > 0:  # encadena tramos entre aportaciones: aportar más no cuenta como ganar
             factor, previo = 1.0, meses[-1].valor
-            for d in sorted({t[0] for _, tramos in vivos for t in tramos if m <= t[0][:7] and t[0] <= dia} | {dia}):
+            for d in sorted({t[0] for _c, tramos in vivos for t in tramos if m <= t[0][:7] and t[0] <= dia} | {dia}):
                 if previo > 0:
                     factor *= valor_en(d, False) / previo
                 previo = valor_en(d, True)
@@ -260,7 +261,7 @@ def _coste_medio(compras: list[tuple[str, float, float]], antes: float, precio: 
     """Lo que costó, de media, cada participación que queda. `compras`, en orden: (día, euros, participaciones); `antes`, las que ya había,
     a `precio`. Un reembolso se lleva la parte del coste de lo que se vende, valga lo que valga ese día."""
     n, coste = antes, antes * precio
-    for _, euros, m in compras:
+    for _i, euros, m in compras:
         coste = coste + euros if m > 0 else coste * max(0.0, 1 + m / n) if n else 0.0
         n = max(0.0, n + m)
     return coste / n if n else 0.0
@@ -275,7 +276,7 @@ def _traspasos(fs: list[_Extracto], limite: str) -> list[tuple[str, str, Traspas
     movs = []  # [de, a, día, participaciones de origen, lo que se vio comprar del origen]
     for de in [x for x in fs if x.falta < 0]:
         compras, saldo, desde = de.compras(), 0.0, None  # desde qué día tiene siempre lo que falta
-        for d, _, n in compras:
+        for d, _k, n in compras:
             saldo += n
             desde = None if saldo < -de.falta - 1e-6 else desde or d
         for a in sorted(fs, key=lambda x: -x.falta * (precio_en(x.precios, x.dia) or 0.0)):
@@ -381,7 +382,7 @@ def _queda(movs: list[tuple], hasta: str) -> float:
     En bolsa el concepto dice cuántos títulos son: si se venden todos no queda nada, aunque se perdiera."""
     saldo: dict[str, float] = {}
     quedan: dict[str, float] = {}
-    for _, a, k, n in sorted((m for m in movs if m[0][:7] <= hasta), key=lambda m: (m[0], -m[1])):
+    for _d, a, k, n in sorted((m for m in movs if m[0][:7] <= hasta), key=lambda m: (m[0], -m[1])):
         k = re.sub(r"^TRANSFERENCIA (A|DE) PARTICULAR( [A-Z]{4})? ", "", k)
         saldo[k] = max(0.0, saldo.get(k, 0.0) + a)
         if n is not None:
@@ -438,14 +439,14 @@ def descubre(conn: sqlite3.Connection, log: Callable[[str], None], web: Mercados
             continue
         hay: list[Candidato] = []
         if c.query is None:
-            log(f"{c.key}: el concepto no dice qué fondo es; hace falta su código")
+            log(_("{concepto}: el concepto no dice qué fondo es; hace falta su código", concepto=c.key))
         else:
             try:
                 hay = web.busca_nombre(c.query)
             except ProviderError as e:
                 log(f"{c.key}: {e}")
                 continue  # sin guardar: se reintenta la próxima vez
-            log(f"{c.key}: {len(hay)} candidato{'' if len(hay) == 1 else 's'}")
+            log(ngettext("{concepto}: {n} candidato", "{concepto}: {n} candidatos", len(hay), concepto=c.key))
         _guarda(conn, c.key, "propuesta", candidatos=hay)
         n += bool(hay)
     return n
@@ -500,10 +501,10 @@ def refresca(conn: sqlite3.Connection, web: Mercados, *, hoy: date | None = None
         try:
             nuevos = web.precios(ref, enero if entero else r["hi"])
         except ProviderError:  # el detalle queda en web_calls
-            fallos.append(f"los precios de {nombre}")
+            fallos.append(_("los precios de {fondo}", fondo=nombre))
             continue
         if not nuevos and r["hi"] is None:
-            fallos.append(f"los precios de {nombre}")
+            fallos.append(_("los precios de {fondo}", fondo=nombre))
         with conn:
             conn.executemany("INSERT OR REPLACE INTO investment_prices (ref, date, price) VALUES (?, ?, ?)",
                              [(ref, d, p) for d, p in nuevos if p > 0])
@@ -517,5 +518,5 @@ def refresca(conn: sqlite3.Connection, web: Mercados, *, hoy: date | None = None
                     conn.execute("DELETE FROM cpi")
                     conn.executemany("INSERT INTO cpi (month, value) VALUES (?, ?)", serie)
         except ProviderError:
-            fallos.append("el IPC")
+            fallos.append(_("el IPC"))
     return fallos

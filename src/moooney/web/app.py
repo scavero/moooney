@@ -60,7 +60,7 @@ from moooney.chat import followups as chat_followups
 from moooney.config import Settings, load_settings
 from moooney.db import memoria, repo
 from moooney.db.backup import list_backups
-from moooney.dinero import cuantos, eur, miles, redondea, variacion
+from moooney.dinero import eur, miles, redondea, variacion
 from moooney.enrich import markets
 from moooney.enrich.providers import ProviderError
 from moooney.export import export_filename, transactions_csv
@@ -202,6 +202,11 @@ def eur_cts(value: float) -> Markup:
     if not coma:  # el yen no tiene céntimos
         return Markup(eur(value, 2).replace("-", "−"))
     return Markup(f'{euros.replace("-", "−")}<small class="cts">{coma}{cts[:2]}</small>{cts[2:]}')
+
+
+def entre(desde: float, hasta: float) -> str:
+    """«100–200 €», con la moneda una sola vez."""
+    return idioma.con_moneda(f"{miles(redondea(desde))}–{miles(redondea(hasta))}", monedas.actual().simbolo)
 
 
 def fecha(value: str | None, con_anio: bool | None = None) -> str:
@@ -751,12 +756,12 @@ def direccion_valida(url: str) -> bool:
         return False
 
 
-def _html(texto: str, **huecos) -> Markup:
+def _html(texto: str, /, **huecos) -> Markup:
     """`_` en las plantillas: el texto puede llevar etiquetas y lo que va en los huecos se escapa."""
     return Markup(_(texto)).format(**huecos) if huecos else Markup(_(texto))
 
 
-def _html_n(uno: str, varios: str, n: int, **huecos) -> Markup:
+def _html_n(uno: str, varios: str, n: int, /, **huecos) -> Markup:
     return Markup(ngettext(uno, varios, n, **{k: escape(v) for k, v in huecos.items()}))
 
 
@@ -798,7 +803,6 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     templates.env.filters["por_ciento"] = idioma.por_ciento
     templates.env.filters["numero"] = idioma.numero
     templates.env.globals.update(_=_html, ngettext=_html_n, idioma=idioma, nombre_moneda=monedas.nombre, MOTIVOS_COPIA=MOTIVOS_COPIA)
-    templates.env.filters["cuantos"] = cuantos
     templates.env.filters["fecha"] = fecha
     templates.env.globals["redondea"] = redondea  # para restar las cifras tal como se enseñan
     templates.env.filters["fecha_aviso"] = fecha_aviso
@@ -807,7 +811,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     templates.env.filters["mes"] = mes
     templates.env.filters["mayuscula"] = mayuscula
     templates.env.filters["nombre"] = legible
-    templates.env.globals["repite"] = repite
+    templates.env.globals.update(repite=repite, entre=entre)
     templates.env.filters["periodo"] = periodo
     templates.env.globals.update(
         FLOW_LABEL=FLOW_LABEL, SOURCE_LABEL=SOURCE_LABEL, PURPOSE_LABEL=PURPOSE_LABEL,
@@ -1211,7 +1215,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         with markets.Mercados(conn) as web:
             fallos = inv_mod.refresca(conn, web)
         if fallos:
-            return inv_back(f"{hecho} No se han podido bajar {' ni '.join(fallos)}: prueba más tarde.", "warn")
+            return inv_back(_("{hecho} No se han podido bajar {fallos}: prueba más tarde.", hecho=hecho, fallos=_(" ni ").join(fallos)), "warn")
         return inv_back(hecho)
 
     @app.post("/investments/discover", response_class=HTMLResponse)
@@ -1224,15 +1228,15 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                 with markets.Mercados(conn) as web:
                     n = inv_mod.descubre(conn, log, web)
                 if n:
-                    log.fin = "Confirma en la lista cuál es la tuya."
+                    log.fin = _("Confirma en la lista cuál es la tuya.")
                 elif any(c.state is None and not c.ahorro for c in inv_mod.claves(conn)):
-                    log.fin = "Pero no se ha podido consultar todo: vuelve a intentarlo más tarde."
+                    log.fin = _("Pero no se ha podido consultar todo: vuelve a intentarlo más tarde.")
                 else:
-                    log.fin = "No ha aparecido ninguna por su nombre: pon su código en la lista."
+                    log.fin = _("No ha aparecido ninguna por su nombre: pon su código en la lista.")
             finally:
                 conn.close()
         try:
-            job = state.jobs.start("Buscar qué inversiones son", busca, seguir=("Ver la lista", "/investments#inv-list"))
+            job = state.jobs.start(N_("Buscar qué inversiones son"), busca, seguir=(N_("Ver la lista"), "/investments#inv-list"))
         except RuntimeError as e:
             return aviso_malo(_("{motivo}. Espera a que termine.", motivo=mayuscula(str(e))))
         return job_panel(request, job, started=True)
@@ -1241,7 +1245,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     def investments_confirm(conn: DB, key: Annotated[str, Form()], ref: Annotated[str, Form()]):
         if not inv_mod.confirma(conn, key, ref):
             raise HTTPException(status_code=404)
-        return inv_refresh(conn, "Inversión confirmada.")
+        return inv_refresh(conn, _("Inversión confirmada."))
 
     @app.post("/investments/code")
     def investments_code(conn: DB, key: Annotated[str, Form()], code: Annotated[str, Form()]):
@@ -1249,16 +1253,16 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             raise HTTPException(status_code=404)
         limpio = markets.normaliza_codigo(code)
         if limpio is None:
-            return inv_back("Eso no parece un código: revisa que no baile ninguna cifra. Un ISIN tiene 12 caracteres"
-                            " (ES0123456784) y un plan de pensiones es una N con números (N1234).", "warn")
+            return inv_back(_("Eso no parece un código: revisa que no baile ninguna cifra. Un ISIN tiene 12 caracteres"
+                              " (ES0123456784) y un plan de pensiones es una N con números (N1234)."), "warn")
         try:
             with markets.Mercados(conn) as web:
                 n = inv_mod.propone_codigo(conn, key, limpio, web)
         except ProviderError:  # el detalle queda en web_calls
-            return inv_back(f"No se ha podido buscar {limpio}: la web de fondos no responde. Prueba más tarde.", "warn")
+            return inv_back(_("No se ha podido buscar {código}: la web de fondos no responde. Prueba más tarde.", código=limpio), "warn")
         if not n:
-            return inv_back(f"No aparece {limpio} con precio en euros. Revisa el código.", "warn")
-        return inv_back("Encontrada: confirma abajo que es la tuya.")
+            return inv_back(_("No aparece {código} con precio en euros. Revisa el código.", código=limpio), "warn")
+        return inv_back(_("Encontrada: confirma abajo que es la tuya."))
 
     @app.post("/investments/ignore")
     def investments_ignore(conn: DB, key: Annotated[str, Form()]):
@@ -1274,7 +1278,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         inv_mod.olvida(conn, key)
         service.set_merchant_category(conn, taxonomy(), key, "Ahorro e inversion", "investment",
                                       inv_mod.AHORRO if ahorro else "fondos")
-        return inv_back("Apuntado como ahorro: no cuenta como rentabilidad." if ahorro else "Vuelve a contar como inversión.")
+        return inv_back(_("Apuntado como ahorro: no cuenta como rentabilidad.") if ahorro else _("Vuelve a contar como inversión."))
 
     @app.post("/investments/today")
     def investments_today(conn: DB, aparte: Annotated[str, Form()] = "", sin_precio: Annotated[str, Form()] = "",
@@ -1288,12 +1292,12 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         if len(ref) != len(vale) or not conocidos.issuperset(ref):
             raise HTTPException(status_code=400)
         if any(x is not None and not 0 <= x < float("inf") for x in v):
-            return inv_back("Tiene que ser una cantidad de cero o más.", "warn")
+            return inv_back(_("Tiene que ser una cantidad de cero o más."), "warn")
         inv_mod.apunta(conn, "aparte", v[0])
         inv_mod.apunta(conn, "sin_precio", v[1])
         for f, euros in zip(ref, v[2:], strict=True):
             inv_mod.apunta_valor(conn, f, euros)
-        return inv_back("Apuntado. Lo que se mueva desde mañana suma y resta solo.")
+        return inv_back(_("Apuntado. Lo que se mueva desde mañana suma y resta solo."))
 
     @app.post("/investments/forget")
     def investments_forget(conn: DB, key: Annotated[str, Form()]):
@@ -1302,7 +1306,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     @app.post("/investments/refresh")
     def investments_refresh(conn: DB):
-        return inv_refresh(conn, "Precios e IPC al día.")
+        return inv_refresh(conn, _("Precios e IPC al día."))
 
     # ---------- movimientos ----------
 
@@ -1506,10 +1510,10 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     def rule_add(conn: DB, text: Annotated[str, Form()], mode: Annotated[str, Form()],
                  target: Annotated[str, Form()]):
         tx = taxonomy()
-        category, _, sub = target.partition("|")
+        category, _sep, sub = target.partition("|")
         try:
             if category not in tx.categories or sub not in tx.categories[category].subcategories:
-                raise ValueError("elige una categoría de la lista")
+                raise ValueError(_("elige una categoría de la lista"))
             rule = Rule(pattern=web_rules.build_pattern(text, mode), category=category, subcategory=sub,
                         flow_type=tx.default_flow_type(category))
         except ValueError as e:
@@ -1517,21 +1521,21 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         p = active().paths
         web_rules.add(web_rules.path_for(p.rules), rule)
         n = service.reapply_all_rules(conn, p)
-        how, txt = web_rules.describe(rule.pattern)
-        msg = (f"Regla guardada: {how} {txt} → {category}. "
-               f"{cuantos(n, 'comercio actualizado', 'comercios actualizados')} al repasar todas tus reglas; "
-               "los nuevos se categorizarán así al importar.")
+        regla = " ".join(web_rules.describe(rule.pattern))
+        msg = ngettext("Regla guardada: {regla} → {categoría}. {n} comercio actualizado al repasar todas tus reglas; los nuevos se categorizarán así al importar.",
+                       "Regla guardada: {regla} → {categoría}. {n} comercios actualizados al repasar todas tus reglas; los nuevos se categorizarán así al importar.",
+                       n, regla=regla, categoría=category)
         return RedirectResponse(f"/merchants?regla_ok={quote(msg)}#tus-reglas", status_code=303)
 
     @app.post("/merchants/rules/delete")
     def rule_delete(conn: DB, pattern: Annotated[str, Form()]):
         ok = web_rules.remove(web_rules.path_for(active().paths.rules), pattern)
-        how, txt = web_rules.describe(pattern)
-        msg = f"Regla quitada: {how} {txt}." if ok else "Esa regla ya no estaba."
+        regla = " ".join(web_rules.describe(pattern))
+        msg = _("Regla quitada: {regla}.", regla=regla) if ok else _("Esa regla ya no estaba.")
         n = service.unrule(conn, active().paths, pattern) if ok else 0
         if n:
-            msg += (f" {cuantos(n, 'comercio')} que solo categorizaba ella {'queda' if n == 1 else 'quedan'} sin categoría: "
-                    f"para volver a categorizar{'lo' if n == 1 else 'los'}, «Categorizar» en Importar.")
+            msg += ngettext(" {n} comercio que solo categorizaba ella queda sin categoría: para volver a categorizarlo, «Categorizar» en Importar.",
+                            " {n} comercios que solo categorizaba ella quedan sin categoría: para volver a categorizarlos, «Categorizar» en Importar.", n)
         return RedirectResponse(f"/merchants?regla_ok={quote(msg)}#tus-reglas", status_code=303)
 
     @app.post("/merchants/{key:path}/category", response_class=HTMLResponse)
@@ -1568,7 +1572,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             request, "partials/merchant_row.html",
             {"request": request, "m": row, "taxonomy": taxonomy(), "saved": 0},
         )
-        resp.headers["X-Toast"] = cabecera(f"{html.escape(key)}: corrección deshecha")
+        resp.headers["X-Toast"] = cabecera(_("{comercio}: corrección deshecha", comercio=html.escape(key)))
         return resp
 
     # ---------- asistente ----------
@@ -1798,7 +1802,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             valor = float("nan")  # vacío no es 0: set_budget lo rechaza con su mensaje
         try:
             if m is None or (month and month != m):
-                raise ValueError("ese mes ya está cerrado: solo se cambian los límites del mes en curso")
+                raise ValueError(_("ese mes ya está cerrado: solo se cambian los límites del mes en curso"))
             service.set_budget(conn, active().paths, category, valor)
         except ValueError as e:
             error = f"{mayuscula(str(e))}."

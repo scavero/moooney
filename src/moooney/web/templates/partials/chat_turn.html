@@ -1,7 +1,7 @@
 {# Un turno del asistente: la pregunta (si la hay) y la respuesta. Se añade al final de #chat-log. #}
-{% set TOOL_LABEL = {"resumen_mes": "resumen del mes", "gasto_por_categoria": "categorías", "comercios_top": "comercios",
-  "gasto_en_comercio": "un comercio", "recurrentes": "recurrentes", "presupuestos": "presupuestos", "alertas": "avisos",
-  "hallazgos": "diagnóstico", "prevision": "previsión", "ahorro": "ahorro e inversión", "resumen_anio": "año", "resumen_periodo": "periodo", "metas": "metas"} %}
+{% set TOOL_LABEL = {"resumen_mes": _('resumen del mes'), "gasto_por_categoria": _('categorías'), "comercios_top": _('comercios'),
+  "gasto_en_comercio": _('un comercio'), "recurrentes": _('recurrentes'), "presupuestos": _('presupuestos'), "alertas": _('avisos'),
+  "hallazgos": _('diagnóstico'), "prevision": _('previsión'), "ahorro": _('ahorro e inversión'), "resumen_anio": _('año'), "resumen_periodo": _('periodo'), "metas": _('metas')} %}
 {% if question %}<div class="chat-q">{{ question }}</div>{% endif %}
 {% if reply %}
 {% if reply.error %}
@@ -9,7 +9,7 @@
 {% else %}
 <div class="chat-a">
   {{ reply.html|safe }}
-  {% if reply.tools %}<div class="chat-src">Consultado: {% for t in reply.tools %}{{ TOOL_LABEL.get(t, t) }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+  {% if reply.tools %}<div class="chat-src">{{ _('Consultado:') }} {% for t in reply.tools %}{{ TOOL_LABEL.get(t, t) }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
 </div>
 {% endif %}
 {% endif %}

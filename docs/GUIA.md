@@ -136,8 +136,8 @@ sin tilde y se enseñan con ella.
 
 ## Idioma
 
-En *Ajustes*, «Idioma»: castellano o inglés. En inglés están el Resumen, Movimientos, Importar y Ajustes; lo demás y los nombres de las
-categorías siguen en castellano. Las cifras y las fechas cambian en todas las páginas. Vale para toda la instalación; también se puede fijar con
+En *Ajustes*, «Idioma»: castellano o inglés. En inglés están todas las páginas, con sus cifras y fechas, y *Pregunta*
+responde también en inglés; los nombres de las categorías siguen en castellano. Vale para toda la instalación; también se puede fijar con
 `MOOONEY_IDIOMA=en`.
 
 ## Privacidad

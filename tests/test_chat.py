@@ -392,7 +392,7 @@ def test_controles_del_autocompletado_en_la_plantilla():
         assert "requestConfig.elt === this &amp;&amp; document.getElementById('chat-q').value" in (tpl / name).read_text(encoding="utf-8")
     assert "getElementById('chat-form').reset()" in (tpl / "partials/chat_next.html").read_text(encoding="utf-8")
     turn_tpl = (tpl / "partials/chat_turn.html").read_text(encoding="utf-8")
-    assert '"ahorro": "ahorro e inversión"' in turn_tpl
+    assert "\"ahorro\": _('ahorro e inversión')" in turn_tpl
 
 
 def test_gasto_en_comercio_y_categoria_incluyen_mes_actual(demo):

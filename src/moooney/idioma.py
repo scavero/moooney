@@ -40,10 +40,17 @@ def actual() -> str:
     return codigo if codigo == CASTELLANO or codigo in disponibles() else CASTELLANO
 
 
+def para_un_modelo() -> str:
+    """«español», «inglés»: el idioma puesto, dicho en castellano, que es en lo que van las instrucciones de los modelos."""
+    from babel import Locale
+
+    return Locale.parse(actual()).get_display_name(CASTELLANO)
+
+
 @contextmanager
 def escribe_en(codigo: str) -> Iterator[None]:
-    """Otro idioma para lo que se haga dentro. También vale de decorador: lo que un modelo lee o se comprueba con patrones del
-    castellano (Pregunta, el informe) se escribe en castellano aunque la página vaya en otro."""
+    """Otro idioma para lo que se haga dentro. También vale de decorador: lo que lee un modelo, y las cifras que se
+    le comprueban, van en castellano aunque la página vaya en otro."""
     antes = _puesto.set(codigo)
     try:
         yield
@@ -72,13 +79,13 @@ def _traducciones(codigo: str):
     return Translations(mo)
 
 
-def _(texto: str, **huecos) -> str:
+def _(texto: str, /, **huecos) -> str:
     if (codigo := actual()) != CASTELLANO:
         texto = _traducciones(codigo).gettext(texto)
     return texto.format(**huecos) if huecos else texto
 
 
-def ngettext(uno: str, varios: str, n: int, **huecos) -> str:
+def ngettext(uno: str, varios: str, n: int, /, **huecos) -> str:
     """La frase que toca para `n`, que ya va en el hueco `{n}` con su separador de miles."""
     if (codigo := actual()) != CASTELLANO:
         texto = _traducciones(codigo).ngettext(uno, varios, n)
@@ -141,7 +148,7 @@ def por_ciento(valor: float, decimales: int = 0, signo: bool = False) -> str:
     """5.0 → «5 %» o «5%»; con `signo`, «+5 %»."""
     mas = "+" if signo and round(valor, decimales) > 0 else ""
     if (codigo := actual()) == CASTELLANO:
-        return f"{mas}{valor:z.{decimales}f}\u00a0%"
+        return f"{mas}{numero(valor, decimales)}\u00a0%"
     return mas + numero(valor, decimales) + _hueco_pct(codigo) + "%"
 
 

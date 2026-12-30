@@ -1,6 +1,6 @@
 [project]
 name = "moooney"
-version = "2.6.0"
+version = "2.7.0"
 description = "Pipeline local de finanzas personales sobre los extractos de tu banco"
 readme = "README.md"
 authors = [

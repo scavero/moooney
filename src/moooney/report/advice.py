@@ -15,7 +15,7 @@ from moooney.analytics.metrics import ahorro_movido
 from moooney.analytics.period_summary import top_merchants_between
 from moooney.analytics.trends import en_markdown, nombre_mes
 from moooney.dinero import eur, redondea
-from moooney.idioma import escribe_en
+from moooney.idioma import _, por_ciento
 from moooney.nombres import legible, legible_al_principio
 from moooney.web.queries import cambio_del_mes, gasto_proximos_meses
 
@@ -78,44 +78,48 @@ def frases(p: dict) -> dict[str, list[str]]:
     net = r["ahorro_neto"]
     exacto = partial(eur, decimales=2)  # ingresos, gastos y ahorro van juntos: con céntimos, la resta cuadra a la vista
     if not p["en_curso"]:
-        saldo = f"ahorraste {exacto(net)}" if net >= 0 else f"gastaste {exacto(-net)} más de lo que entró"
-        mes = f"En {nombre_mes(p['mes'])} ingresaste {exacto(r['ingresos'])} y gastaste {exacto(r['gastos'])}: {saldo}."
+        saldo = _("ahorraste {importe}", importe=exacto(net)) if net >= 0 else _("gastaste {importe} más de lo que entró", importe=exacto(-net))
+        mes = _("En {mes} ingresaste {ingresos} y gastaste {gastos}: {saldo}.",
+                mes=nombre_mes(p["mes"]), ingresos=exacto(r["ingresos"]), gastos=exacto(r["gastos"]), saldo=saldo)
     else:  # se dice hasta qué día, para no leerlo como un mes entero
-        saldo = f"llevas ahorrados {exacto(net)}" if net >= 0 else f"llevas gastados {exacto(-net)} más de lo que entró"
-        mes = (f"En {nombre_mes(p['mes'])}, hasta el día {int(p['datos_hasta'][8:10])}, has ingresado {exacto(r['ingresos'])} y gastado "
-               f"{exacto(r['gastos'])}: {saldo}.")
+        saldo = _("llevas ahorrados {importe}", importe=exacto(net)) if net >= 0 else _("llevas gastados {importe} más de lo que entró", importe=exacto(-net))
+        mes = _("En {mes}, hasta el día {día}, has ingresado {ingresos} y gastado {gastos}: {saldo}.", mes=nombre_mes(p["mes"]),
+                día=int(p["datos_hasta"][8:10]), ingresos=exacto(r["ingresos"]), gastos=exacto(r["gastos"]), saldo=saldo)
     if v := r.get("sacado_de_ahorro_o_inversion"):
-        mes += f" Además, sacaste {exacto(v)} de tus ahorros o inversiones."
+        mes += _(" Además, sacaste {importe} de tus ahorros o inversiones.", importe=exacto(v))
     elif v := r.get("apartado_a_ahorro_o_inversion"):
-        mes += f" Además, apartaste {exacto(v)} a ahorro o inversión."
+        mes += _(" Además, apartaste {importe} a ahorro o inversión.", importe=exacto(v))
     if not entero and not p["en_curso"]:
-        mes += " Puede que falten movimientos de ese mes en tus datos."
+        mes += _(" Puede que falten movimientos de ese mes en tus datos.")
 
     def gasto(c: dict) -> str:
         if c["importe"] < 0:
-            return f"**{c['categoria']}**: te han devuelto {eur(-c['importe'])} más de lo que has gastado."
+            return _("**{categoría}**: te han devuelto {importe} más de lo que has gastado.", categoría=c["categoria"], importe=eur(-c["importe"]))
         vs, top = c["vs_media"], c["comercio_principal"]
-        return (f"**{c['categoria']}**: {eur(c['importe'])}, el {c['pct']} % del gasto"
-                + ("" if vs is None else f"; igual que su {p['frente_a']}" if vs == 0 else f"; {eur(abs(vs))} {'más' if vs > 0 else 'menos'} que su {p['frente_a']}")
-                + (f". Lo que más pesa es {top['comercio']}, con {eur(top['importe'])}." if top else "."))
+        datos = {"importe": eur(abs(vs or 0)), "referencia": p["frente_a"]}
+        return (_("**{categoría}**: {importe}, el {pct} del gasto", categoría=c["categoria"], importe=eur(c["importe"]), pct=por_ciento(c["pct"]))
+                + ("" if vs is None else _("; igual que su {referencia}", referencia=p["frente_a"]) if vs == 0
+                   else _("; {importe} más que su {referencia}", **datos) if vs > 0 else _("; {importe} menos que su {referencia}", **datos))
+                + (_(". Lo que más pesa es {comercio}, con {importe}.", comercio=top["comercio"], importe=eur(top["importe"])) if top else "."))
 
     def hallazgo(h: dict) -> str:
         return f"**{h['titulo']}.** {h['detalle']}" + ("" if h["detalle"].endswith((".", "…")) else ".")
 
     mejorables = [h for h in p["hallazgos"] if h["nivel"] != "good"]
     acciones = sorted((h for h in mejorables if h["impacto_eur_mes"] > 0), key=lambda h: -h["impacto_eur_mes"])
-    vigilar = [f"**{ {'critical': 'Importante', 'warning': 'Aviso'}.get(a['nivel'], 'Dato') }**: {a['mensaje'].rstrip('.')}."
-               for a in p["alertas_pendientes"][:3]] or ["Sin avisos pendientes."]
+    vigilar = [f"**{ {'critical': _('Importante'), 'warning': _('Aviso')}.get(a['nivel'], _('Dato')) }**: {a['mensaje'].rstrip('.')}."
+               for a in p["alertas_pendientes"][:3]] or [_("Sin avisos pendientes.")]
     if f := p.get("prevision_fin_de_mes"):
-        fin = f"ahorrarías {eur(f['ahorro'])}" if f["ahorro"] >= 0 else f"gastarías {eur(-f['ahorro'])} más de lo que entra"
-        vigilar.append(f"**Previsión a fin de mes**: {eur(f['gastos'])} de gasto y {eur(f['ingresos'])} de ingresos; {fin}.")
+        fin = _("ahorrarías {importe}", importe=eur(f["ahorro"])) if f["ahorro"] >= 0 else _("gastarías {importe} más de lo que entra", importe=eur(-f["ahorro"]))
+        vigilar.append(_("**Previsión a fin de mes**: {gastos} de gasto y {ingresos} de ingresos; {saldo}.",
+                         gastos=eur(f["gastos"]), ingresos=eur(f["ingresos"]), saldo=fin))
     if f := next(iter(p["gasto_proximos_meses"]), None):
-        vigilar.append(f"**Gasto previsto en {nombre_mes(f['mes'])}**: {eur(f['gasto_previsto'])}, entre {eur(f['entre'][0])} y {eur(f['entre'][1])}.")
-    return {"En una frase": [mes], "Dónde se va el dinero": [gasto(c) for c in p["categorias"][:5]] or ["Sin gastos este mes."],
-            "Qué haría yo": [hallazgo(h) for h in acciones[:5] or mejorables[:3]] or ["Nada que recortar a la vista."], "Vigilar": vigilar}
+        vigilar.append(_("**Gasto previsto en {mes}**: {importe}, entre {mínimo} y {máximo}.", mes=nombre_mes(f["mes"]),
+                         importe=eur(f["gasto_previsto"]), mínimo=eur(f["entre"][0]), máximo=eur(f["entre"][1])))
+    return {_("En una frase"): [mes], _("Dónde se va el dinero"): [gasto(c) for c in p["categorias"][:5]] or [_("Sin gastos este mes.")],
+            _("Qué haría yo"): [hallazgo(h) for h in acciones[:5] or mejorables[:3]] or [_("Nada que recortar a la vista.")], _("Vigilar"): vigilar}
 
 
-@escribe_en("es")
 def informe(conn: sqlite3.Connection, month: str | None = None) -> str:
     """El informe del mes, en Markdown."""
     return en_markdown(frases(build_payload(conn, month)))

@@ -136,9 +136,9 @@ def set_merchant_category(
     `category` puede venir como "Categoría|subcategoría" (el desplegable único de la web).
     Sin subcategoría válida se conserva la que tenía el comercio, si la categoría no cambia."""
     if "|" in category:
-        category, _, subcategory = category.partition("|")
+        category, _sep, subcategory = category.partition("|")
     if category not in taxonomy.categories:
-        raise ValueError(f"categoría desconocida: {category}")
+        raise ValueError(_("categoría desconocida: {categoría}", categoría=category))
     if not flow_type or flow_type not in taxonomy.flow_types:
         flow_type = taxonomy.default_flow_type(category)
     subs = taxonomy.categories[category].subcategories
@@ -173,7 +173,7 @@ def undo_merchant_category(conn: sqlite3.Connection, taxonomy: Taxonomy, key: st
         with conn:  # la corrección manual no se deja pisar: se quita antes de restaurar
             conn.execute("DELETE FROM merchants WHERE key = ?", (key,))
     elif old is not None and old["source"] == "user" and old["category"] == category:
-        raise ValueError("esa corrección no se puede deshacer: no hay otra clasificación que restaurar")
+        raise ValueError(_("esa corrección no se puede deshacer: no hay otra clasificación que restaurar"))
     if antes or (old is not None and old["source"] != "user"):
         repo.upsert_merchant(conn, key=key, category=old["category"], subcategory=old["subcategory"],
                              flow_type=old["flow_type"], source=old["source"], confidence=old["confidence"],
@@ -232,7 +232,7 @@ def reapply_all_rules(conn: sqlite3.Connection, paths: Paths) -> int:
 def set_budget(conn: sqlite3.Connection, paths: Paths, category: str, amount: float) -> None:
     """Cambia un límite del mes en curso y los siguientes; con 0 se quita."""
     if not 0 <= amount <= umbral(budgets_mod.MAX_LIMIT):  # tampoco deja pasar un NaN
-        raise ValueError(f"escribe un importe de 0 a {eur(umbral(budgets_mod.MAX_LIMIT))}; con 0 se quita el límite")
+        raise ValueError(_("escribe un importe de 0 a {máximo}; con 0 se quita el límite", máximo=eur(umbral(budgets_mod.MAX_LIMIT))))
     amount = redondea(amount)  # en euros, como se enseña: 0,40 € salía como «65 € de 0 €»
     limits = budgets_mod.load_budgets_config(paths.budgets)
     if amount == 0:
@@ -640,9 +640,9 @@ def chat_ask(conn: sqlite3.Connection, paths: Paths, question: str):
     q = agent.check_question(question)  # ValueError si no vale: no se guarda nada
     llm = llm_settings_or_none(paths)
     if offline_enabled():
-        raise ValueError("el asistente necesita el modelo y estás en modo offline")
+        raise ValueError(_("el asistente necesita el modelo y estás en modo offline"))
     if llm is None:
-        raise ValueError("el asistente necesita un modelo. Ponlo en Ajustes")
+        raise ValueError(_("el asistente necesita un modelo. Ponlo en Ajustes"))
     previous = agent.history_for_model(conn)
     agent.save(conn, "user", q)
     refresh_recurring(conn)
@@ -652,7 +652,7 @@ def chat_ask(conn: sqlite3.Connection, paths: Paths, question: str):
         answer = agent.ask(client, llm, Context(conn, paths.budgets), q, previous)
         agent.save(conn, "assistant", answer.content, tools_used=answer.tools_used)
     except LLMError as e:
-        answer = agent.Answer(content="", error=f"El modelo no ha podido responder: {e}.")
+        answer = agent.Answer(content="", error=_("El modelo no ha podido responder: {motivo}.", motivo=e))
         agent.save(conn, "assistant", answer.error, error=True)
     finally:
         client.close()
@@ -669,10 +669,10 @@ def recurring_calendar(rows, as_of: str | None, *, months: int = 3) -> str:
     if not as_of:
         return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//moooney//ES\r\nEND:VCALENDAR\r\n"
     hasta = (date.fromisoformat(as_of) + timedelta(days=31 * months)).isoformat()
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//moooney//ES", "X-WR-CALNAME:moooney recurrentes"]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//moooney//ES", "X-WR-CALNAME:" + _("moooney recurrentes")]
     for r in rows:
         for d in map(date.fromisoformat, vencimientos(r, as_of, hasta)):
-            signo = "Ingreso" if r["flow_type"] == "income" else "Cargo"
+            signo = _("Ingreso") if r["flow_type"] == "income" else _("Cargo")
             texto = f"{signo} {r['key']} ({abs(float(r['amount_avg'])):.{actual().decimales}f} {actual().simbolo})".replace(",", "\\,").replace(";", "\\;")
             lines += ["BEGIN:VEVENT", f"UID:{r['key'].replace(' ', '-')}-{d:%Y%m%d}@moooney",
                       f"DTSTAMP:{d:%Y%m%d}T000000Z", f"DTSTART;VALUE=DATE:{d:%Y%m%d}",

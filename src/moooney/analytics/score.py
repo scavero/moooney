@@ -15,11 +15,10 @@ import statistics
 from dataclasses import dataclass, field
 
 from moooney.analytics import forecast, periods
-from moooney.analytics.insights import _eur
 from moooney.analytics.metrics import MonthSummary
 from moooney.db.memoria import recuerda
-from moooney.dinero import cuantos
-from moooney.idioma import MESES, escribe_en
+from moooney.dinero import eur
+from moooney.idioma import N_, _, dia_y_mes, mes_y_anio, ngettext, numero, por_ciento
 
 # Curvas (x, puntos): interpolación lineal entre nodos, recortada en los extremos.
 CURVAS: dict[str, list[tuple[float, float]]] = {
@@ -48,8 +47,8 @@ UMBRALES = {
 PESOS = {"ahorro": 25, "colchon": 25, "estabilidad": 20, "rojos": 20, "carga_fija": 10}
 # Con la deuda declarada completa. Los fijos bajan más: las cuotas ya cuentan dentro de ellos.
 PESOS_DEUDA = {"ahorro": 20, "colchon": 20, "estabilidad": 15, "rojos": 20, "carga_fija": 5, "deuda": 20}
-BANDAS = [(80, "Sólida"), (65, "Estable"), (45, "Ajustada"), (0, "Frágil")]
-NIVELES = ["baja", "media", "alta"]
+BANDAS = [(80, N_("Sólida")), (65, N_("Estable")), (45, N_("Ajustada")), (0, N_("Frágil"))]
+NIVELES = [N_("baja"), N_("media"), N_("alta")]
 # Comisiones que delatan un descubierto o un impago (términos bancarios genéricos; el mantenimiento no cuenta).
 PENALIZACION = re.compile(r"DESCUBIERTO|RECLAMACION|POSICION DEUDORA|EXCEDIDO")
 
@@ -100,23 +99,15 @@ def _curve(x: float, nodos: list[tuple[float, float]]) -> float:
 
 
 def _band(total: int) -> str:
-    return next(nombre for corte, nombre in BANDAS if total >= corte)
-
-
-def _num(x: float, dec: int = 1) -> str:
-    return f"{x:.{dec}f}".replace(".", ",")
+    return _(next(nombre for corte, nombre in BANDAS if total >= corte))
 
 
 def _pct(x: float) -> str:
-    return f"{x * 100:z.0f}\u00a0%"
+    return por_ciento(x * 100)
 
 
 def _fecha(iso: str) -> str:
-    return f"{int(iso[8:10])} de {MESES[int(iso[5:7]) - 1]} de {iso[:4]}"
-
-
-def _mes(m: str) -> str:
-    return f"{MESES[int(m[5:7]) - 1]} {m[:4]}"
+    return dia_y_mes(iso, True, corto=False)
 
 
 def _mascara(account: str) -> str:
@@ -131,7 +122,7 @@ def _siguiente(x: float, nodos: list[float]) -> float | None:
 def _ventana(ancla: str) -> set[str]:
     """El mes ancla y los anteriores hasta completar la ventana de incidencias, en calendario."""
     out, m = set(), ancla
-    for _ in range(UMBRALES["meses_incidencia"]):
+    for _i in range(UMBRALES["meses_incidencia"]):
         out.add(m)
         m = periods.prev_month(m)
     return out
@@ -147,9 +138,9 @@ def _ganancia(s: Solvencia, nueva: Solvencia | None) -> str | None:
     if nueva is None or nueva.raw_total <= s.raw_total:
         return None
     if nueva.total > s.total:
-        return f"te subiría ~{cuantos(nueva.total - s.total, 'punto')}"
+        return ngettext("te subiría ~{n} punto", "te subiría ~{n} puntos", nueva.total - s.total)
     if s.cap_reason:
-        return f"sumaría ~{cuantos(nueva.raw_total - s.raw_total, 'punto')} en cuanto se levante el tope"
+        return ngettext("sumaría ~{n} punto en cuanto se levante el tope", "sumaría ~{n} puntos en cuanto se levante el tope", nueva.raw_total - s.raw_total)
     return None
 
 
@@ -167,12 +158,12 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
     r = objetivo.get("ahorro", statistics.median(tasas))
     ctx["r"] = r
     if all(h.income <= 0 for h in ms):
-        det = "No hay ingresos en estos meses: el ahorro cuenta como 0"
+        det = _("No hay ingresos en estos meses: el ahorro cuenta como 0")
     elif r < 0:
-        det = f"Gastas un {_pct(-r)} más de lo que ingresas (mediana de {n} meses)"
+        det = _("Gastas un {pct} más de lo que ingresas (mediana de {n} meses)", pct=_pct(-r), n=n)
     else:
-        det = f"Ahorras el {_pct(r)} de lo que ingresas (mediana de {n} meses)"
-    f_ahorro = Factor("ahorro", "Capacidad de ahorro", pesos["ahorro"], _curve(r, CURVAS["ahorro"]), r, det)
+        det = _("Ahorras el {pct} de lo que ingresas (mediana de {n} meses)", pct=_pct(r), n=n)
+    f_ahorro = Factor("ahorro", _("Capacidad de ahorro"), pesos["ahorro"], _curve(r, CURVAS["ahorro"]), r, det)
 
     # b) Colchón: saldo de las cuentas válidas entre el gasto medio de los 3 últimos meses (si esos meses
     # no hubo gasto, el de toda la ventana).
@@ -181,15 +172,15 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
         gasto = sum(h.expenses for h in ms) / n
     ctx["gasto3"] = gasto
     if not has_balance_accounts or balance is None:
-        f_colchon = Factor("colchon", "Colchón", pesos["colchon"], None, None,
-                           "Tu banco no exporta saldo: no se puede medir el colchón")
+        f_colchon = Factor("colchon", _("Colchón"), pesos["colchon"], None, None,
+                           _("Tu banco no exporta saldo: no se puede medir el colchón"))
     elif gasto <= 0:
-        f_colchon = Factor("colchon", "Colchón", pesos["colchon"], None, None,
-                           "No hay gastos en estos meses: no se puede medir el colchón")
+        f_colchon = Factor("colchon", _("Colchón"), pesos["colchon"], None, None,
+                           _("No hay gastos en estos meses: no se puede medir el colchón"))
     else:
         m = objetivo.get("colchon", max(0.0, balance) / gasto)
-        f_colchon = Factor("colchon", "Colchón", pesos["colchon"], _curve(m, CURVAS["colchon"]), m,
-                           f"Tu saldo cubre {_num(m)} meses de gasto")
+        f_colchon = Factor("colchon", _("Colchón"), pesos["colchon"], _curve(m, CURVAS["colchon"]), m,
+                           _("Tu saldo cubre {n} meses de gasto", n=numero(m, 1)))
 
     # c) Estabilidad de ingresos: nómina si la hay en la mitad de los meses; si no, ingresos sin bizums.
     nom = nomina_by_month or {}
@@ -199,8 +190,8 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
     serie = [nom.get(h.month, 0.0) if con_nomina else h.income - biz.get(h.month, 0.0) for h in ms]
     media = sum(serie) / n
     if media <= 0:
-        f_estab = Factor("estabilidad", "Estabilidad de ingresos", pesos["estabilidad"], 0.0, None,
-                         "No hay ingresos regulares en estos meses")
+        f_estab = Factor("estabilidad", _("Estabilidad de ingresos"), pesos["estabilidad"], 0.0, None,
+                         _("No hay ingresos regulares en estos meses"))
     else:
         # Solo cuentan los meses en que entra menos de lo normal: una paga extra no hace inestable un sueldo. Por √2, para que valga lo
         # mismo que el coeficiente de variación cuando los ingresos suben y bajan por igual.
@@ -208,14 +199,15 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
         cv = objetivo.get("estabilidad", math.sqrt(2 * sum(min(0.0, x - normal) ** 2 for x in serie) / n) / normal if normal > 0
                           else statistics.pstdev(serie) / media)
         p = _curve(cv, CURVAS["estabilidad"])
-        quien = f"Tus ingresos ({'nómina' if con_nomina else 'sin contar bizums'})"
+        quien = _("Tus ingresos (nómina)") if con_nomina else _("Tus ingresos (sin contar bizums)")
         bajos = sum(x < normal * 0.995 for x in serie)
-        det = (f"{quien} no bajan ningún mes de lo normal" if cv < 0.005 else f"{quien} solo llegan algunos meses" if normal <= 0
-               else f"{quien} bajan de lo normal en {bajos} de {n} meses: una variación del {_pct(cv)}")
+        det = (_("{ingresos} no bajan ningún mes de lo normal", ingresos=quien) if cv < 0.005
+               else _("{ingresos} solo llegan algunos meses", ingresos=quien) if normal <= 0
+               else _("{ingresos} bajan de lo normal en {bajos} de {n} meses: una variación del {pct}", ingresos=quien, bajos=bajos, n=n, pct=_pct(cv)))
         if any(h.income - biz.get(h.month, 0.0) <= 0 for h in ms):  # sin ningún ingreso, no solo sin nómina
             p = min(p, UMBRALES["max_mes_sin_ingreso"])
-            det += "; algún mes no entró nada"
-        f_estab = Factor("estabilidad", "Estabilidad de ingresos", pesos["estabilidad"], p, cv, det)
+            det += _("; algún mes no entró nada")
+        f_estab = Factor("estabilidad", _("Estabilidad de ingresos"), pesos["estabilidad"], p, cv, det)
 
     # d) Meses en rojo e incidencias (cierre diario negativo o comisión de penalización).
     meses = {h.month for h in ms}
@@ -224,26 +216,26 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
     incid = (neg_close_months | penalty_fee_months) & meses
     base = max(0.0, 100 - 200 * len(rojos) / n)
     p_rojos = max(0.0, base - UMBRALES["resta_incidencia"] * len(incid))
-    det = f"{len(rojos)} de {n} meses en rojo"
+    det = _("{rojos} de {n} meses en rojo", rojos=len(rojos), n=n)
     if incid:
-        det += f"; {len(incid)} {'mes' if len(incid) == 1 else 'meses'} con descubierto o comisión de penalización"
+        det += ngettext("; {n} mes con descubierto o comisión de penalización", "; {n} meses con descubierto o comisión de penalización", len(incid))
     if not has_balance_accounts:
-        det += " · descubiertos: sin saldo, no comprobados"
-    f_rojos = Factor("rojos", "Meses en rojo e incidencias", pesos["rojos"], p_rojos, float(len(rojos)), det)
+        det += _(" · descubiertos: sin saldo, no comprobados")
+    f_rojos = Factor("rojos", _("Meses en rojo e incidencias"), pesos["rojos"], p_rojos, float(len(rojos)), det)
 
     # e) Peso de los gastos fijos sobre los ingresos (sustituye al esfuerzo de deuda, que no se ve entero).
     if all(h.fixed_expenses == 0 for h in ms):
-        f_fija = Factor("carga_fija", "Peso de los gastos fijos", pesos["carga_fija"], None, None,
-                        "Aún no hay gastos fijos detectados")
+        f_fija = Factor("carga_fija", _("Peso de los gastos fijos"), pesos["carga_fija"], None, None,
+                        _("Aún no hay gastos fijos detectados"))
     else:
         ratios = [h.fixed_expenses / h.income for h in ms if h.income > 0]
         if not ratios:
-            f_fija = Factor("carga_fija", "Peso de los gastos fijos", pesos["carga_fija"], 0.0, None,
-                            "Hay gastos fijos pero ningún ingreso")
+            f_fija = Factor("carga_fija", _("Peso de los gastos fijos"), pesos["carga_fija"], 0.0, None,
+                            _("Hay gastos fijos pero ningún ingreso"))
         else:
             f = objetivo.get("carga_fija", statistics.median(ratios))
-            f_fija = Factor("carga_fija", "Peso de los gastos fijos", pesos["carga_fija"],
-                            _curve(f, CURVAS["carga_fija"]), f, f"Los gastos fijos se llevan el {_pct(f)} de tus ingresos")
+            f_fija = Factor("carga_fija", _("Peso de los gastos fijos"), pesos["carga_fija"],
+                            _curve(f, CURVAS["carga_fija"]), f, _("Los gastos fijos se llevan el {pct} de tus ingresos", pct=_pct(f)))
     out = [f_ahorro, f_colchon, f_estab, f_rojos, f_fija]
 
     # f) Deuda: cuotas sobre ingresos y, si hay límite y liquidaciones, uso de la tarjeta.
@@ -251,15 +243,15 @@ def _factores(summaries: list[MonthSummary], balance: float | None, neg_close_mo
         cuotas, ingresos = sum(deuda.cuotas.get(m, 0.0) for m in meses), sum(h.income for h in ms)
         dti = max(0.0, cuotas) / ingresos if ingresos > 0 else float(cuotas > 0)
         p = _curve(dti, CURVAS["cuotas"])
-        det = f"Las cuotas se llevan el {_pct(dti)} de tus ingresos" if cuotas > 0 else "No se ven cuotas de préstamo"
+        det = _("Las cuotas se llevan el {pct} de tus ingresos", pct=_pct(dti)) if cuotas > 0 else _("No se ven cuotas de préstamo")
         usado = sum(deuda.tarjeta.get(m, 0.0) for m in meses) / n
         if deuda.limite and usado > 0:
             uso = usado / deuda.limite
             p = UMBRALES["peso_cuotas"] * p + (1 - UMBRALES["peso_cuotas"]) * _curve(uso, CURVAS["uso_tarjeta"])
-            det += f"; la tarjeta usa de media el {_pct(uso)} de su límite"
+            det += _("; la tarjeta usa de media el {pct} de su límite", pct=_pct(uso))
         elif deuda.limite:
-            det += "; sin liquidaciones de tarjeta, su uso no se mide"
-        out.append(Factor("deuda", "Deuda", pesos["deuda"], p, dti, det))
+            det += _("; sin liquidaciones de tarjeta, su uso no se mide")
+        out.append(Factor("deuda", _("Deuda"), pesos["deuda"], p, dti, det))
     return out, ctx
 
 
@@ -291,44 +283,42 @@ def score_from(summaries: list[MonthSummary], balance: float | None, neg_close_m
     colchon = factores[1]
     # Un tope solo cuenta si de verdad limita (tope < bruto).
     if colchon.value is not None and colchon.value < 1 and UMBRALES["tope_colchon"] < raw:
-        topes.append((UMBRALES["tope_colchon"], f"Limitada a {UMBRALES['tope_colchon']}: tu saldo cubre menos"
-                      " de un mes de gasto", "colchon"))
+        topes.append((UMBRALES["tope_colchon"], _("Limitada a {n}: tu saldo cubre menos de un mes de gasto", n=UMBRALES["tope_colchon"]), "colchon"))
     recientes = _ventana(ancla or ms[-1].month)
     inc_rec = sorted(i for i in (incidents or []) if i[0][:7] in recientes)
     ultimo = inc_rec[-1] if inc_rec else None
     if (ultimo or (neg_close_months | penalty_fee_months) & recientes) and UMBRALES["tope_incidencia"] < raw:
         if ultimo is None:
-            que = "hubo un descubierto en los últimos 6 meses"
+            que = _("hubo un descubierto en los últimos 6 meses")
         elif ultimo[1] == "comisión":
-            que = f"te cobraron una comisión de penalización el {_fecha(ultimo[0])}"
+            que = _("te cobraron una comisión de penalización el {día}", día=_fecha(ultimo[0]))
         else:
-            que = f"la cuenta {ultimo[1]} cerró en negativo el {_fecha(ultimo[0])}"
-        topes.append((UMBRALES["tope_incidencia"], f"Limitada a {UMBRALES['tope_incidencia']}: {que}", "rojos"))
+            que = _("la cuenta {cuenta} cerró en negativo el {día}", cuenta=ultimo[1], día=_fecha(ultimo[0]))
+        topes.append((UMBRALES["tope_incidencia"], _("Limitada a {n}: {motivo}", n=UMBRALES["tope_incidencia"], motivo=que), "rojos"))
     tope = min(topes) if topes else None
     total = min(raw, tope[0]) if tope else raw
 
     # Confianza: por meses de historia, y un nivel menos por cada dato que falta. No toca el número.
     nivel = 0 if n < 6 else 1 if n < 12 else 2
-    motivos = [f"{n} meses completos ({_mes(ms[0].month)} a {_mes(ms[-1].month)})"]
+    motivos = [_("{n} meses completos ({desde} a {hasta})", n=n, desde=mes_y_anio(ms[0].month), hasta=mes_y_anio(ms[-1].month))]
     if colchon.points is None:
-        nivel, motivos = nivel - 1, [*motivos, "colchón sin medir"]
+        nivel, motivos = nivel - 1, [*motivos, _("colchón sin medir")]
     for f in factores:
         if f.points is None and f.key != "colchon":
-            nivel, motivos = nivel - 1, [*motivos, f"{f.label.lower()}: sin datos"]
+            nivel, motivos = nivel - 1, [*motivos, _("{factor}: sin datos", factor=f.label.lower())]
     if not ctx["con_nomina"]:
-        nivel, motivos = nivel - 1, [*motivos, "sin nómina detectada"]
+        nivel, motivos = nivel - 1, [*motivos, _("sin nómina detectada")]
     if null_balance_accounts:
         nivel -= 1
-        motivos.append(f"{null_balance_accounts} {'cuenta' if null_balance_accounts == 1 else 'cuentas'} sin saldo"
-                       " en los últimos 90 días")
+        motivos.append(ngettext("{n} cuenta sin saldo en los últimos 90 días", "{n} cuentas sin saldo en los últimos 90 días", null_balance_accounts))
 
     nota_deuda = None
     cuotas, ingresos = sum((loan_by_month or {}).get(h.month, 0.0) for h in ms), sum(h.income for h in ms)
     if deuda is None and cuotas > 0 and ingresos > 0:
-        nota_deuda = (f"Tus cuotas de préstamo suponen el {_pct(cuotas / ingresos)} de tus ingresos (moooney marca alto"
-                      f" a partir del {_pct(UMBRALES['deuda_alta'])}, referencia interna)")
+        nota_deuda = _("Tus cuotas de préstamo suponen el {pct} de tus ingresos (moooney marca alto a partir del {alto}, referencia interna)",
+                       pct=_pct(cuotas / ingresos), alto=_pct(UMBRALES["deuda_alta"]))
 
-    s = Solvencia(total=total, band=_band(total), confidence=NIVELES[max(0, nivel)], confidence_reasons=motivos,
+    s = Solvencia(total=total, band=_band(total), confidence=_(NIVELES[max(0, nivel)]), confidence_reasons=motivos,
                   months=[h.month for h in ms], factors=factores, cap_reason=tope[1] if tope else None, tips=[],
                   delta=None, raw_total=raw, debt_note=nota_deuda,
                   missing=[f"{f.label}: {f.detail}" for f in factores if f.points is None])
@@ -363,7 +353,7 @@ def _tips(s: Solvencia, ctx: dict, clave_tope: str | None, ultimo: tuple[str, st
             gana = _ganancia(s, score_from(*args, **kw, objetivo={"ahorro": meta}))
             if x <= 0 or gana is None:
                 continue
-            out.append((f"Ahorrar ~{_eur(x)}/mes más (del {_pct(f.value)} al {_pct(meta)}) {gana}", "/goals"))
+            out.append((_("Ahorrar ~{importe}/mes más (del {antes} al {meta}) {ganancia}", importe=eur(x), antes=_pct(f.value), meta=_pct(meta), ganancia=gana), "/goals"))
         elif k == "colchon":
             meta = _meta(f, "colchon")
             if meta is None:
@@ -372,34 +362,33 @@ def _tips(s: Solvencia, ctx: dict, clave_tope: str | None, ultimo: tuple[str, st
             gana = _ganancia(s, score_from(ms, args[1] + y, *args[2:], **kw))
             if gana is None:
                 continue
-            luego = _siguiente(meta, [x for x, _ in CURVAS["colchon"]])
-            txt = f"Te faltan ~{_eur(y)} para cubrir {_num(meta, 0)} {'mes' if meta == 1 else 'meses'} de gasto"
-            txt += f" (luego {_num(luego, 0)})" if luego else ""
+            luego = _siguiente(meta, [x for x, _p in CURVAS["colchon"]])
+            txt = ngettext("Te faltan ~{importe} para cubrir {n} mes de gasto", "Te faltan ~{importe} para cubrir {n} meses de gasto", meta, importe=eur(y))
+            txt += _(" (luego {n})", n=luego) if luego else ""
             out.append((f"{txt}: {gana}", None))
         elif k == "rojos":
             partes = []
             if ctx["meses_rojos"]:
-                partes.append(f"En {', '.join(_mes(m) for m in ctx['meses_rojos'])} gastaste más de lo que ingresaste")
+                partes.append(_("En {meses} gastaste más de lo que ingresaste", meses=", ".join(map(mes_y_anio, ctx["meses_rojos"]))))
             if ultimo:
                 # sale de la ventana cuando el último mes cerrado es X + 6: el último día de ese mes
                 levanta = periods.month_of(ultimo[0])
-                for _ in range(UMBRALES["meses_incidencia"]):
+                for _i in range(UMBRALES["meses_incidencia"]):
                     levanta = periods.next_month(levanta)
-                que = ("te cobraron una comisión de penalización" if ultimo[1] == "comisión"
-                       else f"la cuenta {ultimo[1]} cerró en negativo")
-                partes.append(f"{que} el {_fecha(ultimo[0])}; el tope se levanta el"
-                              f" {_fecha(periods.month_bounds(levanta)[1])} si no se repite")
+                que = (_("te cobraron una comisión de penalización el {día}", día=_fecha(ultimo[0])) if ultimo[1] == "comisión"
+                       else _("la cuenta {cuenta} cerró en negativo el {día}", cuenta=ultimo[1], día=_fecha(ultimo[0])))
+                partes.append(_("{motivo}; el tope se levanta el {día} si no se repite", motivo=que, día=_fecha(periods.month_bounds(levanta)[1])))
             if partes:
                 out.append(("; ".join(partes), None))
         elif k == "estabilidad" and f.value is not None:
-            out.append((f"Tus ingresos varían un {_pct(f.value)} a la baja: un colchón mayor compensa esa variación", None))
+            out.append((_("Tus ingresos varían un {pct} a la baja: un colchón mayor compensa esa variación", pct=_pct(f.value)), None))
         elif k == "carga_fija" and f.value is not None:
-            out.append((f"Tus fijos se llevan el {_pct(f.value)} de tus ingresos; revisa los recurrentes", "/recurring"))
+            out.append((_("Tus fijos se llevan el {pct} de tus ingresos; revisa los recurrentes", pct=_pct(f.value)), "/recurring"))
         elif k == "deuda":
-            out.append((f"{f.detail}: bajarlo mejora la nota", None))
+            out.append((_("{deuda}: bajarlo mejora la nota", deuda=f.detail), None))
         if len(out) == UMBRALES["max_consejos"]:
             break
-    return out or [("Vas bien: mantén el ahorro y el colchón como hasta ahora", None)]
+    return out or [(_("Vas bien: mantén el ahorro y el colchón como hasta ahora"), None)]
 
 
 def leer_limite(texto: str) -> float | None:
@@ -486,7 +475,6 @@ def _fin_mes_anterior(month: str) -> str:
 
 
 @recuerda
-@escribe_en("es")
 def score(conn: sqlite3.Connection, as_of: str, first: str | None) -> Solvencia | None:
     """La nota a fecha as_of, con la variación respecto al cierre del mes anterior."""
     s = _score(conn, as_of, first)
@@ -497,26 +485,24 @@ def score(conn: sqlite3.Connection, as_of: str, first: str | None) -> Solvencia 
 
 
 @recuerda
-@escribe_en("es")
 def faltan(conn: sqlite3.Connection, as_of: str, first: str | None) -> list[str]:
     """Por qué no hay nota: lo que falta, para enseñarlo cuando score devuelve None."""
     ms, kw = _entradas(conn, as_of, first)
     if not kw:
-        return [f"Faltan datos: hacen falta al menos {UMBRALES['min_meses']} meses completos (hay {len(ms)})"]
+        return [_("Faltan datos: hacen falta al menos {n} meses completos (hay {hay})", n=UMBRALES["min_meses"], hay=len(ms))]
     if (parte := _sin_categoria(conn, ms)) > UMBRALES["max_sin_categoria"]:
-        return [f"El {_pct(parte)} del dinero que has movido no tiene categoría: pónsela en Comercios para ver la nota"]
-    factores, _ = _factores(ms, kw["balance"], kw["neg_close_months"], kw["penalty_fee_months"],
+        return [_("El {pct} del dinero que has movido no tiene categoría: pónsela en Comercios para ver la nota", pct=_pct(parte))]
+    factores, _ctx = _factores(ms, kw["balance"], kw["neg_close_months"], kw["penalty_fee_months"],
                             kw["nomina_by_month"], kw["has_balance_accounts"], kw["bizum_by_month"], {}, kw["deuda"])
-    return ["Datos insuficientes", *[f"{f.label}: {f.detail}" for f in factores if f.points is None]]
+    return [_("Datos insuficientes"), *[f"{f.label}: {f.detail}" for f in factores if f.points is None]]
 
 
 @recuerda
-@escribe_en("es")
 def history(conn: sqlite3.Connection, as_of: str, first: str | None, n: int = 12) -> list[tuple[str, int, str]]:
     """La nota al cierre de cada uno de los n últimos meses cerrados (sin persistir nada). Los meses sin
     nota se omiten: no se pintan como 0."""
     meses, m = [], periods.month_of(as_of)
-    for _ in range(n):
+    for _i in range(n):
         m = periods.prev_month(m)
         if first is not None and m < periods.month_of(first):
             break

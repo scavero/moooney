@@ -1,100 +1,100 @@
 {% extends "base.html" %}
-{% block title %}Plan {{ month|mes }}{% endblock %}
+{% block title %}{{ _('Plan') }} {{ month|mes }}{% endblock %}
 {# Presupuestos del mes y, debajo, las metas con su simulador: una sola página. #}
 {% block content %}
 <div class="topbar">
   <div>
-    <h1>Plan</h1>
-    <div class="subtitle"><span style="text-transform:capitalize">{{ month|mes }}</span>{% if is_current %} · a día <strong>{{ day }} de {{ days_in_month }}</strong>{% else %} · mes cerrado{% endif %} · <a href="#metas" onclick="document.getElementById('metas').open = true">Metas y «qué pasaría si»</a></div>
+    <h1>{{ _('Plan') }}</h1>
+    <div class="subtitle"><span style="text-transform:capitalize">{{ month|mes }}</span>{% if is_current %} · {{ _('a día <strong>{n} de {total}</strong>', n=day, total=days_in_month) }}{% else %} · {{ _('mes cerrado') }}{% endif %} · <a href="#metas" onclick="document.getElementById('metas').open = true">{{ _('Metas y «qué pasaría si»') }}</a></div>
   </div>
   <div class="month-nav">
-    {% if prev_month %}<a class="btn ghost" href="/budgets?month={{ prev_month }}" aria-label="mes anterior" title="mes anterior">‹</a>{% else %}<span class="btn ghost" aria-disabled="true" title="no hay datos anteriores">‹</span>{% endif %}
-    <label for="month-select" style="position:absolute;left:-9999px">Mes</label>
+    {% if prev_month %}<a class="btn ghost" href="/budgets?month={{ prev_month }}" aria-label="{{ _('mes anterior') }}" title="{{ _('mes anterior') }}">‹</a>{% else %}<span class="btn ghost" aria-disabled="true" title="{{ _('no hay datos anteriores') }}">‹</span>{% endif %}
+    <label for="month-select" style="position:absolute;left:-9999px">{{ _('Mes') }}</label>
     <select id="month-select" onchange="go('/budgets?month='+this.value)">
       {% for m in months %}<option value="{{ m }}" {{ 'selected' if m == month else '' }} style="text-transform:capitalize">{{ m|mes }}</option>{% endfor %}
     </select>
-    {% if next_month %}<a class="btn ghost" href="/budgets?month={{ next_month }}" aria-label="mes siguiente" title="mes siguiente">›</a>{% else %}<span class="btn ghost" aria-disabled="true" title="es el último mes con datos">›</span>{% endif %}
+    {% if next_month %}<a class="btn ghost" href="/budgets?month={{ next_month }}" aria-label="{{ _('mes siguiente') }}" title="{{ _('mes siguiente') }}">›</a>{% else %}<span class="btn ghost" aria-disabled="true" title="{{ _('es el último mes con datos') }}">›</span>{% endif %}
   </div>
 </div>
 
-{% if request.query_params.get("sin_propuesta") %}<div class="notice warn section">No hay bastante gasto con categoría para proponerte límites. <a href="/merchants">Pon categoría a tus comercios</a> y vuelve a pedirlo.</div>{% endif %}
+{% if request.query_params.get("sin_propuesta") %}<div class="notice warn section">{{ _('No hay bastante gasto con categoría para proponerte límites. <a href="/merchants">Pon categoría a tus comercios</a> y vuelve a pedirlo.') }}</div>{% endif %}
 {% include "partials/budgets.html" %}
 
 {# Plegado mientras no se use: con metas guardadas, un error del formulario o al llegar por #metas se abre solo. #}
 <details class="plan-part fold" id="metas" {{ 'open' if goals or goal_error else '' }}>
-  <summary><h2 style="color:var(--ink)">Metas y «qué pasaría si»</h2></summary>
-  <div class="subtitle" style="margin:4px 0 var(--s3)">{% if base %}{% if base.months|length == 1 %}Con tu último mes completo, {{ base.months[0]|mes }}.{% else %}Con tu mes medio de los {{ base.months|length }} últimos meses completos ({{ base.months[0]|mes }} a {{ base.months[-1]|mes }}).{% endif %}{% else %}Hace falta al menos un mes completo de movimientos.{% endif %}</div>
+  <summary><h2 style="color:var(--ink)">{{ _('Metas y «qué pasaría si»') }}</h2></summary>
+  <div class="subtitle" style="margin:4px 0 var(--s3)">{% if base %}{% if base.months|length == 1 %}{{ _('Con tu último mes completo, {mes}.', mes=base.months[0]|mes) }}{% else %}{{ _('Con tu mes medio de los {n} últimos meses completos ({desde} a {hasta}).', n=base.months|length, desde=base.months[0]|mes, hasta=base.months[-1]|mes) }}{% endif %}{% else %}{{ _('Hace falta al menos un mes completo de movimientos.') }}{% endif %}</div>
 
 {% if base %}
 <div class="grid kpis section">
-  <div class="card kpi"><div class="label">Ahorras al mes</div><div class="value {{ 'pos' if base.net >= 0 else 'neg' }}">{{ base.net|eur }}</div><div class="hint">ingresos menos gastos, de media</div></div>
-  <div class="card kpi"><div class="label">Entra al mes</div><div class="value">{{ base.income|eur }}</div><div class="hint">ingresos medios</div></div>
-  <div class="card kpi"><div class="label">Sale al mes</div><div class="value">{{ base.expenses|eur }}</div><div class="hint">{{ (base.recurring|sum(attribute='monthly'))|eur }} en recurrentes</div></div>
+  <div class="card kpi"><div class="label">{{ _('Ahorras al mes') }}</div><div class="value {{ 'pos' if base.net >= 0 else 'neg' }}">{{ base.net|eur }}</div><div class="hint">{{ _('ingresos menos gastos, de media') }}</div></div>
+  <div class="card kpi"><div class="label">{{ _('Entra al mes') }}</div><div class="value">{{ base.income|eur }}</div><div class="hint">{{ _('ingresos medios') }}</div></div>
+  <div class="card kpi"><div class="label">{{ _('Sale al mes') }}</div><div class="value">{{ base.expenses|eur }}</div><div class="hint">{{ _('{importe} en recurrentes', importe=(base.recurring|sum(attribute='monthly'))|eur) }}</div></div>
 </div>
 {% endif %}
 
 {% if goal_error %}<div class="notice warn section">{{ goal_error }}</div>{% endif %}
 
 <div class="card section">
-  <h3 style="margin-top:0">Tus metas</h3>
-  <div class="concept" style="margin-bottom:16px">Cuánto quieres juntar, cuánto llevas ya apartado y, si quieres, para cuándo.</div>
+  <h3 style="margin-top:0">{{ _('Tus metas') }}</h3>
+  <div class="concept" style="margin-bottom:16px">{{ _('Cuánto quieres juntar, cuánto llevas ya apartado y, si quieres, para cuándo.') }}</div>
   {% for g, pl in goals %}
   <div class="goal">
     <div class="goal-head">
       <strong class="goal-name">{{ g.name }}</strong>
-      <span>{{ g.saved|eur }} de {{ g.target|eur }}{% if g.deadline %} · para {{ g.deadline|mes }}{% endif %}</span>
+      <span>{{ _('{importe} de {total}', importe=g.saved|eur, total=g.target|eur) }}{% if g.deadline %} · {{ _('para {mes}', mes=g.deadline|mes) }}{% endif %}</span>
     </div>
     <div class="bar"><span style="width:{{ g.pct }}%"></span></div>
     <p class="goal-plan">
-      {% if g.missing <= 0 %}<strong class="pos">Conseguida.</strong>
-      {% elif pl.months_to_goal is none %}Con lo que ahorras ahora no llegas: de media sale más de lo que entra. Prueba abajo qué recortar.
-      {% else %}{% if pl.eta %}Si apartas para ella todo lo que ahorras, llegas en <strong>{{ pl.eta|mes }}</strong> ({{ pl.months_to_goal }} {{ 'mes' if pl.months_to_goal == 1 else 'meses' }}).{% else %}Con lo que ahorras tardarías más de 100 años.{% endif %}
-        {% if g.deadline %}{% if pl.on_track %}<span class="pos">Llegas a tiempo.</span>{% else %}Para llegar en {{ g.deadline|mes }} hacen falta <strong>{{ pl.needed|eur }} al mes</strong>, {{ (pl.needed - base_net)|eur }} más de lo que ahorras.{% endif %}{% endif %}
+      {% if g.missing <= 0 %}<strong class="pos">{{ _('Conseguida.') }}</strong>
+      {% elif pl.months_to_goal is none %}{{ _('Con lo que ahorras ahora no llegas: de media sale más de lo que entra. Prueba abajo qué recortar.') }}
+      {% else %}{% if pl.eta %}{{ ngettext('Si apartas para ella todo lo que ahorras, llegas en <strong>{mes}</strong> ({n} mes).', 'Si apartas para ella todo lo que ahorras, llegas en <strong>{mes}</strong> ({n} meses).', pl.months_to_goal, mes=pl.eta|mes) }}{% else %}{{ _('Con lo que ahorras tardarías más de 100 años.') }}{% endif %}
+        {% if g.deadline %}{% if pl.on_track %}<span class="pos">{{ _('Llegas a tiempo.') }}</span>{% else %}{{ _('Para llegar en {mes} hacen falta <strong>{importe} al mes</strong>, {diferencia} más de lo que ahorras.', mes=g.deadline|mes, importe=pl.needed|eur, diferencia=(pl.needed - base_net)|eur) }}{% endif %}{% endif %}
       {% endif %}
     </p>
     <div class="actions">
       <form hx-boost="false" method="post" action="/goals/{{ g.id }}/saved" class="actions">
-        <label for="saved-{{ g.id }}" class="concept">Llevo apartado</label>
+        <label for="saved-{{ g.id }}" class="concept">{{ _('Llevo apartado') }}</label>
         <input id="saved-{{ g.id }}" type="number" name="saved" value="{{ '%.0f'|format(g.saved) }}" min="0" max="{{ '%.0f'|format(max_amount) }}" step="1" required style="width:120px">
-        <button class="btn ghost" type="submit" {% if snapshot %}disabled{% endif %}>Actualizar</button>
+        <button class="btn ghost" type="submit" {% if snapshot %}disabled{% endif %}>{{ _('Actualizar') }}</button>
       </form>
       <form hx-boost="false" method="post" action="/goals/{{ g.id }}/delete">
-        <button class="btn ghost" type="submit" style="color:var(--ink-3)" onclick="return confirm('Se borra la meta «' + this.closest('.goal').querySelector('.goal-name').textContent + '». ¿Seguir?')" {% if snapshot %}disabled{% endif %}>Quitar meta</button>
+        <button class="btn ghost" type="submit" style="color:var(--ink-3)" data-confirma="{{ _('Se borra la meta «{meta}». ¿Seguir?', meta=g.name) }}" onclick="return confirm(this.dataset.confirma)" {% if snapshot %}disabled{% endif %}>{{ _('Quitar meta') }}</button>
       </form>
     </div>
   </div>
   {% else %}
-  <p class="muted" style="margin-bottom:16px">Todavía no tienes metas.</p>
+  <p class="muted" style="margin-bottom:16px">{{ _('Todavía no tienes metas.') }}</p>
   {% endfor %}
-  <h3 style="margin:24px 0 8px">Nueva meta</h3>
+  <h3 style="margin:24px 0 8px">{{ _('Nueva meta') }}</h3>
   <form hx-boost="false" method="post" action="/goals" class="actions range-form goal-form">
-    <label for="g-name" style="position:absolute;left:-9999px">Nombre</label>
-    <input id="g-name" type="text" name="name" required maxlength="60" placeholder="p. ej. Viaje de verano">
-    <label class="date-field">Quiero juntar ({{ moneda().simbolo }}) <input type="number" name="target" required min="1" max="{{ '%.0f'|format(max_amount) }}" step="1" placeholder="{{ umbral(3000) }}"></label>
-    <label class="date-field">Ya tengo ({{ moneda().simbolo }}) <input type="number" name="saved" min="0" max="{{ '%.0f'|format(max_amount) }}" step="1" value="0"></label>
-    <label class="date-field">Para cuándo <input type="month" name="deadline" min="{{ this_month }}"></label>
-    <button class="btn primary" type="submit" {% if snapshot %}disabled{% endif %}>Añadir meta</button>
+    <label for="g-name" style="position:absolute;left:-9999px">{{ _('Nombre') }}</label>
+    <input id="g-name" type="text" name="name" required maxlength="60" placeholder="{{ _('p. ej. Viaje de verano') }}">
+    <label class="date-field">{{ _('Quiero juntar') }} ({{ moneda().simbolo }}) <input type="number" name="target" required min="1" max="{{ '%.0f'|format(max_amount) }}" step="1" placeholder="{{ umbral(3000) }}"></label>
+    <label class="date-field">{{ _('Ya tengo') }} ({{ moneda().simbolo }}) <input type="number" name="saved" min="0" max="{{ '%.0f'|format(max_amount) }}" step="1" value="0"></label>
+    <label class="date-field">{{ _('Para cuándo') }} <input type="month" name="deadline" min="{{ this_month }}"></label>
+    <button class="btn primary" type="submit" {% if snapshot %}disabled{% endif %}>{{ _('Añadir meta') }}</button>
   </form>
 </div>
 
 {% if base %}
 <div class="card section" id="simulador">
-  <h3 style="margin-top:0">¿Qué pasaría si…?</h3>
-  <div class="concept" style="margin-bottom:16px">Recorta la parte variable de una categoría o da de baja un recurrente y mira cuánto ahorrarías y cuándo llegarías a tus metas. No cambia nada: es solo una cuenta.</div>
+  <h3 style="margin-top:0">{{ _('¿Qué pasaría si…?') }}</h3>
+  <div class="concept" style="margin-bottom:16px">{{ _('Recorta la parte variable de una categoría o da de baja un recurrente y mira cuánto ahorrarías y cuándo llegarías a tus metas. No cambia nada: es solo una cuenta.') }}</div>
   <div class="grid two">
     <div>
-      <h3 style="margin-bottom:8px">Recortar</h3>
-      {% if cut_categories|length > 8 %}<div class="concept" style="margin-bottom:8px">Las 8 mayores de {{ cut_categories|length }} categorías.</div>{% endif %}
-      {% if not cut_categories %}<p class="muted">No hay gasto variable con categoría que recortar. Se la pones en <a href="/merchants">Comercios</a>.</p>{% else %}
+      <h3 style="margin-bottom:8px">{{ _('Recortar') }}</h3>
+      {% if cut_categories|length > 8 %}<div class="concept" style="margin-bottom:8px">{{ _('Las 8 mayores de {n} categorías.', n=cut_categories|length) }}</div>{% endif %}
+      {% if not cut_categories %}<p class="muted">{{ _('No hay gasto variable con categoría que recortar. Se la pones en <a href="/merchants">Comercios</a>.') }}</p>{% else %}
       <table data-more="8">
-        <tr><th>Categoría</th><th class="num">Al mes</th><th class="num" style="width:120px">Recorte</th></tr>
+        <tr><th>{{ _('Categoría') }}</th><th class="num">{{ _('Al mes') }}</th><th class="num" style="width:120px">{{ _('Recorte') }}</th></tr>
         {% for c in cut_categories[:8] %}
         <tr>
           <td>{{ c.category }}</td>
           <td class="num">{{ c.variable|eur }}</td>
-          <td class="num"><label for="cut-{{ loop.index }}" style="position:absolute;left:-9999px">Recorte de {{ c.category }}</label>
+          <td class="num"><label for="cut-{{ loop.index }}" style="position:absolute;left:-9999px">{{ _('Recorte de {categoría}', categoría=c.category) }}</label>
             <select id="cut-{{ loop.index }}" class="sim-cut" data-amount="{{ '%.2f'|format(c.variable) }}">
-              {% for p in [0, 10, 20, 30, 50] %}<option value="{{ p }}">{{ p }} %</option>{% endfor %}
+              {% for p in [0, 10, 20, 30, 50] %}<option value="{{ p }}">{{ p|por_ciento }}</option>{% endfor %}
             </select></td>
         </tr>
         {% endfor %}
@@ -102,22 +102,22 @@
       {% endif %}
     </div>
     <div>
-      <h3 style="margin-bottom:8px">Dar de baja</h3>
-      {% if base.recurring|length > 10 %}<div class="concept" style="margin-bottom:8px">Los 10 mayores de {{ base.recurring|length }} recibos.</div>{% endif %}
+      <h3 style="margin-bottom:8px">{{ _('Dar de baja') }}</h3>
+      {% if base.recurring|length > 10 %}<div class="concept" style="margin-bottom:8px">{{ _('Los 10 mayores de {n} recibos.', n=base.recurring|length) }}</div>{% endif %}
       {% for r in base.recurring[:10] %}
-      <label class="sim-rec"><input type="checkbox" class="sim-drop" data-amount="{{ '%.2f'|format(r.monthly) }}"> <span>{{ r.key|nombre }} <span class="muted">· {{ r.monthly|eur(2) }} al mes</span></span></label>
+      <label class="sim-rec"><input type="checkbox" class="sim-drop" data-amount="{{ '%.2f'|format(r.monthly) }}"> <span>{{ r.key|nombre }} <span class="muted">· {{ _('{importe} al mes', importe=r.monthly|eur(2)) }}</span></span></label>
       {% else %}
-      <p class="muted">No hay recurrentes activos.</p>
+      <p class="muted">{{ _('No hay recurrentes activos.') }}</p>
       {% endfor %}
     </div>
   </div>
   <div class="sim-result" aria-live="polite">
-    <div><div class="label">Ahorrarías al mes</div><div class="value" id="sim-net">{{ base.net|eur }}</div><div class="hint" id="sim-delta">como ahora</div></div>
+    <div><div class="label">{{ _('Ahorrarías al mes') }}</div><div class="value" id="sim-net">{{ base.net|eur }}</div><div class="hint" id="sim-delta">{{ _('como ahora') }}</div></div>
     <div id="sim-goals" class="concept"></div>
   </div>
 </div>
 <script id="sim-data" type="application/json">{{ sim|tojson }}</script>
-<script src="/static/goals.js?v=3"></script>
+<script src="/static/goals.js?v=4"></script>
 {% endif %}
 </details>
 <script>if (['#metas', '#simulador'].includes(location.hash)) document.getElementById('metas').open = true;</script>

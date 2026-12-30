@@ -13,26 +13,27 @@ import unicodedata
 from moooney.analytics import periods
 from moooney.analytics.metrics import build_report
 from moooney.chat.agent import check_question, sugerencias
+from moooney.idioma import N_, _, para_un_modelo
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
 
 # `{cat}` se sustituye por la categoría que más se sale de su media (o la mayor del mes).
 BY_TOOL: dict[str, list[str]] = {
-    "resumen_mes": ["¿Y frente al mes pasado?", "¿Cómo acabaré el mes a este ritmo?",
-                    "¿En qué se me ha ido más este mes?"],
-    "gasto_por_categoria": ["¿En qué comercios se va lo de {cat}?", "¿Cómo ha ido {cat} en los últimos 12 meses?",
-                            "¿Cuánto podría recortar en {cat}?"],
-    "comercios_top": ["¿Cuáles de esos son recibos o suscripciones?", "¿En cuál gasto más que hace unos meses?"],
-    "gasto_en_comercio": ["¿Cuánto supone eso al año?", "¿Qué más gasto en esa categoría?"],
-    "recurrentes": ["¿Cuáles me han subido de precio?", "¿Cuánto suman al año mis recibos fijos?",
-                    "¿Cuál podría dar de baja?"],
-    "presupuestos": ["¿En qué categorías me voy a pasar a este ritmo?", "¿Qué límite debería ajustar?"],
-    "alertas": ["¿Qué debería revisar primero?", "¿Qué avisos se repiten cada mes?"],
-    "hallazgos": ["¿Por dónde empiezo a recortar?", "¿Cuánto ahorraría al año si lo hago?"],
-    "prevision": ["¿Qué cargos quedan por llegar este mes?", "¿Qué puedo hacer para acabar mejor el mes?"],
-    "resumen_anio": ["¿Qué categoría ha subido más este año?", "¿Cuál fue el mes más caro y por qué?"],
-    "resumen_periodo": ["¿Qué categoría ha subido más en ese periodo?", "¿Y el periodo anterior?"],
-    "metas": ["¿Qué tendría que recortar para llegar antes?", "¿Cuánto debería apartar al mes?"],
+    "resumen_mes": [N_("¿Y frente al mes pasado?"), N_("¿Cómo acabaré el mes a este ritmo?"),
+                    N_("¿En qué se me ha ido más este mes?")],
+    "gasto_por_categoria": [N_("¿En qué comercios se va lo de {cat}?"), N_("¿Cómo ha ido {cat} en los últimos 12 meses?"),
+                            N_("¿Cuánto podría recortar en {cat}?")],
+    "comercios_top": [N_("¿Cuáles de esos son recibos o suscripciones?"), N_("¿En cuál gasto más que hace unos meses?")],
+    "gasto_en_comercio": [N_("¿Cuánto supone eso al año?"), N_("¿Qué más gasto en esa categoría?")],
+    "recurrentes": [N_("¿Cuáles me han subido de precio?"), N_("¿Cuánto suman al año mis recibos fijos?"),
+                    N_("¿Cuál podría dar de baja?")],
+    "presupuestos": [N_("¿En qué categorías me voy a pasar a este ritmo?"), N_("¿Qué límite debería ajustar?")],
+    "alertas": [N_("¿Qué debería revisar primero?"), N_("¿Qué avisos se repiten cada mes?")],
+    "hallazgos": [N_("¿Por dónde empiezo a recortar?"), N_("¿Cuánto ahorraría al año si lo hago?")],
+    "prevision": [N_("¿Qué cargos quedan por llegar este mes?"), N_("¿Qué puedo hacer para acabar mejor el mes?")],
+    "resumen_anio": [N_("¿Qué categoría ha subido más este año?"), N_("¿Cuál fue el mes más caro y por qué?")],
+    "resumen_periodo": [N_("¿Qué categoría ha subido más en ese periodo?"), N_("¿Y el periodo anterior?")],
+    "metas": [N_("¿Qué tendría que recortar para llegar antes?"), N_("¿Cuánto debería apartar al mes?")],
 }
 
 
@@ -64,7 +65,7 @@ def followups(conn: sqlite3.Connection, tools_used: list[str], asked: list[str],
     def add(template: str) -> None:
         if "{cat}" in template and not cat:
             return
-        q = template.format(cat=cat)
+        q = _(template, cat=cat)
         if _norm(q) not in seen and len(out) < limit:
             seen.add(_norm(q))
             out.append(q)
@@ -85,7 +86,7 @@ def followups(conn: sqlite3.Connection, tools_used: list[str], asked: list[str],
 MODEL_SYSTEM = (
     "Lees una conversación entre un usuario y su asistente de finanzas personales. Propón {n} mensajes breves "
     "(menos de 70 caracteres cada uno) que el usuario podría enviar ahora para continuarla: responder a lo que el "
-    "asistente acaba de preguntar u ofrecer, o profundizar en lo último que se ha hablado. Escríbelos en español, "
+    "asistente acaba de preguntar u ofrecer, o profundizar en lo último que se ha hablado. Escríbelos en {lengua}, "
     "con la voz del usuario, distintos entre sí y sin repetir lo que ya ha preguntado. "
     'Devuelve solo JSON: {{"sugerencias": ["...", "..."]}}'
 )
@@ -126,7 +127,7 @@ COMPLETE_SYSTEM = (
     "3. No propongas otras preguntas distintas: solo finales para ESE comienzo. La conversación previa sirve "
     "para elegir finales que encajen, nada más.\n"
     "4. Son preguntas o peticiones del usuario al asistente, con su voz: nunca respuestas ni datos.\n"
-    "5. Mensajes completos, breves (menos de 80 caracteres), en español y distintos entre sí.\n"
+    "5. Mensajes completos, breves (menos de 80 caracteres), en {lengua} y distintos entre sí.\n"
     "Ejemplo. Escrito: «compara oct». Respuesta: "
     '{{"sugerencias": ["compara octubre con septiembre", "compara octubre con el año pasado", '
     '"compara octubre y noviembre en ocio"]}}\n'
@@ -151,7 +152,7 @@ def model_completions(client: LLMClient, settings: LLMSettings, turns: list[dict
         return []
     user = (_transcript(turns) + "\n\n" if turns else "") + "El usuario ha escrito hasta ahora: " + typed
     out: list[str] = []
-    for s in _ask_list(client, settings, COMPLETE_SYSTEM.format(n=limit), user, "chat_complete"):
+    for s in _ask_list(client, settings, COMPLETE_SYSTEM.format(n=limit, lengua=para_un_modelo()), user, "chat_complete"):
         try:
             q = check_question(s) if isinstance(s, str) else ""
         except ValueError:
@@ -169,7 +170,7 @@ def model_followups(client: LLMClient, settings: LLMSettings, turns: list[dict],
     """
     if not turns or turns[-1]["role"] != "assistant":
         return []
-    items = _ask_list(client, settings, MODEL_SYSTEM.format(n=limit), _transcript(turns), "chat_followups")
+    items = _ask_list(client, settings, MODEL_SYSTEM.format(n=limit, lengua=para_un_modelo()), _transcript(turns), "chat_followups")
     seen = {_norm(m["content"]) for m in turns if m["role"] == "user"}
     out: list[str] = []
     for s in items:

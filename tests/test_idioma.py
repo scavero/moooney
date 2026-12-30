@@ -1,19 +1,26 @@
 """La página en otro idioma: nada se queda en castellano, el catálogo está completo y en castellano todo sigue igual."""
 
 import html
+import json
 import re
 import sqlite3
 from pathlib import Path
 
+import httpx
 import pytest
 from babel.messages.extract import extract_from_dir
 from babel.messages.pofile import read_po
 from fastapi.testclient import TestClient
 
 from moooney import idioma, monedas
+from moooney.analytics.forecast import last_balance
 from moooney.categorize.taxonomy import con_tildes, load_taxonomy
+from moooney.chat import agent, tools
+from moooney.db.repo import connect
 from moooney.demo import build_demo
 from moooney.dinero import eur
+from moooney.llm.client import LLMClient, LLMError, LLMSettings
+from moooney.llm.ocultos import a_castellano, al_idioma, visible
 from moooney.nombres import legible
 from moooney.web.app import create_app, mayuscula
 from tests.test_bancos import IRLANDES, _espera, _formulario
@@ -64,22 +71,34 @@ def test_el_catalogo_tiene_todas_las_frases_y_solo_esas(codigo):
                 assert traducido.startswith(delante[0]), f"tiene que empezar igual: {texto}"
 
 
+def test_la_hoja_de_estilos_no_escribe_palabras():
+    """Lo que pone `content:` no pasa por `_`: el texto va en un `data-…` de la plantilla y se lee con `attr()`."""
+    for css in (RAIZ / "web" / "static").glob("*.css"):
+        reglas = re.findall(r"content:([^;}]*)", re.sub(r"/\*.*?\*/", "", css.read_text(encoding="utf-8"), flags=re.S))
+        assert not [t for r in reglas for par in re.findall(r"""(["'])(.*?)\1""", r) if re.search(r"[^\W\d_]{2}", t := par[1])], css.name
+
+
 # ---------- las páginas ----------
 
 PAGINAS = ["/", "/?month=2026-09", "/?period=2026-Q4", "/?period=2026-Q3", "/?period=2026", "/?from=2026-09-05&to=2026-10-04",
-           "/transactions", "/transactions?group=cat&month=2026-09", "/transactions?q=zzz", "/pipeline", "/settings"]
+           "/transactions", "/transactions?group=cat&month=2026-09", "/transactions?q=zzz", "/transactions/duplicates", "/pipeline", "/settings",
+           "/trends", "/trends?category=Restauracion", "/budgets", "/budgets?month=2026-09", "/investments", "/alerts", "/alerts?all=1&inactive=1", "/chat",
+           "/merchants?mode=all", "/merchants?mode=dudosas&queue=all", "/merchants/rules/preview?text=mer", "/merchants/rules/preview?text=zzz",
+           "/report?month=2026-09", "/report?month=2026-10"]
 
 
 FECHA = re.compile(r"\b(Jan|Feb|Mar|Apr|May|June?|July?|Aug|Sept?|Oct|Nov|Dec|January|February|March|April|August|September|October|November|December"
                    r"|(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)\b")
-FIJO = {"moooney", "ney", "OFX", "QIF", "English", "Español", "modelo-de-ejemplo", "http://localhost:11434/v1", "nominatim", "“zzz” ×"}
+FIJO = {"moooney", "ney", "OFX", "QIF", "English", "Español", "modelo-de-ejemplo", "http://localhost:11434/v1", "nominatim", "“zzz” ×",
+        "nominatim): Tasca del Río: amenity/restaurant (Calle Inventada, Toledo"}  # lo que contesta un buscador, en la demo
 
 
 def _de_los_datos(demo: Path) -> set[str]:
-    """Lo que no se traduce porque es del usuario: sus comercios, conceptos y ficheros, y las categorías (de momento)."""
+    """Lo que no se traduce porque es del usuario: sus comercios, conceptos, ficheros, metas y fondos, y las categorías (de momento)."""
     with sqlite3.connect(demo / "moooney.db") as conn:
         conceptos = {x for fila in conn.execute("SELECT DISTINCT concept, concept_clean FROM transactions") for x in fila}
-        ficheros = {f for f, in conn.execute("SELECT filename FROM imports")}
+        ficheros = {f for tabla, campo in (("imports", "filename"), ("goals", "name"), ("investments", "name"))
+                    for f, in conn.execute(f"SELECT {campo} FROM {tabla}")}
     tax = load_taxonomy(demo / "config" / "categories.yaml").categories
     categorias = {con_tildes(c) for c in tax} | {f"{con_tildes(c)} → {con_tildes(s)}" for c, t in tax.items() for s in t.subcategories}
     return conceptos | {legible(c) for c in conceptos} | ficheros | categorias | FIJO
@@ -87,13 +106,14 @@ def _de_los_datos(demo: Path) -> set[str]:
 
 def _suelto(pagina: str, datos: set[str]) -> set[str]:
     """Lo que se lee en la página sin haber pasado por `_`, quitando lo que no se traduce."""
-    pagina = re.sub(r"<(script|style|svg|code|textarea|pre)\b.*?</\1>|<!--.*?-->", "", pagina, flags=re.S)
-    atributos = re.findall(r'\s(?:title|aria-label|placeholder|data-hint|hx-confirm|hx-prompt|alt)="([^"]*)"', pagina)
+    pagina = re.sub(r'<(script|style|svg|code|textarea|pre)\b.*?</\1>|<!--.*?-->|\shx-on:[\w:-]+="[^"]*"', "", pagina, flags=re.S)
+    atributos = re.findall(r'\s(?:title|aria-label|placeholder|data-hint|hx-confirm|hx-prompt|alt|data-rotulo|data-ocupado)="([^"]*)"', pagina)
     while (sin := re.sub(r"⟦[^⟦⟧]*⟧", " ", pagina)) != pagina:
         pagina = sin
     atributos = [re.sub(r"⟦.*⟧", " ", a, flags=re.S) for a in atributos]
-    textos = {re.sub(r"\s+", " ", html.unescape(t)).strip(" ·:()\n") for x in [*re.split(r"<[^>]*>", pagina), *atributos] for t in x.split(" · ")}
-    return {t for t in textos - datos if re.search(r"[^\W\d_]{3}", FECHA.sub("", t).replace("moooney", ""))}
+    textos = {re.sub(r"\s+", " ", html.unescape(t)).strip(" ·:()€.\n") for x in [*re.split(r"<[^>]*>", pagina), *atributos] for t in x.split(" · ")}
+    datos = datos | {d.strip(" ()") for d in datos}
+    return {t for t in textos - datos if not {*t.split(", ")} <= datos and re.search(r"[^\W\d_]{3}", FECHA.sub("", t).replace("moooney", ""))}
 
 
 def test_nada_se_queda_sin_traducir(client, ingles, monkeypatch, tmp_path):
@@ -123,7 +143,7 @@ def test_nada_se_queda_sin_traducir(client, ingles, monkeypatch, tmp_path):
     for url, r in paginas.items():
         if s := {t for t in _suelto(r.text, datos) if not re.search("INVENTED|MADE UP|FAKE", t)}:  # los conceptos de IRLANDES
             sueltos[url] = s
-    assert not sueltos
+    assert not sueltos, "\n".join(f"{u}: {t}" for u, s in sueltos.items() for t in s)
 
 
 def test_ajustes_cambia_el_idioma_y_se_queda(client):
@@ -164,10 +184,40 @@ def test_cifras_y_fechas_en_ingles(ingles, monkeypatch):
     assert (eur(1234.6), idioma.dia_y_mes("2026-10-06", corto=False)) == ("1.235\u00a0€", "6 de octubre")
 
 
-def test_lo_que_lee_un_modelo_va_en_castellano(client, ingles, tmp_path):
-    from moooney.db.repo import connect
-    from moooney.report import advice
-
+def test_un_modelo_lee_en_castellano_y_responde_en_el_idioma_de_la_pagina(client, ingles, monkeypatch, tmp_path):
+    client.get("/")  # los avisos se guardan en inglés, con sus importes: «€350»
     conn = connect(tmp_path / "demo" / "moooney.db")
-    assert "ingresaste" in advice.informe(conn, "2026-09") and "€1" not in advice.informe(conn, "2026-09")
+    monkeypatch.delenv("MOOONEY_OFFLINE")
+    monkeypatch.setenv("LITELLM_API_KEY", "clave-falsa")
+    ajustes = LLMSettings(base_url="http://falso/v1", models={"redaccion": "modelo-test"})
+    vistos: list = []
+
+    def llama(nombre: str) -> dict:
+        return {"content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {"name": nombre, "arguments": "{}"}}]}
+
+    def pregunta(*respuestas: dict) -> str:
+        it = iter(respuestas)
+
+        def modelo(request: httpx.Request) -> httpx.Response:
+            vistos.append(json.loads(request.content)["messages"])
+            return httpx.Response(200, json={"choices": [{"message": next(it)}]})
+        cliente = LLMClient(ajustes, transport=httpx.MockTransport(modelo))
+        return agent.ask(cliente, ajustes, tools.Context(conn), "Can I spend €1,234.50?").content
+
+    saldo = eur(last_balance(conn))
+    r = pregunta(llama("ahorro"), {"content": "You have {{saldo_real_cuenta}}, more than 1.234,50 € (5,2 %)."})
+    assert visible(r) == f"You have {saldo}, more than €1,234.50 (5.2 %)." and saldo.startswith("€")
+    assert "Respondes en inglés" in vistos[0][0]["content"] and vistos[0][-1]["content"] == "Can I spend 1.234,50 €?"
+    # uno inventado no pasa por estar escrito a la inglesa
+    with pytest.raises(LLMError, match="don’t come from your data"):
+        pregunta(llama("ahorro"), *[{"content": "You have €987,654."}] * 2)
+    pregunta(llama("alertas"), {"content": "Nothing."})
+    assert re.search(r"\d €", vistos[-1][-1]["content"]) and "€1" not in vistos[-1][-1]["content"]
     assert idioma.actual() == "en"
+
+
+def test_las_cifras_de_un_modelo_van_y_vuelven(ingles, monkeypatch):
+    assert a_castellano("€1,234.50, 20 € y -€3") == "1.234,50 €, 20 € y -3 €"
+    assert al_idioma("entre 1.200 y 1.400 €, 5,2 %, el 2026-10-06, 1,234 y 5.2%") == "entre 1,200 y €1,400, 5.2 %, el 2026-10-06, 1,234 y 5.2%"
+    monkeypatch.setenv(idioma.VARIABLE, "es")
+    assert a_castellano("€1,234.50") == "€1,234.50" and al_idioma("1.400 €") == "1.400 €"

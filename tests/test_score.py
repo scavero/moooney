@@ -251,14 +251,20 @@ def test_nota_de_la_demo(demo):
     assert s.cap_reason is None and s.delta == 1
 
 
-# 15 (sin cablear app.py: se renderiza el parcial con los filtros de la app)
-def test_parcial_se_renderiza(demo):
+def _plantillas() -> jinja2.Environment:
+    from moooney import idioma
     from moooney.web import app as webapp
 
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader(Path(webapp.__file__).parent / "templates"), autoescape=True)
+    env.filters.update(eur=webapp.eur, pct=webapp.pct, mes=webapp.mes, fecha=webapp.fecha, por_ciento=idioma.por_ciento, numero=idioma.numero)
+    env.globals.update(_=webapp._html, ngettext=webapp._html_n, idioma=idioma)
+    return env
+
+
+# 15 (sin cablear app.py: se renderiza el parcial con los filtros de la app)
+def test_parcial_se_renderiza(demo):
     conn, as_of, first = demo
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(Path(webapp.__file__).parent / "templates"),
-                             autoescape=True)
-    env.filters.update(eur=webapp.eur, pct=webapp.pct, mes=webapp.mes, fecha=webapp.fecha)
+    env = _plantillas()
     tpl = env.get_template("partials/solvency.html")
     html = tpl.render(solv=score.score(conn, as_of, first), solv_hist=score.history(conn, as_of, first))
     assert 'id="solvencia"' in html and "Estimación propia de moooney" in html and "/100" in html
@@ -380,16 +386,12 @@ def test_deuda_declarada_puntua(tmp_path, monkeypatch, limite, puntos):
 
 
 def test_deuda_sin_liquidaciones_no_regala_el_uso_y_se_pinta(demo, tmp_path, monkeypatch):
-    from moooney.web import app as webapp
-
     monkeypatch.setenv("MOOONEY_DEBTS_COMPLETE", "1")
     monkeypatch.setenv("MOOONEY_CARD_LIMIT", "2000")
     sin = score.score(_carga(tmp_path, _perfil()), AS_OF, FIRST).factors[-1]
     assert sin.points == 100 and "su uso no se mide" in sin.detail  # solo por no tener cuotas
     conn, as_of, first = demo
-    env = jinja2.Environment(loader=jinja2.FileSystemLoader(Path(webapp.__file__).parent / "templates"),
-                             autoescape=True)
-    env.filters.update(eur=webapp.eur, mes=webapp.mes)
+    env = _plantillas()
     s = score.score(conn, as_of, first)
     html = env.get_template("partials/solvency.html").render(solv=s, solv_hist=[])
     for f in s.factors:  # los pesos de «Cómo se calcula» son los del código
