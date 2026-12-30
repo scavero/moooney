@@ -235,6 +235,9 @@ def parse_date_value(value: object) -> str:
 OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # .xls binario (Excel 97-2003)
 
 
+MAX_CELDAS = 20_000_000  # todas las filas de Excel con unas 20 columnas
+
+
 def _read_rows_xls(content: bytes, parser: ParserSettings) -> tuple[str, list[tuple]]:
     """Filas de un .xls antiguo con xlrd. Las celdas de fecha pasan a datetime, como en openpyxl."""
     import xlrd
@@ -284,7 +287,12 @@ def _read_rows(path: Path | bytes, parser: ParserSettings) -> tuple[str, list[tu
         if parser.sheet and parser.sheet not in wb.sheetnames:
             raise ParseError(_("hoja no encontrada: {hoja}", hoja=repr(parser.sheet)))
         ws = wb[sheet_name]
-        rows = [tuple(c for c in row) for row in ws.iter_rows(values_only=True)]
+        rows, celdas = [], 0
+        for row in ws.iter_rows(values_only=True):
+            celdas += len(row)  # openpyxl rellena los huecos: con una celda en la última columna de cada fila, 100 KB ocupan varios GB
+            if celdas > MAX_CELDAS:
+                raise ParseError(_("la hoja es demasiado grande para ser un extracto"))
+            rows.append(row)
     finally:
         wb.close()
     return sheet_name, rows

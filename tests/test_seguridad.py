@@ -1,16 +1,19 @@
 """Seguridad web. Demo sintética."""
 
 import html
+import io
 import re
 import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from openpyxl import Workbook
 
 from moooney import envfile
 from moooney.demo import build_demo
 from moooney.export import _texto
+from moooney.ingest import parse_santander
 from moooney.ingest.tablas import lee_tabla
 from moooney.web import auth
 from moooney.web.app import HERE, create_app, md_html
@@ -166,3 +169,15 @@ def test_un_fichero_pequeno_no_deja_la_web_colgada():
     lee_tabla(b"# " * 26 + b"1;2\n3;4\n")
     assert time.perf_counter() - antes < 2
     assert lee_tabla(b"# de prueba\n\n# otra\n!Type:Bank\nD01/10/2026\nT-1.00\nPX\n^\n")[0] == "QIF"
+
+
+def test_un_excel_pequeno_no_llena_la_memoria(monkeypatch):
+    """100 KB con una celda en la última columna de cada fila ocupaban varios GB al leerlos."""
+    monkeypatch.setattr(parse_santander, "MAX_CELDAS", 50_000, raising=False)
+    libro = Workbook()
+    for fila in range(1, 5):
+        libro.active.cell(fila, 16_384, 1)
+    f = io.BytesIO()
+    libro.save(f)
+    with pytest.raises(parse_santander.ParseError, match="demasiado grande"):
+        lee_tabla(f.getvalue())
