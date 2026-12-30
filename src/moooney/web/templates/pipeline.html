@@ -42,14 +42,7 @@
   <div class="card">
     <h2 style="margin-bottom:4px">{{ _('Sube tus extractos') }}</h2>
     <div class="concept" style="margin-bottom:12px">{{ _('Tal como los descarga tu banco. Si es la primera vez que ve los de ese banco, te enseña cómo los lee antes de guardar nada. Subir el mismo dos veces no duplica.') }}{% if demo %} {{ _('En la demo, lo que importes va a <strong>tu</strong> base.') }}{% endif %}</div>
-    <form id="upload-form" class="upload" hx-post="/pipeline/upload" hx-encoding="multipart/form-data" hx-target="#job-panel" hx-swap="innerHTML"
-          hx-on::after-request="this.reset(); document.getElementById('upload-names').textContent = document.getElementById('upload-names').dataset.hint">
-      <label class="dropzone" id="dropzone">
-        <input type="file" name="files" accept=".xlsx,.xls,.csv,.pdf,.ofx,.qfx,.qif,.xml,.sta,.940,.mt940,.n43,.q43,.c43,.aeb,.csb,.txt" multiple class="visually-hidden" id="upload-input">
-        <span class="dz-title" data-ocupado="{{ _('espera a que termine el trabajo en marcha') }}"><span class="dz-mouse">{{ _('Arrastra aquí tus extractos o <span class="dz-link">elígelos</span>') }}</span><span class="dz-touch dz-link">{{ _('Elige tus extractos') }}</span></span>
-        <span class="dz-hint" id="upload-names" aria-live="polite" data-hint="{{ _('Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB.') }}">{{ _('Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB.') }}</span>
-      </label>
-    </form>
+    {% include "partials/subir.html" %}
     {% if files %}<div class="scroll-x" tabindex="0" role="region" aria-label="{{ _('Extractos') }}">
     <table class="keys-table" data-more="8">
       <tr><th>{{ _('Fichero') }}</th><th>{{ _('Estado') }}</th></tr>
@@ -62,25 +55,6 @@
       {% endfor %}
     </table>
     </div>{% endif %}
-    <script>
-      (function () {
-        const form = document.getElementById('upload-form'), input = document.getElementById('upload-input'),
-              zone = document.getElementById('dropzone'), names = document.getElementById('upload-names');
-        if (!form || form.dataset.ready) return; form.dataset.ready = '1';
-        let label = '';
-        const send = () => { if (!input.files.length || form.classList.contains('busy')) return;
-          label = {{ _('Subiendo {ficheros}')|tojson }}.replace('{ficheros}', [...input.files].map(f => f.name).join(', '));
-          names.textContent = label + '…'; form.requestSubmit(); };
-        // Progreso real de la subida (un extracto grande por una conexión lenta tarda).
-        form.addEventListener('htmx:xhr:progress', e => { if (e.detail.lengthComputable && e.detail.total) {
-          const pc = Math.round(100 * e.detail.loaded / e.detail.total);
-          names.textContent = pc < 100 ? label + '… ' + pc + ' %' : {{ _('Comprobando los ficheros…')|tojson }}; } });
-        input.addEventListener('change', send);
-        ['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('over'); }));
-        ['dragleave', 'drop'].forEach(ev => zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('over'); }));
-        zone.addEventListener('drop', e => { if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; send(); } });
-      })();
-    </script>
   </div>
 
   <div class="card">

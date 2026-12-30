@@ -109,7 +109,7 @@ def test_instalado_importa_y_sigue_al_reiniciar(casa, monkeypatch):
 
     monkeypatch.setenv("MOOONEY_OFFLINE", "1")
     with TestClient(create_app()) as c:
-        assert "Datos de demostración" in c.get("/").text
+        assert "Datos de demostración" in c.get("/?demo=1").text
         assert str(casa) in c.get("/settings").text  # Ajustes enseña dónde está
     (casa / "data" / "excel").mkdir(parents=True, exist_ok=True)
     make_santander_xlsx(casa / "data" / "excel" / "a.xlsx")

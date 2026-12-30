@@ -148,7 +148,7 @@ cd moooney
 uv run moooney web
 ```
 
-Open http://127.0.0.1:8765. You will see the demo until you import your first statement; then it goes away.
+Open http://127.0.0.1:8765 and upload your first statement, or look at the demo first. It starts in your browser's language if moooney has it.
 With Docker, `docker compose up -d` in the same folder.
 
 To run it without cloning: `uvx --from git+https://github.com/scavero/moooney moooney web`. Your data goes in your user

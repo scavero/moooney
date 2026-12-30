@@ -144,7 +144,7 @@ cd moooney
 uv run moooney web
 ```
 
-Abre http://127.0.0.1:8765. Mientras no haya datos tuyos verás la demo; al importar tu primer extracto, desaparece.
+Abre http://127.0.0.1:8765 y sube tu primer extracto, o mira antes la demo. Empieza en el idioma de tu navegador, si moooney lo tiene.
 Con Docker, `docker compose up -d` en la misma carpeta.
 
 Para usarlo sin clonar: `uvx --from git+https://github.com/scavero/moooney moooney web`. Tus datos van a tu carpeta de

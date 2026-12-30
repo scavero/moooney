@@ -158,6 +158,8 @@ class AppState:
     # Lo que decía cada comercio antes de corregirlo, para «Deshacer»: {(demo, clave): fila de merchants}.
     # shortcut: en memoria, porque el aviso dura segundos; si se quiere deshacer tras un reinicio, a una tabla.
     antes: dict[tuple[bool, str], dict] = field(default_factory=dict)
+    en_red: bool = False  # escucha fuera de este equipo (`web --host`)
+    propuesto: str = ""  # el idioma del navegador con que se enseña una instalación nueva, hasta que se guarda
     compartido: str = ""  # lo que contestó la última subida con «Compartir», para enseñarlo una vez en Importar
 
 
@@ -176,6 +178,12 @@ def _real_is_empty(settings: Settings) -> bool:
         return conn.execute("SELECT COUNT(*) AS n FROM transactions").fetchone()["n"] == 0
     finally:
         conn.close()
+
+
+def _sin_estrenar(settings: Settings) -> bool:
+    """Ni movimientos ni nada aprendido: quien borró sus datos para empezar de cero no es nuevo."""
+    with closing(repo.connect(settings.paths.db_path)) as conn:
+        return not any(conn.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone() for t in ("transactions", "transactions_removed", "merchants", "imports"))
 
 
 _demo_lock = threading.Lock()
@@ -708,6 +716,7 @@ def md_html(text: str, extensions: tuple[str, ...] = ()) -> str:
 # La página solo carga y envía a esta web. Las plantillas llevan guiones y atributos hx-on, que htmx evalúa: de ahí los dos «unsafe».
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; "
        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+VE_DEMO = "moooney_demo"  # cookie: quien aún no tiene datos ha pedido ver la demo
 LOGIN_MAX_FAILS = 5  # intentos fallidos por IP ...
 LOGIN_WINDOW = 15 * 60  # ... en esta ventana (segundos); después, a esperar
 
@@ -854,6 +863,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             return Response("Host no permitido: pon MOOONEY_ALLOWED_HOSTS o usuario y contraseña",
                             status_code=400, media_type="text/plain")
         if not request.url.path.startswith("/static/"):
+            propone_idioma(request)
             monedas.usa_la_de(active().settings.paths.db_path)  # aquí y no en `get_db`: lo que pone una dependencia no llega a la página
         resp = await call_next(request)
         resp.headers.setdefault("Content-Security-Policy", CSP)
@@ -974,6 +984,32 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             _vacia[:] = [0.0 if vacia else time.monotonic() + 2.0, vacia]
         return _vacia[1]
 
+    def propone_idioma(request: Request) -> None:
+        """Una instalación sin estrenar y sin idioma elegido se enseña en el del navegador. Queda guardado al hacer algo en ella, para que
+        valga también en los trabajos, o cuando la vigilancia le mete datos."""
+        if snapshot or os.environ.get(idioma.VARIABLE):
+            return
+        if real_is_empty() and _sin_estrenar(state.settings):
+            state.propuesto = idioma.del_navegador(request.headers.get("accept-language", "")) or state.propuesto
+            guardar = request.method not in ("GET", "HEAD", "OPTIONS")
+        else:
+            guardar = True
+        if state.propuesto:
+            if guardar:
+                guarda_ajuste(idioma.VARIABLE, state.propuesto)
+            idioma.usa(state.propuesto)
+
+    def sin_clave(request: Request) -> bool:
+        """Se llega desde otros equipos y no pide contraseña. Por la dirección pedida, porque un contenedor siempre escucha en todas."""
+        if creds or proxy_auth:
+            return False
+        nombre = (urlsplit(f"//{request.headers.get('host', '')}").hostname or "").lower()
+        try:
+            local = ipaddress.ip_address(nombre).is_loopback
+        except ValueError:
+            local = nombre == "localhost" or nombre.endswith(".localhost")
+        return state.en_red or not local
+
     def deshacer(conn: sqlite3.Connection, key: str) -> None:
         a = active()
         service.undo_merchant_category(conn, taxonomy(), key, "", paths=a.paths, antes=state.antes.pop((a.demo, key), None))
@@ -1090,7 +1126,14 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request, conn: DB, month: str | None = None, period: str | None = None,
-                  start: str | None = None, end: str | None = None):
+                  start: str | None = None, end: str | None = None, demo: int = 0):
+        if active().demo and not state.force_demo and not (demo or request.query_params or request.cookies.get(VE_DEMO)):
+            return render(request, conn, "bienvenida.html", sin_clave=sin_clave(request), env_path=env_path.resolve(), carpeta=env_path.parent.resolve(),
+                          section_tabs=[], demo_mode=False, as_of=None, alerts_counts={}, merchants_counts={})  # nada de la demo alrededor
+        if demo:
+            resp = RedirectResponse("/", status_code=303)
+            resp.set_cookie(VE_DEMO, "1", httponly=True, samesite="lax")  # de sesión: al volver otro día se empieza por el principio
+            return resp
         p = resolve_period(conn, period=period, month=month, start=start, end=end)
         if p is None:
             return render(request, conn, "empty.html")

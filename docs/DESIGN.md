@@ -190,6 +190,13 @@ de los fondos que confirmas y el IPC del país (INE, Eurostat, ONS o BLS), del q
 - **Cada versión publicada deja una base inventada** en `tests/bases/`, con las cifras que daba. `test_actualizar.py` las abre todas y exige las mismas
   cifras, al céntimo, y las mismas filas.
 
+### Primer arranque
+
+- **Una pantalla, sin pasos**: idioma, primer extracto y dónde quedan los datos. La demo es un enlace. Si se llega desde otro equipo y no hay contraseña, se
+  dice cómo ponerla; se mira la dirección pedida, porque dentro de un contenedor la web siempre escucha en todas.
+- **El idioma del navegador** solo se propone en una instalación sin estrenar y sin idioma elegido. Se guarda al hacer algo en ella. Quien ya la usaba, o ha
+  borrado sus datos para empezar de cero, no nota nada.
+
 ### Idioma
 
 - **Uno por instalación**, como la moneda: vale igual para la página, los trabajos y los avisos que se guardan, sin pasar el idioma de función en función.

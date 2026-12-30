@@ -232,6 +232,10 @@ tr.saved td { background: var(--dominant-soft); }
 .notice.demo { border-left-color: var(--accent); background: var(--accent-soft); margin-bottom: var(--s4); }
 .empty { text-align: center; padding: var(--s8) var(--s3); color: var(--ink-2); }
 .empty h1 { font-size: 28px; }
+.bienvenida { max-width: 640px; }
+.bienvenida > * { margin-bottom: var(--s3); }
+.bienvenida form { margin: 0; }
+.bienvenida .link-btn { padding-left: 0; }
 
 .filters { display: flex; gap: var(--s1); flex-wrap: wrap; align-items: center; margin-bottom: var(--s2); }
 .filters form { display: contents; }

@@ -7547,3 +7547,29 @@ msgstr "Test the connection and it suggests the ones the server offers."
 msgid "Cambiar la categoría de una fila corrige el comercio en todos sus movimientos."
 msgstr "Changing the category of a row corrects that merchant in all its transactions."
 
+#: src/moooney/web/templates/bienvenida.html
+msgid "Empezar"
+msgstr "Get started"
+
+#: src/moooney/web/templates/bienvenida.html
+msgid "Empieza con un extracto"
+msgstr "Start with a bank statement"
+
+#: src/moooney/web/templates/bienvenida.html
+#, python-brace-format
+msgid "<strong>Se puede entrar desde tu red y sin contraseña.</strong> Antes de subir nada, pon <code>MOOONEY_USER</code> y <code>MOOONEY_PASSWORD</code> en <code>{fichero}</code> y reinicia moooney."
+msgstr "<strong>Anyone on your network can open this, with no password.</strong> Before you upload anything, set <code>MOOONEY_USER</code> and <code>MOOONEY_PASSWORD</code> in <code>{fichero}</code> and restart moooney."
+
+#: src/moooney/web/templates/bienvenida.html
+msgid "Descarga tus movimientos en la web de tu banco y súbelos tal cual."
+msgstr "Download your transactions from your bank's website and upload the file as it is."
+
+#: src/moooney/web/templates/bienvenida.html
+#, python-brace-format
+msgid "Se guardan en el equipo donde está moooney, en <code>{carpeta}</code>. No se suben a ningún sitio."
+msgstr "They are kept on the computer that runs moooney, in <code>{carpeta}</code>. They are not uploaded anywhere."
+
+#: src/moooney/web/templates/bienvenida.html
+msgid "Mirar antes una demo con datos inventados"
+msgstr "Look at a demo with made-up data first"
+

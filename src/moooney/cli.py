@@ -1041,7 +1041,7 @@ def web(
     demo: bool = typer.Option(False, "--demo", help="Fuerza los datos de demostración aunque haya datos reales."),
     config: Path = CONFIG_OPTION,
 ) -> None:
-    """Interfaz web local. Sin datos reales muestra la demo (marcada como tal) hasta que importes."""
+    """Interfaz web local. Sin datos, pide el primer extracto o enseña una demo marcada como tal."""
     import os
     import threading
     import webbrowser
@@ -1063,7 +1063,10 @@ def web(
     if reload:
         uvicorn.run("moooney.web.app:app_from_env", host=host, port=port, reload=True, factory=True)
     else:
-        uvicorn.run(create_app(config, force_demo=demo), host=host, port=port)
+        web_app = create_app(config, force_demo=demo)
+        # en un contenedor se escucha en todas y quien abre el puerto es Docker: ahí no se sabe
+        web_app.state.moooney.en_red = host not in ("127.0.0.1", "localhost", "::1") and not Path("/.dockerenv").exists()
+        uvicorn.run(web_app, host=host, port=port)
 
 
 @app.command()

@@ -309,7 +309,7 @@ def test_elegir_periodo_aterriza_arriba(client):
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
-        assert "app.css?v=127" in r.text
+        assert "app.css?v=128" in r.text
         assert "resumen-top" in r.text  # el selector queda en la fila del título en todas las vistas
         for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
@@ -483,9 +483,10 @@ def test_sin_datos_reales_se_sirve_la_demo_y_desaparece_al_importar(tmp_path, mo
 
     app = create_app(cfg / "settings.yaml")
     with TestClient(app) as c:
-        r = c.get("/")
+        r = c.get("/?demo=1")
         assert r.status_code == 200
         assert "Datos de demostración" in r.text and "Vivienda" in r.text
+        assert "Datos de demostración" in c.get("/").text  # pedida una vez, se queda mientras se mira
         assert (tmp_path / "data" / "demo" / "moooney.db").exists()
         r = c.get("/pipeline")
         assert "En la demo" in r.text

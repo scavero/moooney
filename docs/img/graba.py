@@ -262,7 +262,7 @@ def pregunta(page: Page, clip: Clip, idioma: str) -> None:
 
 
 def resumen(page: Page, clip: Clip) -> None:
-    page.goto(page.url_app)
+    page.goto(f"{page.url_app}/?demo=1")
     page.wait_for_timeout(1200)
     clip.fija()
     with clip:
@@ -308,7 +308,7 @@ def importar(page: Page, clip: Clip, idioma: str) -> None:
 
 
 def movil(page: Page, clip: Clip) -> None:
-    page.goto(page.url_app)
+    page.goto(f"{page.url_app}/?demo=1")
     page.wait_for_timeout(1200)
     clip.fija()
     with clip:

@@ -40,6 +40,23 @@ def actual() -> str:
     return codigo if codigo == CASTELLANO or codigo in disponibles() else CASTELLANO
 
 
+def usa(codigo: str) -> None:
+    """Para lo que queda de esta petición."""
+    _puesto.set(codigo)
+
+
+def del_navegador(accept_language: str) -> str | None:
+    """El que prefiere el navegador («en-GB,en;q=0.9,es;q=0.8») de los que hay, o None."""
+    pedidos = []
+    for trozo in accept_language.split(","):
+        codigo, _punto, q = trozo.strip().partition(";")
+        try:
+            pedidos.append((-float(q.strip().removeprefix("q=") or 1), codigo.split("-")[0].strip().lower()))
+        except ValueError:
+            continue
+    return next((c for q, c in sorted(pedidos, key=lambda p: p[0]) if q < 0 and c in disponibles()), None)
+
+
 def para_un_modelo() -> str:
     """«español», «inglés»: el idioma puesto, dicho en castellano, que es en lo que van las instrucciones de los modelos."""
     from babel import Locale
