@@ -98,13 +98,13 @@ def test_el_orden_de_las_fechas_sale_de_la_columna_entera():
 
 @pytest.mark.parametrize("texto,decimal,valor", [
     ("1.234,56 €", ",", 1234.56), ("-1,234.56", ".", -1234.56), ("(12.00)", ".", -12), ("12,00-", ",", -12), ("1 850,00", ",", 1850),
-    ("1'234.50", ".", 1234.5), ("12.00 DR", ".", -12), ("12.00 CR", ".", 12), ("EUR 5,00", ",", 5), ("\u22123,20", ",", -3.2),
+    ("1'234.50", ".", 1234.5), ("1,05,412.10", ".", 105412.1), ("12.00 DR", ".", -12), ("12.00 CR", ".", 12), ("EUR 5,00", ",", 5), ("\u22123,20", ",", -3.2),
     ("$5.00", ".", 5), ("5.00 USD", ".", 5), ("-R$ 1.234,50", ",", -1234.5), ("45,00 S", ",", -45), ("45,00 H", ",", 45), (",50", ",", .5), (12.345, ",", 12.35 if round(12.345, 2) == 12.35 else 12.34)])
 def test_importes(texto, decimal, valor):
     assert lee_importe(texto, decimal) == valor
 
 
-@pytest.mark.parametrize("texto,decimal", [("12,50", "."), ("12.50", ","), ("1.23.456", ","), ("", ","), ("abc", ",")])
+@pytest.mark.parametrize("texto,decimal", [("12,50", "."), ("12.50", ","), ("1.23.456", ","), ("1,05,41.10", "."), ("", ","), ("abc", ",")])
 def test_un_importe_que_no_encaja_es_un_error_y_no_otra_cifra(texto, decimal):
     with pytest.raises(ParseError):
         lee_importe(texto, decimal)

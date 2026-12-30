@@ -178,8 +178,9 @@ def lee_importe(valor: object, decimal: str) -> float:
     if not s:
         raise ParseError(_("importe vacío"))
     miles = "." if decimal == "," else ","
-    # los miles, de tres en tres: «12,50» leído con punto decimal es un error, no 1250
-    if not re.fullmatch(rf"(?:\d+|\d{{1,3}}(?:{re.escape(miles)}\d{{3}})+)?(?:{re.escape(decimal)}\d*)?", s) or not re.search(r"\d", s):
+    # los miles, de tres en tres (en la India, 1,05,412.10): «12,50» leído con punto decimal es un error, no 1250
+    india = r"|\d{1,2}(?:,\d{2})+,\d{3}" if miles == "," else ""
+    if not re.fullmatch(rf"(?:\d+|\d{{1,3}}(?:{re.escape(miles)}\d{{3}})+{india})?(?:{re.escape(decimal)}\d*)?", s) or not re.search(r"\d", s):
         raise ParseError(_("no entiendo el importe"))
     return round(signo * float(s.replace(miles, "").replace(decimal, ".")), 2)
 

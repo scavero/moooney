@@ -8,8 +8,8 @@ from moooney.ingest.parse_santander import normalize_name
 
 _NOMBRES = {
     "fecha": """
-        fecha operación|fecha de operación|f.operación|f. operación|fecha contable|fecha movimiento|fecha|completed date|booking date
-        transaction date|posting date|posted date|date posted|date processed|run date|date|datetime|date operation|date de l'operation
+        fecha operación|fecha de operación|f.operación|f. operación|fecha contable|fecha movimiento|fecha oper.|f. oper.|fecha mov.|fecha|completed date|booking date
+        transaction date|trans date|tran date|posting date|posted date|date posted|date processed|run date|posted|book date|entry date|date|datetime|date operation|date de l'operation
         date de comptabilisation|date comptable|date d'opération|buchungstag|buchungsdatum|buchung|belegdatum|datum
         data operazione|data contabile|data movimento|data mov.|data lançamento|data do movimento|data operació|eragiketa data|data
         boekdatum|transactiedatum|datum verrichting|uitvoeringsdatum
@@ -32,7 +32,9 @@ _NOMBRES = {
         popis transakce|popis|opis plaćanja|opis transakcije|opis|namen|namen plačila|közlemény|megnevezés|detalii tranzacție|descriere|detalii
         explicații|основание|описание на транзакция|описание операции|назначение платежа|описание|αιτιολογία|περιγραφή|viesti|selitys|selite
         selgitus|informācija saņēmējam|maksājuma mērķis|mokėjimo paskirtis|paskirtis|paaiškinimai|beskrivning|meddelande|rubrik|specifikation
-        beskrivelse|forklaring|tekst|açıklama|histórico|remarque|notes|note|observaciones|payment reference|payment ref|деталі операції|деталі|призначення платежу|опис операції|label|reference|referencia|text""",
+        beskrivelse|forklaring|tekst|açıklama|histórico|remarque|notes|note|observaciones|payment reference|payment ref|деталі операції|деталі|призначення платежу|опис операції|label|reference|referencia|text
+        transaction|transaction details|particulars|narration|activity|détails|détail des opérations|nature de l'opération|nature des opérations|operación
+        descripción de la operación|detalle de la operación|vorgang|umsatztext|descrizione delle operazioni|descrição do movimento|histórico do movimento""",
     "nombre": """
         beneficiario|comercio|contraparte|payee|merchant|merchant name|beneficiary|counterparty|counterparty name|counteraccount name|partner name|name
         beguenstigter/zahlungspflichtiger|begünstigter/zahlungspflichtiger|auftraggeber/empfänger|zahlungsempfänger*in|zahlungsempfänger
@@ -52,10 +54,10 @@ _NOMBRES = {
         belopp|beløb|beløp|işlem tutarı|tutar|value|gross|brut|brutto""",
     "cargo": """
         cargo|cargos|debe|débito|débitos|gastos|salidas|adeudos|debit|debit amount|paid out|money out|withdrawals|withdrawal|withdrawal amt
-        debits|сума списання|soll|lastschrift|uscite|dare|addebiti|sorties|càrrec|gordailua|obciążenia|obciążenie|na vrub|isplata|duguje|breme|terhelés
+        debits|retiros|payments out|withdrawals/debits|chèques et débits|belastung|belastungen|zu ihren lasten|сума списання|soll|lastschrift|uscite|dare|addebiti|sorties|càrrec|gordailua|obciążenia|obciążenie|na vrub|isplata|duguje|breme|terhelés
         дебит|χρέωση|deebet|debets|debetas|uttag|расход|wydatki|ud|ut|ut fra konto|ut av konto|borç""",
     "abono": """
-        abono|abonos|haber|crédito|créditos|ingresos|entradas|credit|credit amount|paid in|money in|deposits|deposit|deposit amt|credits|сума зарахування|haben
+        abono|abonos|haber|crédito|créditos|ingresos|entradas|credit|credit amount|paid in|money in|deposits|deposit|deposit amt|credits|depósitos|payments in|deposits/credits|dépôts et crédits|gutschriften|zu ihren gunsten|lodgements|сума зарахування|haben
         gutschrift|entrate|avere|accrediti|entrées|abonament|aboamento|uznania|uznanie|ve prospěch|uplata|potražuje|dobro|jóváírás
         кредит|πίστωση|kreedit|kredīts|kreditas|insättning|приход|wpływy|ind|inn|inn på konto|alacak""",
     "saldo": """
