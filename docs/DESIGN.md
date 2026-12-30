@@ -1,160 +1,166 @@
-# Diseño de moooney
+# moooney design
 
-Qué decide cada parte y por qué. Los diagramas están en [ARQUITECTURA.md](ARQUITECTURA.md) y el uso, en la [guía](GUIA.md).
+**English** · [Castellano](DISENO.md)
 
-## Principios
+What each part decides and why. The diagrams are in [ARCHITECTURE.md](ARCHITECTURE.md) and how to use it, in the [guide](GUIA.md) (in Spanish).
+Words in `code` are the Spanish names used in the source; see the [glossary](ARCHITECTURE.md#glossary).
 
-1. **Primero el cálculo, luego el modelo.** Leer extractos, evitar repetidos, sumar, prever y avisar es código normal y con
-   pruebas. Un modelo solo interpreta nombres de comercio que nadie reconoce y redacta las respuestas de *Pregunta*.
-2. **Una cifra, un valor.** El mismo dato sale igual en todas las páginas porque todas lo piden a la misma función. Los
-   importes se redondean y se escriben en un solo sitio (`dinero.py`).
-3. **Los datos no salen sin que lo decidas.** Ningún servidor viene configurado y las consultas a Internet están apagadas.
-4. **Repetir no estropea.** Importar dos veces el mismo extracto no duplica nada.
-5. **Lo que corriges manda.** Una corrección tuya vale para siempre y ningún modelo la cambia.
-6. **Mejor callar que inventar.** Si faltan datos para una previsión o una nota, se dice y no se enseña un número.
+## Principles
 
-## Importar
+1. **Compute first, model second.** Reading statements, avoiding duplicates, adding up, forecasting and alerting are ordinary, tested code. A model
+   only interprets merchant names nobody recognises and writes the answers of *Ask*.
+2. **One figure, one value.** The same number is the same on every page because they all ask the same function for it. Amounts are rounded and
+   written in one place (`dinero.py`).
+3. **Data does not leave unless you decide so.** No server comes configured and web lookups are off.
+4. **Repeating does no harm.** Importing the same statement twice duplicates nothing.
+5. **What you correct wins.** Your correction holds forever and no model changes it.
+6. **Better silent than invented.** If there is not enough data for a forecast or a score, the app says so and shows no number.
 
-- Todo se lee por una sola puerta, `ingest/leer.py`. El Excel del Santander y del BBVA se reconoce por la cabecera, con los
-  perfiles de `config/settings.yaml`. OFX, CAMT.053, MT940 y Norma 43 ya dicen qué es cada dato. Lo demás necesita un perfil aprendido.
-- **Un banco nuevo se propone y lo confirma la persona.** `ingest/perfil.py` deduce columnas, fechas, decimales y signo mirando la
-  columna entera, no celda a celda. Nada entra en la base antes de confirmarlo.
-- **Cada idioma, en un solo sitio.** Los nombres de las columnas están en `ingest/columnas.py`; con ellos se elige también la codificación del
-  fichero. Un banco nuevo se añade con un ejemplo inventado en `tests/test_catalogo_bancos.py`.
-- **El saldo es la prueba.** El saldo de partida de cada movimiento tiene que ser el final de otro, en cualquier orden. Si
-  el banco solo lo da al acabar el día, se suma lo que hay entre un saldo y el siguiente. Si falla más
-  de la mitad, no se deja importar. Sin saldo no hay prueba, y la página lo dice y pide mirar lo que no esté claro.
-- **Leer es estricto.** Una celda que no encaja en el perfil es un error con su fila, nunca una cifra aproximada. Lo pendiente o rechazado
-  por el banco no se carga.
-- **Cada fichero recuerda con qué perfil se leyó** (`import_profiles`): releerlo o repararlo da lo mismo aunque el del banco cambie.
-- **Una moneda por base.** La fija el primer extracto (`meta.moneda`; sin ella, euros) y otra no entra: sumarla como si fuera la misma
-  falsearía todas las cifras. No se convierte: se ofrece otra base para ella ([Varias monedas](#varias-monedas)). Un símbolo que usan varias monedas, como «$», se pregunta. Si el fichero mezcla monedas,
-  se elige una y se dice cuántas filas quedan fuera. Los umbrales de los avisos están pensados en euros y se llevan a la escala de cada
-  moneda (`monedas.py`). Los precios de los fondos se buscan en esa moneda.
-- **Un país por base** (`meta.pais`, en `pais.py`): decide el IPC y las reglas de comercios. Las bases anteriores al ajuste no llevan la fila
-  y son de España. En una nueva solo se deduce lo que es seguro: un euro o un dólar no dicen el país, así que se pregunta.
-- El concepto se reescribe a una forma interna, con la operación delante, que es la del Santander (`ingest/banks.py` y
-  `ingest/operaciones.py`). El resto de la app no distingue bancos. Con las transferencias importa además por privacidad: es lo que separa
-  el nombre de la persona de la clave que puede ver un modelo.
-- **Deshacer** quita los movimientos de una importación y su fichero, y relee los demás extractos por si alguno los compartía.
-- El PDF del Santander se comprueba saldo a saldo. Si una sola fila no cuadra, no se importa nada.
-- **Repetidos.** En una cuenta, un movimiento es su cuenta, fecha, importe y saldo posterior. El concepto no cuenta, porque el
-  banco lo escribe distinto según el informe. La fecha admite unos días de diferencia si importe y saldo coinciden. En una
-  tarjeta no hay saldo: cuentan cuenta, fecha e importe. También cuando la misma cuenta llega por un formato con saldo y otro sin él. Las claves iguales se cuentan: si el fichero trae tres y la base
-  tiene dos, entra una.
-- Se avisa de los solapes sospechosos y de los huecos, que es cuando el saldo de una fila no enlaza con la siguiente.
-- Borrar un movimiento lo aparta en `transactions_removed`, para poder deshacerlo y para que no vuelva a entrar.
+## Importing
 
-## Categorías
+- Everything is read through one door, `ingest/leer.py`. Santander and BBVA Excel files are recognised by their header, with the profiles in
+  `config/settings.yaml`. OFX, CAMT.053, MT940 and Norma 43 already say what each field is. Anything else needs a learned profile.
+- **A new bank is proposed and the person confirms it.** `ingest/perfil.py` infers columns, dates, decimals and sign by looking at the whole
+  column, not cell by cell. Nothing enters the database before it is confirmed.
+- **Each language, in one place.** Column names are in `ingest/columnas.py`; they also decide the file's encoding. A new bank is added with a
+  made-up example in `tests/test_catalogo_bancos.py`.
+- **The balance is the proof.** The starting balance of each transaction has to be the end balance of another one, in any order. If the bank only
+  gives it at the end of the day, what lies between one balance and the next is added up. If more than half fail, the import is refused. Without a
+  balance there is no proof, and the page says so and asks you to check whatever is not clear.
+- **Reading is strict.** A cell that does not fit the profile is an error with its row, never an approximate figure. What the bank marks as pending
+  or rejected is not loaded.
+- **Each file remembers which profile read it** (`import_profiles`): reading it again or repairing it gives the same result even if the bank's
+  profile changes.
+- **One currency per database.** The first statement sets it (`meta.moneda`; without it, euros) and no other gets in: adding it as if it were the
+  same would falsify every figure. Nothing is converted: another database is offered for it ([Several currencies](#several-currencies)). A symbol used
+  by several currencies, such as «$», is asked about. If the file mixes currencies, one is chosen and you are told how many rows are left out. Alert
+  thresholds are thought in euros and scaled to each currency (`monedas.py`). Fund prices are looked up in that currency.
+- **One country per database** (`meta.pais`, in `pais.py`): it decides the inflation index and the merchant rules. Databases older than the setting
+  have no row and belong to Spain. In a new one only what is certain is inferred: a euro or a dollar do not say the country, so it is asked.
+- The bank description is rewritten to an internal form, with the operation first, which is Santander's (`ingest/banks.py` and
+  `ingest/operaciones.py`). The rest of the app does not tell banks apart. With transfers this also matters for privacy: it is what separates the
+  person's name from the key a model may see.
+- **Undo** removes the transactions of an import and its file, and reads the other statements again in case any of them shared them.
+- Santander's PDF is checked balance by balance. If a single row does not add up, nothing is imported.
+- **Duplicates.** In an account, a transaction is its account, date, amount and resulting balance. The description does not count, because the bank
+  writes it differently depending on the report. The date may differ by a few days if amount and balance match. A card has no balance: account, date
+  and amount count. The same when the same account arrives in a format with balance and another without. Equal keys are counted: if the file brings
+  three and the database has two, one goes in.
+- You are warned about suspicious overlaps and about gaps, which is when the balance of a row does not link with the next one.
+- Deleting a transaction moves it to `transactions_removed`, so that it can be undone and so that it does not come back.
 
-Cada comercio se decide una vez, no cada movimiento. `categorize/normalize.py` convierte el concepto del banco en una clave
-estable: quita terminal, ciudad, referencias y tarjeta. Los nombres de persona se cambian por un código de cuatro letras,
-un HMAC con una sal que solo existe en tu equipo: cada destinatario conserva su clave sin que se lea quién es.
+## Categories
 
-La clave baja por esta cascada y se queda donde encaja: tu corrección, tus reglas, las reglas generales, el parecido con otra
-clave ya conocida (si hay modelo de embeddings) y, por último, el modelo. Con poca confianza o «Otros», pasa a la cola de
-revisión. La lista de categorías es cerrada (`config/categories.yaml`) y sus descripciones son lo que se le explica al modelo.
+Each merchant is decided once, not each transaction. `categorize/normalize.py` turns the bank description into a stable key: it removes terminal,
+city, references and card. People's names are replaced by a four-letter code, an HMAC with a salt that only exists on your computer: each recipient
+keeps their key without it being readable who they are.
 
-**Reglas por país.** España usa solo `config/rules.yaml` (y `bizum.yaml`, que vale para todos), sin el paquete común: así ninguna categoría cambia para quien ya estaba. Los demás
-cargan `categorize/paises/comun.yaml` (marcas internacionales y operaciones del banco) y el de su país, si lo hay. Un paquete solo lleva marcas
-que no admiten duda: una palabra corriente o un nombre que vende de todo se deja sin regla, porque un hueco se revisa y un error no se ve.
+The key goes down this cascade and stays where it fits: your correction, your rules, the general rules, similarity to another known key (if there is
+an embeddings model) and, last, the model. With low confidence or «Otros» (other), it goes to the review queue. The list of categories is closed
+(`config/categories.yaml`) and their descriptions are what the model is told.
 
-Los nombres se guardan en mayúsculas y sin tildes, como los escribe el banco. Las tildes y las mayúsculas correctas se ponen
-al enseñarlos (`nombres.py`, `taxonomy.py`), así que no afectan a las comparaciones.
+**Rules per country.** Spain uses only `config/rules.yaml` (and `bizum.yaml`, which applies to everyone), without the common pack: so no category
+changes for people who were already there. The others load `categorize/paises/comun.yaml` (international brands and bank operations) and their
+country's file, if there is one. A pack only carries brands that leave no doubt: an ordinary word or a name that sells everything gets no rule,
+because a gap gets reviewed and a mistake goes unseen.
 
-### Bizum: lo que dice la nota
+Names are stored in capitals without accents, as the bank writes them. Proper accents and capitals are added when shown (`nombres.py`,
+`taxonomy.py`), so they do not affect comparisons.
 
-Casi todo Bizum recibido devuelve un gasto compartido. Contarlo como ingreso inflaba a la vez lo que entra y lo que se gasta en cenas o gasolina.
+### Bizum: what the note says
 
-- **El tema entra en la clave, la nota no.** `normalize.py` busca en la nota palabras enteras de una lista cerrada y añade el tema: `BIZUM RECIBIDO RESTAURANTES`.
-  Del texto libre y del nombre no queda nada en la clave, así que tampoco llega a un modelo.
-- **Ante la duda, sin tema.** Se quedan fuera las palabras con varios sentidos («casa», «gas», «coche»), las notas con dos temas y las que pueden ser un
-  ingreso o algo compartido («clases de pádel»). La cena de un viaje es del viaje.
-- **Lo compartido es `expense` con importe positivo**, como la devolución de una tienda: resta de su categoría y el ahorro no cambia. Transferencias
-  puede salir en negativo. La previsión no repite la devolución de una tienda, pero sí los Bizum, si son lo normal de los últimos meses (la mediana).
-- **Las reglas están en `categorize/bizum.yaml`**, dentro del paquete, y no en `config/rules.yaml`: quien tiene su copia no las habría recibido. Mandan
-  antes las reglas propias.
-- **Al actualizar**, los que ganan tema se vuelven a decidir aunque la clave vieja estuviera corregida a mano: entonces no se podían distinguir. Los que
-  siguen sin tema conservan esa corrección.
+(Bizum is Spain's phone-to-phone payment.) Almost every Bizum received pays back a shared expense. Counting it as income inflated both what comes in
+and what is spent on dinners or petrol.
 
-**Un solo movimiento.** Un Bizum o una transferencia no dicen siempre lo mismo, así que la categoría de un movimiento puede ir aparte de la de su
-comercio. Se guarda en `overrides` por su huella, y la pone la base con disparadores, como el flujo: vale tras reimportar, recalcular claves o
-recategorizar sin que cada sentencia tenga que acordarse. «Con la misma nota» la da también a los Bizum que lleguen.
+- **The topic goes into the key, the note does not.** `normalize.py` looks in the note for whole words from a closed list and adds the topic:
+  `BIZUM RECIBIDO RESTAURANTES`. Nothing of the free text or the name stays in the key, so none of it reaches a model either.
+- **When in doubt, no topic.** Words with several meanings («casa», «gas», «coche»), notes with two topics and those that may be either income or
+  something shared («clases de pádel») are left out. The dinner on a trip belongs to the trip.
+- **What is shared is `expense` with a positive amount**, like a shop refund: it subtracts from its category and savings do not change. *Transferencias*
+  (transfers) can end up negative. The forecast does not repeat a shop refund, but it does repeat Bizum, if they are the norm of recent months (the
+  median).
+- **The rules are in `categorize/bizum.yaml`**, inside the package, and not in `config/rules.yaml`: whoever has their own copy would not have
+  received them. Your own rules come first.
+- **On update**, those that gain a topic are decided again even if the old key had been corrected by hand: back then they could not be told apart.
+  Those still without a topic keep that correction.
 
-### Tipo de flujo
+**A single transaction.** A Bizum or a transfer does not always mean the same, so the category of one transaction can differ from its merchant's. It
+is saved in `overrides` by its fingerprint, and the database applies it with triggers, like the flow: it holds after importing again, recomputing keys
+or categorising again without every statement having to remember it. "With the same note" also gives it to the Bizum yet to arrive.
 
-Cada movimiento lleva un `flow_type`, que decide cómo cuenta:
+### Flow type
 
-| Tipo | Ejemplo | Cómo cuenta |
+Each transaction has a `flow_type`, which decides how it counts:
+
+| Type | Example | How it counts |
 |---|---|---|
-| `expense` | supermercado, recibo de la luz | Gasto. Las devoluciones restan |
-| `income` | nómina | Ingreso |
-| `transfer_internal` | traspaso entre cuentas propias | No cuenta |
-| `investment` | aportación a un fondo | Ahorro, no gasto |
-| `card_settlement` | cobro mensual de la tarjeta | Gasto, salvo si has importado las compras de esa tarjeta |
+| `expense` | supermarket, electricity bill | Spending. Refunds subtract |
+| `income` | salary | Income |
+| `transfer_internal` | transfer between your own accounts | Does not count |
+| `investment` | contribution to a fund | Savings, not spending |
+| `card_settlement` | monthly card charge | Spending, unless you have imported that card's purchases |
 
-Mientras un movimiento no tiene categoría, cuenta por su signo: `income` si entra en una cuenta, `expense` si sale o si es de una
-tarjeta. Lo pone la propia base (disparadores de `db/schema.sql`), entre por donde entre.
+While a transaction has no category, it counts by its sign: `income` if it enters an account, `expense` if it leaves or belongs to a card. The
+database itself sets it (triggers in `db/schema.sql`), whichever way it got in.
 
-Después, `repo.flujos_sin_categoria` aparta lo que los demás movimientos dejan claro que no es gasto ni ingreso: el mismo importe que sale de
-una cuenta y entra en otra en tres días (traspaso) y lo que entra en una tarjeta sin ser de un comercio donde has comprado (su pago). «DEVOLUCION X»
-resta del gasto si hay compras en X.
+Then `repo.flujos_sin_categoria` sets aside what the other transactions make clear is neither spending nor income: the same amount leaving one account
+and entering another within three days (transfer) and what enters a card without being from a merchant where you have bought (its payment).
+«DEVOLUCION X» (refund of X) subtracts from spending if there are purchases at X.
 
-## Cálculos
+## Calculations
 
-- **Mes en curso y meses completos.** Las medias y comparaciones usan solo meses completos. Lo que es de hoy (saldo, previsión)
-  no se mezcla con un mes pasado. Las funciones reciben la fecha (`as_of`), de modo que un día pasado se puede reproducir.
-- **Recurrentes.** Un comercio lo es si sus cargos siguen un periodo reconocible. El importe puede variar. De ahí salen el
-  calendario, los gastos fijos y los avisos de subida.
-- **Fin de mes.** Lo ya gastado y cobrado, más los recurrentes que faltan, más el gasto variable normal de los días que quedan.
-- **Meses siguientes.** Tres métodos sencillos compiten prediciendo meses ya conocidos y gana el que menos se equivoca. El
-  rango sale de esos errores y promete acertar 8 de cada 10 veces; una prueba lo comprueba con series inventadas.
-- **Presupuestos.** La propuesta es la mediana de los últimos meses completos, con un recorte en lo variable.
-- **Avisos.** Cada uno es una regla que se puede explicar en una frase. Llevan una clave para no repetirse.
-- **Metas.** Parten del mes medio reciente y separan lo fijo de lo variable, para no contar dos veces el mismo recorte.
-- **Textos.** Las frases con cifras del Resumen, Tendencias y el Informe las escribe la app. Un modelo puede equivocarse al
-  copiar un número o al sacar una conclusión, y aquí no compensa.
+- **Current month and complete months.** Averages and comparisons use only complete months. What belongs to today (balance, forecast) is not mixed
+  with a past month. Functions receive the date (`as_of`), so a past day can be reproduced.
+- **Recurring.** A merchant is recurring if its charges follow a recognisable period. The amount may vary. The calendar, fixed costs and price-rise
+  alerts come from this.
+- **End of month.** What is already spent and received, plus the recurring items still to come, plus the normal variable spending of the remaining days.
+- **Coming months.** Three simple methods compete at predicting months already known, and the one that errs least wins. The range comes from those
+  errors and promises to be right 8 times out of 10; a test checks it with made-up series.
+- **Budgets.** The proposal is the median of the last complete months, with a cut in variable spending.
+- **Alerts.** Each one is a rule that can be explained in one sentence. They carry a key so as not to repeat.
+- **Goals.** They start from the recent average month and separate fixed from variable, so as not to count the same cut twice.
+- **Texts.** The sentences with figures in Overview, Trends and Report are written by the app. A model can miscopy a number or draw a wrong
+  conclusion, and here it is not worth it.
 
-### Solvencia estimada
+### Estimated solvency
 
-Es una nota propia de 0 a 100 sobre hábitos, no la de un banco. Pesa la tasa de ahorro (25), el colchón en meses de gasto (25),
-la estabilidad de los ingresos (20), los meses sin números rojos (20) y la carga de gastos fijos (10). La deuda solo entra
-si declaras que todas tus deudas se pagan desde cuentas importadas: sin eso, la nota premiaría no haber enseñado un préstamo.
+It is moooney's own 0 to 100 score on habits, not a bank's. It weighs the savings rate (25), the cushion in months of spending (25), income stability
+(20), months without going negative (20) and the load of fixed costs (10). Debt only counts if you declare that all your debts are paid from imported
+accounts: without that, the score would reward not having shown a loan.
 
-Un colchón de menos de un mes o un descubierto reciente ponen un tope a la nota, porque un buen ahorro no los compensa. Los
-umbrales son referencias internas y están juntos en `analytics/score.py`. Sin tres meses completos no hay nota.
+A cushion of less than a month or a recent overdraft cap the score, because good savings do not make up for them. The thresholds are internal
+references and are all together in `analytics/score.py`. With fewer than three complete months there is no score.
 
-### Inversiones
+### Investments
 
-El extracto dice cuánto aportas, no lo que vale. Las participaciones se estiman dividiendo cada aportación entre el precio de
-su día, y puedes corregir el valor con el que da tu banco. El listón es el IPC: cada aportación, actualizada desde su
-mes. Así, aportar más no parece rentabilidad.
+The statement says how much you put in, not what it is worth. Units are estimated by dividing each contribution by the price on its day, and you can
+correct the value with the one your bank gives. The bar to beat is inflation: each contribution, updated from its month. This way, putting in more
+does not look like a return.
 
-El IPC es el del país de la base y solo se usa si sus precios van en la moneda de las cuentas. Al actualizar se cambia la serie entera, porque
-las oficinas cambian de base y mezclar dos daría una inflación falsa. Si falta un mes en medio (Estados Unidos no publicó octubre de 2025), la
-subida entre sus vecinos se reparte por igual y la página lo dice. Eurostat se lee de `prc_hicp_minr`: `prc_hicp_midx` acaba en diciembre
-de 2025.
+The inflation index is the one of the database's country and is only used if its prices are in the accounts' currency. When updating, the whole series
+is replaced, because statistics offices rebase and mixing two would give a false inflation. If a month is missing in the middle (the United States did
+not publish October 2025), the rise between its neighbours is split evenly and the page says so. Eurostat is read from `prc_hicp_minr`:
+`prc_hicp_midx` ends in December 2025.
 
-## Modelos
+## Models
 
-La app habla con cualquier servidor compatible con la API de OpenAI y no trae ninguno puesto. Todo pasa por `llm/client.py`,
-que reintenta, registra cada llamada en `llm_calls` y se adapta a los servidores que rechazan `max_tokens`,
-`response_format` o `temperature`.
+The app talks to any server compatible with the OpenAI API and ships with none set. Everything goes through `llm/client.py`, which retries, records
+each call in `llm_calls` and adapts to servers that reject `max_tokens`, `response_format` or `temperature`.
 
-Hay cuatro papeles (`redaccion`, `embeddings`, `sugerencias` y `clef`) y solo el primero hace falta. Se eligen en *Ajustes* o en
-`config/llm.yaml`. Si cambias la dirección a otro servidor, la clave guardada se borra: así no se le manda a quien no es suya.
+There are four roles (`redaccion`, `embeddings`, `sugerencias` and `clef`: writing, embeddings, suggestions, decisions) and only the first is needed.
+They are chosen in *Settings* or in `config/llm.yaml`. If you change the address to another server, the stored key is deleted: that way it is not sent
+to someone it does not belong to.
 
-**Qué recibe un modelo.** Para categorizar: la clave limpia, el tipo de operación, el importe medio redondeado y cada cuánto
-aparece. Para los posibles repetidos: además, el importe exacto y los días de separación. En *Pregunta*: tu pregunta y totales
-por mes, categoría o comercio. `llm/anonymize.py` corta cualquier texto con forma de IBAN, tarjeta o referencia larga.
+**What a model receives.** To categorise: the clean key, the type of operation, the rounded average amount and how often it appears. For possible
+duplicates: also the exact amount and the days apart. In *Ask*: your question and totals by month, category or merchant. `llm/anonymize.py` cuts any
+text shaped like an IBAN, card or long reference.
 
-**Qué no ve.** El concepto original, tu cuenta, los nombres de persona reconocidos y tu saldo. En *Pregunta*, el saldo, el
-valor de las inversiones y las proyecciones viajan como un hueco (`{{nombre}}`) que la app rellena al enseñar la
-respuesta (`llm/ocultos.py`).
+**What it does not see.** The original description, your account, recognised people's names and your balance. In *Ask*, the balance, the value of
+investments and projections travel as a placeholder (`{{nombre}}`) that the app fills in when showing the answer (`llm/ocultos.py`).
 
-**Modelos de decisión.** Con un modelo de chat, `ChatJsonDecider` pide JSON con esquema. Un modelo tipo
-[Clef-Flash](https://huggingface.co/Cloudflare/clef-flash) no conversa: recibe un único mensaje de usuario con este JSON
-como texto y responde con otro.
+**Decision models.** With a chat model, `ChatJsonDecider` asks for JSON with a schema. A model like
+[Clef-Flash](https://huggingface.co/Cloudflare/clef-flash) does not chat: it receives a single user message with this JSON as text and answers with
+another.
 
 ```json
 {"state": "Clave: LIBRERIA INVENTADA. Tipo: compra con tarjeta. Importe medio: 20 EUR. Apariciones: 3.",
@@ -165,61 +171,61 @@ como texto y responde con otro.
 {"answers": {"category": {"choice": "Compras", "confidence": 0.91}}}
 ```
 
-`moooney eval-modelo` mide el acierto del que uses contra comercios etiquetados a mano.
+`moooney eval-modelo` measures the accuracy of the one you use against hand-labelled merchants.
 
-## Consultas a Internet
+## Web lookups
 
-Son opcionales y quedan en `web_calls`. Para un comercio dudoso se busca solo su nombre limpio (OpenStreetMap, un SearXNG tuyo,
-DuckDuckGo o Google Places) y el resultado sirve para volver a preguntar al modelo. Para las inversiones se consulta el precio
-de los fondos que confirmas y el IPC del país (INE, Eurostat, ONS o BLS), del que solo sale su código. Nunca salen importes ni fechas de movimientos.
+They are optional and recorded in `web_calls`. For a doubtful merchant only its clean name is searched (OpenStreetMap, your own SearXNG, DuckDuckGo
+or Google Places) and the result is used to ask the model again. For investments, the price of the funds you confirm and the country's inflation index
+are queried (INE, Eurostat, ONS or BLS), for which only the country code leaves. Amounts and transaction dates never leave.
 
 ## Web
 
-- FastAPI, Jinja y HTMX, sin paso de compilación. Las librerías y las fuentes se sirven desde el repositorio.
-- **Memoria de cálculos** (`db/memoria.py`). Mientras la base no cambia, la misma pregunta da la misma respuesta y no se
-  repite la cuenta. Caduca al cambiar la base, también desde otro proceso, el día o los ajustes que entran en las cuentas.
-- Los ficheros estáticos llevan `?v=` con su contenido, así que el navegador los guarda sin quedarse nunca con uno viejo.
-- **Una base, varios procesos.** SQLite en modo WAL y un cerrojo de fichero: la web y la vigilancia no importan a la vez.
-- **Seguridad.** Escucha en `127.0.0.1`. Sin usuario ni contraseña solo responde por IP o `localhost`. Rechaza formularios de
-  otro origen, y la política de contenido impide cargar o enviar nada fuera. Lo que escribe un modelo se enseña como texto.
+- FastAPI, Jinja and HTMX, with no build step. Libraries and fonts are served from the repository.
+- **Calculation memory** (`db/memoria.py`). While the database does not change, the same question gives the same answer and the work is not repeated.
+  It expires when the database changes (also from another process), the day, or the settings that go into the accounts.
+- Static files carry `?v=` with their content, so the browser caches them without ever keeping an old one.
+- **One database, several processes.** SQLite in WAL mode and a file lock: the web and the watcher do not import at the same time.
+- **Security.** It listens on `127.0.0.1`. Without a user and password it only answers by IP or `localhost`. It rejects forms from another origin, and
+  the content policy prevents loading or sending anything outside. What a model writes is shown as text.
 
-### Actualizar
+### Updating
 
-- **La base lleva su versión** (`PRAGMA user_version`, `ESQUEMA` en `db/repo.py`). Si es anterior, se copia y después se cambia; si no se puede copiar, no
-  se abre. Si es posterior, tampoco: el programa viejo no sabe qué hay dentro. Lo mismo antes de recalcular los nombres de los comercios.
-- **Cada versión publicada deja una base inventada** en `tests/bases/`, con las cifras que daba. `test_actualizar.py` las abre todas y exige las mismas
-  cifras, al céntimo, y las mismas filas.
+- **The database carries its version** (`PRAGMA user_version`, `ESQUEMA` in `db/repo.py`). If it is older, it is copied and then changed; if it cannot
+  be copied, it is not opened. If it is newer, neither: the old program does not know what is inside. The same before recomputing merchant names.
+- **Each published version leaves a made-up database** in `tests/bases/`, with the figures it gave. `test_actualizar.py` opens them all and requires
+  the same figures, to the cent, and the same rows.
 
-### Primer arranque
+### First run
 
-- **Una pantalla, sin pasos**: idioma, primer extracto y dónde quedan los datos. La demo es un enlace. Si se llega desde otro equipo y no hay contraseña, se
-  dice cómo ponerla; se mira la dirección pedida, porque dentro de un contenedor la web siempre escucha en todas.
-- **El idioma del navegador** solo se propone en una instalación sin estrenar y sin idioma elegido. Se guarda al hacer algo en ella. Quien ya la usaba, o ha
-  borrado sus datos para empezar de cero, no nota nada.
+- **One screen, no steps**: language, first statement and where the data is kept. The demo is a link. If you arrive from another computer and there is
+  no password, it tells you how to set one; it looks at the requested address, because inside a container the web always listens on all.
+- **The browser's language** is only proposed on an unused installation with no language chosen. It is saved when you do something in it. Whoever was
+  already using it, or has deleted their data to start over, notices nothing.
 
-### Varias monedas
+### Several currencies
 
-- **Otra base, no otra columna** (`espacios.py`). Con la moneda como dato en cada fila, una consulta que olvidase filtrarla sumaría dos. En ficheros
-  distintos no puede pasar, y ninguna consulta cambia. La base de siempre no se mueve.
-- **La moneda va en cada petición**, no en el servidor: dos pestañas pueden ver dos. La página dice de cuál es (`X-Moneda`), y la cookie solo decide
-  al entrar. Si se pide una que no está, sale un 404, nunca otra. La memoria de cálculos ya iba por fichero.
-- **Se abre a mano y con un extracto delante.** El fichero espera sin cargarse hasta que se confirma. Desde entonces cada base lleva la suya apuntada
-  (`meta.moneda_fija`): vaciarla o restaurar una copia no se la cambia, y la copia de otra moneda se rechaza.
-- **Sin moneda escrita y con varias abiertas**, se pregunta, salvo que la cuenta ya se conozca.
-- **Un trabajo cada vez y un solo cerrojo** para todas. Un trabajo lleva apuntadas sus cuentas desde que empieza, así que cambiar de moneda no lo desvía, y
-  su registro solo se ve en ellas.
-- **Los comercios corregidos no se comparten.** Un comercio puede repetirse en dos monedas, pero copiarlo exigiría sincronizar bases. Las reglas, que
-  son ficheros, sí valen en todas.
+- **Another database, not another column** (`espacios.py`). With the currency as data in each row, a query that forgot to filter it would add two. In
+  separate files that cannot happen, and no query changes. The original database does not move.
+- **The currency goes in each request**, not in the server: two tabs can see two. The page says which one it is (`X-Moneda`), and the cookie only
+  decides on entry. Asking for one that does not exist gives a 404, never another one. The calculation memory was already per file.
+- **It is opened by hand and with a statement in front.** The file waits unloaded until you confirm. From then on each database has its own noted
+  down (`meta.moneda_fija`): emptying it or restoring a copy does not change it, and a copy in another currency is rejected.
+- **With no currency written and several open**, it is asked, unless the account is already known.
+- **One job at a time and a single lock** for all. A job records its accounts from the start, so switching currency does not divert it, and its log is
+  only seen in them.
+- **Corrected merchants are not shared.** A merchant can appear in two currencies, but copying it would require syncing databases. Rules, which are
+  files, do apply to all.
 
-### Idioma
+### Language
 
-- **Uno por instalación**: vale igual para la página, los trabajos y los avisos que se guardan, sin pasar el idioma de función en función.
-- **El castellano es la clave.** Una frase sin traducir sale en castellano, nunca un código. Con el castellano puesto no se carga nada más.
-- **Las categorías no cambian en la base**: son datos, y las reglas y los presupuestos las nombran.
-- **El catálogo se lee del `.po`**, sin compilarlo antes: un paso menos para quien traduzca.
+- **One per installation**: it applies to the page, jobs and saved alerts alike, without passing the language from function to function.
+- **Spanish is the key.** An untranslated sentence comes out in Spanish, never as a code. With Spanish set, nothing else is loaded.
+- **Categories do not change in the database**: they are data, and rules and budgets name them.
+- **The catalogue is read from the `.po`**, without compiling it first: one step less for whoever translates.
 
-## Fuera, a propósito
+## Left out on purpose
 
-- **Conexión directa al banco.** Exige ser o contratar un agregador regulado y que un tercero vea los movimientos.
-- **Varios usuarios y sincronización.** Es una app para una persona y un equipo.
-- **Modelos estadísticos complejos.** Con dos o tres años de datos mensuales aprenderían ruido y no se podrían explicar.
+- **Direct bank connection.** It requires being or hiring a regulated aggregator and a third party seeing your transactions.
+- **Several users and synchronisation.** It is an app for one person and one computer.
+- **Complex statistical models.** With two or three years of monthly data they would learn noise and could not be explained.

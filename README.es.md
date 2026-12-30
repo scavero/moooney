@@ -194,7 +194,7 @@ flowchart LR
 ```
 
 Los diagramas están en [ARQUITECTURA.md](docs/ARQUITECTURA.md) y el motivo de cada decisión, en
-[DESIGN.md](docs/DESIGN.md).
+[DISENO.md](docs/DISENO.md).
 
 </details>
 

@@ -1,5 +1,7 @@
 # Arquitectura de moooney
 
+[English](ARCHITECTURE.md) · **Castellano**
+
 Diagramas en Mermaid: GitHub los renderiza al abrir este fichero. Para verlos en local, cualquier
 editor con vista previa de Markdown y Mermaid (VS Code con la extensión "Markdown Preview Mermaid
 Support") o [mermaid.live](https://mermaid.live).

@@ -197,8 +197,8 @@ flowchart LR
     D --> A
 ```
 
-The diagrams are in [ARQUITECTURA.md](docs/ARQUITECTURA.md) and the reason for each decision in
-[DESIGN.md](docs/DESIGN.md), both in Spanish.
+The diagrams are in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and the reason for each decision in
+[DESIGN.md](docs/DESIGN.md).
 
 </details>
 

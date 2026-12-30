@@ -1,7 +1,8 @@
 # Cómo trabajar en moooney
 
-Normas para quien toque el código, persona o agente de IA. El porqué está en [docs/DESIGN.md](docs/DESIGN.md) y los diagramas,
+Normas para quien toque el código, persona o agente de IA. El porqué está en [docs/DISENO.md](docs/DISENO.md) y los diagramas,
 en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): actualízalos si cambia una etapa, una tabla o lo que sale del equipo.
+Ambos documentos tienen copia en inglés (ARCHITECTURE.md y DESIGN.md): se cambian a la vez, y `test_docs_idiomas.py` avisa si sus apartados se separan.
 
 ## Reglas que no se saltan
 
@@ -12,7 +13,7 @@ en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): actualízalos si cambia una eta
    prosa ni nombres de comercio: esos los evitas tú.
 3. **Claves y direcciones, fuera del código.** Van en el entorno o en `data/.env`. Las reglas con comercios propios van en
    `config/rules.local.yaml`, no en `config/rules.yaml`.
-4. **A un modelo no va nada crudo.** Solo claves de comercio limpias y totales; lo exacto está en DESIGN.md, «Modelos». Todo pasa
+4. **A un modelo no va nada crudo.** Solo claves de comercio limpias y totales; lo exacto está en DISENO.md, «Modelos». Todo pasa
    por `src/moooney/llm/` y queda en `llm_calls`. Las consultas a Internet pasan por `enrich/` y quedan en `web_calls`.
    Ampliar lo que sale es una decisión que se discute antes en un issue.
 5. **Primero el cálculo, luego el modelo.** Ninguna cifra que se enseña la calcula ni la escribe un modelo.

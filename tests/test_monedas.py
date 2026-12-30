@@ -326,6 +326,7 @@ def test_los_dos_readme_dicen_lo_mismo():
     """Mismas secciones, puntos, pruebas citadas y órdenes: al cambiar uno hay que cambiar el otro."""
     def forma(nombre):
         t = (Path(__file__).parents[1] / nombre).read_text("utf-8")
+        t = t.replace("ARCHITECTURE.md", "ARQUITECTURA.md").replace("DESIGN.md", "DISENO.md")  # cada uno enlaza la suya
         partes = t.split("\n## ")[1:]
         enlaces = [sorted(e.replace("docs/GUIDE.md", "docs/GUIA.md") for e in re.findall(r"\]\(([^)#]+)", p)) for p in partes]  # cada uno, a su guía
         return ([(p.count("\n- "), e) for p, e in zip(partes, enlaces, strict=True)], re.findall(r"```bash\n(.*?)```", t, re.S))

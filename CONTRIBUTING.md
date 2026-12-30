@@ -4,6 +4,9 @@ Issues, pull requests and comments are welcome in English or Spanish. The code, 
 in Spanish. **You don't need Spanish to add a bank format**: see [Add your bank](docs/ADD_YOUR_BANK.md). An English commit
 message is fine; it may be reworded when merged.
 
+To find your way around the code, read [the architecture](docs/ARCHITECTURE.md), which ends with a
+[glossary](docs/ARCHITECTURE.md#glossary) of the Spanish names, and [the design decisions](docs/DESIGN.md).
+
 ## Set up
 
 How the app is used is in the [user guide](docs/GUIDE.md).
@@ -33,7 +36,7 @@ The full list is [AGENTS.md](AGENTS.md) (in Spanish). In short:
 5. **Few dependencies.** SQLite from the standard library, no ORM, no agent frameworks.
 6. A fixed bug comes with a test that fails without the fix. One topic per commit.
 7. Text shown in the web app is wrapped in `_()` and translated
-   ([how](docs/ARQUITECTURA.md), section *Idiomas*).
+   ([how](docs/ARCHITECTURE.md#4-languages)).
 
 ## Review
 
