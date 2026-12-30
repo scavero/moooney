@@ -78,7 +78,7 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
-.claude/settings.local.json
+.claude/
 
 
 # web estática de la demo (moooney snapshot), se genera en CI
