@@ -25,6 +25,25 @@ the range:
 
 So for spending that drifts, it misses more often than the page says: about 27 times in 100, not 20.
 
+## Balance forecast
+
+```bash
+uv run pytest tests/test_prevision_saldo.py -s
+```
+
+The test invents 80 households with ten months of salary, bills that change, daily shopping, one-off purchases and money
+from friends. It shows the app everything up to a random day and compares the forecast with what happened next. Errors
+are a share of what that household spends in a month:
+
+| Days ahead | Typical error | 9 out of 10 are under | If you assumed the balance does not change |
+|---|---|---|---|
+| 10 | 7.8 % | 25.5 % | 42.4 % |
+| 20 | 13.1 % | 30.8 % | 69.1 % |
+| 30 | 17.5 % | 41.8 % | 37.9 % |
+
+For a household that spends €1,500 a month, the typical error at 30 days is about €260: useful to see a low point coming,
+not to count on an exact figure. At 30 days it runs 3.5 % high on average.
+
 ## Statement reader
 
 ```bash
@@ -67,8 +86,8 @@ uv run pytest --collect-only -q    # count them
 
 - The ranges come from each series' own past errors. A new job, a move or a large one-off purchase is not in the past.
 - Under 6 complete months there is no trend or range.
-- The **30-day balance forecast** and the month-end estimate add known bills to your usual spending. There is no published
-  measure of how close they are.
+- The **30-day balance forecast** has only been measured with invented households. The month-end estimate uses the same
+  sums and has no measure of its own.
 - Santander and BBVA (Spain) are tested with real statements, which are not in the repository. For other banks, look at
   the import screen the first time.
 - Without a balance column the reader has less to check itself with.
