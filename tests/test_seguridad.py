@@ -1,5 +1,6 @@
 """Seguridad web. Demo sintética."""
 
+import html
 import re
 from pathlib import Path
 
@@ -147,3 +148,11 @@ def test_la_direccion_no_cuela_html_en_la_pagina(app_con_clave):
     # `_` no escapa su texto: en una plantilla, solo con frases escritas ahí; las variables, con `rotula`
     for f in Path(HERE / "templates").rglob("*.html"):
         assert not re.search(r"(?<!\w)(?:_|ngettext)\([^'\"]", f.read_text(encoding="utf-8")), f.name
+
+
+def test_la_direccion_no_cuela_codigo_en_la_cola_de_comercios(app_con_clave):
+    with TestClient(app_con_clave) as c:
+        c.post("/login", data={"user": "ana", "password": "clave-de-prueba"})
+        r = c.get("/merchants", params={"mode": "a');alert(1);//", "queue": "b');alert(2);//"})
+    al_corregir = [html.unescape(x) for x in re.findall(r'hx-on::after-request="([^"]*)"', r.text)]  # lo que evaluaría htmx
+    assert al_corregir and all("');alert" not in x for x in al_corregir)
