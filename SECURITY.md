@@ -26,4 +26,4 @@ moooney is for **one person on their own computer**.
   them. Use disk encryption.
 - Anyone with the password can do everything: there are no roles or separate users.
 
-More detail: [privacy in the guide](docs/GUIA.md#privacidad) (Spanish).
+More detail: [privacy in the guide](docs/GUIDE.md#privacy).

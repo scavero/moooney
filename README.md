@@ -99,7 +99,7 @@ moooney worked out, or the answer is not shown.
 
 The model is optional, and it can run on your own computer with [Ollama](https://ollama.com),
 [LM Studio](https://lmstudio.ai) or [llama.cpp](https://github.com/ggml-org/llama.cpp). Then nothing you ask leaves it. Any
-service compatible with the OpenAI API works too: you choose it in *Settings* ([how](docs/GUIA.md#modelos), in Spanish).
+service compatible with the OpenAI API works too: you choose it in *Settings* ([how](docs/GUIDE.md#models)).
 Without a model you miss *Ask*, and the merchants and repeated charges moooney is unsure of are yours to judge.
 
 <details>
@@ -154,7 +154,7 @@ With Docker, `docker compose up -d` in the same folder.
 To run it without cloning: `uvx --from git+https://github.com/scavero/moooney moooney web`. Your data goes in your user
 folder, and it tells you where when it starts.
 
-The **[user guide](docs/GUIA.md)** (in Spanish for now) covers downloading statements from each bank, connecting a model,
+The **[user guide](docs/GUIDE.md)** covers downloading statements from each bank, connecting a model,
 getting alerts on your phone and every other option.
 
 <img src="docs/img/tira-dos-veces.svg" width="100%" alt="">
@@ -212,7 +212,7 @@ The diagrams are in [ARQUITECTURA.md](docs/ARQUITECTURA.md) and the reason for e
   code is sent.
 - `MOOONEY_OFFLINE=1` cuts off all outgoing traffic.
 
-More in the [guide](docs/GUIA.md#privacidad), in Spanish.
+More in the [guide](docs/GUIDE.md#privacy).
 
 ## Limits
 

@@ -327,6 +327,27 @@ def test_los_dos_readme_dicen_lo_mismo():
     def forma(nombre):
         t = (Path(__file__).parents[1] / nombre).read_text("utf-8")
         partes = t.split("\n## ")[1:]
-        return ([(p.count("\n- "), sorted(re.findall(r"\]\(([^)#]+)", p))) for p in partes], re.findall(r"```bash\n(.*?)```", t, re.S))
+        enlaces = [sorted(e.replace("docs/GUIDE.md", "docs/GUIA.md") for e in re.findall(r"\]\(([^)#]+)", p)) for p in partes]  # cada uno, a su guía
+        return ([(p.count("\n- "), e) for p, e in zip(partes, enlaces, strict=True)], re.findall(r"```bash\n(.*?)```", t, re.S))
 
     assert forma("README.md") == forma("README.es.md")
+
+
+def test_la_guia_y_la_guide_tienen_la_misma_forma():
+    """Mismos apartados, listas, tablas, órdenes, variables y enlaces: al cambiar una hay que cambiar la otra."""
+    def forma(nombre):
+        t = (Path(__file__).parents[1] / "docs" / nombre).read_text("utf-8")
+        bloques = re.findall(r"^```(\w*)\n(.*?)^```", t, re.S | re.M)
+        sin = re.sub(r"^```.*?^```", "", t, flags=re.S | re.M)
+        return {
+            "titulos": re.findall(r"^(#+) ", sin, re.M),
+            "puntos": [len(re.findall(r"^ *(?:-|\d+\.) ", p, re.M)) for p in re.split(r"^#+ ", sin, flags=re.M)],
+            "tablas": [(linea.strip().count(" |")) for linea in sin.splitlines() if linea.strip().startswith("|")],
+            "órdenes": [(leng, re.sub(r'name: "[^"]*"|/(ruta|path/to)/|(tu-dominio|your-domain)', "", c)) for leng, c in bloques],
+            "variables": sorted(set(re.findall(r"MOOONEY_[A-Z_]+|LITELLM_[A-Z_*]+|--[a-z][a-z-]+|ollama pull [\w.:]+", t))),
+            "enlaces": sorted(e for e in re.findall(r"\]\(([^)#]+)", t) if e not in ("GUIA.md", "GUIDE.md", "../README.md", "../README.es.md")),
+        }
+
+    es, en = forma("GUIA.md"), forma("GUIDE.md")
+    for que in es:
+        assert es[que] == en[que], que

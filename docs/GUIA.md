@@ -1,5 +1,7 @@
 # Guía de uso
 
+[English](GUIDE.md) · **Castellano**
+
 Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inventados basta con el [README](../README.es.md).
 
 [Con tus datos](#con-tus-datos) | [Modelos](#modelos) | [Las páginas](#las-páginas) | [Privacidad](#privacidad) | [Docker](#docker) | [Actualizar](#actualizar) |
@@ -35,15 +37,15 @@ Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inven
 3. **Reglas propias (opcional)**: copia `config/rules.local.example.yaml` a `config/rules.local.yaml` y añade
    los comercios de tu zona o los servicios que pagas. Ese fichero no entra en git y manda sobre las reglas
    generales.
-4. **Arranca** la web y usa la página *Importar*:
+4. **Arranca** la web y sube tu primer extracto:
 
 ```powershell
 uv run moooney web
 ```
 
-   Importar extractos → Categorizar pendientes → Reintentar dudosos / Segunda opinión → (revisar lo que quede en
-   *Comercios*) → Presupuestos → Alertas → Informe. Cada paso tiene su botón, su registro en pantalla y su
-   equivalente en la CLI; la página muestra de un vistazo qué paso pide acción.
+   La primera vez, la pantalla *Empieza con un extracto* solo pide eso, en el idioma de tu navegador (o deja mirar antes una demo).
+   Al subirlo se importa, se categoriza y se recalculan recurrentes y avisos. Lo que quede dudoso se revisa en *Comercios*; el resto
+   de botones está en *Importar → Avanzado*.
 
 5. **Cada mes**: exporta el mes nuevo y súbelo en *Importar*: se importa y categoriza al momento. También
    puedes dejarlo en `data/excel/` y pulsar *Importar*. Nada se duplica. Si prefieres
@@ -132,8 +134,8 @@ sin tilde y se enseñan con ella.
   con su confianza y lo que dice la web), tres sugerencias con tecla (1-3), Enter para confirmar y S para
   saltar. Una corrección se aplica a todos los movimientos del comercio para siempre. **Sin modelo**, así se
   le pone categoría a todo; mientras tanto, lo que sale cuenta como gasto y lo que entra como ingreso. La tabla completa de
-  claves, con fuente, confianza y filtros, queda plegada debajo. Antes de revisar a mano, *Importar* ofrece
-  **Reintentar dudosas** (se vuelve a preguntar al modelo con el tipo de operación y el resumen web) y
+  claves, con fuente, confianza y filtros, queda plegada debajo. Antes de revisar a mano, *Importar → Avanzado* ofrece
+  **Reintentar dudosos** (se vuelve a preguntar al modelo con el tipo de operación y el resumen web) y
   **Segunda opinión** (el modelo de texto revisa por lotes y solo sustituye si está seguro). En **Tus reglas**
   creas una regla sin tocar YAML («empieza por» / «contiene» → categoría), con vista previa de a qué afecta.
 - **Recurrentes**: abre con **lo que te ha subido** (cuotas que cambian de precio y recibos al alza, con su
@@ -154,13 +156,14 @@ sin tilde y se enseñan con ella.
   borrado). Historial de importaciones y trabajos.
 - **Ajustes**: el servidor de modelos (y la clave de Google Places, opcional) sin tocar ficheros, con prueba de
   conexión, el interruptor de modo offline y la auditoría de lo que ha salido a modelos e Internet. Las claves nunca se muestran enteras.
+  También el idioma, el país y el límite de la tarjeta.
 
 ## Idioma
 
 En *Ajustes*, «Idioma»: castellano o inglés. Una instalación nueva empieza en el de tu navegador, si es uno de los dos. Cambian las páginas, las cifras, las fechas y los nombres de
 las categorías, y *Pregunta* responde en ese idioma. Las categorías que añadas tú se ven como las escribas. En los ficheros que descargas
 (CSV, QIF) las categorías van siempre en castellano, para que otros programas las reconozcan aunque cambies de idioma. Vale para toda la instalación; también se puede fijar con
-`MOOONEY_IDIOMA=en`.
+`MOOONEY_IDIOMA=en`. La línea de órdenes y los avisos al móvil van siempre en castellano.
 
 ## País
 
@@ -236,12 +239,14 @@ El puerto solo se publica en `127.0.0.1`. Si la sirves a otros equipos, pon ante
 
 **En un servidor doméstico.** Hay una ficha para [CasaOS y ZimaOS](catalogos/casaos.yml) (*App Store → Custom install → Import*) y otra
 para [Unraid](catalogos/unraid.xml) (cópiala en `/boot/config/plugins/dockerMan/templates-user/`). Las dos piden contraseña, porque
-ahí la página se ve desde toda la red. No están en sus tiendas ni probadas en esos sistemas: solo con Docker y sus mismas opciones.
+ahí la página se ve desde toda la red. Usan la imagen publicada, que aún no está disponible. No están en sus tiendas ni probadas en esos
+sistemas: solo con Docker y sus mismas opciones.
 
 ## Actualizar
 
-Con uv, `uvx moooney@latest web`; con Docker, `docker compose pull` y `docker compose up -d`; desde un clon, `git pull` (y `docker compose up -d --build`
-si usas Docker). Tu base se pone al día sola al arrancar. Antes de cambiarle nada se guarda una copia en `data/backups/`, y el sitio exacto sale en el
+Desde un clon, `git pull` (y `docker compose up -d --build` si usas Docker). Con uv sin clonar,
+`uvx --refresh --from git+https://github.com/scavero/moooney moooney web`. Con la imagen publicada ([compose.yml](compose.yml)),
+`docker compose pull` y `docker compose up -d`; la imagen y el paquete de PyPI aún no están publicados. Tu base se pone al día sola al arrancar. Antes de cambiarle nada se guarda una copia en `data/backups/`, y el sitio exacto sale en el
 registro y en *Importar → Avanzado → Copias de seguridad*. Para volver a ella, `moooney backup --restore <fichero>`. Una base que ya haya abierto una
 versión más nueva no se abre con una anterior: lo dice y no toca nada (desde la primera versión posterior a la 2.7.0; las de antes no lo miran).
 
@@ -305,8 +310,8 @@ Todo lo de la web, desde la terminal. `uv run moooney --help` lista los comandos
 
 | Comando | Qué hace |
 |---|---|
-| `inspect FICHERO` | Comprueba que el parser entiende un Excel (solo estructura, nunca valores) |
-| `ingest` | Importa los Excel nuevos de `data/excel/` (idempotente) |
+| `inspect FICHERO` | Comprueba que se entiende un extracto (solo estructura, nunca valores) |
+| `ingest` | Importa los extractos nuevos de `data/excel/` (repetirlo no duplica) |
 | `status` | Estado de la base |
 | `merchants` | Claves de comercio con transacciones e importe |
 | `categorize` | Cascada de categorización; `--refresh-rules`, `--rebuild-keys`, `--enrich`, `--retry-dudosas`, `--second-opinion`, `--no-llm`, `--dry-run` |
@@ -320,6 +325,9 @@ Todo lo de la web, desde la terminal. `uv run moooney --help` lista los comandos
 | `backup` | Copia de la base ahora (esta no se borra sola); `--list` las enseña y `--restore <fichero>` vuelve a una, si está sana y es de moooney |
 | `export` | Movimientos categorizados a CSV; `--month`, `--category`, `--out` |
 | `web` | Interfaz web local |
+| `reset` | Empezar de cero: borra movimientos, importaciones y extractos; sin `--yes` solo cuenta |
+| `dedupe` | Movimientos repetidos entre extractos solapados; los quita con `--apply` |
+| `totp-secret` | Genera el secreto del segundo factor |
 | `demo` | Base sintética para probar sin datos reales |
 | `snapshot` | Web estática de la demo en solo lectura, la que se publica en GitHub Pages |
 

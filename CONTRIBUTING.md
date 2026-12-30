@@ -6,6 +6,8 @@ message is fine; it may be reworded when merged.
 
 ## Set up
 
+How the app is used is in the [user guide](docs/GUIDE.md).
+
 You need [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), which installs Python for you.
 
 ```bash

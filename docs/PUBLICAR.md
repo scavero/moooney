@@ -38,6 +38,7 @@ En PyPI una versión publicada no se puede cambiar: si sale mal, se retira (*yan
 ## Textos para los README
 
 Pégalos cuando funcionen los dos primeros comandos; hasta entonces, no. Sustituyen al apartado entero, hasta la frase de la guía.
+Ese mismo día, en `docs/GUIA.md` y `docs/GUIDE.md`, quita que la imagen y el paquete aún no están publicados («Actualizar» y las fichas).
 
 ### README.md
 
