@@ -6,6 +6,8 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, field_validator
 
+from moooney.config import config_dir
+
 KNOWN_PROVIDERS = ("nominatim", "searxng", "duckduckgo", "google_places")
 
 
@@ -49,7 +51,7 @@ class EnrichmentSettings(BaseModel):
 
 def load_enrichment_settings(path: Path | None = None) -> EnrichmentSettings:
     if path is None:
-        path = Path("config/enrichment.yaml")
+        path = config_dir() / "enrichment.yaml"
     if not path.exists():
         raise FileNotFoundError(f"no se encuentra la configuracion de enriquecimiento: {path}")
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}

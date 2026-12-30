@@ -26,6 +26,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from moooney import idioma
 from moooney.categorize.taxonomy import load_taxonomy
+from moooney.config import config_dir
 from moooney.envfile import MANAGED
 
 HERE = Path(__file__).resolve().parent
@@ -87,9 +88,9 @@ def _relative_css(css: Path, static_root: Path) -> None:
     css.write_text(CSS_URL.sub(rel, css.read_text(encoding="utf-8")), encoding="utf-8")
 
 
-def build_snapshot(out: Path, *, repo_config: Path = Path("config")) -> SnapshotResult:
+def build_snapshot(out: Path, *, repo_config: Path | None = None) -> SnapshotResult:
     """Genera la web estática de la demo, en todos los idiomas, en `out` (se vacía antes)."""
-    repo_config, out = Path(repo_config).resolve(), Path(out).resolve()
+    repo_config, out = (repo_config or config_dir()).resolve(), Path(out).resolve()
     result = SnapshotResult()
     sitios = {codigo: _paginas(codigo, repo_config, result) for codigo in idioma.disponibles()}
     if out.exists():
@@ -111,7 +112,7 @@ def _paginas(codigo: str, repo_config: Path, result: SnapshotResult) -> dict[str
 
     from moooney.web.app import create_app
 
-    saved_env = {k: os.environ.pop(k) for k in (*MANAGED, "MOOONEY_CONFIG", "MOOONEY_FORCE_DEMO")
+    saved_env = {k: os.environ.pop(k) for k in (*MANAGED, "MOOONEY_CONFIG", "MOOONEY_FORCE_DEMO", "MOOONEY_HOME")
                  if k in os.environ}
     os.environ["MOOONEY_OFFLINE"] = "1"
     old_cwd = Path.cwd()

@@ -11,6 +11,8 @@ import os
 import secrets
 from pathlib import Path
 
+from moooney.config import raiz
+
 MANAGED = ("LITELLM_API_KEY", "LITELLM_BASE_URL", "MOOONEY_LLM_MODEL", "MOOONEY_LLM_EMBEDDINGS", "MOOONEY_LLM_FAST",
            "MOOONEY_LLM_CLEF", "GOOGLE_PLACES_API_KEY", "MOOONEY_OFFLINE", "MOOONEY_USER",
            "MOOONEY_PASSWORD", "MOOONEY_AGENT_USER", "MOOONEY_AGENT_PASSWORD", "MOOONEY_PARTY_SALT", "MOOONEY_SESSION_SECRET",
@@ -50,7 +52,9 @@ def data_env_path(data_dir: Path) -> Path:
 
 def env_file_paths(data_dir: Path) -> list[Path]:
     """Ficheros que se consultan, en orden de precedencia."""
-    return [data_env_path(data_dir), Path(".env")]
+    # la raíz, y no la carpeta actual, solo si los datos cuelgan de ella: el .env de otro proyecto no es nuestro
+    base = raiz() if data_dir.is_relative_to(raiz()) else Path()
+    return [data_env_path(data_dir), base / ".env"]
 
 
 _de_fichero: dict[str, str] = {}  # lo que este proceso ha tomado de los ficheros

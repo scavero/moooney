@@ -18,6 +18,7 @@ from moooney.analytics.budgets import materialize_month, save_budgets_config
 from moooney.analytics.goals import add_goal
 from moooney.analytics.recurring import detect_recurring, store_recurring
 from moooney.categorize.normalize import clean_concept
+from moooney.config import config_dir
 from moooney.db import repo
 from moooney.idioma import CASTELLANO, actual
 
@@ -209,17 +210,18 @@ def generate_transactions(months: int = 26, end: date | None = None) -> list[dic
     return rows
 
 
-def build_demo(target: Path, *, source_config: Path = Path("config"), months: int = 26) -> Path:
+def build_demo(target: Path, *, source_config: Path | None = None, months: int = 26) -> Path:
     """Crea target/config/settings.yaml, target/moooney.db y devuelve la ruta del settings."""
     target = Path(target)
-    config_dir = target / "config"
-    config_dir.mkdir(parents=True, exist_ok=True)
+    source_config = source_config or config_dir()
+    destino = target / "config"
+    destino.mkdir(parents=True, exist_ok=True)
     (target / "excel").mkdir(exist_ok=True)
     (target / "clean").mkdir(exist_ok=True)
     for name in ("categories.yaml", "rules.yaml", "llm.yaml", "enrichment.yaml"):
         src = source_config / name
         if src.exists():
-            shutil.copy(src, config_dir / name)
+            shutil.copy(src, destino / name)
     base_settings = yaml.safe_load((source_config / "settings.yaml").read_text(encoding="utf-8"))
     base_settings["paths"] = {
         "excel_dir": str(target / "excel"),
@@ -228,10 +230,10 @@ def build_demo(target: Path, *, source_config: Path = Path("config"), months: in
         "reports_dir": str(target / "reports"),
         "backups_dir": str(target / "backups"),
     }
-    settings_path = config_dir / "settings.yaml"
+    settings_path = destino / "settings.yaml"
     settings_path.write_text(yaml.safe_dump(base_settings, allow_unicode=True, sort_keys=False), encoding="utf-8")
     # el enriquecimiento de la demo siempre apagado: nada sale a Internet por probar
-    enr = config_dir / "enrichment.yaml"
+    enr = destino / "enrichment.yaml"
     if enr.exists():
         data = yaml.safe_load(enr.read_text(encoding="utf-8")) or {}
         data["enabled"] = False
@@ -244,7 +246,7 @@ def build_demo(target: Path, *, source_config: Path = Path("config"), months: in
     try:
         _populate(conn, [r | {"concept": _t(r["concept"]), "subcategory": _t(r["subcategory"])} for r in generate_transactions(months)])
         limites = {"Alimentacion": 520.0, "Transporte": 140.0, "Compras": 160.0, "Ocio": 120.0}
-        save_budgets_config(config_dir / "budgets.yaml", limites)
+        save_budgets_config(destino / "budgets.yaml", limites)
         materialize_month(conn, "2026-10", limites, "user")
         add_goal(conn, _t("Viaje a las Azores"), 1500, 640, f"{date.today().year + 1}-07")
         add_goal(conn, _t("Entrada del coche"), 7000, 2600)

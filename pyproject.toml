@@ -1,8 +1,26 @@
 [project]
 name = "moooney"
 version = "2.7.0"
-description = "Pipeline local de finanzas personales sobre los extractos de tu banco"
+description = "Local-first personal finance: import your bank statements, see where the money goes and how the month will end"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["personal-finance", "budget", "bank-statements", "self-hosted", "local-first", "privacy", "ofx", "camt053", "mt940", "sqlite"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Web Environment",
+    "Framework :: FastAPI",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: English",
+    "Natural Language :: Spanish",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Office/Business :: Financial :: Accounting",
+]
 authors = [
     { name = "Santos Cavero", email = "180423992+scavero@users.noreply.github.com" }
 ]
@@ -25,6 +43,12 @@ dependencies = [
     "uvicorn>=0.54.0",
     "xlrd>=2.0.2",
 ]
+
+[project.urls]
+Homepage = "https://github.com/scavero/moooney"
+Demo = "https://scavero.github.io/moooney/"
+Changelog = "https://github.com/scavero/moooney/blob/main/CHANGELOG.md"
+Issues = "https://github.com/scavero/moooney/issues"
 
 [project.scripts]
 moooney = "moooney.cli:app"

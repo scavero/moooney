@@ -57,7 +57,7 @@ from moooney.categorize.rules import Rule
 from moooney.categorize.taxonomy import con_tildes, nombre_categoria
 from moooney.chat import agent as chat_agent
 from moooney.chat import followups as chat_followups
-from moooney.config import Settings, load_settings
+from moooney.config import Settings, config_dir, load_settings
 from moooney.db import memoria, repo
 from moooney.db.backup import list_backups
 from moooney.dinero import eur, miles, redondea, variacion
@@ -781,11 +781,11 @@ def _undo_toast(key: str, n: int) -> str:
 def create_app(config_path: Path | None = None, *, force_demo: bool = False, snapshot: bool = False) -> FastAPI:
     """App web. `snapshot` marca las páginas para la copia estática de la demo (ver web/snapshot.py)."""
     settings = load_settings(config_path)
-    config_dir = config_path.parent if config_path else Path("config")
+    carpeta_config = config_path.parent if config_path else config_dir()
     # Claves: variable de entorno > data/.env (lo que se guarda en Ajustes) > ./.env
     env_path = envfile.data_env_path(settings.paths.db_path.parent)
     env_sources = envfile.load_env_files(settings.paths.db_path.parent)
-    state = AppState(settings=settings, paths=Paths(config_dir), jobs=JobRegistry(settings.paths.db_path), force_demo=force_demo,
+    state = AppState(settings=settings, paths=Paths(carpeta_config), jobs=JobRegistry(settings.paths.db_path), force_demo=force_demo,
                      env_sources=env_sources)
 
     app = FastAPI(title="moooney", docs_url=None, redoc_url=None)

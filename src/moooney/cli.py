@@ -21,7 +21,7 @@ from moooney.categorize.pipeline import (
 )
 from moooney.categorize.rules import load_rules
 from moooney.categorize.taxonomy import load_taxonomy
-from moooney.config import Settings, load_settings
+from moooney.config import Settings, config_dir, load_settings, raiz
 from moooney.db import repo
 from moooney.dinero import eur as _eur
 from moooney.enrich.providers import build_providers, nominatim_url
@@ -621,14 +621,15 @@ def review(
 @app.command(name="eval-modelo")
 def eval_modelo(
     etiquetas: Path = typer.Option(
-        Path("data/eval/merchants_labeled.csv"),
+        None,
         "--labels",
-        help="CSV con columnas key,category,flow_type (fuera de git).",
+        help="CSV con columnas key,category,flow_type (por defecto, data/eval/merchants_labeled.csv).",
     ),
     config: Path = CONFIG_OPTION,
 ) -> None:
     """Mide al decider contra claves etiquetadas a mano. No escribe en merchants."""
     settings = _settings(config)
+    etiquetas = etiquetas or raiz() / "data/eval/merchants_labeled.csv"
     try:
         taxonomy = load_taxonomy(_paths(config).categories)
         llm = load_llm_settings(_paths(config).llm)
@@ -722,7 +723,7 @@ def _delta(v: float | None) -> str:
 
 def _paths(config: Path | None):
     """Rutas de config junto a settings.yaml, como en la web (respeta --config)."""
-    return service.Paths(config.parent if config else Path("config"))
+    return service.Paths(config.parent if config else config_dir())
 
 
 @app.command()
@@ -976,7 +977,7 @@ def ask(
     from moooney.chat import agent
     from moooney.llm.ocultos import visible
     settings = _settings(config)
-    paths = service.Paths(config.parent if config else Path("config"))
+    paths = _paths(config)
     conn = repo.connect(settings.paths.db_path)
     try:
         if new:
@@ -1006,10 +1007,9 @@ def watch(
     from moooney.ingest.watch import watch as watch_loop
 
     settings = _settings(config)
-    config_dir = config.parent if config else Path("config")
     console.print(f"vigilando {settings.paths.excel_dir} cada {interval:.0f} s (Ctrl+C para parar)")
     try:
-        runs = watch_loop(settings, config_dir, lambda line: console.print(line, markup=False),
+        runs = watch_loop(settings, _paths(config).config_dir, lambda line: console.print(line, markup=False),
                           interval=interval, once=once)
     except KeyboardInterrupt:
         console.print("parado")
@@ -1045,6 +1045,8 @@ def web(
     if open_browser and not reload:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     console.print(f"[bold]moooney[/bold] en {url}  (Ctrl+C para parar)")
+    if config is None and raiz() != Path():
+        console.print(f"Tus datos y tu configuración están en {raiz()}", soft_wrap=True, highlight=False)
     if demo:
         os.environ["MOOONEY_FORCE_DEMO"] = "1"
     if reload:
@@ -1056,7 +1058,7 @@ def web(
 @app.command()
 def snapshot(
     out: Path = typer.Option(Path("site"), "--out", help="Carpeta de salida (se vacía antes)."),
-    config: Path = typer.Option(Path("config"), "--config-dir", help="Configuración del repo a usar."),
+    config: Path = typer.Option(None, "--config-dir", help="Configuración a usar (por defecto, la de moooney)."),
 ) -> None:
     """Web estática de la demo (solo lectura) para GitHub Pages. Nunca usa datos reales."""
     from moooney.web.snapshot import build_snapshot
@@ -1069,7 +1071,7 @@ def snapshot(
 
 @app.command()
 def demo(
-    target: Path = typer.Option(Path("data/demo"), "--target", help="Carpeta de la demo (ignorada por git)."),
+    target: Path = typer.Option(None, "--target", help="Carpeta de la demo (por defecto, data/demo)."),
     serve: bool = typer.Option(False, "--serve", help="Arranca la web sobre la demo tras generarla."),
     port: int = typer.Option(8765, "--port"),
     open_browser: bool = typer.Option(True, "--open/--no-open"),
@@ -1077,16 +1079,17 @@ def demo(
     """Genera una base sintética (sin datos reales) para probar la web y los comandos."""
     from moooney.demo import build_demo
 
+    target = target or raiz() / "data/demo"
     settings_path = build_demo(target)
     console.print(f"[green]demo generada[/green] en {target} · config: {settings_path}")
-    console.print(f"pruébala con: [bold]uv run moooney web --config {settings_path}[/bold]")
+    console.print(f"pruébala con: [bold]{'uv run ' if raiz() == Path() else ''}moooney web --config {settings_path}[/bold]")
     if serve:
         web(host="127.0.0.1", port=port, open_browser=open_browser, reload=False, config=settings_path)
 
 
 @app.command()
 def export(
-    out: Path = typer.Option(Path("data/clean/movimientos.csv"), "--out", help="Fichero CSV de salida."),
+    out: Path = typer.Option(None, "--out", help="Fichero CSV de salida (por defecto, data/clean/movimientos.csv)."),
     month: str | None = typer.Option(None, "--month", help="Solo un mes (YYYY-MM)."),
     category: str | None = typer.Option(None, "--category", help="Solo una categoría."),
     config: Path = CONFIG_OPTION,
@@ -1095,6 +1098,7 @@ def export(
     from moooney.export import write_csv
 
     settings = _settings(config)
+    out = out or raiz() / "data/clean/movimientos.csv"
     conn = repo.connect(settings.paths.db_path)
     try:
         n = write_csv(conn, out, month=month, category=category)

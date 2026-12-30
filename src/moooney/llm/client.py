@@ -20,6 +20,7 @@ import httpx
 import yaml
 from pydantic import BaseModel
 
+from moooney.config import config_dir
 from moooney.db import repo
 
 OFFLINE_ENV = "MOOONEY_OFFLINE"
@@ -75,7 +76,7 @@ class LLMSettings(BaseModel):
 
 def load_llm_settings(path: Path | None = None) -> LLMSettings:
     if path is None:
-        path = Path("config/llm.yaml")
+        path = config_dir() / "llm.yaml"
     if not path.exists():
         raise FileNotFoundError(f"no se encuentra la configuracion LLM: {path}")
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}

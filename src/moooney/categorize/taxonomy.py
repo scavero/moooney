@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel
 
+from moooney.config import config_dir
 from moooney.idioma import CASTELLANO, N_, _, actual
 
 
@@ -36,9 +37,9 @@ class Taxonomy(BaseModel):
 
 
 def load_taxonomy(path: Path | None = None) -> Taxonomy:
-    """Carga la taxonomía. Por defecto, config/categories.yaml bajo el cwd."""
+    """Carga la taxonomía. Por defecto, la de `config_dir()`."""
     if path is None:
-        path = Path("config/categories.yaml")
+        path = config_dir() / "categories.yaml"
     if not path.exists():
         raise FileNotFoundError(f"no se encuentra la taxonomía: {path}")
     data = yaml.safe_load(path.read_text(encoding="utf-8"))

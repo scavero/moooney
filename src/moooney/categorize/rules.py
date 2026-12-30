@@ -11,6 +11,7 @@ import yaml
 from pydantic import BaseModel
 
 from moooney.categorize.taxonomy import Taxonomy
+from moooney.config import config_dir
 
 _COMPILED: dict[str, re.Pattern[str]] = {}
 
@@ -46,7 +47,7 @@ def _read_rules(path: Path) -> list[Rule]:
 def load_rules(path: Path | None = None, taxonomy: Taxonomy | None = None) -> list[Rule]:
     """Carga la lista ordenada de reglas y la valida contra la taxonomía."""
     if path is None:
-        path = Path("config/rules.yaml")
+        path = config_dir() / "rules.yaml"
     if not path.exists():
         raise FileNotFoundError(f"no se encuentra la configuracion de reglas: {path}")
     rules = _read_rules(path)
