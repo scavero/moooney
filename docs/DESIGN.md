@@ -2,7 +2,7 @@
 
 **English** · [Castellano](DISENO.md)
 
-What each part decides and why. The diagrams are in [ARCHITECTURE.md](ARCHITECTURE.md) and how to use it, in the [guide](GUIA.md) (in Spanish).
+What each part decides and why. The diagrams are in [ARCHITECTURE.md](ARCHITECTURE.md) and how to use it, in the [guide](GUIDE.md).
 Words in `code` are the Spanish names used in the source; see the [glossary](ARCHITECTURE.md#glossary).
 
 ## Principles

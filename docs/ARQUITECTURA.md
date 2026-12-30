@@ -182,7 +182,7 @@ flowchart LR
 Lo que **nunca** cruza ninguna frontera: el IBAN, los saldos, las fechas de movimientos sueltos, los conceptos
 originales y los nombres de persona que la app reconoce. El importe exacto de un cargo solo va al modelo al revisar posibles
 repetidos. `MOOONEY_OFFLINE=1` bloquea
-las dos fronteras a la vez.
+las dos fronteras a la vez, pero no los avisos al móvil (`MOOONEY_NTFY_URL`): déjalo vacío si no los quieres.
 
 La demo pública de GitHub Pages no cruza ninguna de estas fronteras: la genera `moooney snapshot` en
 GitHub Actions a partir de la base sintética de `demo.py`, con solo los YAML versionados y sin claves
