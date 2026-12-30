@@ -330,7 +330,7 @@ def app(idioma: str, **entorno: str) -> Iterator[str]:
         (Path(t) / "config").mkdir()
         for f in (RAIZ / "config").glob("*.yaml"):
             shutil.copy(f, Path(t) / "config")
-        servidor = subprocess.Popen([RAIZ / ".venv/bin/moooney", "web", "--port", str(puerto)], cwd=t, env=os.environ | {"MOOONEY_IDIOMA": idioma} | entorno,
+        servidor = subprocess.Popen([RAIZ / ".venv/bin/moooney", "web", "--port", str(puerto)], cwd=t, env=os.environ | {"MOOONEY_IDIOMA": idioma, "MOOONEY_HOME": t} | entorno,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             for _ in range(120):
