@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 2.1.0 · 2026-12-30
 
 - **Extractos de cualquier banco de la zona euro.** Excel, CSV, OFX, QIF y CAMT.053. La primera vez que ve uno, moooney enseña cómo lo
   ha entendido; el siguiente ya lo reconoce. Nada se guarda antes de confirmarlo.
@@ -10,6 +10,7 @@
 - Un Excel con los títulos del Santander pero sin IBAN se enseña antes de importarlo: puede ser de otro banco.
 - Lo aprendido de un banco se puede copiar para compartirlo, sin movimientos ni cuenta.
 - Los extractos en otra moneda se rechazan con un aviso.
+- Logo e icono nuevos: la tercera «o» de moooney, en color.
 
 ## 2.0.0 · 2026-12-30
 
