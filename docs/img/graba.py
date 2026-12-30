@@ -7,6 +7,8 @@
 Arranca la demo (datos inventados) en una carpeta temporal, la maneja como una persona y guarda lo que se ve. Los clips: resumen, movil,
 tendencias, solvencia, inversiones, pregunta e importar. En «pregunta» no hay un modelo de verdad: contesta el guion de `Modelo`, que pide las
 consultas y copia sus cifras; calcularlas, comprobarlas y rellenar los huecos lo hace la app, como siempre.
+Además, para la página de presentación, `fotos` (foto-*.jpg: esas pantallas en un móvil, donde un clip de escritorio no se lee) y `compartir`
+(compartir*.png: la imagen que sale al pegar el enlace en un chat; usa la portada y la imagen fija de clip-movil, así que va después).
 Necesita ffmpeg y el Chromium de Playwright (`uvx playwright install chromium-headless-shell`).
 """
 
@@ -30,6 +32,7 @@ from pathlib import Path
 from playwright.sync_api import Page, sync_playwright
 
 RAIZ = Path(__file__).resolve().parents[2]
+MOVIL = (390, 560)
 CERCA = (1010, 670)  # el ancho justo del escritorio, con el panel en iconos: así se lee al tamaño del README
 # el puntero no sale en la grabación y se pinta aparte (en el móvil, un dedo); los avisos propios de la demo distraen
 RATON = """
@@ -319,6 +322,29 @@ def movil(page: Page, clip: Clip) -> None:
         page.wait_for_timeout(1800)
 
 
+def foto(page: Page, nombre: str, ruta: str, selector: str, margen: int = 24, pulsa: str = "") -> None:
+    page.goto(page.url_app + ruta)
+    page.wait_for_timeout(1200)
+    if pulsa:
+        page.click(pulsa)
+        page.wait_for_timeout(600)
+    baja(page, selector, margen=margen)
+    page.mouse.move(-99, -99)
+    page.wait_for_timeout(600)
+    page.screenshot(path=RAIZ / "docs/img" / f"foto-{nombre}.jpg", quality=80, type="jpeg")
+
+
+def compartir(page: Page, fin: str) -> None:
+    img = (RAIZ / "docs/img").as_uri()
+    with tempfile.TemporaryDirectory() as t:
+        (Path(t) / "h.html").write_text(
+            f'<body style="margin:0;background:#0e3b2e;overflow:hidden"><img src="{img}/portada{fin}.svg#quieta" style="width:1200px;display:block">'
+            f'<img src="{img}/clip-movil{fin}-fija.jpg" style="position:absolute;left:800px;top:84px;width:320px;border-radius:28px;outline:8px solid #06241b">', "utf-8")
+        page.goto((Path(t) / "h.html").as_uri())
+        page.wait_for_timeout(500)
+        page.screenshot(path=RAIZ / "docs/img" / f"compartir{fin}.png")
+
+
 @contextmanager
 def app(idioma: str, **entorno: str) -> Iterator[str]:
     """La demo recién hecha, en su carpeta y con su puerto."""
@@ -350,11 +376,13 @@ def graba(idioma: str, solo: str) -> None:
     with sync_playwright() as p:
         navegador = p.chromium.launch(args=["--force-device-scale-factor=2"])
 
-        def pagina(url: str, ancho: int, alto: int, oscuro: bool = False) -> Page:
-            c = navegador.new_context(viewport={"width": ancho, "height": alto}, color_scheme="dark" if oscuro else "light")
+        def pagina(url: str, ancho: int, alto: int, oscuro: bool = False, foto: bool = False) -> Page:
+            c = navegador.new_context(viewport={"width": ancho, "height": alto}, color_scheme="dark" if oscuro else "light", device_scale_factor=2 if foto else 1)
             c.add_init_script(RATON)
             pag = c.new_page()
             pag.url_app = url
+            if foto:
+                return pag
             # la grabación sale a la escala de la ventana, no a la que emula la página: 0 le deja la suya
             c.new_cdp_session(pag).send("Emulation.setDeviceMetricsOverride", {"width": ancho, "height": alto, "deviceScaleFactor": 0, "mobile": False})
             return pag
@@ -371,18 +399,34 @@ def graba(idioma: str, solo: str) -> None:
                 if solo in ("", clip.__name__):
                     pag = pagina(url, *CERCA, oscuro)
                     clip(pag, Clip(pag, f"clip-{clip.__name__}{fin}", 1000))
+            if solo in ("", "fotos"):
+                clara, oscura = pagina(url, *MOVIL, foto=True), pagina(url, *MOVIL, True, foto=True)
+                foto(clara, f"tendencias{fin}", "/trends", "#cambiando")
+                foto(clara, f"inversiones{fin}", "/investments", "canvas", margen=205)
+                foto(oscura, f"solvencia{fin}", "/trends", ".solv-head", pulsa="#solvencia > summary")
             if solo in ("", "importar"):  # la última: desde aquí ya no es la demo
                 pag = pagina(url, *CERCA)
                 importar(pag, Clip(pag, f"clip-importar{fin}", 1000), idioma)
-        if solo in ("", "pregunta"):
+        if solo in ("", "pregunta", "fotos"):
             Modelo.idioma = idioma
             modelo = ThreadingHTTPServer(("127.0.0.1", 0), Modelo)
             threading.Thread(target=modelo.serve_forever, daemon=True).start()
             with app(idioma, MOOONEY_OFFLINE="0", LITELLM_BASE_URL=f"http://127.0.0.1:{modelo.server_port}/v1", LITELLM_API_KEY="",
                      MOOONEY_LLM_MODEL="guion-de-la-demo" if idioma == "es" else "demo-script") as url:
-                pag = pagina(url, *CERCA, True)
-                pregunta(pag, Clip(pag, f"clip-pregunta{fin}", 1000), idioma)
+                if solo != "fotos":
+                    pag = pagina(url, *CERCA, True)
+                    pregunta(pag, Clip(pag, f"clip-pregunta{fin}", 1000), idioma)
+                if solo != "pregunta":
+                    pag = pagina(url, *MOVIL, True, foto=True)
+                    pag.goto(f"{url}/chat")
+                    pag.fill("#chat-q", GUION[idioma][0])
+                    pag.click("#chat-form button")
+                    pag.wait_for_selector(".chat-a")
+                    pag.wait_for_timeout(1000)
+                    foto(pag, f"pregunta{fin}", "/chat", "#chat-log")
             modelo.shutdown()
+        if solo in ("", "compartir"):
+            compartir(navegador.new_page(viewport={"width": 1200, "height": 630}, device_scale_factor=1), fin)
         navegador.close()
 
 

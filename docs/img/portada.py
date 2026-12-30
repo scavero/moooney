@@ -101,9 +101,10 @@ def ancho(s: str, tam: float, estilo: str = "texto") -> float:
 
 
 def svg(fichero: str, titulo: str, desc: str, css: str, cuerpo: str) -> None:
+    """El `id` es para el botón «Parar» de la página de presentación: con `#quieta` en la dirección, la imagen no se mueve."""
     trazos = "".join(f'<path id="{k}" d="{d}"/>' for k, d in defs.items() if d)
     (RAIZ / "docs/img" / fichero).write_text(
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{ANCHO}" height="{ALTO}" viewBox="0 0 {ANCHO} {ALTO}" role="img" aria-labelledby="t d"><title id="t">{titulo}</title>'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{ANCHO}" height="{ALTO}" viewBox="0 0 {ANCHO} {ALTO}" id="quieta" role="img" aria-labelledby="t d"><title id="t">{titulo}</title>'
         f'<desc id="d">{desc}</desc>'
         f'<style>{css.replace(chr(10), "")}</style><defs>{trazos}</defs><rect width="{ANCHO}" height="{ALTO}" rx="20" fill="{FONDO}"/>{cuerpo}</svg>\n')
 
@@ -256,7 +257,7 @@ def dibuja(fichero: str, t: dict) -> None:
 
     css = (f".k{{animation:x {CICLO}s linear infinite both}}" + "".join(p.css)
            # sin movimiento queda el final: el logo y lo que es
-           + "@media(prefers-reduced-motion:reduce){.k{animation:none}[data-q]{display:none}}")
+           + "@media(prefers-reduced-motion:reduce){.k{animation:none}[data-q]{display:none}}:target .k{animation:none}:target [data-q]{display:none}")
     svg(fichero, t["titulo"], t["desc"], css, extracto + mes + hogar + logo + frases + o)
 
 

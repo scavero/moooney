@@ -114,7 +114,7 @@ CSS = f"""
 .a,.b,.m,.c,.p,.s,.t{{animation:a {CICLO}s ease-out infinite both;transform-box:fill-box;transform-origin:0 50%}}
 .b{{animation-name:b}}.m{{animation-name:m}}.c{{animation-name:c}}.p{{animation-name:p;transform-origin:center}}
 .s{{animation-name:s}}.t{{animation-timing-function:linear}}{"".join(f".t{i}{{animation-name:t{i}}}" for i in range(3))}
-@media(prefers-reduced-motion:reduce){{*{{animation:none!important}}.t{{display:none}}}}
+@media(prefers-reduced-motion:reduce){{*{{animation:none!important}}.t{{display:none}}}}:target *{{animation:none!important}}:target .t{{display:none}}
 """
 
 
