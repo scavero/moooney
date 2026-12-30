@@ -41,7 +41,13 @@ Words in `code` are the Spanish names used in the source; see the [glossary](ARC
   `ingest/operaciones.py`). The rest of the app does not tell banks apart. With transfers this also matters for privacy: it is what separates the
   person's name from the key a model may see.
 - **Undo** removes the transactions of an import and its file, and reads the other statements again in case any of them shared them.
-- Santander's PDF is checked balance by balance. If a single row does not add up, nothing is imported.
+- Santander's PDF («Extracto de cuentas personales») has its own reader and is checked balance by balance. If a single row does not add up, nothing is
+  imported.
+- **Other PDFs, with no template per bank.** `ingest/letras_pdf.py` gets each word with its place and `ingest/tabla_pdf.py` works out the table: the
+  column names in `columnas.py` and where dates and amounts fall. The result is rows like those of an Excel file, which follow the same path. A line can
+  get lost without anyone noticing, so the balance is stricter: a single mismatch blocks the import, and the only files that go in without asking are
+  those in a format already confirmed, with their IBAN and every transaction checked. Whatever is left out is counted on the page. Limits on pages,
+  letters, words and time keep a malicious PDF from hanging the app.
 - **Duplicates.** In an account, a transaction is its account, date, amount and resulting balance. The description does not count, because the bank
   writes it differently depending on the report. The date may differ by a few days if amount and balance match. A card has no balance: account, date
   and amount count. The same when the same account arrives in a format with balance and another without. Equal keys are counted: if the file brings

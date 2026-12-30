@@ -39,7 +39,12 @@ Qué decide cada parte y por qué. Los diagramas están en [ARQUITECTURA.md](ARQ
   `ingest/operaciones.py`). El resto de la app no distingue bancos. Con las transferencias importa además por privacidad: es lo que separa
   el nombre de la persona de la clave que puede ver un modelo.
 - **Deshacer** quita los movimientos de una importación y su fichero, y relee los demás extractos por si alguno los compartía.
-- El PDF del Santander se comprueba saldo a saldo. Si una sola fila no cuadra, no se importa nada.
+- El PDF del Santander («Extracto de cuentas personales») tiene su lector y se comprueba saldo a saldo. Si una sola fila no cuadra, no se importa nada.
+- **Los demás PDF, sin plantillas por banco.** `ingest/letras_pdf.py` saca cada palabra con su sitio y `ingest/tabla_pdf.py` deduce la tabla: los
+  nombres de columna de `columnas.py` y dónde caen fechas e importes. Salen filas como las de un Excel y sigue el mismo camino. Como una línea se
+  puede perder sin que se note, el saldo es más exigente: un solo descuadre impide importar, y solo entra sin preguntar un formato ya
+  confirmado, con su IBAN y con todos los movimientos comprobados. Lo que se queda fuera se cuenta en la página. Un tope de páginas, letras,
+  palabras y tiempo evita que un PDF hecho a propósito cuelgue la aplicación.
 - **Repetidos.** En una cuenta, un movimiento es su cuenta, fecha, importe y saldo posterior. El concepto no cuenta, porque el
   banco lo escribe distinto según el informe. La fecha admite unos días de diferencia si importe y saldo coinciden. En una
   tarjeta no hay saldo: cuentan cuenta, fecha e importe. También cuando la misma cuenta llega por un formato con saldo y otro sin él. Las claves iguales se cuentan: si el fichero trae tres y la base

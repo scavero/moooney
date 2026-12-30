@@ -4,8 +4,8 @@ Many banks need nothing: open *Import* in the app, upload the statement, check h
 needed. It remembers the format for next time. This guide is for when you want it to work **for everyone** on the first
 try.
 
-It covers table files: CSV, Excel, HTML tables saved as `.xls`, and QIF. PDF, OFX, CAMT.053, MT940 and Norma 43 have their
-own readers: open an [issue](https://github.com/scavero/moooney/issues/new/choose) instead.
+It covers table files: CSV, Excel, HTML tables saved as `.xls`, and QIF. OFX, CAMT.053, MT940 and Norma 43 have their
+own readers, and in a PDF the table is worked out from where each word is on the page, with the same column names: open an [issue](https://github.com/scavero/moooney/issues/new/choose) instead.
 
 ## Without writing code
 

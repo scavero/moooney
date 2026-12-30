@@ -60,6 +60,13 @@ uv run pytest tests/test_catalogo_bancos.py
 
 Invented statements shaped like particular banks and formats; all pass.
 
+```bash
+uv run pytest tests/test_pdf_general.py
+```
+
+Invented PDF statements in layouts from several countries. Each one is also changed so that the balances no longer add up, or has them removed: the
+test requires that it is never taken as checked.
+
 ### The "140 of 145" figure
 
 The README and the [changelog](../CHANGELOG.md) say that of 145 public statements, 114 were read correctly first time and
@@ -91,6 +98,7 @@ uv run pytest --collect-only -q    # count them
 - Santander and BBVA (Spain) are tested with real statements, which are not in the repository. For other banks, look at
   the import screen the first time.
 - Without a balance column the reader has less to check itself with.
+- In a PDF the balances prove the amounts, not the dates or the descriptions: a line of text can end up in the transaction next to it.
 - Automatic categories can be wrong; you can correct them.
 - Currencies are never added up or converted, and those with three decimals are not supported yet. Inflation is compared only
   when your accounts are in your country's currency ([guide](GUIDE.md#country)).

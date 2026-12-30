@@ -130,7 +130,7 @@ te quedas sin *Pregunta*, y los comercios y cargos repetidos de los que moooney 
   </tr>
 </table>
 
-Excel, CSV, Norma 43, OFX, QIF, MT940 y CAMT.053. Te enseña cómo ha entendido el fichero antes de guardar nada, pone categoría a
+Excel, CSV, PDF con texto que se pueda seleccionar, Norma 43, OFX, QIF, MT940 y CAMT.053. Te enseña cómo ha entendido el fichero antes de guardar nada, pone categoría a
 cada comercio y te pregunta solo los que duda. Lo que corriges vale para siempre.
 
 ## Empezar
@@ -220,6 +220,7 @@ El detalle, en la [guía](docs/GUIA.md#privacidad).
 
 - Santander y BBVA están probados con extractos reales. Los demás se leen y se comprueban en *Importar*: la primera vez,
   míralo antes de aceptar.
+- Un PDF escaneado o con contraseña no se puede leer. Si tu banco da también Excel o CSV, es más seguro.
 - Cada moneda va aparte: si subes un extracto en otra, se abren cuentas para ella y cambias en el menú. No se convierten ni hay un
   total conjunto. La inflación, solo de la UE, Islandia, Noruega, Suiza, Reino Unido y Estados Unidos, y si tus cuentas van en la moneda del país.
 - Es para una persona y un ordenador: no hay cuentas de usuario ni sincronización.

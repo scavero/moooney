@@ -24,6 +24,9 @@ Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inven
      traiga el saldo de cada movimiento: con él se comprueba que todo está bien leído. La primera vez se abre
      *¿Lo leo bien?*, con los movimientos ya interpretados. Compáralos con los de tu banco, cambia lo que no cuadre e
      impórtalos. El siguiente extracto de ese banco ya se reconoce.
+   - **PDF de cualquier banco**, si el texto se puede seleccionar. Úsalo cuando no haya Excel ni CSV: un PDF no tiene columnas de verdad y
+     moooney las deduce. La primera vez se revisa como los demás; después entra solo si pone el IBAN y los saldos cuadran hasta el último céntimo.
+     Si no cuadran, no se puede importar; si no trae saldos, te lo dice y lo miras tú. No lee PDF escaneados, con contraseña ni con varias cuentas.
    - **Moneda**: la pone tu primer extracto. Si el banco solo escribe «$», moooney te pregunta cuál es. Si subes uno en otra
      moneda, te ofrece llevarla aparte: ver [Varias monedas](#varias-monedas).
    - **Si te equivocas**, *Deshacer* en el historial de *Importar* quita ese extracto entero.

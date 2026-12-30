@@ -131,7 +131,7 @@ Without a model you miss *Ask*, and the merchants and repeated charges moooney i
   </tr>
 </table>
 
-Excel, CSV, OFX, QIF, MT940, CAMT.053 and Norma 43 (the Spanish bank format). It shows you how it understood the file before
+Excel, CSV, PDF with text you can select, OFX, QIF, MT940, CAMT.053 and Norma 43 (the Spanish bank format). It shows you how it understood the file before
 saving anything, sorts each merchant into a category and only asks about the ones it is unsure of. Your corrections stick.
 
 ## Get started
@@ -221,6 +221,7 @@ More in the [guide](docs/GUIDE.md#privacy).
 
 - Santander and BBVA (Spain) are tested with real statements. Any other bank is read and checked when you import it: the
   first time, look at it before you accept.
+- A scanned or password-protected PDF cannot be read. If your bank also offers Excel or CSV, that is the safer choice.
 - Each currency is kept separately: upload a statement in another one and it gets its own accounts, which you switch to in the
   menu. Nothing is converted and there is no combined total. Inflation covers only the EU, Iceland, Norway, Switzerland, the UK and the US, and only if your accounts are in that
   country's currency.

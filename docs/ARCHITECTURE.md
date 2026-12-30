@@ -238,7 +238,7 @@ flowchart TB
 
     subgraph src["src/moooney/"]
         BASE["root<br/>config · envfile · espacios · monedas · pais<br/>idioma · dinero · nombres<br/>automation · export · demo"]
-        ING["ingest/<br/>detect · leer · tablas · columnas · formatos · valores<br/>perfil · operaciones · parse_santander · parse_pdf · banks<br/>load · upload · reset · watch"]
+        ING["ingest/<br/>detect · leer · tablas · columnas · formatos · valores<br/>perfil · operaciones · parse_santander · parse_pdf<br/>letras_pdf · tabla_pdf · banks<br/>load · upload · reset · watch"]
         CAT["categorize/<br/>normalize · keys · rules · web_rules · taxonomy<br/>embed · pipeline · reask · second_opinion · evaluate<br/>bizum.yaml · paises/"]
         ENRM["enrich/<br/>settings · query · providers · runner · markets"]
         ANA["analytics/<br/>periods · recurring · metrics · budgets · alerts<br/>insights · trends · forecast · price_changes<br/>yearly · period_summary · goals · duplicates · score · investments"]
@@ -333,6 +333,7 @@ Spanish words used in module, table, function and variable names.
 | `importe` | amount |
 | `ingreso` | income |
 | `leer` | read, parse |
+| `letras` | letters (`letras_pdf`: words in a PDF and where they are) |
 | `memoria` | memory, cache of calculations |
 | `metas` | savings goals |
 | `moneda`, `monedas` | currency, currencies |
