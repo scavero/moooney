@@ -997,7 +997,7 @@ details.jump > summary { display: flex; flex-direction: column; gap: 2px; }
 .saldo-plano .punto { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--dominant); box-shadow: 0 0 0 2px var(--paper); }
 .saldo-plano .bajo { background: var(--paper); border: 2px solid var(--dominant); }
 .saldo-plano .bajo.rojo { border-color: var(--accent); }
-.saldo-plano .rotulo { transform: translate(-50%, 9px); white-space: nowrap; }
+.saldo-plano .rotulo { transform: translate(-50%, 9px); white-space: nowrap; text-shadow: 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 4px var(--paper); }
 .saldo-plano .rotulo.izq { transform: translate(-5px, 9px); }
 .saldo-plano .rotulo.der { transform: translate(calc(-100% + 5px), 9px); }
 .saldo-plano :is(.rotulo, .hito) b { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
