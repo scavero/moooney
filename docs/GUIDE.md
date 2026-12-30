@@ -100,6 +100,11 @@ last `config/llm.yaml`. The variables are called `LITELLM_*` for compatibility a
 moooney asks Ollama models that think before they answer not to do it. With another server, if the model leaves empty replies, look at
 `chat_extra` in `config/llm.yaml`.
 
+If the server is on your computer, moooney asks one question at a time and waits up to 5 minutes for each answer, so the model has time to
+load. If it is elsewhere, it asks up to 8 at once and waits 30 seconds. To change that, set `timeout_s` and `max_concurrency` in
+`config/llm.yaml`: what you write wins. A copy from 2.8.0 or earlier already had a 30 and an 8 written in it, and those count as not chosen;
+if you really want them, delete the `backoff_s` line.
+
 ## The pages
 
 The web app has five sections, with *Data* apart; pages that share a section are tabs inside it:

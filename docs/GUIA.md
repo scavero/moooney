@@ -99,6 +99,11 @@ En «Más modelos» puedes añadir otros tres, todos opcionales:
 A los modelos de Ollama que razonan antes de responder, moooney les pide que no lo hagan. En otro servidor, si deja respuestas en
 blanco, mira `chat_extra` en `config/llm.yaml`.
 
+Si el servidor está en tu equipo, moooney pregunta de una en una y espera hasta 5 minutos cada respuesta, para dar tiempo a cargar
+el modelo. Si está fuera, hace hasta 8 preguntas a la vez y espera 30 segundos. Para cambiarlo, pon `timeout_s` y `max_concurrency` en
+`config/llm.yaml`: lo que escribas manda. En una copia de la 2.8.0 o anterior ya venían escritos un 30 y un 8, y se toman como no elegidos;
+si los quieres de verdad, borra la línea `backoff_s`.
+
 ## Las páginas
 
 La web tiene cinco secciones y «Datos» aparte; las páginas que comparten sección son pestañas dentro de ella:

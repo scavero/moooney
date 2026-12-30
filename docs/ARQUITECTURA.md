@@ -190,6 +190,7 @@ ni servidor de modelos en el entorno. Ningún dato de esta máquina entra en ell
 
 En *Ajustes*, sin dirección escrita, *Probar* busca un servidor en el propio equipo (Ollama, Ollama visto desde Docker o LM Studio; `web/service.py`)
 y comprueba que el modelo elegido sepa usar herramientas y que Ollama le deje leer bastante texto. Las monedas comparten esta configuración.
+Con el servidor en el propio equipo (`es_local`, en `llm/client.py`) se pregunta de una en una y se espera lo que tarda en cargar el modelo.
 
 ## 4. Idiomas
 

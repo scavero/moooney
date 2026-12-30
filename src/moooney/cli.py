@@ -687,7 +687,7 @@ def eval_modelo(
         decider = build_decider(llm, cliente)
         questions = build_questions(taxonomy)
         report = evaluate(
-            conn, labels, decider, taxonomy, questions, max_workers=llm.max_concurrency
+            conn, labels, decider, taxonomy, questions, max_workers=llm.a_la_vez
         )
     finally:
         recorder.flush()

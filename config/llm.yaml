@@ -11,10 +11,12 @@ models:
   sugerencias: ""    # opcional: uno pequeño y rápido que propone cómo seguir en Pregunta
   clef: ""           # opcional: un modelo de decisión con el formato de Clef-Flash; si está, categoriza él
 
-timeout_s: 30
 max_retries: 3
-backoff_s: 1.0
-max_concurrency: 8
+
+# Segundos que se espera una respuesta y peticiones a la vez. Sin poner nada: 300 y de una en una si el servidor está en este
+# equipo; 30 y 8 si está fuera. Lo que escribas aquí manda (p. ej., si tu servidor atiende varias a la vez, como vLLM).
+# timeout_s: 300
+# max_concurrency: 1
 
 # Parámetros extra para el modelo principal. Los que razonan antes de responder pueden gastar ahí el límite de texto;
 # en vLLM se evita con:

@@ -189,6 +189,7 @@ The public demo on GitHub Pages crosses none of these boundaries: `moooney snaps
 
 In *Settings*, with no address typed, *Test* looks for a server on the same computer (Ollama, Ollama seen from Docker, or LM Studio; `web/service.py`)
 and checks that the chosen model can use tools and that Ollama lets it read enough text. All currencies share this configuration.
+When the server is on the same computer (`es_local`, in `llm/client.py`), it asks one question at a time and waits for the model to load.
 
 ## 4. Languages
 

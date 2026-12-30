@@ -6,6 +6,7 @@ El modo offline (MOOONEY_OFFLINE=1) bloquea cualquier petición de red.
 """
 
 import hashlib
+import ipaddress
 import json
 import logging
 import os
@@ -15,7 +16,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 import yaml
@@ -53,6 +54,15 @@ def es_ollama(url: str) -> bool:
     return ":11434" in url
 
 
+def es_local(url: str) -> bool:
+    """¿El servidor está en este mismo equipo? También visto desde Docker."""
+    nombre = urlsplit(url).hostname or ""
+    try:
+        return ipaddress.ip_address(nombre).is_loopback
+    except ValueError:
+        return nombre in ("localhost", "host.docker.internal") or nombre.endswith(".localhost")
+
+
 def _adapta(payload: dict, error: str) -> dict | None:
     """La misma petición como la entiende un servidor que rechaza un parámetro, o None si no es por eso. Cada cambio quita
     lo que lo provoca, así que no se repite."""
@@ -66,19 +76,38 @@ def _adapta(payload: dict, error: str) -> dict | None:
     return None
 
 
+ESPERA_LOCAL = 300.0  # cargar el modelo en memoria y responder; si se cuelga antes, Ollama abandona la carga y vuelve a empezar
+# Hasta la 2.8.0 llm.yaml traía escritas estas cuatro líneas: en una copia que las tenga todas, los 30 s y las 8 a la vez no los eligió nadie
+_DE_ANTES = {"timeout_s": 30, "max_retries": 3, "backoff_s": 1.0, "max_concurrency": 8}
+
+
 class LLMSettings(BaseModel):
     base_url: str = ""
     api_key_env: str = "LITELLM_API_KEY"
     models: dict[str, str] = {}
-    timeout_s: float = 30.0
+    timeout_s: float | None = None  # None: según dónde esté el servidor (`espera`)
     max_retries: int = 3
     backoff_s: float = 1.0
-    max_concurrency: int = 8
+    max_concurrency: int | None = None  # None: según dónde esté el servidor (`a_la_vez`)
     chat_extra: dict = {}  # parámetros extra para el modelo de redacción (ver config/llm.yaml)
 
     @property
     def listo(self) -> bool:
         return bool(self.base_url and self.models.get("redaccion"))
+
+    @property
+    def espera(self) -> float:
+        """Segundos que se espera una respuesta."""
+        if self.timeout_s is not None:
+            return self.timeout_s
+        return ESPERA_LOCAL if es_local(self.base_url) else 30.0
+
+    @property
+    def a_la_vez(self) -> int:
+        """Peticiones a la vez. En casa, de una en una: las que esperan su turno en el servidor caducarían."""
+        if self.max_concurrency is not None:
+            return self.max_concurrency
+        return 1 if es_local(self.base_url) else 8
 
 
 def load_llm_settings(path: Path | None = None) -> LLMSettings:
@@ -87,6 +116,8 @@ def load_llm_settings(path: Path | None = None) -> LLMSettings:
     if not path.exists():
         raise FileNotFoundError(f"no se encuentra la configuracion LLM: {path}")
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if data.keys() >= _DE_ANTES.keys():
+        data = {k: v for k, v in data.items() if k not in ("timeout_s", "max_concurrency") or v != _DE_ANTES[k]}
     # lo elegido en Ajustes (data/.env) o en el entorno manda sobre el YAML
     if url := os.environ.get(BASE_URL_ENV):
         data["base_url"] = "" if url == NINGUNO else url
@@ -299,7 +330,7 @@ class LLMClient:
             if self._client is None:
                 self._client = httpx.Client(
                     base_url=self.settings.base_url,
-                    timeout=self.settings.timeout_s,
+                    timeout=self.settings.espera,
                     transport=self._transport,
                 )
             return self._client
@@ -339,16 +370,20 @@ class LLMClient:
                 last_error = exc
             except httpx.TransportError as exc:  # incluye timeouts
                 last_error = exc
+                if isinstance(exc, httpx.ReadTimeout) and es_local(self.settings.base_url):
+                    break  # ya se ha esperado lo que tarda en cargar: repetir es volver a empezar
             if attempt < self.settings.max_retries:
                 self._sleeper(self.settings.backoff_s * (2**attempt))
         self._record(model, purpose, ph, None)
         if isinstance(last_error, httpx.HTTPStatusError):
             texto = "el servidor de modelos no puede atender ahora. Vuelve a intentarlo en un rato"
+        elif isinstance(last_error, httpx.ReadTimeout) and es_local(self.settings.base_url):
+            texto = "el modelo no ha respondido a tiempo. Puede que no quepa en la memoria de tu gráfica: prueba uno más pequeño en Ajustes"
         elif isinstance(last_error, httpx.ReadTimeout):
             texto = "el modelo tarda demasiado en responder. Vuelve a intentarlo en un rato"
         else:
             texto = "no se llega al servidor de modelos. Revisa la conexión en Ajustes"
-        raise _fallo(texto, f"{path}, tras {self.settings.max_retries + 1} intentos: {last_error!r}")
+        raise _fallo(texto, f"{path}, tras {attempt + 1} intentos: {last_error!r}")
 
     def _record(self, model: str, purpose: str, ph: str, data: dict | None) -> None:
         if self.recorder is None:

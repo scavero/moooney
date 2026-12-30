@@ -149,7 +149,7 @@ def test_llm_connection(paths: Paths, *, transport=None, conn: sqlite3.Connectio
                                               " o escribe la dirección del tuyo.")}
         encontrado, clave = llm.base_url, ""
     # el primer uso carga el modelo en memoria, y puede tardar más que una petición normal
-    llm = llm.model_copy(update={"timeout_s": max(llm.timeout_s, 90.0), "max_retries": 0})
+    llm = llm.model_copy(update={"timeout_s": max(llm.espera, 90.0), "max_retries": 0})
     recorder = CallRecorder(conn) if conn is not None else None
     client = LLMClient(llm, transport=transport, recorder=recorder, clave=clave)
     try:
@@ -453,7 +453,7 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
                 decider = build_decider(llm, cli)
                 n_clef, n_fail = apply_decider(
                     conn, restantes, decider, taxonomy, build_questions(taxonomy),
-                    max_workers=llm.max_concurrency,
+                    max_workers=llm.a_la_vez,
                     on_count=lambda k, n: report(log, _("Preguntando al modelo por cada comercio"), k, n),
                 )
                 log(ngettext("por el modelo: {n} clasificado, {fallos} sin respuesta", "por el modelo: {n} clasificados, {fallos} sin respuesta", n_clef, fallos=miles(n_fail)))
@@ -472,7 +472,7 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
                     report(log, _("Volviendo a preguntar por los comercios dudosos"))
                     rs = reask_dudosas(
                         conn, build_decider(llm, cli), taxonomy, build_questions(taxonomy),
-                        max_workers=llm.max_concurrency, on_progress=lambda k, m: log(f"  {k}: {m}"),
+                        max_workers=llm.a_la_vez, on_progress=lambda k, m: log(f"  {k}: {m}"),
                     )
                     log(_("reintento: {dudosos} dudosos, {mejoran} mejoran ({cambian} cambian de categoría), {fallos} sin respuesta",
                           dudosos=miles(rs.examined), mejoran=miles(rs.improved), cambian=miles(rs.changed), fallos=miles(rs.failed)))
@@ -493,7 +493,7 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
                 report(log, _("Preguntando la subcategoría de los comercios que no la tienen"))
                 n_exam, n_ok, n_ko = fill_subcategories(
                     conn, build_decider(llm, cli), taxonomy,
-                    max_workers=llm.max_concurrency)
+                    max_workers=llm.a_la_vez)
                 log(_("subcategorías: {total} comercios sin ella, {rellenados} rellenados, {fallos} sin respuesta válida",
                       total=miles(n_exam), rellenados=miles(n_ok), fallos=miles(n_ko)))
         apply_refunds(conn)  # otra vez: su comercio puede haberse categorizado en esta misma pasada
@@ -660,7 +660,7 @@ def job_duplicates(settings: Settings, paths: Paths, log: Logger) -> None:
     try:
         report(log, _("Preguntando al modelo por los posibles duplicados"))
         n, dup, ko = duplicates.review(conn, build_decider(llm, cliente, "duplicates"), now=_now(),
-                                       max_workers=llm.max_concurrency)
+                                       max_workers=llm.a_la_vez)
         log(_("posibles duplicados: {revisados} grupos revisados, {probables} probables, {fallos} sin respuesta válida",
               revisados=miles(n), probables=miles(dup), fallos=miles(ko)))
     finally:
@@ -779,7 +779,7 @@ def unrule(conn: sqlite3.Connection, paths: Paths, pattern: str) -> int:
 
 def _quick(llm: LLMSettings) -> LLMSettings:
     """Para lo que se pinta mientras escribes: si el modelo tarda, mejor nada que esperar."""
-    return llm.model_copy(update={"timeout_s": min(llm.timeout_s, 8.0), "max_retries": 0})
+    return llm.model_copy(update={"timeout_s": min(llm.espera, 8.0), "max_retries": 0})
 
 
 def chat_suggest(conn: sqlite3.Connection, paths: Paths) -> list[str]:
