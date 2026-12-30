@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-30 18:15+0000\n"
+"POT-Creation-Date: 2026-12-30 18:24+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -1428,10 +1428,6 @@ msgstr[0] "the last transaction has no balance to check it against"
 msgstr[1] "the last {n} transactions have no balance to check them against"
 
 #: src/moooney/ingest/parse_santander.py
-msgid "la hoja es demasiado grande para ser un extracto"
-msgstr "the sheet is too large to be a statement"
-
-#: src/moooney/ingest/parse_santander.py
 msgid "es de una tarjeta de débito: sus compras ya vienen en el extracto de la cuenta"
 msgstr "it’s from a debit card: its purchases already come in the account statement"
 
@@ -1468,6 +1464,10 @@ msgstr "the .xls can’t be read: {motivo}"
 #, python-brace-format
 msgid "hoja no encontrada: {hoja}"
 msgstr "sheet not found: {hoja}"
+
+#: src/moooney/ingest/parse_santander.py
+msgid "la hoja es demasiado grande para ser un extracto"
+msgstr "the sheet is too large to be a statement"
 
 #: src/moooney/ingest/perfil.py
 #, python-brace-format
@@ -1606,12 +1606,12 @@ msgid "grupos de digitos tipo tarjeta"
 msgstr "groups of digits like a card number"
 
 #: src/moooney/llm/anonymize.py
-msgid "algo con forma de DNI"
-msgstr "something that looks like a Spanish ID number (DNI)"
-
-#: src/moooney/llm/anonymize.py
 msgid "algo con forma de NIE"
 msgstr "something that looks like a Spanish ID number"
+
+#: src/moooney/llm/anonymize.py
+msgid "algo con forma de DNI"
+msgstr "something that looks like a Spanish ID number (DNI)"
 
 #: src/moooney/llm/anonymize.py
 msgid "algo con forma de telefono"
