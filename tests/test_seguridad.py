@@ -17,6 +17,7 @@ from moooney.export import _texto
 from moooney.ingest import parse_santander
 from moooney.ingest.formatos import lee_formato
 from moooney.ingest.tablas import lee_tabla
+from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import BASE_URL_ENV, MODEL_ENV
 from moooney.web import auth
 from moooney.web.app import HERE, create_app, md_html
@@ -244,3 +245,12 @@ def test_un_xml_con_entidades_se_rechaza(codificacion):
         <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">&a;</Document>'''
     with pytest.raises(parse_santander.ParseError, match="definiciones"):
         lee_formato(xml.encode(codificacion))
+
+
+def test_a_un_modelo_no_va_un_numero_personal_escrito_de_otra_forma():
+    for malo in ("612 34 56 78", "612.34.56.78", "3700 000000 00000", "1111\u00a01111\u00a01111\u00a01112", "1111_1111_1111_1112",
+                 "12.345.678-Z", "12.345.678z", "12 345 678 Z", "X-1234567-L", "x1234567l"):
+        with pytest.raises(AnonymizeError):
+            assert_safe_text(f"¿esto es mío: {malo}?", max_chars=100)
+    for bueno in ("gasté 1.234.567 y ahorré 2.000 €", "del 2026-10-05 al 2026-11-06", '{"m":"2026-10","t":1234.5}', "2024 2025 2026", "de 612 a 634 €"):
+        assert assert_safe_text(bueno, max_chars=100) == bueno

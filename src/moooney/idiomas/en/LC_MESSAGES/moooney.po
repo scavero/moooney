@@ -1606,6 +1606,10 @@ msgid "grupos de digitos tipo tarjeta"
 msgstr "groups of digits like a card number"
 
 #: src/moooney/llm/anonymize.py
+msgid "algo con forma de DNI"
+msgstr "something that looks like a Spanish ID number (DNI)"
+
+#: src/moooney/llm/anonymize.py
 msgid "algo con forma de NIE"
 msgstr "something that looks like a Spanish ID number"
 

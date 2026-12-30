@@ -6,6 +6,7 @@ que un dato personal en un modelo.
 """
 
 import re
+import unicodedata
 
 from moooney.idioma import N_, _
 
@@ -18,11 +19,13 @@ class AnonymizeError(ValueError):
 _IBAN = re.compile(r"\b[A-Z]{2}\d{2}[ -]?(?:[0-9A-Z][ -]?){14,24}\b")
 # Cualquier secuencia de 8+ dígitos seguidos (PANS, contratos, cuentas, DNI).
 _LONG_DIGITS = re.compile(r"\d{8,}")
-# Grupos de 4 dígitos repetidos (números de tarjeta separados por espacios, puntos o guiones).
-_DIGIT_GROUPS = re.compile(r"(?:\d{4}[ .-]){3,}")
-# NIE (X1234567L), teléfonos con separadores (600 123 456, +34 600-123-456) y correos.
-_NIE = re.compile(r"\b[XYZ]\d{7}[A-Z]\b")
-_PHONE = re.compile(r"(?:\+34[ .-]?)?\b[6-9]\d{2}[ .-]\d{3}[ .-]\d{3}\b")
+# Grupos de 4 dígitos repetidos (números de tarjeta separados por espacios, puntos o guiones) y los 4-6-5 de American Express.
+_DIGIT_GROUPS = re.compile(r"(?:\d{4}[ ._-]){3,}|\b3[47]\d{2}[ ._-]\d{6}[ ._-]\d{5}\b")
+# NIE (X1234567L, X-1234567-L), DNI con puntos (la letra pegada o tras un guion o un espacio: «1.234.567 y» es un importe),
+# teléfonos con separadores (600 123 456, 600 12 34 56, +34 600-123-456) y correos.
+_NIE = re.compile(r"\b[XYZxyz][ -]?\d{7}[ -]?[A-Za-z]\b")
+_DNI = re.compile(r"\b\d{1,2}[ .]\d{3}[ .]\d{3}(?:-?[A-Za-z]| [A-Z])\b")
+_PHONE = re.compile(r"(?:\+34[ .-]?)?\b[6-9]\d{2}(?:[ .-]\d{3}[ .-]\d{3}|(?:[ .-]\d{2}){3})\b")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 # Importes con más de dos decimales: saldos o calculos crudos colados.
 _MANY_DECIMALS = re.compile(r"\d+\.\d{3,}")
@@ -34,12 +37,14 @@ _CHECKS = [
     (_LONG_DIGITS, N_("una secuencia de 8+ digitos")),
     (_DIGIT_GROUPS, N_("grupos de digitos tipo tarjeta")),
     (_NIE, N_("algo con forma de NIE")),
+    (_DNI, N_("algo con forma de DNI")),
     (_PHONE, N_("algo con forma de telefono")),
     (_EMAIL, N_("algo con forma de correo")),
 ]
 
 
 def _check(text: str, what: str, checks) -> None:
+    text = unicodedata.normalize("NFKC", text)  # el espacio duro que ponen Excel y la web pasa a ser un espacio
     for regex, desc in checks:
         if regex.search(text):
             raise AnonymizeError(_("{texto} contiene {dato}", texto=what, dato=_(desc)))
