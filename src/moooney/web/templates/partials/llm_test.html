@@ -1,2 +1,4 @@
 <div class="notice {{ 'ok' if result.ok else 'warn' }}">{{ result.message }}</div>
+{% if result.url %}<input type="text" id="llm-url" name="url" value="{{ result.url }}" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" hx-swap-oob="true">{% endif %}
+{% if result.models and not result.ok %}<div class="chips" style="margin-top:8px">{% for m in result.models[:8] %}<button class="chip ghost" type="button" data-pon="{{ m }}">{{ m }}</button>{% endfor %}</div>{% endif %}
 {% if result.models %}<datalist id="modelos" hx-swap-oob="true">{% for m in result.models %}<option value="{{ m }}"></option>{% endfor %}</datalist>{% endif %}

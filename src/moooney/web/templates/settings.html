@@ -33,17 +33,28 @@
     {% set k = keys.LITELLM_API_KEY %}
     {% macro campo(nombre, rotulo, env, valor, ayuda='', ejemplo='', lista='modelos') %}
       <label>{{ rotulo }}
-        <input type="text" name="{{ nombre }}" value="{{ valor or '' }}" placeholder="{{ ejemplo }}" autocomplete="off" autocapitalize="off" spellcheck="false" {% if lista %}list="{{ lista }}"{% else %}inputmode="url"{% endif %} {% if env in llm_fijos %}disabled{% endif %}>
+        <input type="text" id="llm-{{ nombre }}" name="{{ nombre }}" value="{{ valor or '' }}" placeholder="{{ ejemplo }}" autocomplete="off" autocapitalize="off" spellcheck="false" {% if lista %}list="{{ lista }}"{% else %}inputmode="url"{% endif %} {% if env in llm_fijos %}disabled{% endif %}>
         {% if env in llm_fijos %}<span class="concept">{{ _('Lo fija la variable de entorno {variable}.', variable=env) }}</span>{% elif ayuda %}<span class="concept">{{ ayuda }}</span>{% endif %}
       </label>
     {% endmacro %}
     <form method="post" action="/settings/llm" class="campos">
-      {{ campo('url', _('Dirección del servidor'), 'LITELLM_BASE_URL', llm.base_url, ejemplo='http://localhost:11434/v1', lista='') }}
+      {{ campo('url', _('Dirección del servidor'), 'LITELLM_BASE_URL', llm.base_url, _('Vacía, moooney busca Ollama o LM Studio en este equipo al probar.'), ejemplo='http://localhost:11434/v1', lista='') }}
       <label>{{ _('Clave') }}
         <input type="password" name="key" placeholder="{{ _('Guardada {pista}', pista=k.hint) if k.set else _('Vacía si tu servidor no la pide') }}" autocomplete="off" spellcheck="false">
         {% if k.set %}<span class="concept">{{ _('Escribe otra solo para cambiarla.') if k.removable else k.source_label }}</span>{% endif %}
       </label>
-      {{ campo('redaccion', _('Modelo principal'), 'MOOONEY_LLM_MODEL', llm.models.redaccion, _('Prueba la conexión y te propone los que ofrece el servidor.')) }}
+      {{ campo('redaccion', _('Modelo principal'), 'MOOONEY_LLM_MODEL', llm.models.redaccion) }}
+      <details class="mini-fold" {% if not llm.models.redaccion and 'MOOONEY_LLM_MODEL' not in llm_fijos %}open{% endif %}>
+        <summary>{{ _('¿Cuál pongo?') }}</summary>
+        <p class="concept">{{ _('Con Ollama, según la memoria de tu gráfica (o la unificada de un Mac):') }}</p>
+        <table class="modelos">
+          {% for gb, modelo, ocupa in propuestos %}
+          <tr><td>{{ _('{n} GB', n=gb) }}</td><td><code>ollama pull {{ modelo }}</code><span class="concept">{{ _('ocupa {n} GB', n=ocupa|numero(0 if ocupa is integer else 1)) }}</span></td>
+            <td><button class="btn ghost" type="button" data-pon="{{ modelo }}">{{ _('Usar') }}</button></td></tr>
+          {% endfor %}
+        </table>
+        <p class="concept">{{ _('Vale cualquier otro que sepa usar herramientas («tools») y ocupe unas tres cuartas partes de tu memoria como mucho. En los ajustes de Ollama, sube «Context length» a 16k: con lo que trae, Pregunta se queda corta.') }}</p>
+      </details>
       <details class="mini-fold" {% if llm.models.embeddings or llm.models.sugerencias or llm.models.clef %}open{% endif %}>
         <summary>{{ _('Más modelos, opcionales') }}</summary>
         <div class="campos">
@@ -55,13 +66,19 @@
       <datalist id="modelos"></datalist>
       <div class="actions">
         <button class="btn primary" type="submit">{{ _('Guardar') }}</button>
-        <button class="btn ghost" type="button" hx-post="/settings/test" hx-target="#llm-test" hx-swap="innerHTML" {% if not llm.base_url %}disabled{% endif %}>{{ _('Probar conexión') }}</button>
+        <button class="btn ghost" type="button" name="formulario" value="1" hx-post="/settings/test" hx-target="#llm-test" hx-swap="innerHTML">{{ _('Probar conexión') }}</button>
       </div>
     </form>
     {% if k.set and k.removable %}
     <form method="post" action="/settings/key/remove" style="margin-top:8px"><input type="hidden" name="name" value="LITELLM_API_KEY"><button class="btn danger" type="submit">{{ _('Quitar la clave') }}</button></form>
     {% endif %}
     <div id="llm-test" role="status" style="margin-top:12px" {% if llm.base_url and not llm.listo and not offline %}hx-post="/settings/test" hx-trigger="load"{% endif %}></div>
+    <script>
+      document.currentScript.closest('.card').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pon]'), campo = document.getElementById('llm-redaccion');
+        if (b && !campo.disabled) { campo.value = b.dataset.pon; campo.focus(); }
+      });
+    </script>
     <p class="concept" style="margin:12px 0 0">{{ _('A ese servidor le llegan los nombres de comercio nuevos con su importe redondeado, los cargos que puedan estar repetidos y, si usas Pregunta, tus preguntas y totales. Nunca tu saldo ni tu cuenta.') }}</p>
   </div>
 

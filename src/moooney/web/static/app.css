@@ -251,6 +251,8 @@ details > summary::-webkit-details-marker { display: none; }
 .campos :is(input, select) { width: 100%; min-width: 0; }
 .campos.dos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .mini-fold .campos { margin-top: var(--s2); }
+.modelos { width: 100%; } .modelos td { padding: 8px 12px 8px 0; vertical-align: middle; } .modelos td:first-child { white-space: nowrap; font-weight: 600; } .modelos td:last-child { padding-right: 0; text-align: right; }
+.modelos code { overflow-wrap: anywhere; } .modelos .concept { display: block; margin: 2px 0 0; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: var(--s1) var(--s2); font-size: 15px; align-items: baseline; }
 .kv dt, .kv label { color: var(--ink-2); }
 .kv dd { margin: 0; overflow-wrap: anywhere; }

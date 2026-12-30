@@ -7,6 +7,7 @@ sino de la propia app (`categorize/normalize.py`) se traducen; el nombre de un c
 import re
 from functools import lru_cache
 
+from moooney.categorize.normalize import con_tema
 from moooney.categorize.taxonomy import TILDES
 from moooney.idioma import CASTELLANO, N_, _, actual
 
@@ -50,6 +51,11 @@ _CON_ALGO_DETRAS = {
     "TRANSFERENCIA DE PARTICULAR": N_("Transferencia de particular"), "PAGO A PARTICULAR": N_("Pago a particular"),
     "ABONO DE PARTICULAR": N_("Abono de particular"), "PARTICULAR": N_("Particular")}
 _DE_UN_COMERCIO = {"DEVOLUCION": N_("Devolución de {comercio}"), "ACCIONES": N_("Acciones de {comercio}")}
+# de qué va un Bizum según su nota (TEMAS_BIZUM, en normalize.py)
+_TEMAS = {
+    "VIAJE": N_("viaje"), "REGALO": N_("regalo"), "RESTAURANTES": N_("restaurantes"), "SUPERMERCADO": N_("supermercado"), "GASOLINA": N_("gasolina"),
+    "TRANSPORTE": N_("transporte"), "DEPORTE": N_("deporte"), "OCIO": N_("ocio"), "SUSCRIPCION": N_("suscripción"), "HOGAR": N_("hogar"), "SALUD": N_("salud"),
+    "COMPRAS": N_("compras"), "ALQUILER": N_("alquiler"), "CLASES": N_("clases"), "VENTA": N_("venta"), "TRABAJO": N_("trabajo")}
 _MOTIVOS = {"GASTOS": N_("gastos adelantados"), "FACTURA": N_("factura")}
 
 
@@ -70,6 +76,9 @@ def _traducida(clave: str) -> str | None:
 
 def legible(clave: str | None) -> str:
     """Una clave tal como se lee, en el idioma de la página."""
+    if clave and "BIZUM" in clave and con_tema(clave):  # «Bizum recibido: restaurantes»
+        base, _sep, tema = clave.rpartition(" ")
+        return f"{legible(base)}: {_(_TEMAS[tema])}"
     return (_traducida(clave) if clave and actual() != CASTELLANO else None) or _en_castellano(clave)
 
 

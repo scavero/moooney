@@ -54,8 +54,22 @@ uv run moooney web
 Son opcionales. Sirven para poner categoría a los comercios que moooney no conoce y para usar *Pregunta*. Vale cualquier
 servidor compatible con la API de OpenAI, y no viene ninguno puesto.
 
-1. En *Ajustes*, escribe la **dirección del servidor** y, si la pide, la **clave**. Guarda.
-2. moooney prueba la conexión. En **Modelo principal** elige uno de los que ofrece y guarda otra vez.
+1. Instala [Ollama](https://ollama.com) y descarga un modelo según la memoria de tu gráfica, o la unificada de un Mac:
+
+   | Memoria | Modelo | Ocupa |
+   |---|---|---|
+   | 8 GB | `ollama pull qwen3.5:4b` | 3,3 GB |
+   | 12 GB | `ollama pull qwen3.5:9b` | 6,6 GB |
+   | 24 GB | `ollama pull qwen3.5:27b` | 17 GB |
+
+2. En los ajustes de Ollama, sube **Context length** a 16k (o arráncalo con `OLLAMA_CONTEXT_LENGTH=16384`). Con menos de 24 GB
+   trae [4k](https://docs.ollama.com/context-length), y a *Pregunta* no le llega.
+3. En *Ajustes* de moooney, pulsa **Probar conexión** con la dirección vacía: busca Ollama o LM Studio en tu equipo y enseña los
+   modelos que tienes. Elige uno, prueba otra vez y guarda.
+
+La prueba no solo mira si conecta: le pide al modelo una consulta inventada y dice si sirve para *Pregunta*. Vale cualquier otro
+que sepa usar herramientas («tools») y ocupe como mucho unas tres cuartas partes de la memoria. Los de la tabla están elegidos
+por tamaño y por eso; no hemos medido cuál acierta más. Para medir el tuyo con tus comercios, `moooney eval-modelo`.
 
 | Servidor | Dirección |
 |---|---|
@@ -66,7 +80,7 @@ servidor compatible con la API de OpenAI, y no viene ninguno puesto.
 | Un servicio de pago | La que indique, casi siempre acabada en `/v1` |
 
 **Quién recibe qué.** Con un modelo en tu equipo no sale nada. Con un servicio de terceros, ese servicio recibe lo que se
-explica en [Privacidad](#privacidad). Para *Pregunta*, el modelo tiene que saber usar herramientas («tool calling»).
+explica en [Privacidad](#privacidad).
 
 En «Más modelos» puedes añadir otros tres, todos opcionales:
 
@@ -80,7 +94,8 @@ En «Más modelos» puedes añadir otros tres, todos opcionales:
 [`.env.example`](../.env.example). Manda el entorno, después `data/.env` (donde guarda *Ajustes*), después `.env` y por
 último `config/llm.yaml`. Las variables se llaman `LITELLM_*` por compatibilidad y valen para cualquier servidor.
 
-Si tu modelo razona antes de responder y deja respuestas en blanco, mira `chat_extra` en `config/llm.yaml`.
+A los modelos de Ollama que razonan antes de responder, moooney les pide que no lo hagan. En otro servidor, si deja respuestas en
+blanco, mira `chat_extra` en `config/llm.yaml`.
 
 ## Las páginas
 

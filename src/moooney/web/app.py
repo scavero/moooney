@@ -2249,7 +2249,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     def settings_page(request: Request, conn: DB, notice: str | None = None, kind: str | None = None):
         return render(
             request, conn, "settings.html",
-            llm=llm_actual(), env_path=env_path,
+            llm=llm_actual(), env_path=env_path, propuestos=service.PROPUESTOS,
             llm_fijos={n for n in (BASE_URL_ENV, *MODEL_ENV.values()) if desde_entorno(n)},
             keys={n: key_info(n) for n in envfile.SECRET_NAMES},
             offline_source_label=source_label("MOOONEY_OFFLINE"),
@@ -2366,8 +2366,19 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         return a_ajustes(_("Deuda y tarjeta guardadas"), parte="#deuda")
 
     @app.post("/settings/test", response_class=HTMLResponse)
-    def settings_test(request: Request, conn: DB):
-        result = service.test_llm_connection(state.paths, conn=conn)
+    def settings_test(request: Request, conn: DB, url: Annotated[str, Form()] = "", key: Annotated[str, Form()] = "",
+                      redaccion: Annotated[str, Form()] = "", formulario: Annotated[bool, Form()] = False):
+        """Prueba lo guardado o, con `formulario`, lo que hay escrito sin guardarlo."""
+        antes, escrito = llm_actual(), None
+        if formulario:
+            nueva = antes.base_url if desde_entorno(BASE_URL_ENV) else url.strip().rstrip("/")
+            if nueva and nueva != antes.base_url and not direccion_valida(nueva):
+                return templates.TemplateResponse(request, "partials/llm_test.html", {"request": request, "result": {
+                    "ok": False, "message": _("La dirección tiene que ser como http://localhost:11434/v1")}})
+            mismo = urlsplit(antes.base_url)[:2] == urlsplit(nueva)[:2]  # la clave guardada no se manda a otro servidor
+            escrito = {"url": nueva, "clave": key.strip() or (None if mismo else ""),
+                       "redaccion": antes.models.get("redaccion", "") if desde_entorno(MODEL_ENV["redaccion"]) else redaccion.strip()}
+        result = service.test_llm_connection(state.paths, conn=conn, escrito=escrito)
         return templates.TemplateResponse(request, "partials/llm_test.html", {"request": request, "result": result})
 
     return app

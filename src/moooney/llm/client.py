@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urljoin
 
 import httpx
 import yaml
@@ -47,6 +48,11 @@ def _fallo(texto: str, detalle: object) -> LLMError:
     return LLMError(texto)
 
 
+def es_ollama(url: str) -> bool:
+    """shortcut: por su puerto de siempre; en otro, `chat_extra` de config/llm.yaml hace lo mismo."""
+    return ":11434" in url
+
+
 def _adapta(payload: dict, error: str) -> dict | None:
     """La misma petición como la entiende un servidor que rechaza un parámetro, o None si no es por eso. Cada cambio quita
     lo que lo provoca, así que no se repite."""
@@ -54,8 +60,9 @@ def _adapta(payload: dict, error: str) -> dict | None:
         return {k: v for k, v in payload.items() if k != "max_tokens"} | {"max_completion_tokens": payload["max_tokens"]}
     if "response_format" in payload and "response_format" in error:
         return {k: v for k, v in payload.items() if k != "response_format"}
-    if "temperature" in payload and "temperature" in error:
-        return {k: v for k, v in payload.items() if k != "temperature"}
+    for k in ("temperature", "reasoning_effort"):
+        if k in payload and k in error:
+            return {c: v for c, v in payload.items() if c != k}
     return None
 
 
@@ -148,8 +155,11 @@ class LLMClient:
         recorder: CallRecorder | None = None,
         transport: httpx.BaseTransport | None = None,
         sleeper: Callable[[float], None] = time.sleep,
+        clave: str | None = None,
     ) -> None:
+        """`clave`: la que se prueba sin guardar ('' es ninguna). Si no se da, la guardada."""
         self.settings = settings
+        self._clave = clave
         self.recorder = recorder
         self._transport = transport
         self._sleeper = sleeper
@@ -168,6 +178,10 @@ class LLMClient:
                 self._client.close()
                 self._client = None
 
+    def _base(self, model: str, messages: list[dict]) -> dict:
+        # Ollama hace pensar a todo modelo que sepa, si no se le dice: tarda y puede gastar ahí el límite de texto. `extra` manda.
+        return {"model": model, "messages": messages} | ({"reasoning_effort": "none"} if es_ollama(self.settings.base_url) else {})
+
     # ---- API pública ----
 
     def chat(
@@ -181,7 +195,7 @@ class LLMClient:
         extra: dict | None = None,
     ) -> str:
         """Chat completion. Devuelve el content del primer choice."""
-        payload: dict = {"model": model, "messages": messages}
+        payload = self._base(model, messages)
         if response_format is not None:
             payload["response_format"] = response_format
         if max_tokens is not None:
@@ -212,7 +226,7 @@ class LLMClient:
         extra: dict | None = None,
     ) -> dict:
         """Chat completion con herramientas. Devuelve el message entero (content y tool_calls)."""
-        payload: dict = {"model": model, "messages": messages}
+        payload = self._base(model, messages)
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
@@ -236,6 +250,24 @@ class LLMClient:
             return [item["embedding"] for item in items]
         except (KeyError, TypeError) as exc:
             raise _fallo(_ILEGIBLE, "embeddings sin data[].embedding") from exc
+
+    def usa_herramientas(self, model: str) -> bool:
+        """¿Pide una consulta cuando la necesita? Pregunta no funciona sin eso. Se prueba con una inventada, sin ningún dato."""
+        msg = self.complete(model=model, purpose="connection_test", max_tokens=300, extra={"temperature": 0},
+                            messages=[{"role": "user", "content": "¿Qué hora es? Usa la herramienta."}],
+                            tools=[{"type": "function", "function": {"name": "hora", "description": "Devuelve la hora actual.",
+                                                                     "parameters": {"type": "object", "properties": {}}}}])
+        return any((c.get("function") or {}).get("name") == "hora" for c in msg.get("tool_calls") or [])
+
+    def contexto(self, model: str) -> int | None:
+        """Cuánto texto a la vez le ha dejado Ollama al modelo que tiene cargado. None si no es Ollama o no lo dice."""
+        if not es_ollama(self.settings.base_url):
+            return None
+        try:
+            cargados = self._http().get(urljoin(self.settings.base_url, "/api/ps"), headers=self._auth()).json()["models"]
+            return next((int(m["context_length"]) for m in cargados if m["name"].removesuffix(":latest") == model.removesuffix(":latest")), None)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError):
+            return None
 
     def list_models(self) -> list[str]:
         """Identificadores de modelo que el servidor ofrece a esta clave. Sirve de prueba de conexión."""
@@ -274,7 +306,7 @@ class LLMClient:
 
     def _auth(self) -> dict[str, str]:
         """Sin clave no se manda cabecera: un servidor en casa (Ollama, vLLM) no la pide."""
-        key = os.environ.get(self.settings.api_key_env)
+        key = os.environ.get(self.settings.api_key_env) if self._clave is None else self._clave
         return {"Authorization": f"Bearer {key}"} if key else {}
 
     def _post(self, path: str, payload: dict, *, model: str, purpose: str) -> dict:

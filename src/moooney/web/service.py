@@ -97,24 +97,75 @@ def enrichment_settings_or_none(paths: Paths) -> EnrichmentSettings | None:
         return None
 
 
-def test_llm_connection(paths: Paths, *, transport=None, conn: sqlite3.Connection | None = None) -> dict:
-    """Comprueba dirección y clave con GET /models. Nunca registra ni devuelve la clave."""
+# Lo que ocupan, de ollama.com/library (30-12-2026). Todos usan herramientas; la memoria deja sitio al contexto que pide Pregunta.
+PROPUESTOS = [(8, "qwen3.5:4b", 3.3), (12, "qwen3.5:9b", 6.6), (24, "qwen3.5:27b", 17)]
+CONTEXTO_MINIMO, CONTEXTO_RECOMENDADO = 8_000, 16_384  # solo las instrucciones y las consultas de Pregunta ya son unos 4.000
+EN_ESTE_EQUIPO = ("http://localhost:11434/v1", "http://host.docker.internal:11434/v1", "http://localhost:1234/v1")
+
+
+def _busca_servidor(llm: LLMSettings, transport) -> LLMSettings | None:
+    """El primer servidor de modelos de este equipo que conteste: Ollama, Ollama visto desde Docker o LM Studio."""
+    for url in EN_ESTE_EQUIPO:
+        posible = llm.model_copy(update={"base_url": url, "timeout_s": 2.0})
+        with LLMClient(posible, transport=transport, clave="") as c:
+            try:
+                c.list_models()
+                return posible.model_copy(update={"timeout_s": llm.timeout_s})
+            except LLMError:
+                continue
+    return None
+
+
+def _prueba_modelo(client: LLMClient, modelo: str) -> tuple[bool, str]:
+    try:
+        sabe = client.usa_herramientas(modelo)
+    except LLMError as e:
+        return False, _("{modelo} no contesta: {motivo}.", modelo=modelo, motivo=e)
+    if not sabe:
+        return False, _("{modelo} puede clasificar comercios, pero no hace consultas: Pregunta no funcionará con él. Prueba otro.", modelo=modelo)
+    hay = client.contexto(modelo)
+    if hay and hay < CONTEXTO_MINIMO:
+        return False, _("{modelo} funciona, pero Ollama solo le deja leer {hay} tokens y Pregunta necesita más. En los ajustes de Ollama, sube"
+                        " «Context length» a 16k (o arráncalo con OLLAMA_CONTEXT_LENGTH={n}).", modelo=modelo, hay=hay, n=CONTEXTO_RECOMENDADO)
+    return True, _("{modelo} sirve para clasificar y para Pregunta.", modelo=modelo)
+
+
+def test_llm_connection(paths: Paths, *, transport=None, conn: sqlite3.Connection | None = None, escrito: dict | None = None) -> dict:
+    """Comprueba dirección y clave con GET /models y, si hay modelo elegido, que sepa hacer lo que se le va a pedir. Nunca registra ni
+    devuelve la clave. `escrito`: lo que hay en el formulario sin guardar (`url`, `redaccion` y `clave`, None si vale la guardada)."""
     if offline_enabled():
         return {"ok": False, "message": _("Modo offline: desactívalo en esta página para probar.")}
     try:
         llm = load_llm_settings(paths.llm)
     except FileNotFoundError:
         return {"ok": False, "message": _("Falta config/llm.yaml.")}
+    clave, encontrado = None, None
+    if escrito is not None:
+        clave = escrito["clave"]
+        llm = llm.model_copy(update={"base_url": escrito["url"], "models": llm.models | {"redaccion": escrito["redaccion"]}})
+    if not llm.base_url:
+        if (llm := _busca_servidor(llm, transport)) is None:
+            return {"ok": False, "message": _("No hay ningún servidor de modelos en este equipo. Instala Ollama y descarga uno de los propuestos,"
+                                              " o escribe la dirección del tuyo.")}
+        encontrado, clave = llm.base_url, ""
+    # el primer uso carga el modelo en memoria, y puede tardar más que una petición normal
+    llm = llm.model_copy(update={"timeout_s": max(llm.timeout_s, 90.0), "max_retries": 0})
     recorder = CallRecorder(conn) if conn is not None else None
-    client = LLMClient(llm, transport=transport, recorder=recorder)
+    client = LLMClient(llm, transport=transport, recorder=recorder, clave=clave)
     try:
-        modelos = client.list_models()
+        return {"url": encontrado, **_comprueba(client, llm)}
     except LLMError as e:
         return {"ok": False, "message": _("No funciona: {motivo}.", motivo=e)}
     finally:
         client.close()
         if recorder is not None:
             recorder.flush()
+
+
+def _comprueba(client: LLMClient, llm: LLMSettings) -> dict:
+    modelos = client.list_models()
+    if not modelos:
+        return {"ok": False, "models": [], "message": _("El servidor contesta, pero no tiene ningún modelo. Descarga uno de los propuestos.")}
     hay = ngettext("Conecta: {n} modelo.", "Conecta: {n} modelos.", len(modelos))
     if not llm.models.get("redaccion"):
         return {"ok": False, "models": modelos, "message": hay + " " + _("Elige uno en «Modelo principal» y guarda.")}
@@ -122,7 +173,8 @@ def test_llm_connection(paths: Paths, *, transport=None, conn: sqlite3.Connectio
     faltan = sorted({m for m in llm.models.values() if m and m.removesuffix(":latest") not in ofrecidos})
     if faltan:
         return {"ok": False, "models": modelos, "message": hay + " " + _("El servidor no ofrece: {modelos}.", modelos=", ".join(faltan))}
-    return {"ok": True, "models": modelos, "message": hay + " " + _("Los que usa moooney están.")}
+    ok, dice = _prueba_modelo(client, llm.models["redaccion"])
+    return {"ok": ok, "models": modelos, "message": dice}
 
 
 # ---------- ediciones directas (rápidas, en la petición) ----------

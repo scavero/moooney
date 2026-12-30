@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-30 17:25+0000\n"
+"POT-Creation-Date: 2026-12-30 17:44+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -856,10 +856,6 @@ msgid "hipoteca y préstamo"
 msgstr "mortgage and loan"
 
 #: src/moooney/categorize/taxonomy.py
-msgid "alquiler"
-msgstr "rent"
-
-#: src/moooney/categorize/taxonomy.py
 msgid "suministros"
 msgstr "utilities"
 
@@ -874,14 +870,6 @@ msgstr "building fees"
 #: src/moooney/categorize/taxonomy.py
 msgid "Alimentación"
 msgstr "Food"
-
-#: src/moooney/categorize/taxonomy.py
-msgid "supermercado"
-msgstr "groceries"
-
-#: src/moooney/categorize/taxonomy.py
-msgid "restaurantes"
-msgstr "eating out"
 
 #: src/moooney/categorize/taxonomy.py
 msgid "Transporte"
@@ -926,10 +914,6 @@ msgstr "Leisure"
 #: src/moooney/categorize/taxonomy.py
 msgid "viajes"
 msgstr "travel"
-
-#: src/moooney/categorize/taxonomy.py
-msgid "deporte"
-msgstr "sport"
 
 #: src/moooney/categorize/taxonomy.py
 msgid "cultura"
@@ -990,14 +974,6 @@ msgstr "supplies"
 #: src/moooney/categorize/taxonomy.py
 msgid "Seguros"
 msgstr "Insurance"
-
-#: src/moooney/categorize/taxonomy.py
-msgid "salud"
-msgstr "health"
-
-#: src/moooney/categorize/taxonomy.py
-msgid "hogar"
-msgstr "home"
 
 #: src/moooney/categorize/taxonomy.py
 msgid "coche"
@@ -1642,6 +1618,152 @@ msgid "{n} mes"
 msgid_plural "{n} meses"
 msgstr[0] "{n} month"
 msgstr[1] "{n} months"
+
+#: src/moooney/nombres.py
+msgid "Nómina"
+msgstr "Salary"
+
+#: src/moooney/nombres.py
+msgid "Traspaso a la hucha"
+msgstr "To your savings pot"
+
+#: src/moooney/nombres.py
+msgid "Traspaso interno"
+msgstr "Between own accounts"
+
+#: src/moooney/nombres.py
+msgid "Liquidación de tarjetas de crédito"
+msgstr "Credit card bill"
+
+#: src/moooney/nombres.py
+msgid "Liquidación de telepeaje"
+msgstr "Toll tag bill"
+
+#: src/moooney/nombres.py
+msgid "Retirada de efectivo en cajero"
+msgstr "Cash withdrawal"
+
+#: src/moooney/nombres.py
+msgid "Ingreso en cajero"
+msgstr "Cash deposit"
+
+#: src/moooney/nombres.py
+msgid "Peaje de autopista"
+msgstr "Motorway toll"
+
+#: src/moooney/nombres.py
+msgid "Sin clave"
+msgstr "No name"
+
+#: src/moooney/nombres.py
+msgid "Bizum enviado"
+msgstr "Bizum sent"
+
+#: src/moooney/nombres.py
+msgid "Bizum recibido"
+msgstr "Bizum received"
+
+#: src/moooney/nombres.py
+msgid "Transferencia a particular"
+msgstr "Transfer to a person"
+
+#: src/moooney/nombres.py
+msgid "Transferencia de particular"
+msgstr "Transfer from a person"
+
+#: src/moooney/nombres.py
+msgid "Pago a particular"
+msgstr "Payment to a person"
+
+#: src/moooney/nombres.py
+msgid "Abono de particular"
+msgstr "Payment from a person"
+
+#: src/moooney/nombres.py
+msgid "Particular"
+msgstr "Person"
+
+#: src/moooney/nombres.py
+#, python-brace-format
+msgid "Devolución de {comercio}"
+msgstr "{comercio} (refund)"
+
+#: src/moooney/nombres.py
+#, python-brace-format
+msgid "Acciones de {comercio}"
+msgstr "{comercio} (shares)"
+
+#: src/moooney/nombres.py
+msgid "viaje"
+msgstr "travel"
+
+#: src/moooney/nombres.py
+msgid "regalo"
+msgstr "gift"
+
+#: src/moooney/nombres.py
+msgid "gasolina"
+msgstr "fuel"
+
+#: src/moooney/categorize/taxonomy.py src/moooney/nombres.py
+msgid "restaurantes"
+msgstr "eating out"
+
+#: src/moooney/categorize/taxonomy.py src/moooney/nombres.py
+msgid "supermercado"
+msgstr "groceries"
+
+#: src/moooney/nombres.py
+msgid "transporte"
+msgstr "transport"
+
+#: src/moooney/nombres.py
+msgid "ocio"
+msgstr "leisure"
+
+#: src/moooney/nombres.py
+msgid "suscripción"
+msgstr "subscription"
+
+#: src/moooney/categorize/taxonomy.py src/moooney/nombres.py
+msgid "deporte"
+msgstr "sports"
+
+#: src/moooney/categorize/taxonomy.py src/moooney/nombres.py
+msgid "hogar"
+msgstr "home"
+
+#: src/moooney/categorize/taxonomy.py src/moooney/nombres.py
+msgid "salud"
+msgstr "health"
+
+#: src/moooney/nombres.py
+msgid "compras"
+msgstr "shopping"
+
+#: src/moooney/nombres.py
+msgid "clases"
+msgstr "lessons"
+
+#: src/moooney/nombres.py
+msgid "venta"
+msgstr "sale"
+
+#: src/moooney/nombres.py
+msgid "trabajo"
+msgstr "work"
+
+#: src/moooney/categorize/taxonomy.py src/moooney/nombres.py
+msgid "alquiler"
+msgstr "rent"
+
+#: src/moooney/nombres.py
+msgid "gastos adelantados"
+msgstr "expenses"
+
+#: src/moooney/nombres.py
+msgid "factura"
+msgstr "invoice"
 
 #: src/moooney/report/advice.py
 #, python-brace-format
@@ -2812,6 +2934,26 @@ msgid "media a día {n}"
 msgstr "average by day {n}"
 
 #: src/moooney/web/service.py
+#, python-brace-format
+msgid "{modelo} no contesta: {motivo}."
+msgstr "{modelo} does not answer: {motivo}."
+
+#: src/moooney/web/service.py
+#, python-brace-format
+msgid "{modelo} puede clasificar comercios, pero no hace consultas: Pregunta no funcionará con él. Prueba otro."
+msgstr "{modelo} can sort merchants, but it does not make lookups, so Ask will not work with it. Try another one."
+
+#: src/moooney/web/service.py
+#, python-brace-format
+msgid "{modelo} funciona, pero Ollama solo le deja leer {hay} tokens y Pregunta necesita más. En los ajustes de Ollama, sube «Context length» a 16k (o arráncalo con OLLAMA_CONTEXT_LENGTH={n})."
+msgstr "{modelo} works, but Ollama only lets it read {hay} tokens and Ask needs more. In Ollama's settings, raise “Context length” to 16k (or start it with OLLAMA_CONTEXT_LENGTH={n})."
+
+#: src/moooney/web/service.py
+#, python-brace-format
+msgid "{modelo} sirve para clasificar y para Pregunta."
+msgstr "{modelo} works for sorting merchants and for Ask."
+
+#: src/moooney/web/service.py
 msgid "Modo offline: desactívalo en esta página para probar."
 msgstr "Offline mode: turn it off on this page to test."
 
@@ -2820,9 +2962,17 @@ msgid "Falta config/llm.yaml."
 msgstr "config/llm.yaml is missing."
 
 #: src/moooney/web/service.py
+msgid "No hay ningún servidor de modelos en este equipo. Instala Ollama y descarga uno de los propuestos, o escribe la dirección del tuyo."
+msgstr "There is no model server on this computer. Install Ollama and download one of the suggested models, or type the address of yours."
+
+#: src/moooney/web/service.py
 #, python-brace-format
 msgid "No funciona: {motivo}."
 msgstr "It doesn’t work: {motivo}."
+
+#: src/moooney/web/service.py
+msgid "El servidor contesta, pero no tiene ningún modelo. Descarga uno de los propuestos."
+msgstr "The server answers, but it has no models. Download one of the suggested ones."
 
 #: src/moooney/web/service.py
 #, python-brace-format
@@ -2839,10 +2989,6 @@ msgstr "Choose one under “Main model” and save."
 #, python-brace-format
 msgid "El servidor no ofrece: {modelos}."
 msgstr "The server doesn’t offer: {modelos}."
-
-#: src/moooney/web/service.py
-msgid "Los que usa moooney están."
-msgstr "The ones moooney uses are there."
 
 #: src/moooney/web/service.py
 #, python-brace-format
@@ -6599,6 +6745,10 @@ msgstr "Any server compatible with the OpenAI API will do: one on your computer,
 msgid "Dirección del servidor"
 msgstr "Server address"
 
+#: src/moooney/web/templates/settings.html
+msgid "Vacía, moooney busca Ollama o LM Studio en este equipo al probar."
+msgstr "Leave it empty and moooney looks for Ollama or LM Studio on this computer when you test."
+
 #: src/moooney/web/templates/partials/enrich_preview.html
 #: src/moooney/web/templates/settings.html
 msgid "Clave"
@@ -6622,8 +6772,30 @@ msgid "Modelo principal"
 msgstr "Main model"
 
 #: src/moooney/web/templates/settings.html
-msgid "Prueba la conexión y te propone los que ofrece el servidor."
-msgstr "Test the connection and it suggests the ones the server offers."
+msgid "¿Cuál pongo?"
+msgstr "Which one should I use?"
+
+#: src/moooney/web/templates/settings.html
+msgid "Con Ollama, según la memoria de tu gráfica (o la unificada de un Mac):"
+msgstr "With Ollama, by the memory of your graphics card (or a Mac's unified memory):"
+
+#: src/moooney/web/templates/settings.html
+#, python-brace-format
+msgid "{n} GB"
+msgstr "{n} GB"
+
+#: src/moooney/web/templates/settings.html
+#, python-brace-format
+msgid "ocupa {n} GB"
+msgstr "takes {n} GB"
+
+#: src/moooney/web/templates/settings.html
+msgid "Usar"
+msgstr "Use"
+
+#: src/moooney/web/templates/settings.html
+msgid "Vale cualquier otro que sepa usar herramientas («tools») y ocupe unas tres cuartas partes de tu memoria como mucho. En los ajustes de Ollama, sube «Context length» a 16k: con lo que trae, Pregunta se queda corta."
+msgstr "Any other model works if it can use tools and takes up to about three quarters of your memory. In Ollama's settings, raise “Context length” to 16k: the default is too short for Ask."
 
 #: src/moooney/web/templates/settings.html
 msgid "Más modelos, opcionales"
@@ -7339,107 +7511,4 @@ msgstr "likely range"
 #: src/moooney/web/templates/trends.html
 msgid "Ahorro"
 msgstr "Savings"
-
-#: src/moooney/nombres.py
-msgid "Nómina"
-msgstr "Salary"
-
-#: src/moooney/nombres.py
-msgid "Traspaso a la hucha"
-msgstr "To your savings pot"
-
-#: src/moooney/nombres.py
-msgid "Traspaso interno"
-msgstr "Between own accounts"
-
-#: src/moooney/nombres.py
-msgid "Liquidación de tarjetas de crédito"
-msgstr "Credit card bill"
-
-#: src/moooney/nombres.py
-msgid "Liquidación de telepeaje"
-msgstr "Toll tag bill"
-
-#: src/moooney/nombres.py
-msgid "Retirada de efectivo en cajero"
-msgstr "Cash withdrawal"
-
-#: src/moooney/nombres.py
-msgid "Ingreso en cajero"
-msgstr "Cash deposit"
-
-#: src/moooney/nombres.py
-msgid "Peaje de autopista"
-msgstr "Motorway toll"
-
-#: src/moooney/nombres.py
-msgid "Sin clave"
-msgstr "No name"
-
-#: src/moooney/nombres.py
-msgid "Bizum enviado"
-msgstr "Bizum sent"
-
-#: src/moooney/nombres.py
-msgid "Bizum recibido"
-msgstr "Bizum received"
-
-#: src/moooney/nombres.py
-msgid "Transferencia a particular"
-msgstr "Transfer to a person"
-
-#: src/moooney/nombres.py
-msgid "Transferencia de particular"
-msgstr "Transfer from a person"
-
-#: src/moooney/nombres.py
-msgid "Pago a particular"
-msgstr "Payment to a person"
-
-#: src/moooney/nombres.py
-msgid "Abono de particular"
-msgstr "Payment from a person"
-
-#: src/moooney/nombres.py
-msgid "Particular"
-msgstr "Person"
-
-#: src/moooney/nombres.py
-#, python-brace-format
-msgid "Devolución de {comercio}"
-msgstr "{comercio} (refund)"
-
-#: src/moooney/nombres.py
-#, python-brace-format
-msgid "Acciones de {comercio}"
-msgstr "{comercio} (shares)"
-
-#: src/moooney/nombres.py
-msgid "gastos adelantados"
-msgstr "expenses"
-
-#: src/moooney/nombres.py
-msgid "factura"
-msgstr "invoice"
-
-#: src/moooney/web/app.py
-#, python-brace-format
-msgid "No aparece {código} con precio en euros. Revisa el código."
-msgstr "{código} doesn’t show up with a price in euros. Check the code."
-
-#: src/moooney/web/templates/investments.html
-msgid "El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos. El listón es cada aportación actualizada con el IPC general del INE desde su mes. Los meses sin IPC publicado usan el último"
-msgstr "The statement doesn’t say how many units you bought: they’re estimated from the price on the day of each contribution, so the value is approximate and doesn’t take off purchase fees or taxes. The benchmark is each contribution updated with Spain’s general CPI (from its statistics office, INE) from its month onwards. Months with no published CPI use the latest one"
-
-#: src/moooney/web/templates/investments.html
-msgid "moooney solo busca precios de fondos e inflación en euros. Apunta <a href=\"#inv-banco\">lo que valen hoy</a> y desde ahí suma y resta lo que muevas."
-msgstr "moooney only looks up fund prices and inflation in euros. Enter <a href=\"#inv-banco\">what they’re worth today</a>, and from there it adds and subtracts what you move."
-
-#: src/moooney/web/templates/settings.html
-msgid "Idioma, modelos de IA, modo offline y límite de la tarjeta."
-msgstr "Language, AI models, offline mode and card limit."
-
-#: src/moooney/web/templates/transactions.html
-msgid "Cambiar la categoría de una fila corrige el comercio en todos sus movimientos."
-msgstr "Changing the category of a row corrects that merchant in all its transactions."
 

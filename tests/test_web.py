@@ -309,7 +309,7 @@ def test_elegir_periodo_aterriza_arriba(client):
     for path in ("/", "/?period=2026-Q4", "/?period=2026"):
         r = client.get(path)
         assert r.status_code == 200
-        assert "app.css?v=125" in r.text
+        assert "app.css?v=127" in r.text
         assert "resumen-top" in r.text  # el selector queda en la fila del título en todas las vistas
         for nodo in ('<div class="period-nav"', '<nav class="mbars"'):
             attrs = re.search(re.escape(nodo) + r"([^>]*)>", r.text)
@@ -621,8 +621,17 @@ def test_prueba_de_conexion_con_transporte_simulado(sin_modelos, monkeypatch):
     def prueba(respuesta):
         return service.test_llm_connection(service.Paths(REPO_CONFIG), transport=httpx.MockTransport(respuesta))
 
-    def ofrece(*ids):
-        return lambda r: httpx.Response(200, json={"data": [{"id": m} for m in ids]})
+    def ofrece(*ids, sabe=True, contexto=None):
+        def responde(r):
+            if r.url.path == "/api/ps":
+                return httpx.Response(200, json={"models": [{"name": m, "context_length": contexto} for m in ids]})
+            if r.url.path.endswith("/chat/completions"):
+                pedido = json.loads(r.content)
+                assert ("reasoning_effort" in pedido) == (r.url.port == 11434)  # Ollama haría pensar al modelo
+                llamadas = [{"id": "1", "function": {"name": "hora", "arguments": "{}"}}] if sabe else []
+                return httpx.Response(200, json={"choices": [{"message": {"content": "", "tool_calls": llamadas}}]})
+            return httpx.Response(200, json={"data": [{"id": m} for m in ids]})
+        return responde
 
     res = prueba(ofrece("uno:latest", "dos"))  # aún sin modelo: enseña los que hay para elegir
     assert not res["ok"] and res["models"] == ["uno:latest", "dos"] and "Elige uno" in res["message"]
@@ -630,6 +639,14 @@ def test_prueba_de_conexion_con_transporte_simulado(sin_modelos, monkeypatch):
     assert prueba(ofrece("uno:latest", "dos"))["ok"]
     res = prueba(ofrece("dos"))
     assert not res["ok"] and "no ofrece: uno" in res["message"]
+    res = prueba(ofrece("uno", sabe=False))
+    assert not res["ok"] and "Pregunta no funcionará" in res["message"]
+    monkeypatch.setenv("LITELLM_BASE_URL", "http://servidor.invalid:11434/v1")
+    res = prueba(ofrece("uno:latest", contexto=4096))  # lo que trae Ollama con menos de 24 GB
+    assert not res["ok"] and "4096 tokens" in res["message"] and "OLLAMA_CONTEXT_LENGTH=16384" in res["message"]
+    assert prueba(ofrece("uno:latest", contexto=16384))["ok"]
+    assert "Descarga uno" in prueba(ofrece())["message"]
+    monkeypatch.setenv("LITELLM_BASE_URL", "http://servidor.invalid/v1")
     assert "no acepta la clave" in prueba(lambda r: httpx.Response(401))["message"]
     assert "/v1" in prueba(lambda r: httpx.Response(404))["message"]
 
@@ -637,6 +654,37 @@ def test_prueba_de_conexion_con_transporte_simulado(sin_modelos, monkeypatch):
         raise httpx.ConnectError("[Errno -5] No address associated with hostname")
 
     assert prueba(sin_red)["message"] == "No funciona: no se llega al servidor. Revisa la dirección y la conexión."
+
+
+def test_probar_sin_guardar_busca_el_servidor_y_no_manda_la_clave_a_otro(sin_modelos, monkeypatch):
+    import httpx
+
+    from moooney.web import service
+
+    monkeypatch.delenv("MOOONEY_OFFLINE", raising=False)
+    monkeypatch.setenv("LITELLM_BASE_URL", "http://antes.invalid/v1")
+    monkeypatch.setenv("LITELLM_API_KEY", "inventada-1")
+    vistas = []
+
+    def responde(r):
+        vistas.append((r.url.host, r.headers.get("authorization")))
+        if r.url.host == "localhost":
+            raise httpx.ConnectError("no hay nadie")
+        return httpx.Response(200, json={"data": [{"id": "uno"}]})
+
+    de_verdad = service.test_llm_connection
+    monkeypatch.setattr(service, "test_llm_connection", lambda *a, **k: de_verdad(*a, **k, transport=httpx.MockTransport(responde)))
+    h = sin_modelos.post("/settings/test", data={"formulario": "1", "url": "", "redaccion": ""}).text
+    assert 'value="http://host.docker.internal:11434/v1"' in h and 'data-pon="uno"' in h
+    assert vistas == [("localhost", None), ("host.docker.internal", None), ("host.docker.internal", None)]
+    vistas.clear()
+    sin_modelos.post("/settings/test", data={"formulario": "1", "url": "http://nuevo.invalid/v1", "redaccion": ""})
+    sin_modelos.post("/settings/test", data={"formulario": "1", "url": "http://nuevo.invalid/v1", "key": "inventada-2", "redaccion": ""})
+    sin_modelos.post("/settings/test", data={"formulario": "1", "url": "http://antes.invalid/v1", "redaccion": ""})
+    assert vistas == [("nuevo.invalid", None), ("nuevo.invalid", "Bearer inventada-2"), ("antes.invalid", "Bearer inventada-1")]
+    assert "tiene que ser como" in sin_modelos.post("/settings/test", data={"formulario": "1", "url": "file:///etc"}).text
+    assert os.environ["LITELLM_BASE_URL"] == "http://antes.invalid/v1"  # probar no guarda
+    assert "ollama pull qwen3.5:4b" in sin_modelos.get("/settings").text
 
 
 def test_ajustes_textos_tokens_y_formularios(client, monkeypatch):

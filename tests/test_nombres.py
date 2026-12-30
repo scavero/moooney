@@ -71,3 +71,14 @@ def test_en_un_aviso_solo_cambia_el_nombre():
 ])
 def test_el_concepto_solo_se_repite_si_anade_algo(concepto, clave, sobra):
     assert repite(concepto, clave) is sobra
+
+
+def test_el_tema_de_un_bizum_se_lee_en_los_dos_idiomas():
+    from moooney.categorize.normalize import TEMAS_BIZUM
+    from moooney.nombres import _TEMAS
+
+    assert set(_TEMAS) == set(TEMAS_BIZUM)
+    assert legible("BIZUM RECIBIDO RESTAURANTES") == "Bizum recibido: restaurantes"
+    with idioma.escribe_en("en"):
+        assert legible("BIZUM RECIBIDO RESTAURANTES") == "Bizum received: eating out"
+        assert legible("BIZUM ENVIADO PIZZERIA LUNA") == "Bizum sent Pizzería Luna"
