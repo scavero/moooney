@@ -6,7 +6,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from moooney import envfile, pais
+from moooney import envfile, espacios, pais
 from moooney.analytics import alerts as alerts_mod
 from moooney.analytics import budgets as budgets_mod
 from moooney.analytics import periods
@@ -50,10 +50,20 @@ class _Ordenes(typer.core.TyperGroup):
             raise typer.Exit(code=1) from None
 
 
-app = typer.Typer(cls=_Ordenes, help="Pipeline local de finanzas personales.")
+app = typer.Typer(cls=_Ordenes)
 console = Console()
 
 CONFIG_OPTION = typer.Option(None, "--config", help="Ruta a settings.yaml.")
+
+
+_moneda: str | None = None  # `--moneda`, para toda la orden
+
+
+@app.callback()
+def _comun(moneda: str = typer.Option(None, "--moneda", metavar="CÓDIGO", help="Con varias monedas, las cuentas de esa (USD). Sin ella, las de siempre.")) -> None:
+    """Pipeline local de finanzas personales."""
+    global _moneda
+    _moneda = moneda and moneda.upper()
 
 
 def _settings(config: Path | None) -> Settings:
@@ -64,6 +74,12 @@ def _settings(config: Path | None) -> Settings:
         raise typer.Exit(code=1) from None
     # Claves: variable de entorno > data/.env (guardado desde la web) > ./.env
     envfile.load_env_files(settings.paths.db_path.parent)
+    if _moneda:
+        abiertas = espacios.todos(settings)
+        if (clave := espacios.busca(settings, _moneda)) is None:
+            console.print(f"[red]No hay cuentas en {_moneda}. Hay: {', '.join(map(espacios.codigo, abiertas.values()))}[/red]")
+            raise typer.Exit(code=1)
+        settings = abiertas[clave]
     return settings
 
 
@@ -167,7 +183,7 @@ def reset(
             return
         from moooney.db.lock import pipeline_lock
 
-        with pipeline_lock(settings.paths.db_path):
+        with pipeline_lock(settings.cerrojo):
             r = reset_data(conn, settings)
         console.print(f"Borrados {r.movimientos} movimientos, {r.importaciones} importaciones, {r.excel} Excel, "
                       f"{r.csv} CSV limpios y {r.informes} informes. La memoria de comercios se conserva.")
@@ -214,7 +230,7 @@ def backup(
         from moooney.db.lock import pipeline_lock
 
         try:
-            with pipeline_lock(db):  # espera a que acaben la web y la vigilancia
+            with pipeline_lock(settings.cerrojo):  # espera a que acaben la web y la vigilancia
                 previa = restore_backup(fichero, db, dest)
         except (FileNotFoundError, ValueError) as e:
             console.print(f"[red]No se ha restaurado nada: {e}[/red]")
@@ -283,6 +299,9 @@ def status(config: Path = CONFIG_OPTION) -> None:
     table.add_row("Sin categoría", f"{st['uncategorized']:,}")
     table.add_row("Imports", str(st["imports"]))
     table.add_row("Último import", st["last_import_at"] or "—")
+    if len(abiertas := espacios.todos(settings)) > 1:
+        table.add_row("Moneda", espacios.codigo(settings))
+        table.add_row("Otras (--moneda)", ", ".join(c for s in abiertas.values() if (c := espacios.codigo(s)) != espacios.codigo(settings)))
     console.print(table)
 
 
@@ -347,7 +366,7 @@ def categorize(
     Es el mismo trabajo que la web y la vigilancia (`service.job_categorize`); aquí solo se añade el ensayo
     sin escribir (`--dry-run`)."""
     settings = _settings(config)
-    paths = _paths(config)
+    paths = _paths(config, settings)
     try:
         taxonomy = load_taxonomy(paths.categories)
         load_rules(paths.rules, taxonomy)
@@ -417,8 +436,8 @@ def enrich(
     """Busca en Nominatim/buscadores qué es un comercio dudoso y repregunta al modelo."""
     settings = _settings(config)
     try:
-        taxonomy = load_taxonomy(_paths(config).categories)
-        enr = load_enrichment_settings(_paths(config).enrichment)
+        taxonomy = load_taxonomy(_paths(config, settings).categories)
+        enr = load_enrichment_settings(_paths(config, settings).enrichment)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=1) from None
@@ -471,7 +490,7 @@ def enrich(
             console.print("[red]MOOONEY_OFFLINE=1: enrich necesita red[/red]")
             raise typer.Exit(code=1)
         try:
-            llm = load_llm_settings(_paths(config).llm)
+            llm = load_llm_settings(_paths(config, settings).llm)
         except FileNotFoundError as e:
             console.print(f"[red]{e}[/red]")
             raise typer.Exit(code=1) from None
@@ -549,7 +568,7 @@ def review(
     """Revisa claves con confianza baja o en Otros y las corrige a mano."""
     settings = _settings(config)
     try:
-        taxonomy = load_taxonomy(_paths(config).categories)
+        taxonomy = load_taxonomy(_paths(config, settings).categories)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=1) from None
@@ -642,8 +661,8 @@ def eval_modelo(
     settings = _settings(config)
     etiquetas = etiquetas or raiz() / "data/eval/merchants_labeled.csv"
     try:
-        taxonomy = load_taxonomy(_paths(config).categories)
-        llm = load_llm_settings(_paths(config).llm)
+        taxonomy = load_taxonomy(_paths(config, settings).categories)
+        llm = load_llm_settings(_paths(config, settings).llm)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=1) from None
@@ -732,9 +751,9 @@ def _delta(v: float | None) -> str:
     return f"[{color}]{'+' if v > 0 else ''}{_eur(v)}[/{color}]"
 
 
-def _paths(config: Path | None):
+def _paths(config: Path | None, settings: Settings):
     """Rutas de config junto a settings.yaml, como en la web (respeta --config)."""
-    return service.Paths(config.parent if config else config_dir())
+    return service.Paths(config.parent if config else config_dir(), settings)
 
 
 @app.command()
@@ -834,13 +853,13 @@ def budget_init(
 ) -> None:
     """Propone límites por categoría (mediana del histórico menos un recorte) y los guarda."""
     settings = _settings(config)
-    path = _paths(config).budgets
+    path = _paths(config, settings).budgets
     if path.exists() and not force:
         console.print(f"[yellow]{path} ya existe; usa --force para regenerarlo[/yellow]")
         raise typer.Exit(code=1)
     conn = repo.connect(settings.paths.db_path)
     try:
-        proposal = service.propose_and_save_budgets(conn, _paths(config), months=months, cut=cut)
+        proposal = service.propose_and_save_budgets(conn, _paths(config, settings), months=months, cut=cut)
     finally:
         conn.close()
     if not proposal:
@@ -865,7 +884,7 @@ def budget_set(
     """Fija el límite de una categoría (para el mes actual y los siguientes)."""
     settings = _settings(config)
     try:
-        taxonomy = load_taxonomy(_paths(config).categories)
+        taxonomy = load_taxonomy(_paths(config, settings).categories)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=1) from None
@@ -874,7 +893,7 @@ def budget_set(
         raise typer.Exit(code=1)
     conn = repo.connect(settings.paths.db_path)
     try:
-        service.set_budget(conn, _paths(config), categoria, importe)
+        service.set_budget(conn, _paths(config, settings), categoria, importe)
     except ValueError as e:
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(code=1) from None
@@ -893,7 +912,7 @@ def budget_show(
 ) -> None:
     """Gastado frente a presupuesto, con proyección a fin de mes."""
     settings = _settings(config)
-    limits_cfg = budgets_mod.load_budgets_config(_paths(config).budgets)
+    limits_cfg = budgets_mod.load_budgets_config(_paths(config, settings).budgets)
     conn = repo.connect(settings.paths.db_path)
     try:
         as_of = periods.as_of_date(conn)
@@ -936,7 +955,7 @@ def alerts(
         if as_of is None:
             console.print("[red]no hay transacciones[/red]")
             raise typer.Exit(code=1)
-        detectadas, nuevas = service.refresh_alerts(conn, _paths(config))
+        detectadas, nuevas = service.refresh_alerts(conn, _paths(config, settings))
         pendientes = alerts_mod.pending_alerts(conn)
     finally:
         conn.close()
@@ -988,7 +1007,7 @@ def ask(
     from moooney.chat import agent
     from moooney.llm.ocultos import visible
     settings = _settings(config)
-    paths = _paths(config)
+    paths = _paths(config, settings)
     conn = repo.connect(settings.paths.db_path)
     try:
         if new:
@@ -1020,7 +1039,7 @@ def watch(
     settings = _settings(config)
     console.print(f"vigilando {settings.paths.excel_dir} cada {interval:.0f} s (Ctrl+C para parar)")
     try:
-        runs = watch_loop(settings, _paths(config).config_dir, lambda line: console.print(line, markup=False),
+        runs = watch_loop(espacios.principal(settings), _paths(config, settings).config_dir, lambda line: console.print(line, markup=False),
                           interval=interval, once=once)
     except KeyboardInterrupt:
         console.print("parado")
@@ -1112,7 +1131,7 @@ def export(
     from moooney.export import write_csv
 
     settings = _settings(config)
-    out = out or raiz() / "data/clean/movimientos.csv"
+    out = out or (settings.paths.clean_dir if settings.principal else raiz() / "data/clean") / "movimientos.csv"
     conn = repo.connect(settings.paths.db_path)
     try:
         n = write_csv(conn, out, month=month, category=category)

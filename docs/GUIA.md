@@ -22,8 +22,8 @@ Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inven
      traiga el saldo de cada movimiento: con él se comprueba que todo está bien leído. La primera vez se abre
      *¿Lo leo bien?*, con los movimientos ya interpretados. Compáralos con los de tu banco, cambia lo que no cuadre e
      impórtalos. El siguiente extracto de ese banco ya se reconoce.
-   - **Moneda**: la pone tu primer extracto. Si el banco solo escribe «$», moooney te pregunta cuál es. Para empezar con otra, deshaz antes lo
-     importado.
+   - **Moneda**: la pone tu primer extracto. Si el banco solo escribe «$», moooney te pregunta cuál es. Si subes uno en otra
+     moneda, te ofrece llevarla aparte: ver [Varias monedas](#varias-monedas).
    - **Si te equivocas**, *Deshacer* en el historial de *Importar* quita ese extracto entero.
 
    Se detecta el banco por la cabecera del fichero; puedes mezclar bancos en la misma carpeta. Los
@@ -174,6 +174,22 @@ moneda es de un solo país); si las deja, te lo pregunta. Al cambiarlo se repasa
   reconocen las marcas internacionales; el resto lo decides tú o el modelo.
 - **Precios de los fondos**: se buscan en la moneda de tus cuentas. Los de Estados Unidos no suelen encontrarse: pon tú el valor.
 
+## Varias monedas
+
+Cada moneda tiene sus propias cuentas: nunca se suman ni se convierten. Al subir en *Importar* un extracto en otra, moooney te lo dice y
+espera a que pulses «Abrir cuentas en…». Desde entonces hay un selector pequeño en el menú, y toda la app enseña solo la elegida. Los
+siguientes extractos van solos a la suya. Con una sola moneda no verás nada de esto.
+
+- **Va por moneda**: extractos, movimientos, categorías que corriges, presupuestos, metas, inversiones, avisos, conversaciones, deuda declarada,
+  país, inflación, formatos de banco que enseñas y copias. Deshacer, borrar los datos y restaurar solo tocan la que estás viendo.
+- **Es común**: contraseña, idioma, modelos y reglas de comercios, también las tuyas.
+- **Dónde están**: las primeras siguen en `data/moooney.db`; las demás, en `data/monedas/USD/`, con su base, `excel/`, `backups/` y `budgets.yaml`.
+  Para llevártelo todo, copia la carpeta `data` entera, no solo la primera base.
+- **Vigilancia**: `moooney watch` mira la carpeta de cada moneda. Un extracto de otra ya abierta que dejes en `data/excel/` se pasa a la suya. Si no
+  está abierta, no se importa y lo dice.
+- **Terminal**: `moooney --moneda USD status`, y así con cualquier orden. Sin `--moneda`, las primeras.
+- **Fuera de la web**: `/api/summary?moneda=USD`. Sin ella, las primeras. Con varias, la respuesta trae `moneda`.
+
 ## Privacidad
 
 - `data/`, `reports/`, `config/budgets.yaml` y `.env` están ignorados por git y fuera de la imagen Docker.
@@ -285,7 +301,7 @@ Importer la configuración de `/transactions/firefly-importer.json`, que asigna 
 
 ## CLI
 
-Todo lo de la web, desde la terminal. `uv run moooney --help` lista los comandos:
+Todo lo de la web, desde la terminal. `uv run moooney --help` lista los comandos. Con [varias monedas](#varias-monedas), `--moneda USD` delante del comando:
 
 | Comando | Qué hace |
 |---|---|
@@ -329,7 +345,7 @@ Para pasar de un clon al paquete, copia dentro tus carpetas `data`, `config` y `
 | `config/rules.local.yaml` | Reglas propias (comercios de tu zona, servicios que usas); ignorado por git y con prioridad sobre las demás, en cualquier país |
 | `config/llm.yaml` | Servidor y modelos por defecto (vacío). Lo que pongas en *Ajustes* manda |
 | `config/enrichment.yaml` | Enriquecimiento: disparador, vetos, proveedores, tope de consultas. Viene apagado; el interruptor de la web guarda tu elección en `enrichment.local.yaml` (fuera de git). Solo se buscan compras con tarjeta |
-| `config/budgets.yaml` | Tus límites mensuales (ignorado por git; `budget init` lo crea) |
+| `config/budgets.yaml` | Tus límites mensuales (ignorado por git; `budget init` lo crea). Los de otra moneda, en su carpeta |
 | `data/.env` | Lo guardado desde *Ajustes*, claves incluidas (ignorado; manda sobre `./.env`, no sobre el entorno) |
 
 Otro banco no necesita configuración: se le enseña a moooney en *Importar* y lo aprendido queda en la base

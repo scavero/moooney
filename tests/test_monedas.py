@@ -93,7 +93,7 @@ def test_una_base_de_antes_es_de_euros(base):
     _mete(base, "EUR")
     conn.execute("DELETE FROM meta WHERE key = 'moneda'")
     conn.commit()
-    with pytest.raises(ParseError, match="tus cuentas, en euros"):
+    with pytest.raises(ParseError, match="estas cuentas, en euros"):
         _mete(base, "USD", "2222", "b")
 
 
@@ -186,7 +186,7 @@ def test_web_en_otra_moneda(web):  # noqa: F811
         assert not re.search(r"\d\s?€|\(€\)", re.sub(r"(?s)<script.*?</script>", "", r.text)), ruta
     assert "90.000\u00a0¥" in c.get("/transactions").text
     r = c.post("/pipeline/upload", files=[("files", ("eur.ofx", OFX.format(moneda="EUR", cuenta="2222"), "x"))])
-    assert "moooney lleva una sola moneda" in r.text
+    assert "Abrir cuentas en euros" in r.text
 
 
 def test_web_un_simbolo_de_varios_paises_lo_aclara_la_persona(web):  # noqa: F811

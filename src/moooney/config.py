@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, PrivateAttr, field_validator
 
 # Columnas destino del parser. 'account' se deriva del IBAN, no de una columna.
 TARGET_COLUMNS = ["date", "value_date", "concept", "amount", "balance"]
@@ -133,6 +133,21 @@ class Settings(BaseModel):
     paths: PathsSettings = PathsSettings()
     parser: ParserSettings
     banks: list[ParserSettings] = []
+    _principal: "Settings | None" = PrivateAttr(None)
+
+    @property
+    def principal(self) -> "Settings | None":
+        """En las rutas de otra moneda (espacios.py), los ajustes de la de siempre; en ellos, None."""
+        return self._principal
+
+    @principal.setter
+    def principal(self, s: "Settings") -> None:
+        self._principal = s
+
+    @property
+    def cerrojo(self) -> Path:
+        """La base cuyo cerrojo se coge para trabajar: uno para todas las monedas, que un extracto puede pasar de una a otra."""
+        return (self._principal or self).paths.db_path
 
     @property
     def profiles(self) -> list[ParserSettings]:
@@ -147,6 +162,10 @@ def carpeta_de_copias(db_path: Path) -> Path:
     return _copias.get(db_path.resolve(), db_path.parent / "backups")
 
 
+def apunta_copias(settings: Settings) -> None:
+    _copias[settings.paths.db_path.resolve()] = settings.paths.backups_dir
+
+
 def load_settings(path: Path | None = None) -> Settings:
     """Carga settings.yaml. Sin `path`, el de `config_dir()`, y sus rutas relativas cuelgan de `raiz()`."""
     base = Path() if path else raiz()
@@ -157,5 +176,5 @@ def load_settings(path: Path | None = None) -> Settings:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     settings = Settings.model_validate(data)
     settings.paths = PathsSettings(**{nombre: base / ruta for nombre, ruta in settings.paths})
-    _copias[settings.paths.db_path.resolve()] = settings.paths.backups_dir
+    apunta_copias(settings)
     return settings

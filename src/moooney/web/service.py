@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from moooney import pais
+from moooney import espacios, pais
 from moooney.analytics import alerts as alerts_mod
 from moooney.analytics import budgets as budgets_mod
 from moooney.analytics import periods
@@ -56,13 +56,13 @@ def _now() -> str:
 
 
 class Paths:
-    """Rutas de configuración junto a settings.yaml (por defecto, config/)."""
+    """Rutas de configuración junto a settings.yaml (por defecto, config/). Los límites son dinero: cada moneda tiene los suyos."""
 
-    def __init__(self, config_dir: Path) -> None:
+    def __init__(self, config_dir: Path, settings: Settings | None = None) -> None:
         self.config_dir = config_dir
         self.llm = config_dir / "llm.yaml"
         self.enrichment = config_dir / "enrichment.yaml"
-        self.budgets = config_dir / "budgets.yaml"
+        self.budgets = espacios.ruta_presupuestos(settings, config_dir) if settings else config_dir / "budgets.yaml"
         self.categories = config_dir / "categories.yaml"
         self.rules = config_dir / "rules.yaml"
 
@@ -726,7 +726,7 @@ def chat_ask(conn: sqlite3.Connection, paths: Paths, question: str):
     return answer
 
 
-def recurring_calendar(rows, as_of: str | None, *, months: int = 3) -> str:
+def recurring_calendar(rows, as_of: str | None, *, months: int = 3, de: str = "") -> str:
     """iCalendar con las próximas apariciones (hasta `months` meses) de cada recurrente activo."""
     from datetime import date, timedelta
 
@@ -735,7 +735,7 @@ def recurring_calendar(rows, as_of: str | None, *, months: int = 3) -> str:
     if not as_of:
         return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//moooney//ES\r\nEND:VCALENDAR\r\n"
     hasta = (date.fromisoformat(as_of) + timedelta(days=31 * months)).isoformat()
-    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//moooney//ES", "X-WR-CALNAME:" + _("moooney recurrentes")]
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//moooney//ES", "X-WR-CALNAME:" + _("moooney recurrentes") + de]
     for r in rows:
         for d in map(date.fromisoformat, vencimientos(r, as_of, hasta)):
             signo = _("Ingreso") if r["flow_type"] == "income" else _("Cargo")

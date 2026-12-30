@@ -1,4 +1,5 @@
-{% if error %}
+{% if otra %}{% include "partials/otra_moneda.html" %}
+{% elif error %}
 <div class="notice crit" role="alert">{{ _('<strong>Todavía no puedo leerlo:</strong> {motivo}.', motivo=error) }}{% if not leido %} {{ _('Revisa abajo qué es cada columna.') }}{% endif %}</div>
 {% elif mal_leido %}
 <div class="notice crit" role="alert">{{ _('<strong>Los saldos no cuadran:</strong> fallan {n} de {total}. Alguna columna, el signo o los céntimos no son los que digo. Corrígelo abajo o, si el saldo de este banco no sirve, ponlo como «no viene».', n=r.descuadres, total=r.con_saldo) }}</div>

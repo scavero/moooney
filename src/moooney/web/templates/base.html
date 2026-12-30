@@ -109,6 +109,9 @@
       <a class="brand" href="/" aria-label="moooney"><span class="solo-panel">m</span>oo<b>o</b><span class="solo-panel">ney</span></a>
       <button type="button" id="side-toggle" onclick="toggleSide()" aria-controls="side-nav" aria-expanded="true" aria-label="{{ _('Reducir el panel a iconos') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14"/></svg></button>
     </div>
+    {% if monedas_abiertas %}
+    <div class="monedas" role="group" aria-label="{{ _('Moneda') }}">{% for clave, m in monedas_abiertas.items() %}<a href="/moneda/{{ clave }}?next={{ misma_pagina }}" title="{{ nombre_moneda(m)|mayuscula }}"{% if clave == clave_moneda %} aria-current="true"{% endif %}>{{ m.codigo }}</a>{% endfor %}</div>
+    {% endif %}
     <nav id="side-nav" aria-label="{{ _('Secciones') }}">
       {# Cinco secciones y «Datos» aparte (SECTIONS en app.py); las páginas que comparten sección son pestañas dentro. #}
       {% for name, href, tabs in SECTIONS %}
@@ -145,7 +148,7 @@
     <button type="button" id="more-btn" class="{{ '' if section in ('Resumen', 'Tendencias', 'Movimientos', 'Pregunta') else 'active' }}" aria-expanded="false" aria-controls="side-nav" onclick="toggleNav()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>{{ _('Más') }}{% if merchants_counts.dudosas or alerts_counts.total %}<span class="dot" title="{{ _('hay comercios o avisos por revisar') }}"></span>{% endif %}</button>
   </nav>
-  <main class="content" id="contenido" data-simbolo="{{ moneda().simbolo }}" data-decimales="{{ moneda().decimales }}"{% if idioma.moneda_delante() %} data-delante{% endif %} tabindex="-1">
+  <main class="content" id="contenido" {% if clave_moneda and not snapshot %} data-moneda="{{ clave_moneda }}"{% endif %} data-simbolo="{{ moneda().simbolo }}" data-decimales="{{ moneda().decimales }}"{% if idioma.moneda_delante() %} data-delante{% endif %} tabindex="-1">
     {% if snapshot %}
     <div class="demo-bar"><span>{{ _('<strong>Demo de solo lectura.</strong> Dos años de movimientos inventados; los cambios no se guardan.') }}</span><span class="demo-enlaces">{% for codigo, nombre in idioma.disponibles().items() if codigo != idioma.actual() %}<a href="#idioma-{{ codigo }}" lang="{{ codigo }}" hreflang="{{ codigo }}">{{ nombre }}</a>{% endfor %}<a href="https://github.com/scavero/moooney">{{ _('Úsalo con tus datos') }}</a></span></div>
     {% elif demo_mode %}
@@ -174,6 +177,12 @@
 (function () {
   if (window.__moooneyBase) return;
   window.__moooneyBase = true;
+  // Con cuentas en varias monedas, lo que se hace desde esta página va a las que enseña, aunque en otra pestaña se estén viendo otras:
+  // en cada petición de htmx y, para lo que navega sin él, en la cookie en cuanto se toca la página.
+  const cuentas = () => document.getElementById('contenido')?.dataset.moneda;
+  document.body.addEventListener('htmx:configRequest', (e) => { if (cuentas()) e.detail.headers['X-Moneda'] = cuentas(); });
+  const apunta = () => { if (cuentas()) document.cookie = 'moooney_moneda=' + cuentas() + '; path=/; samesite=lax'; };
+  ['pointerdown', 'keydown', 'focus'].forEach((ev) => window.addEventListener(ev, apunta, true));
   // Etiqueta del botón y gráficas. Las gráficas miden sus textos al pintarse: antes de que llegue la tipografía saldrían cortados.
   window.addEventListener('DOMContentLoaded', () => window.applySide());
   window.addEventListener('DOMContentLoaded', () => document.fonts.load('13px "Work Sans"').then(window.applyTheme, window.applyTheme));

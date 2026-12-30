@@ -128,7 +128,7 @@
 
 <div class="card section">
   <h2 style="margin-bottom:4px">{{ _('Qué ha salido de aquí') }}</h2>
-  <div class="concept" style="margin-bottom:8px">{{ _('Llamadas a modelos y consultas a Internet, registradas una a una.') }}</div>
+  <div class="concept" style="margin-bottom:8px">{{ _('Llamadas a modelos y consultas a Internet, registradas una a una.') }}{% if monedas_abiertas %} {{ _('Solo lo de tus cuentas en {moneda}.', moneda=nombre_moneda(moneda())) }}{% endif %}</div>
   <div class="scroll-x" tabindex="0" role="region" aria-label="{{ _('Llamadas registradas') }}">
   <table class="keys-table" data-more="8">
     <tr><th>{{ _('Destino') }}</th><th>{{ _('Para qué') }}</th><th class="num">{{ _('Veces') }}</th><th>{{ _('Última') }}</th></tr>

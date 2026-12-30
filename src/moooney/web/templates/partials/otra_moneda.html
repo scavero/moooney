@@ -1,0 +1,7 @@
+{# Un extracto en otra moneda. `suelto` es fuera del formulario del banco, que ya es uno y no admite otro dentro. #}
+<div class="notice">{% if suelto %}<strong>{{ fichero }}</strong>: {% endif %}{{ _('Está en {moneda} y estas cuentas, en {tuya}. No se mezclan ni se convierten: cada moneda va aparte.', moneda=nombre_moneda(otra), tuya=nombre_moneda(moneda())) }}{% if not abierta %} {{ _('Podrás cambiar de una a otra en el menú.') }}{% endif %}
+  <div style="margin-top:8px">
+  {%- if suelto %}<form method="post" action="/moneda/{{ otra.codigo }}/abrir/{{ digest }}">{% endif -%}
+  <button class="btn small" type="submit"{% if not suelto %} formaction="/moneda/{{ otra.codigo }}/abrir/{{ digest }}" formnovalidate{% endif %}>{{ _('Pasarlo a mis cuentas en {moneda}', moneda=nombre_moneda(otra)) if abierta else _('Abrir cuentas en {moneda}', moneda=nombre_moneda(otra)) }}</button>
+  {%- if suelto %}</form>{% endif -%}
+  </div></div>

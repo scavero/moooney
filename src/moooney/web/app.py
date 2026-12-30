@@ -15,8 +15,9 @@ import re
 import sqlite3
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import closing
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -34,7 +35,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.staticfiles import StaticFiles
 
-from moooney import envfile, idioma, monedas, pais
+from moooney import envfile, espacios, idioma, monedas, pais
 from moooney.analytics import alerts as alerts_mod
 from moooney.analytics import budgets as budgets_mod
 from moooney.analytics import duplicates as duplicates_mod
@@ -67,12 +68,13 @@ from moooney.export import export_filename, transactions_csv
 from moooney.idioma import N_, _, ngettext
 from moooney.ingest import perfil as perfiles
 from moooney.ingest.formatos import etiqueta
-from moooney.ingest.load import balance_gaps, find_overlap_duplicates, moneda_para
+from moooney.ingest.load import OtraMoneda, balance_gaps, find_overlap_duplicates, moneda_para
 from moooney.ingest.parse_santander import ParseError, normalize_name
 from moooney.ingest.reset import CONFIRM_WORD
 from moooney.ingest.tablas import lee_tabla
 from moooney.ingest.upload import (
     MAX_BYTES,
+    UploadResult,
     acepta,
     descarta,
     excel_name,
@@ -155,9 +157,9 @@ class AppState:
     jobs: JobRegistry
     force_demo: bool = False
     env_sources: dict[str, str] | None = None  # de dónde salió cada clave (entorno o fichero)
-    # Lo que decía cada comercio antes de corregirlo, para «Deshacer»: {(demo, clave): fila de merchants}.
+    # Lo que decía cada comercio antes de corregirlo, para «Deshacer»: {(base, clave): fila de merchants}.
     # shortcut: en memoria, porque el aviso dura segundos; si se quiere deshacer tras un reinicio, a una tabla.
-    antes: dict[tuple[bool, str], dict] = field(default_factory=dict)
+    antes: dict[tuple[Path, str], dict] = field(default_factory=dict)
     en_red: bool = False  # escucha fuera de este equipo (`web --host`)
     propuesto: str = ""  # el idioma del navegador con que se enseña una instalación nueva, hasta que se guarda
     compartido: str = ""  # lo que contestó la última subida con «Compartir», para enseñarlo una vez en Importar
@@ -332,6 +334,7 @@ SECTIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
 ]
 
 # Direcciones que pertenecen a una sección sin ser una pestaña suya.
+RUTAS = {h for _s, href, tabs in SECTIONS for h in (href, *(t for _t, t in tabs))}
 EXTRA_PATHS = {"Plan": ["/goals"], "Resumen": ["/recurring"]}
 
 
@@ -716,6 +719,7 @@ def md_html(text: str, extensions: tuple[str, ...] = ()) -> str:
 # La página solo carga y envía a esta web. Las plantillas llevan guiones y atributos hx-on, que htmx evalúa: de ahí los dos «unsafe».
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; "
        "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+MONEDA = "moooney_moneda"  # cookie: las cuentas que se están viendo, si hay de varias monedas (clave de espacios.py)
 VE_DEMO = "moooney_demo"  # cookie: quien aún no tiene datos ha pedido ver la demo
 LOGIN_MAX_FAILS = 5  # intentos fallidos por IP ...
 LOGIN_WINDOW = 15 * 60  # ... en esta ventana (segundos); después, a esperar
@@ -798,8 +802,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     state = AppState(settings=settings, paths=Paths(carpeta_config), jobs=JobRegistry(settings.paths.db_path), force_demo=force_demo,
                      env_sources=env_sources)
 
-    if settings.paths.db_path.exists():  # al arrancar y no en la primera visita: si hay que actualizarla, o es más nueva, se sabe ya
-        repo.connect(settings.paths.db_path).close()
+    for s in espacios.todos(settings).values():
+        if s.paths.db_path.exists():  # al arrancar y no en la primera visita: si hay que actualizarla, o es más nueva, se sabe ya
+            repo.connect(s.paths.db_path).close()
 
     app = FastAPI(title="moooney", docs_url=None, redoc_url=None)
     app.state.moooney = state
@@ -838,6 +843,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     creds = [] if snapshot else auth.accounts()
     proxy_auth = not snapshot and auth.proxy_auth_on()  # Authelia/Authentik delante (ver web/auth.py)
     templates.env.globals["auth_on"] = bool(creds)
+    templates.env.globals["job_de_aqui"] = lambda job: _clave.get() in job.de
 
     @app.get("/health", include_in_schema=False)
     def health() -> Response:
@@ -864,6 +870,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                             status_code=400, media_type="text/plain")
         if not request.url.path.startswith("/static/"):
             propone_idioma(request)
+            if not elige_moneda(request):
+                return pagina_error(request, 404, _("Esas cuentas no están"), _("No hay ninguna en esa moneda. Vuelve al Resumen."), "moneda")
             monedas.usa_la_de(active().settings.paths.db_path)  # aquí y no en `get_db`: lo que pone una dependencia no llega a la página
         resp = await call_next(request)
         resp.headers.setdefault("Content-Security-Policy", CSP)
@@ -974,22 +982,52 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             return resp
 
     _demo_cache: dict[str, Active] = {}
-    _vacia: list = [0.0, True]  # [hasta cuándo vale, resultado]
+    _vacias: dict[Path, tuple[float, bool]] = {}  # {base: (hasta cuándo vale, resultado)}
+    _clave: ContextVar[str] = ContextVar("cuentas", default=espacios.PRINCIPAL)
 
-    def real_is_empty() -> bool:
+    def elige_moneda(request: Request) -> bool:
+        """De qué moneda son las cuentas de esta petición: las de la página desde la que se pide (`X-Moneda`, en base.html) o, sin ella, las
+        últimas que se miraron. False si pide unas que no hay: nunca se cambia por otras sin decirlo."""
+        if force_demo or snapshot:
+            return True
+        abiertas = espacios.todos(state.settings)
+        if pedida := request.headers.get("x-moneda") or request.query_params.get("moneda"):
+            if (clave := espacios.busca(state.settings, pedida)) is None:
+                return False
+        elif (clave := request.cookies.get(MONEDA)) not in abiertas:
+            clave = espacios.PRINCIPAL if len(abiertas) == 1 else next((c for c, s in abiertas.items() if not is_empty(s)), espacios.PRINCIPAL)
+        _clave.set(clave)
+        return True
+
+    def aqui() -> Settings:
+        """Las cuentas del usuario que está viendo, aunque estén vacías y la página enseñe la demo."""
+        return state.settings if (clave := _clave.get()) == espacios.PRINCIPAL else espacios.de(state.settings, clave)
+
+    def rutas(s: Settings) -> Paths:
+        return Paths(state.paths.config_dir, s)
+
+    def cambia_a(request: Request, clave: str, destino: str) -> Response:
+        """Página entera: lo que se pida con la de antes delante iría a sus cuentas."""
+        resp = Response(headers={"HX-Redirect": destino}) if request.headers.get("hx-request") else RedirectResponse(destino, status_code=303)
+        resp.set_cookie(MONEDA, clave, samesite="lax")  # la escribe también base.html
+        return resp
+
+    def is_empty(s: Settings) -> bool:
         # una petición del resumen preguntaba tres veces (abrir la base y contar). «Hay datos» se recuerda 2 s;
         # «vacía» no, para que al importar desaparezca la demo en la siguiente página.
-        if time.monotonic() >= _vacia[0]:
-            vacia = _real_is_empty(state.settings)
-            _vacia[:] = [0.0 if vacia else time.monotonic() + 2.0, vacia]
-        return _vacia[1]
+        base = s.paths.db_path
+        hasta, vacia = _vacias.get(base, (0.0, True))
+        if time.monotonic() >= hasta:
+            vacia = _real_is_empty(s)
+            _vacias[base] = 0.0 if vacia else time.monotonic() + 2.0, vacia
+        return vacia
 
     def propone_idioma(request: Request) -> None:
         """Una instalación sin estrenar y sin idioma elegido se enseña en el del navegador. Queda guardado al hacer algo en ella, para que
         valga también en los trabajos, o cuando la vigilancia le mete datos."""
         if snapshot or os.environ.get(idioma.VARIABLE):
             return
-        if real_is_empty() and _sin_estrenar(state.settings):
+        if is_empty(state.settings) and _sin_estrenar(state.settings):
             state.propuesto = idioma.del_navegador(request.headers.get("accept-language", "")) or state.propuesto
             guardar = request.method not in ("GET", "HEAD", "OPTIONS")
         else:
@@ -1012,12 +1050,14 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     def deshacer(conn: sqlite3.Connection, key: str) -> None:
         a = active()
-        service.undo_merchant_category(conn, taxonomy(), key, "", paths=a.paths, antes=state.antes.pop((a.demo, key), None))
+        service.undo_merchant_category(conn, taxonomy(), key, "", paths=a.paths, antes=state.antes.pop((a.settings.paths.db_path, key), None))
 
     def active() -> Active:
         """Datos del usuario si existen; si la base real está vacía, la demo (marcada como tal)."""
-        if not state.force_demo and not real_is_empty():
-            return Active(state.settings, state.paths, demo=False)
+        if not state.force_demo:
+            s = aqui()
+            if not is_empty(s) or any(not is_empty(o) for o in espacios.todos(state.settings).values()):
+                return Active(s, rutas(s), demo=False)
         codigo = idioma.actual()
         if codigo not in _demo_cache:
             sp = demo_settings_path(state.settings, state.paths.config_dir)
@@ -1049,9 +1089,51 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             "offline": offline_enabled(),
             "pais": pais.guardado(conn),
             "demo_mode": active().demo,
-            "excel_dir": state.settings.paths.excel_dir,
+            "excel_dir": aqui().paths.excel_dir,
+            "clave_moneda": _clave.get(), "monedas_abiertas": monedas_abiertas(),
+            "misma_pagina": request.url.path if request.url.path in RUTAS else "/",  # al cambiar de moneda
         }
         return templates.TemplateResponse(request, template, {**base, **ctx})
+
+    def monedas_abiertas() -> dict[str, monedas.Moneda]:
+        """Entre las que se puede elegir: las que tienen movimientos y la que se está viendo. Vacío si no hay más que una."""
+        abiertas = {} if force_demo or snapshot else espacios.todos(state.settings)
+        if len(abiertas) < 2:
+            return {}
+        con_algo = {c: monedas.MONEDAS[espacios.codigo(s)] for c, s in abiertas.items() if c == _clave.get() or not is_empty(s)}
+        return con_algo if len(con_algo) > 1 else {}
+
+    @app.get("/moneda/{clave}")
+    def moneda_ver(request: Request, clave: str, next: str = "/"):
+        if clave not in espacios.todos(state.settings):
+            raise HTTPException(status_code=404)
+        return cambia_a(request, clave, auth.safe_next(next))
+
+    @app.post("/moneda/{codigo}/abrir/{digest}")
+    def moneda_abre(request: Request, codigo: str, digest: str):
+        """Un extracto en otra moneda, que espera en estas cuentas, pasa a las de la suya. Si no las hay, se abren."""
+        s = aqui()
+        if (f := por_revisar(s.paths.excel_dir, digest)) is None:
+            raise HTTPException(status_code=404, detail=_("Ese extracto ya no está. Súbelo otra vez."))
+        if codigo not in monedas.MONEDAS:
+            raise HTTPException(status_code=400)
+        nombre, content = f.name.split("_", 1)[1], f.read_bytes()
+        clave = espacios.abre(state.settings, codigo)
+        d = espacios.todos(state.settings)[clave]
+        with closing(repo.connect(d.paths.db_path)) as conn:
+            r = save_upload(d.paths.excel_dir, nombre, content, d.profiles, conn)
+        if d.paths.excel_dir != s.paths.excel_dir:
+            descarta(s.paths.excel_dir, digest)
+        if r.revisar and not r.otra:
+            return cambia_a(request, clave, f"/pipeline/banco/{r.revisar}")
+        aviso = "" if r.ok else f"{r.filename}: {r.message}"
+        if r.ok:
+            try:
+                importa_subidos({clave: [f"{r.filename}: {r.message}"]})
+            except RuntimeError as e:
+                aviso = _("Extracto guardado, pero {motivo}. Cuando termine, pulsa «Importar».", motivo=e)
+        state.compartido = aviso and f'<div class="notice warn">{html.escape(aviso)}</div>'
+        return cambia_a(request, clave, "/pipeline")
 
     def taxonomy():
         return service.taxonomy_for(active().paths)
@@ -1286,7 +1368,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             finally:
                 conn.close()
         try:
-            job = state.jobs.start(N_("Buscar qué inversiones son"), busca, seguir=(N_("Ver la lista"), "/investments#inv-list"))
+            job = state.jobs.start(N_("Buscar qué inversiones son"), busca, seguir=(N_("Ver la lista"), "/investments#inv-list"), de=[_clave.get()])
         except RuntimeError as e:
             return aviso_malo(_("{motivo}. Espera a que termine.", motivo=mayuscula(str(e))))
         return job_panel(request, job, started=True)
@@ -1529,7 +1611,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             category=category or None, flow=flow or None,
             key=key or None, q=q or None, account=account or None,
         )
-        nombre = export_filename(month=p.key.replace("..", "-a-") if p else None, category=category or None)
+        nombre = export_filename(month=p.key.replace("..", "-a-") if p else None, category=category or None, moneda=monedas.actual().codigo if monedas_abiertas() else None)
         return Response(
             content=bom + texto, media_type=f"{media}; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="{nombre.removesuffix(".csv")}.{fmt}"'},
@@ -1574,6 +1656,15 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             rule_msg=request.query_params.get("regla_ok", ""), rule_error=request.query_params.get("regla_error", ""),
         )
 
+    def otras_cuentas() -> Iterator[sqlite3.Connection]:
+        """Las reglas son comunes: lo que cambie una, en las cuentas de todas las monedas."""
+        if active().demo:
+            return
+        for clave, s in espacios.todos(state.settings).items():
+            if clave != _clave.get():
+                with closing(repo.connect(s.paths.db_path)) as conn:
+                    yield conn
+
     @app.get("/merchants/rules/preview", response_class=HTMLResponse)
     def rule_preview(request: Request, conn: DB, text: str = "", mode: str = "empieza"):
         ctx: dict = {"request": request, "text": text}
@@ -1598,6 +1689,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         p = active().paths
         web_rules.add(web_rules.path_for(p.rules), rule)
         n = service.reapply_all_rules(conn, p)
+        for otra in otras_cuentas():
+            service.reapply_all_rules(otra, p)
         regla = " ".join(web_rules.describe(rule.pattern))
         msg = ngettext("Regla guardada: {regla} → {categoría}. {n} comercio actualizado al repasar todas tus reglas; los nuevos se categorizarán así al importar.",
                        "Regla guardada: {regla} → {categoría}. {n} comercios actualizados al repasar todas tus reglas; los nuevos se categorizarán así al importar.",
@@ -1610,6 +1703,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         regla = " ".join(web_rules.describe(pattern))
         msg = _("Regla quitada: {regla}.", regla=regla) if ok else _("Esa regla ya no estaba.")
         n = service.unrule(conn, active().paths, pattern) if ok else 0
+        for otra in otras_cuentas() if ok else ():
+            service.unrule(otra, active().paths, pattern)
         if n:
             msg += ngettext(" {n} comercio que solo categorizaba ella queda sin categoría: para volver a categorizarlo, «Categorizar» en Importar.",
                             " {n} comercios que solo categorizaba ella quedan sin categoría: para volver a categorizarlos, «Categorizar» en Importar.", n)
@@ -1627,7 +1722,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e)) from None
         if antes is not None:
-            state.antes[active().demo, key] = dict(antes)
+            state.antes[active().settings.paths.db_path, key] = dict(antes)
         row = queries.merchant_row(conn, key)
         resp = templates.TemplateResponse(
             request, "partials/merchant_row.html",
@@ -1690,7 +1785,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         last = rows[-1] if rows else None
         if last is None or last["role"] != "assistant" or last["error"]:
             return []
-        key = (last["id"], last["created_at"])
+        key = (active().settings.paths.db_path, last["id"], last["created_at"])
         if key not in next_cache and ask:
             got = service.chat_suggest(conn, active().paths)
             if got:  # un fallo no se guarda: la próxima vez se vuelve a intentar
@@ -1793,7 +1888,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         m, first = periods.month_of(as_of), periods.first_date(conn)
         s = monthly_summary(conn, m, as_of=as_of, first=first)
         f = forecast_mod.forecast_month_end(conn, as_of, first=first)
-        return {"datos": True, "mes": m, "datos_hasta": as_of, "ingresos": round(s.income, 2),
+        return {**({"moneda": monedas.actual().codigo} if monedas_abiertas() else {}), "datos": True, "mes": m, "datos_hasta": as_of, "ingresos": round(s.income, 2),
                 "gastos": round(s.expenses, 2), "ahorro": round(s.net, 2),
                 "prevision_gastos_fin_de_mes": round(f.expenses, 2) if f else round(s.expenses, 2) if s.full_month else None,
                 "avisos_pendientes": len(alerts_mod.pending_alerts(conn))}
@@ -1817,7 +1912,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     def recurring_ics(conn: DB):
         """Próximos cargos e ingresos recurrentes como calendario: solo clave, importe y fecha prevista."""
         service.refresh_recurring(conn)
-        body = service.recurring_calendar(load_recurring(conn, active_only=True), periods.as_of_date(conn))
+        body = service.recurring_calendar(load_recurring(conn, active_only=True), periods.as_of_date(conn),
+                                         de=f" ({monedas.actual().codigo})" if monedas_abiertas() else "")
         return Response(body, media_type="text/calendar; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="moooney-recurrentes.ics"'})
 
@@ -1936,15 +2032,15 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         enr = service.enrichment_settings_or_none(a.paths)
         llm = service.llm_settings_or_none(a.paths)
         status = repo.get_status(conn)
-        files = queries.excel_files(conn, state.settings.paths.excel_dir)
+        files = queries.excel_files(conn, aqui().paths.excel_dir)
         merchants = queries.merchants_summary(conn)
         return {
             "status": status, "files": files, "merchants": merchants, "enrichment": enr, "llm": llm,
             # importaciones y trabajos en una sola lista, lo último primero
             "historial": sorted([*((hora_local(i["imported_at"]), i, None) for i in queries.imports_history(conn)),
-                                 *((j.started_at, None, j) for j in state.jobs.recent())], key=lambda h: h[0], reverse=True),
-            "excel_dir": state.settings.paths.excel_dir, "demo": a.demo, "reset_word": _(CONFIRM_WORD),
-            "backups": (copias := list_backups(state.settings.paths.backups_dir)),
+                                 *((j.started_at, None, j) for j in state.jobs.recent(_clave.get()))], key=lambda h: h[0], reverse=True),
+            "demo": a.demo, "reset_word": _(CONFIRM_WORD),
+            "backups": (copias := list_backups(aqui().paths.backups_dir)),
             "antes_de_actualizar": next((c for c in copias if c.reason == ANTES_DE_ACTUALIZAR), None),
             "bancos": [(h, p.banco or _("Banco sin nombre"), perfiles.compartible(p)) for h, p in (
                 (r[0], perfiles.Perfil.model_validate_json(r[1])) for r in conn.execute("SELECT header, profile FROM bank_profiles"))],
@@ -1994,7 +2090,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             raise HTTPException(status_code=404)
         a = active()
         s, p = a.settings, a.paths
-        real = state.settings  # la ingesta siempre carga los Excel del usuario en SU base
+        real = aqui()  # la ingesta siempre carga los Excel del usuario en SU base
         fns = {
             "ingest": lambda log: service.job_ingest(real, log),
             "categorize": lambda log: service.job_categorize(s, p, log),
@@ -2007,14 +2103,14 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             "enrich": lambda log: service.job_enrich(s, p, log),
             "alerts": lambda log: service.job_alerts(s, p, log),
             "repair": lambda log: service.job_repair(real, s, p, log),
-            "reset": lambda log: (service.job_reset(real, log), _vacia.__setitem__(0, 0.0)),  # que salga la demo ya
+            "reset": lambda log: (service.job_reset(real, log), _vacias.pop(real.paths.db_path, None)),  # que salga la demo ya
             "backup": lambda log: service.job_backup(real, log),
         }
         if name == "reset" and request.headers.get("HX-Prompt", "").strip().upper() not in (CONFIRM_WORD, _(CONFIRM_WORD)):
             # Borrado sin vuelta atrás: hay que escribir la palabra, no basta con un clic.
             return aviso_malo(_("No se ha borrado nada: para confirmarlo hay que escribir {palabra}.", palabra=_(CONFIRM_WORD)))
         try:
-            job = state.jobs.start(JOB_NAMES[name], fns[name], seguir=DUDOSOS if name in CLASIFICAN else None)
+            job = state.jobs.start(JOB_NAMES[name], fns[name], seguir=DUDOSOS if name in CLASIFICAN else None, de=[_clave.get()])
         except RuntimeError as e:
             return aviso_malo(_("{motivo}. Espera a que termine.", motivo=mayuscula(str(e))))
         return job_panel(request, job, started=True)
@@ -2023,19 +2119,32 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     async def pipeline_upload(request: Request, files: Annotated[list[UploadFile] | None, File()] = None):
         """Extractos subidos desde el navegador: van a la carpeta de entrada y se importan en el acto. Los de un banco nuevo esperan a
         que se confirme cómo se leen."""
-        results = []
+        results: list[tuple[str, UploadResult]] = []  # con las cuentas a las que va cada uno
         for f in files or []:
             content = await f.read(MAX_BYTES + 1)
             # leer y validar el extracto es trabajo de CPU: en un hilo, para no parar el resto de la web
             results.append(await run_in_threadpool(guarda_subida, f.filename or "", content))
         if not results:
             return aviso_malo(_("No ha llegado ningún fichero."))
-        nuevos = [r for r in results if r.revisar]
-        rechazados = [f"{r.filename}: {r.message}" for r in results if not r.ok and not r.revisar]
-        guardados = [f"{r.filename}: {r.message}" for r in results if r.ok]
+        def revisar(clave: str, digest: str) -> str:
+            pagina = f"/pipeline/banco/{digest}"
+            return pagina if clave == _clave.get() else f"/moneda/{clave}?next={pagina}"
+
+        nuevos = [revisar(c, r.revisar) for c, r in results if r.revisar and not r.otra]
+        rechazados = [f"{r.filename}: {r.message}" for _c, r in results if not r.ok and not r.revisar]
+        guardados: dict[str, list[str]] = {}
+        for c, r in results:
+            if r.ok:
+                guardados.setdefault(c, []).append(f"{r.filename}: {r.message}")
         aviso = "".join(
             f'<div class="notice">{_html("<strong>{fichero}</strong> es de un banco que aún no conozco.", fichero=r.filename)} '
-            f'<a class="btn small" href="/pipeline/banco/{r.revisar}">{_("Ver cómo lo leo")}</a></div>' for r in nuevos)
+            f'<a class="btn small" href="{revisar(c, r.revisar)}">{_("Ver cómo lo leo")}</a></div>' for c, r in results if r.revisar and not r.otra)
+        aviso += "".join(templates.get_template("partials/otra_moneda.html").render(fichero=r.filename, digest=r.revisar, otra=monedas.MONEDAS[r.otra], abierta=False, suelto=True)
+                         for _c, r in results if r.otra)
+        for c in guardados:
+            if c != _clave.get():
+                en = monedas.nombre(monedas.MONEDAS[espacios.codigo(espacios.todos(state.settings)[c])])
+                aviso += f'<div class="notice">{escape(_("En {moneda}: va con tus cuentas en esa moneda.", moneda=en))}</div>'
         if rechazados:
             titulo = (_("No se ha guardado nada.") if len(rechazados) == len(results) else
                       ngettext("Un fichero no se ha guardado:", "{n} ficheros no se han guardado:", len(rechazados)))
@@ -2043,34 +2152,45 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                       + "".join(f"<li>{html.escape(line)}</li>" for line in rechazados) + "</ul></div>")
         if not guardados:
             # uno solo y nuevo: directo a su página, sin un clic de más
-            return HTMLResponse(aviso, headers={"HX-Redirect": f"/pipeline/banco/{nuevos[0].revisar}"} if len(results) == len(nuevos) == 1 else {})
+            return HTMLResponse(aviso, headers={"HX-Redirect": nuevos[0]} if len(results) == len(nuevos) == 1 else {})
         try:
-            job = importa_subidos(guardados + rechazados)
+            job = importa_subidos(guardados, rechazados)
             job.aviso = aviso
         except RuntimeError as e:
             return aviso_malo(_("Ficheros guardados en la carpeta, pero {motivo}. Cuando termine, pulsa «Importar».", motivo=e), aviso)
         return job_panel(request, job, started=True)
 
-    def guarda_subida(nombre: str, content: bytes):
-        real = state.settings  # como la ingesta: siempre a la carpeta y la base del usuario
-        with closing(repo.connect(real.paths.db_path)) as conn:
-            return save_upload(real.paths.excel_dir, nombre, content, real.profiles, conn)
+    def guarda_subida(nombre: str, content: bytes) -> tuple[str, UploadResult]:
+        """Como la ingesta, siempre a la carpeta y la base del usuario. Si es de otra moneda que ya tiene abierta, a las suyas."""
+        def en(s: Settings) -> UploadResult:
+            with closing(repo.connect(s.paths.db_path)) as conn:
+                return save_upload(s.paths.excel_dir, nombre, content, s.profiles, conn)
 
-    def importa_subidos(lines: list[str]):
-        s, p = state.settings, state.paths  # siempre los del usuario: con su base aún vacía, los activos son los de la demo
+        r = en(s := aqui())
+        if r.otra and (clave := espacios.busca(s, r.otra)) is not None:
+            descarta(s.paths.excel_dir, r.revisar)
+            return clave, en(espacios.todos(s)[clave])
+        return _clave.get(), r
+
+    def importa_subidos(guardados: dict[str, list[str]], rechazados: Sequence[str] = ()):
+        # siempre los del usuario: con su base aún vacía, los activos son los de la demo
+        cuentas = [(s := espacios.todos(state.settings)[clave], rutas(s)) for clave in guardados]
         stages = [_("Subir"), _("Importar movimientos"), _("Categorizar"), _("Recalcular avisos")]
 
         def run(log):
-            for line in lines:
+            for line in [*(x for lineas in guardados.values() for x in lineas), *rechazados]:
                 log(line)
             stage(log, stages[1])
-            service.job_ingest(s, log)
+            for s, _p in cuentas:
+                service.job_ingest(s, log)
             stage(log, stages[2])
-            service.job_categorize(s, p, log)
+            for s, p in cuentas:
+                service.job_categorize(s, p, log)
             stage(log, stages[3])
-            service.job_alerts(s, p, log)
+            for s, p in cuentas:
+                service.job_alerts(s, p, log)
 
-        return state.jobs.start(N_("Importar extractos subidos"), run, stages=stages, seguir=DUDOSOS)
+        return state.jobs.start(N_("Importar extractos subidos"), run, stages=stages, seguir=DUDOSOS, de=list(guardados))
 
     # ---------- un banco nuevo ----------
 
@@ -2081,7 +2201,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     def extracto_nuevo(digest: str, form=None) -> dict:
         """Cómo se leería un extracto que espera confirmación: lo propuesto o lo que diga el formulario."""
-        real = state.settings
+        real = aqui()
         f = por_revisar(real.paths.excel_dir, digest)
         if f is None:
             raise HTTPException(status_code=404, detail=_("Ese extracto ya no está. Súbelo otra vez."))
@@ -2152,13 +2272,15 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             propuesta = next(m for m in (suya, *monedas.MONEDAS) if m in monedas.AMBIGUOS.get(leido.moneda, (suya,)))
             if perfil.moneda:
                 return {**ctx, "error": _("el fichero pone «{símbolo}» y eso no son {moneda}", símbolo=leido.moneda, moneda=monedas.nombre(monedas.MONEDAS[perfil.moneda])), "leido": leido}
-            if leido.moneda or not cuentas:
+            if leido.moneda or not cuentas or len(espacios.todos(real)) > 1:
                 dudas.append("moneda")
             perfil.moneda = leido.moneda = propuesta
         ctx["moneda_leida"] = leido.moneda
         try:
             with closing(repo.connect(real.paths.db_path)) as conn:
                 moneda_para(conn, leido.moneda)
+        except OtraMoneda as e:
+            return {**ctx, "leido": leido, "otra": monedas.MONEDAS[e.codigo], "abierta": espacios.busca(real, e.codigo) is not None}
         except ParseError as e:
             return {**ctx, "error": str(e), "leido": leido}
         r = perfiles.comprueba(leido.movs)
@@ -2182,17 +2304,19 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
         def confirma():
             ctx = extracto_nuevo(digest, form)
+            if ctx.get("otra"):
+                return ctx
             if not ctx["vale"] or not ctx["cuenta"]:
                 return {**ctx, "error": ctx["error"] or ("" if ctx["cuenta"] else _("Falta el nombre de la cuenta"))}
             if ctx["pide_moneda"] and ctx["dicha"] != ctx["perfil"].moneda:
                 return {**ctx, "error": _("Falta decir qué moneda es")}
-            real = state.settings
+            real = aqui()
             propia = ctx["cuenta"] != ctx["detectada"]
             with closing(repo.connect(real.paths.db_path)) as conn:
                 perfiles.guarda(conn, digest, ctx["perfil"].model_copy(update={"cuenta": ctx["cuenta"] if propia else ""}), ctx["cuenta"])
             r = acepta(real.paths.excel_dir, digest)
             try:
-                importa_subidos([f"{r.filename}: {r.message}"])
+                importa_subidos({_clave.get(): [f"{r.filename}: {r.message}"]})
             except RuntimeError as e:
                 aviso = _html("Extracto guardado, pero {motivo}. Cuando termine, pulsa «Importar».", motivo=e)
                 state.compartido = f'<div class="notice warn">{aviso}</div>'
@@ -2205,12 +2329,12 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     @app.post("/pipeline/banco/{digest}/descartar")
     def banco_descarta(digest: str):
-        descarta(state.settings.paths.excel_dir, digest)
+        descarta(aqui().paths.excel_dir, digest)
         return RedirectResponse("/pipeline", status_code=303)
 
     @app.post("/pipeline/bancos/olvidar")
     def banco_olvida(header: Annotated[str, Form()]):
-        with closing(repo.connect(state.settings.paths.db_path)) as conn, conn:
+        with closing(repo.connect(aqui().paths.db_path)) as conn, conn:
             conn.execute("DELETE FROM bank_profiles WHERE header = ?", (header,))
         return RedirectResponse("/pipeline", status_code=303)
 
@@ -2220,7 +2344,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         if a.demo:
             raise HTTPException(status_code=400, detail=_("La demo no tiene importaciones que deshacer."))
         try:
-            job = state.jobs.start(N_("Deshacer una importación"), lambda log: service.job_undo(a.settings, a.paths, import_id, log))
+            job = state.jobs.start(N_("Deshacer una importación"), lambda log: service.job_undo(a.settings, a.paths, import_id, log), de=[_clave.get()])
         except RuntimeError as e:
             return aviso_malo(_("{motivo}. Espera a que termine.", motivo=mayuscula(str(e))))
         return job_panel(request, job, started=True)
@@ -2300,8 +2424,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             llm_fijos={n for n in (BASE_URL_ENV, *MODEL_ENV.values()) if desde_entorno(n)},
             keys={n: key_info(n) for n in envfile.SECRET_NAMES},
             offline_source_label=source_label("MOOONEY_OFFLINE"),
-            debts_complete=os.environ.get("MOOONEY_DEBTS_COMPLETE") == "1",
-            card_limit=score_mod.leer_limite(os.environ.get("MOOONEY_CARD_LIMIT", "")),
+            debts_complete=score_mod.deuda_declarada(conn)[0], card_limit=score_mod.deuda_declarada(conn)[1],
             idioma_fijo=desde_entorno(idioma.VARIABLE), egress=queries.egress_stats(conn), notice=notice, notice_kind=kind,
         )
 
@@ -2395,10 +2518,15 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         return RedirectResponse("/settings", status_code=303)
 
     @app.post("/settings/debt")
-    def settings_debt(complete: Annotated[int, Form()] = 0, limit: Annotated[str, Form()] = ""):
+    def settings_debt(conn: DB, complete: Annotated[int, Form()] = 0, limit: Annotated[str, Form()] = ""):
         limit = limit.strip()
         if limit and score_mod.leer_limite(limit) is None:
             return a_ajustes(_("El límite tiene que ser un número mayor que cero"), "warn", "#deuda")
+        if active().settings.principal:
+            with conn:
+                conn.executemany("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)",
+                                 [("deudas_completas", "1" if complete else "0"), ("limite_tarjeta", limit)])
+            return a_ajustes(_("Deuda y tarjeta guardadas"), parte="#deuda")
         manda_entorno = False
         # vacío se guarda como 0 (sin límite): quitar la línea dejaría pasar la del .env de la raíz
         for name, valor in (("MOOONEY_DEBTS_COMPLETE", "1" if complete else "0"), ("MOOONEY_CARD_LIMIT", limit or "0")):

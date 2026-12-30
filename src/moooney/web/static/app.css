@@ -156,6 +156,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .logout-form svg { display: none; }
 .sidebar nav a:hover { color: var(--side-strong); text-decoration: none; }
 .sidebar nav a.active { color: var(--side-strong); font-weight: 800; border-left-color: var(--accent); }
+.monedas { display: flex; flex-wrap: wrap; gap: 4px; }
+.monedas a { padding: 4px 8px; border-radius: 6px; color: var(--side-muted); font-size: 13px; font-weight: 700; text-decoration: none; }
+.monedas a:hover { color: var(--side-strong); }
+.monedas a[aria-current] { background: rgba(255, 255, 255, .16); color: var(--side-strong); }
 .sidebar-foot { margin-top: auto; font-size: 13px; color: var(--side-muted); display: flex; flex-direction: column; gap: var(--s1); }
 .foot-tags { display: flex; gap: 6px; align-items: center; }
 .sidebar-foot strong { color: var(--side-strong); font-weight: 800; }
@@ -617,11 +621,14 @@ tr:hover td.sticky { background: linear-gradient(var(--tint), var(--tint)), var(
   .sidebar { position: static; height: auto; min-width: 0; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: var(--s2); padding: calc(8px + env(safe-area-inset-top, 0px)) var(--s2) 8px; }
   #side-toggle { display: none; }
   .brand { font-size: 22px; flex: 0 0 auto; min-height: var(--control); display: inline-flex; align-items: center; }
+  .monedas { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; gap: 0; margin-left: -8px; overflow-x: auto; }
+  .monedas a { display: flex; align-items: center; min-height: var(--control); }
   .sidebar-foot { margin: 0 0 0 auto; flex: 0 1 auto; min-width: 0; flex-direction: row; align-items: center; gap: var(--s1); }
   .sidebar-foot > div:first-child { line-height: 1.15; }
   /* la fecha completa se ve siempre (en dos líneas si no cabe); «datos hasta» se oculta (el title del strong conserva la ISO) */
   .sidebar-foot .asof-label { display: none; }
   .sidebar-foot .foot-tags { display: none; }
+  @media (max-width: 480px) { .monedas ~ .sidebar-foot > div:first-child { display: none; } }  /* con el selector de moneda no cabe la fecha */
   .theme-toggle { width: var(--control); padding: 0; font-size: 16px; flex: 0 0 auto; align-self: center; } .theme-toggle .tt-label { display: none; }
   .content { padding: var(--s3) var(--s2) var(--s6); }
   h1 { font-size: 30px; }
@@ -811,6 +818,7 @@ main code { font-size: max(.9em, 12px); }
   .side-mini .sidebar { padding-left: 0; padding-right: 0; align-items: center; }
   .side-mini .side-head { flex-direction: column; gap: var(--s2); }
   .side-mini .brand { font-size: 24px; }
+  .side-mini .monedas { flex-direction: column; }
   .side-mini .solo-panel, .side-mini .sidebar-foot > div { display: none; }
   .side-mini #side-toggle { margin: 0; }
   .side-mini :is(.nav-label, .tt-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

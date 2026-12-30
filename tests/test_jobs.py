@@ -106,7 +106,7 @@ def test_un_error_y_un_trabajo_en_marcha_se_dicen_sin_jerga(tmp_path, monkeypatc
         raise RuntimeError("database is locked")
 
     with TestClient(app) as c:
-        job = app.state.moooney.jobs.start("Copia de seguridad", falla)
+        job = app.state.moooney.jobs.start("Copia de seguridad", falla, de=["principal"])
         assert ">Ya hay un trabajo en marcha: Copia de seguridad. Espera" in c.post("/pipeline/jobs/alerts").text
         seguir.set()
         _esperar(job)

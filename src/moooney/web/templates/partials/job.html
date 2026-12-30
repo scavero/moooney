@@ -37,15 +37,15 @@
   {% endif %}
   </div>
 
-  {% if job.lines %}
+  {% if job.lines and job_de_aqui(job) %}
   <div class="log job-log" aria-label="{{ _('Registro del trabajo') }}"><div>{% for line in job.lines %}{{ line }}
 {% endfor %}</div></div>
   {% endif %}
 
   {% if not job.running %}
   <div class="actions" style="margin-top:16px">
-    {% if job.seguir %}<a class="btn ghost" href="{{ job.seguir[1] }}">{{ _(job.seguir[0]) }}</a>{% endif %}
-    <a class="btn ghost" href="/">{{ _('Ir al resumen') }}</a>
+    {% if job.seguir and job_de_aqui(job) %}<a class="btn ghost" href="{{ job.seguir[1] }}">{{ _(job.seguir[0]) }}</a>{% endif %}
+    <a class="btn ghost" href="{{ '/' if job_de_aqui(job) else '/moneda/' ~ job.de[0] }}">{{ _('Ir al resumen') }}</a>
     <button type="button" class="btn ghost" onclick="this.closest('.job').remove()">{{ _('Cerrar') }}</button>
   </div>
   {% endif %}

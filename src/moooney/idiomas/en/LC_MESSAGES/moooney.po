@@ -7573,3 +7573,60 @@ msgstr "They are kept on the computer that runs moooney, in <code>{carpeta}</cod
 msgid "Mirar antes una demo con datos inventados"
 msgstr "Look at a demo with made-up data first"
 
+#: src/moooney/ingest/load.py
+#, python-brace-format
+msgid "está en {moneda} y estas cuentas, en {tuya}: no se mezclan. Súbelo en «Importar» para llevarlas aparte"
+msgstr "it is in {moneda} and these accounts are in {tuya}: the two are never mixed. Upload it in “Import” to keep them separately"
+
+#: src/moooney/ingest/load.py
+msgid "no dice en qué moneda está: súbelo en «Importar» para elegirla"
+msgstr "it does not say which currency it is in: upload it in “Import” to choose"
+
+#: src/moooney/ingest/load.py
+#, python-brace-format
+msgid "está en {moneda}: lo he pasado a la carpeta de esa moneda"
+msgstr "it is in {moneda}: moved to the folder for that currency"
+
+#: src/moooney/web/app.py
+msgid "Esas cuentas no están"
+msgstr "Those accounts are not here"
+
+#: src/moooney/web/app.py
+msgid "No hay ninguna en esa moneda. Vuelve al Resumen."
+msgstr "There are none in that currency. Go back to Overview."
+
+#: src/moooney/web/app.py
+#, python-brace-format
+msgid "Extracto guardado, pero {motivo}. Cuando termine, pulsa «Importar»."
+msgstr "Statement saved, but {motivo}. When it finishes, press “Import”."
+
+#: src/moooney/web/app.py
+#, python-brace-format
+msgid "En {moneda}: va con tus cuentas en esa moneda."
+msgstr "In {moneda}: it goes with your accounts in that currency."
+
+#: src/moooney/web/templates/partials/otra_moneda.html
+#, python-brace-format
+msgid "Está en {moneda} y estas cuentas, en {tuya}. No se mezclan ni se convierten: cada moneda va aparte."
+msgstr "It is in {moneda} and these accounts are in {tuya}. They are never mixed or converted: each currency is kept separately."
+
+#: src/moooney/web/templates/partials/otra_moneda.html
+msgid "Podrás cambiar de una a otra en el menú."
+msgstr "You can switch between them in the menu."
+
+#: src/moooney/web/templates/partials/otra_moneda.html
+#, python-brace-format
+msgid "Pasarlo a mis cuentas en {moneda}"
+msgstr "Move it to my accounts in {moneda}"
+
+#: src/moooney/web/templates/partials/otra_moneda.html
+#, python-brace-format
+msgid "Abrir cuentas en {moneda}"
+msgstr "Open accounts in {moneda}"
+
+#: src/moooney/web/templates/pipeline.html
+#: src/moooney/web/templates/settings.html
+#, python-brace-format
+msgid "Solo lo de tus cuentas en {moneda}."
+msgstr "Only for your accounts in {moneda}."
+

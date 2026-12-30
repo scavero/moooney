@@ -1,7 +1,7 @@
 """Las monedas que lleva moooney y cuál es la de ahora.
 
 Cada base lleva una sola (`meta.moneda`; sin ella, el euro): así ninguna suma puede mezclar dos. La fija el primer extracto y solo
-cambia si la base se queda sin movimientos. `usa` la pone para lo que se está haciendo: la petición web, el trabajo o el comando.
+cambia si la base se queda sin movimientos; con varias abiertas (espacios.py), ni así (`meta.moneda_fija`). `usa` la pone para lo que se está haciendo: la petición web, el trabajo o el comando.
 """
 
 import re
@@ -133,9 +133,40 @@ def _con_unidad(patron: str, m: Moneda) -> re.Pattern:
 
 def guardada(conn: sqlite3.Connection) -> str:
     """La de una base. Sin movimientos (nueva, vaciada o con todo deshecho) no tiene ninguna: vale el euro hasta el próximo extracto."""
+    if fija := fijada(conn):
+        return fija
     fila = conn.execute("SELECT value FROM meta WHERE key = 'moneda' AND (EXISTS (SELECT 1 FROM transactions)"
                         " OR EXISTS (SELECT 1 FROM transactions_removed))").fetchone()
     return fila[0] if fila else "EUR"
+
+
+def fijada(conn: sqlite3.Connection) -> str | None:
+    fila = conn.execute("SELECT value FROM meta WHERE key = 'moneda_fija'").fetchone()
+    return fila[0] if fila and fila[0] in MONEDAS else None
+
+
+def fija(conn: sqlite3.Connection, codigo: str) -> None:
+    conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('moneda_fija', ?)", (codigo,))
+
+
+def _mira(db_path: Path, pregunta):
+    """Lo que conteste `pregunta(conn)`, sin crear la base ni tocarla. None si aún no existe."""
+    try:
+        conn = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
+        try:
+            return pregunta(conn)
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return None
+
+
+def fijada_en(db_path: Path) -> str | None:
+    return _mira(db_path, fijada)
+
+
+def de_la_base(db_path: Path) -> str:
+    return _mira(db_path, guardada) or "EUR"
 
 
 def al_abrir(conn: sqlite3.Connection) -> None:
@@ -147,14 +178,7 @@ def al_abrir(conn: sqlite3.Connection) -> None:
 def usa_la_de(db_path: Path) -> None:
     """La moneda de una petición web, de principio a fin: la de la base que enseña."""
     _fija.set(True)
-    try:
-        conn = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
-        try:
-            usa(guardada(conn))
-        finally:
-            conn.close()
-    except sqlite3.Error:  # aún no existe: la página creará una vacía
-        usa(None)
+    usa(de_la_base(db_path))
 
 
 def umbral(euros: float) -> float:

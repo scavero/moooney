@@ -73,6 +73,10 @@ flowchart LR
     classDef todo fill:#eee,stroke:#999,color:#666,stroke-dasharray: 4 3
 ```
 
+Con varias monedas, este recorrido se repite entero para cada una, con su base y sus carpetas en `data/monedas/<código>/`; la primera se queda en `data/`.
+`espacios.py` da los `Settings` de cada una, y quien los recibe no sabe que hay más. En la web los elige el middleware en cada petición (`elige_moneda` y
+`aqui()`, en `web/app.py`); en la terminal, `--moneda`; en `watch`, una vuelta por moneda. Todas comparten el cerrojo de la primera (`Settings.cerrojo`).
+
 ## 2. Cascada de categorización
 
 Cada **clave de comercio** (no cada transacción) baja por esta cascada una sola vez. El
@@ -215,7 +219,7 @@ flowchart TB
         DBM["db/<br/>schema.sql · repo · memoria · backup"]
     end
 
-    subgraph tablas["SQLite · data/moooney.db"]
+    subgraph tablas["SQLite · data/moooney.db (una por moneda)"]
         T1[(imports)]
         T2[(transactions)]
         T3[(merchants)]

@@ -56,7 +56,7 @@
     <div class="segmented" role="group" aria-label="{{ _('Qué recurrentes ver') }}">
       <a class="{{ '' if inactive else 'on' }}"{% if not inactive %} aria-current="true"{% endif %} href="/alerts?all={{ all }}&severity={{ severity }}#recurrentes">{{ _('Activos') }}</a>
       <a class="{{ 'on' if inactive else '' }}"{% if inactive %} aria-current="true"{% endif %} href="/alerts?all={{ all }}&severity={{ severity }}&inactive=1#recurrentes">{{ _('Con inactivos') }}</a>
-      <a href="/recurring.ics" title="{{ _('Próximos tres meses, para importar en tu agenda') }}">{{ _('Calendario (.ics)') }}</a>
+      <a href="/recurring.ics{% if monedas_abiertas %}?moneda={{ moneda().codigo }}{% endif %}" title="{{ _('Próximos tres meses, para importar en tu agenda') }}">{{ _('Calendario (.ics)') }}</a>
     </div>
   </div>
 </div>

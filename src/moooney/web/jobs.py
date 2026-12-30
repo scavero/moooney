@@ -55,6 +55,7 @@ class Job:
     total: int | None = None
     fin: str = field(default_factory=lambda: _("Las cifras de esta página ya están al día."))  # lo que se dice al terminar bien
     seguir: tuple[str, str] | None = None  # (texto, enlace) de lo que toca después
+    de: tuple[str, ...] = ()  # con las cuentas de qué monedas trabaja (claves de espacios.py): su registro solo se enseña en ellas
     _t0: float = field(default_factory=time.monotonic, repr=False)
     _t1: float | None = field(default=None, repr=False)
 
@@ -127,16 +128,16 @@ class JobRegistry:
         """El último trabajo lanzado, esté en marcha o no."""
         return self._current
 
-    def recent(self, n: int = 10) -> list[Job]:
-        return sorted(self._jobs.values(), key=lambda j: j.started_at, reverse=True)[:n]
+    def recent(self, de: str, n: int = 10) -> list[Job]:
+        return sorted((j for j in self._jobs.values() if de in j.de), key=lambda j: j.started_at, reverse=True)[:n]
 
     def start(self, name: str, fn: Callable[[Job], None], stages: Sequence[str] = (),
-              seguir: tuple[str, str] | None = None) -> Job:
+              seguir: tuple[str, str] | None = None, de: Sequence[str] = ()) -> Job:
         """Lanza `fn(job)` en un hilo. Si ya hay uno corriendo, lanza RuntimeError."""
         with self._lock:
             if self.current() is not None:
                 raise RuntimeError(_("ya hay un trabajo en marcha: {trabajo}", trabajo=_(self._current.name)))
-            job = Job(id=uuid.uuid4().hex[:8], name=name, stages=list(stages), seguir=seguir)
+            job = Job(id=uuid.uuid4().hex[:8], name=name, stages=list(stages), seguir=seguir, de=tuple(de))
             self._jobs[job.id] = job
             self._current = job
 

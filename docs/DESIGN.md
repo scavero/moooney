@@ -27,8 +27,8 @@ Qué decide cada parte y por qué. Los diagramas están en [ARQUITECTURA.md](ARQ
 - **Leer es estricto.** Una celda que no encaja en el perfil es un error con su fila, nunca una cifra aproximada. Lo pendiente o rechazado
   por el banco no se carga.
 - **Cada fichero recuerda con qué perfil se leyó** (`import_profiles`): releerlo o repararlo da lo mismo aunque el del banco cambie.
-- **Una moneda por base.** La fija el primer extracto (`meta.moneda`; sin ella, euros) y otra se rechaza: sumarla como si fuera la misma
-  falsearía todas las cifras. No se convierte. Un símbolo que usan varias monedas, como «$», se pregunta. Si el fichero mezcla monedas,
+- **Una moneda por base.** La fija el primer extracto (`meta.moneda`; sin ella, euros) y otra no entra: sumarla como si fuera la misma
+  falsearía todas las cifras. No se convierte: se ofrece otra base para ella ([Varias monedas](#varias-monedas)). Un símbolo que usan varias monedas, como «$», se pregunta. Si el fichero mezcla monedas,
   se elige una y se dice cuántas filas quedan fuera. Los umbrales de los avisos están pensados en euros y se llevan a la escala de cada
   moneda (`monedas.py`). Los precios de los fondos se buscan en esa moneda.
 - **Un país por base** (`meta.pais`, en `pais.py`): decide el IPC y las reglas de comercios. Las bases anteriores al ajuste no llevan la fila
@@ -197,9 +197,23 @@ de los fondos que confirmas y el IPC del país (INE, Eurostat, ONS o BLS), del q
 - **El idioma del navegador** solo se propone en una instalación sin estrenar y sin idioma elegido. Se guarda al hacer algo en ella. Quien ya la usaba, o ha
   borrado sus datos para empezar de cero, no nota nada.
 
+### Varias monedas
+
+- **Otra base, no otra columna** (`espacios.py`). Con la moneda como dato en cada fila, una consulta que olvidase filtrarla sumaría dos. En ficheros
+  distintos no puede pasar, y ninguna consulta cambia. La base de siempre no se mueve.
+- **La moneda va en cada petición**, no en el servidor: dos pestañas pueden ver dos. La página dice de cuál es (`X-Moneda`), y la cookie solo decide
+  al entrar. Si se pide una que no está, sale un 404, nunca otra. La memoria de cálculos ya iba por fichero.
+- **Se abre a mano y con un extracto delante.** El fichero espera sin cargarse hasta que se confirma. Desde entonces cada base lleva la suya apuntada
+  (`meta.moneda_fija`): vaciarla o restaurar una copia no se la cambia, y la copia de otra moneda se rechaza.
+- **Sin moneda escrita y con varias abiertas**, se pregunta, salvo que la cuenta ya se conozca.
+- **Un trabajo cada vez y un solo cerrojo** para todas. Un trabajo lleva apuntadas sus cuentas desde que empieza, así que cambiar de moneda no lo desvía, y
+  su registro solo se ve en ellas.
+- **Los comercios corregidos no se comparten.** Un comercio puede repetirse en dos monedas, pero copiarlo exigiría sincronizar bases. Las reglas, que
+  son ficheros, sí valen en todas.
+
 ### Idioma
 
-- **Uno por instalación**, como la moneda: vale igual para la página, los trabajos y los avisos que se guardan, sin pasar el idioma de función en función.
+- **Uno por instalación**: vale igual para la página, los trabajos y los avisos que se guardan, sin pasar el idioma de función en función.
 - **El castellano es la clave.** Una frase sin traducir sale en castellano, nunca un código. Con el castellano puesto no se carga nada más.
 - **Las categorías no cambian en la base**: son datos, y las reglas y los presupuestos las nombran.
 - **El catálogo se lee del `.po`**, sin compilarlo antes: un paso menos para quien traduzca.

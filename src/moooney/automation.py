@@ -61,8 +61,8 @@ def remind_days() -> int:
         return REMIND_DAYS
 
 
-def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None) -> list[str]:
-    """Lo que la vigilancia hace una vez al día. Devuelve qué ha hecho (para el registro y los tests)."""
+def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None, de: str = "") -> list[str]:
+    """Lo que la vigilancia hace una vez al día. Devuelve qué ha hecho (para el registro y los tests). `de`, la moneda (« en USD») si hay varias."""
     from moooney.analytics import investments, periods
     from moooney.categorize.pipeline import pending_jobs
     from moooney.db import repo
@@ -79,9 +79,9 @@ def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None)
         conn.close()
     dias = stale_days(as_of, today)
     if dias is not None and dias > remind_days() and notify(
-            f"hace {dias} días sin extracto nuevo", "Exporta el último extracto del banco y súbelo a moooney."):
+            f"hace {dias} días sin extracto nuevo{de}", "Exporta el último extracto del banco y súbelo a moooney."):
         hecho.append("recordatorio")
-    paths = service.Paths(config_dir)
+    paths = service.Paths(config_dir, settings)
     if os.environ.get("MOOONEY_AUTO_RETRY") == "1" and pendientes:
         service.job_categorize(settings, paths, log)
         hecho.append("reintento")
@@ -98,13 +98,13 @@ def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None)
     return hecho
 
 
-def offsite(copia: Path, log: Logger) -> Path | None:
-    """Copia cifrada de `copia` en MOOONEY_OFFSITE_DIR, si está configurado."""
+def offsite(copia: Path, log: Logger, carpeta: str = "") -> Path | None:
+    """Copia cifrada de `copia` en MOOONEY_OFFSITE_DIR, si está configurado. Las de cada moneda van en su `carpeta`: se llaman igual."""
     from moooney.db.backup import encrypt_backup
 
     dest, key = os.environ.get("MOOONEY_OFFSITE_DIR", "").strip(), os.environ.get("MOOONEY_BACKUP_KEY", "").strip()
     if not dest or not key:
         return None
-    out = encrypt_backup(copia, Path(dest), key)
+    out = encrypt_backup(copia, Path(dest) / carpeta, key)
     log(f"copia cifrada fuera del servidor: {out.name} (comprobada)")
     return out

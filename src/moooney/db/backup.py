@@ -14,10 +14,12 @@ from __future__ import annotations
 import hashlib
 import logging
 import sqlite3
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from moooney import monedas
 from moooney.config import carpeta_de_copias
 
 KEEP = 14
@@ -113,6 +115,8 @@ def restore_backup(backup: Path, db_path: Path, dest_dir: Path) -> Path:
         sana = (check.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
                 and check.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'transactions'").fetchone())
         nueva = sana and repo.version(check) > repo.ESQUEMA
+        suya = monedas.guardada(check) if sana and not nueva and check.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").fetchone() else None
     except sqlite3.DatabaseError:
         sana = nueva = False
     finally:
@@ -121,12 +125,23 @@ def restore_backup(backup: Path, db_path: Path, dest_dir: Path) -> Path:
         raise ValueError(f"{backup.name} está dañado o no es una copia de moooney")
     if nueva:
         raise ValueError(f"{backup.name} es de una versión de moooney más nueva que esta; actualiza moooney para volver a ella")
+    # con varias monedas, cada base sigue con la suya: la copia puede ser de antes de abrir la segunda
+    fijo = {}
+    if fija := monedas.fijada_en(db_path):
+        if suya and suya != fija:
+            raise ValueError(f"{backup.name} está en {monedas.MONEDAS[suya].nombre} y estas cuentas, en {monedas.MONEDAS[fija].nombre}")
+        with closing(sqlite3.connect(db_path)) as actual:
+            fijo = dict(actual.execute("SELECT key, value FROM meta WHERE key IN ('moneda_fija', 'aparte')").fetchall())
     previa = make_backup(db_path, dest_dir, reason="antes-de-restaurar") if db_path.exists() else None
     src = sqlite3.connect(backup)
     try:
         dst = sqlite3.connect(db_path)
         try:
             src.backup(dst)
+            if fijo:
+                dst.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
+                dst.executemany("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", fijo.items())
+                dst.commit()
         finally:
             dst.close()
     finally:

@@ -154,10 +154,10 @@
   </div>
   {% elif not demo or files %}
   <h3 style="margin:24px 0 8px">{{ _('Empezar de cero') }}</h3>
-  <div class="concept" style="margin-bottom:8px">{{ _('Borra todos los movimientos, los extractos de la carpeta de entrada y lo calculado con ellos (avisos, recurrentes, informes). <strong>Se conservan</strong> la memoria de comercios con tus correcciones, los presupuestos, las claves y la configuración: lo que vuelvas a subir sale categorizado al instante.') }} {{ _('Antes de borrar se guarda una copia de la base; los extractos borrados no se recuperan.') }}</div>
+  <div class="concept" style="margin-bottom:8px">{{ _('Borra todos los movimientos, los extractos de la carpeta de entrada y lo calculado con ellos (avisos, recurrentes, informes). <strong>Se conservan</strong> la memoria de comercios con tus correcciones, los presupuestos, las claves y la configuración: lo que vuelvas a subir sale categorizado al instante.') }} {{ _('Antes de borrar se guarda una copia de la base; los extractos borrados no se recuperan.') }}{% if monedas_abiertas %} {{ _('Solo lo de tus cuentas en {moneda}.', moneda=nombre_moneda(moneda())) }}{% endif %}</div>
   <div class="actions">
     <button class="btn danger" hx-post="/pipeline/jobs/reset" hx-target="#job-panel" hx-swap="innerHTML"
-            hx-prompt="{{ _('Se borrarán todos los movimientos y los extractos de la carpeta (antes se guarda una copia de la base). Escribe {palabra} para confirmar.', palabra=reset_word) }}">{{ _('Borrar movimientos y extractos') }}</button>
+            hx-prompt="{{ _('Se borrarán todos los movimientos y los extractos de la carpeta (antes se guarda una copia de la base). Escribe {palabra} para confirmar.', palabra=reset_word) }}{% if monedas_abiertas %} {{ _('Solo lo de tus cuentas en {moneda}.', moneda=nombre_moneda(moneda())) }}{% endif %}">{{ _('Borrar movimientos y extractos') }}</button>
   </div>
   {% endif %}
 </details>

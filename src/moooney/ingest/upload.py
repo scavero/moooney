@@ -37,6 +37,7 @@ class UploadResult:
     saved_as: str | None = None  # nombre en la carpeta; None si no se guardó
     message: str = ""
     revisar: str | None = None  # hash con el que espera en POR_REVISAR
+    otra: str | None = None  # código de su moneda, si no es la de estas cuentas
 
     @property
     def ok(self) -> bool:
@@ -110,15 +111,16 @@ def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list |
         # ¿Se entiende? Se comprueba en memoria, antes de escribir nada en la carpeta: un fichero
         # ilegible se quedaría «pendiente» para siempre.
         from moooney.ingest.leer import leer_extracto
-        from moooney.ingest.load import MonedaDudosa, moneda_para
+        from moooney.ingest.load import MonedaDudosa, OtraMoneda, moneda_del_extracto
         from moooney.ingest.parse_santander import HeaderError, ParseError
         from moooney.ingest.perfil import Mezcla, busca_cabecera
         from moooney.ingest.tablas import lee_tabla
 
+        nada = _("no parece un extracto: no encuentro ninguna tabla con fechas e importes")
         try:
             r = leer_extracto(content, profiles, conn)
             if conn is not None:
-                moneda_para(conn, r.moneda)
+                moneda_del_extracto(conn, r, hashlib.sha256(content).hexdigest())
             # leído, pero sin que el fichero diga de qué cuenta es: que lo confirme la persona, no se mezclen dos
             dudoso = not r.account_found and r.bank not in {p.name for p in profiles if p.account != "iban"}
         except HeaderError as e:  # las columnas que faltan solo le sirven a quien configura los perfiles
@@ -129,16 +131,18 @@ def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list |
         except (Mezcla, MonedaDudosa) as e:
             if conn is None:
                 return UploadResult(filename, message=str(e))
-            dudoso = True
+            dudoso, nada = True, _("no lo puedo leer: {motivo}", motivo=e) if isinstance(e, MonedaDudosa) else nada
+        except OtraMoneda as e:
+            return UploadResult(filename, message=str(e), revisar=_aparta(excel_dir, name, content), otra=e.codigo)
         except ParseError as e:
             return UploadResult(filename, message=_("no lo puedo leer: {motivo}", motivo=e))
         if dudoso and conn is not None and not _importado(conn, content):
             try:
                 busca_cabecera(lee_tabla(content)[1])
             except ParseError:
-                return UploadResult(filename, message=_("no parece un extracto: no encuentro ninguna tabla con fechas e importes"))
+                return UploadResult(filename, message=nada)
             return UploadResult(filename, message=_("de un banco que aún no conozco"), revisar=_aparta(excel_dir, name, content))
-    return _guarda(excel_dir, filename, name, content)
+    return guarda(excel_dir, filename, name, content)
 
 
 def _importado(conn, content: bytes) -> bool:
@@ -174,12 +178,12 @@ def acepta(excel_dir: Path, digest: str) -> UploadResult:
     if f is None:
         return UploadResult("", message="ese extracto ya no está; súbelo otra vez")
     name = f.name.split("_", 1)[1]
-    r = _guarda(excel_dir, name, name, f.read_bytes())
+    r = guarda(excel_dir, name, name, f.read_bytes())
     f.unlink(missing_ok=True)
     return r
 
 
-def _guarda(excel_dir: Path, filename: str, name: str, content: bytes) -> UploadResult:
+def guarda(excel_dir: Path, filename: str, name: str, content: bytes) -> UploadResult:
     suffix = Path(name).suffix
     excel_dir.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256(content).hexdigest()

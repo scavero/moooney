@@ -24,14 +24,16 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from moooney import monedas, pais
+from moooney import espacios, monedas, pais
 from moooney.categorize.keys import backfill_clean_keys
 from moooney.config import Settings
 from moooney.db import repo
 from moooney.idioma import _
+from moooney.ingest import perfil as perfiles
 from moooney.ingest.detect import list_excel_files, sha256_file
 from moooney.ingest.leer import leer_extracto
-from moooney.ingest.parse_santander import TARGET_COLUMNS_FULL, ParseError
+from moooney.ingest.parse_santander import TARGET_COLUMNS_FULL, InspectResult, ParseError
+from moooney.ingest.upload import guarda
 
 DIAS_FECHA = 5  # un puente: lo que puede moverse la fecha de un movimiento de un extracto a otro
 
@@ -159,18 +161,37 @@ class MonedaDudosa(ParseError):
     """Solo pone un símbolo de varios países: lo aclara la persona en «Importar»."""
 
 
+class OtraMoneda(ParseError):
+    """No es la de esta base: va en la suya (espacios.py)."""
+
+    def __init__(self, codigo: str, suya: str):
+        cual = f"{monedas.nombre(monedas.MONEDAS[codigo])} ({codigo})"
+        super().__init__(_("está en {moneda} y estas cuentas, en {tuya}: no se mezclan. Súbelo en «Importar» para llevarlas aparte",
+                           moneda=cual, tuya=monedas.nombre(monedas.MONEDAS[suya])))
+        self.codigo = codigo
+
+
 def moneda_para(conn, leida: str | None) -> str:
     """El código de la moneda con la que entra un extracto, o ParseError si no puede ser: una base con movimientos solo admite la suya."""
     suya = monedas.guardada(conn)
     if leida is None or leida == suya or suya in monedas.AMBIGUOS.get(leida, ()):
         return suya
-    con_movimientos = conn.execute("SELECT EXISTS (SELECT 1 FROM transactions) OR EXISTS (SELECT 1 FROM transactions_removed)").fetchone()[0]
-    if con_movimientos:
-        cual = f"{monedas.nombre(monedas.MONEDAS[leida])} ({leida})" if leida in monedas.MONEDAS else f"«{leida}»"
-        raise ParseError(_("está en {moneda} y tus cuentas, en {tuya}: moooney lleva una sola moneda y no las mezcla", moneda=cual, tuya=monedas.nombre(monedas.MONEDAS[suya])))
     if leida not in monedas.MONEDAS:
         raise MonedaDudosa(_("pone «{símbolo}», que usan varios países: súbelo en «Importar» para decir qué moneda es", símbolo=leida))
+    if monedas.fijada(conn) or conn.execute("SELECT EXISTS (SELECT 1 FROM transactions) OR EXISTS (SELECT 1 FROM transactions_removed)").fetchone()[0]:
+        raise OtraMoneda(leida, suya)
     return leida
+
+
+def moneda_del_extracto(conn, r: InspectResult, sha256: str) -> str:
+    """`moneda_para` de un extracto leído. Con varias monedas abiertas, si el fichero no dice la suya ni es de una cuenta conocida se
+    pregunta: darlo por bueno metería unos dólares entre los euros."""
+    moneda = moneda_para(conn, r.moneda)
+    if monedas.fijada(conn) and r.moneda_escrita not in monedas.MONEDAS and not perfiles.del_fichero(conn, sha256):
+        conocidas = {c for (c,) in conn.execute("SELECT DISTINCT account FROM transactions UNION SELECT DISTINCT account FROM transactions_removed")}
+        if not {m["account"] for m in r.movs} <= conocidas:
+            raise MonedaDudosa(_("no dice en qué moneda está: súbelo en «Importar» para elegirla"))
+    return moneda
 
 
 def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
@@ -180,7 +201,7 @@ def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
         return IngestOutcome(path.name, sha256, 0, 0, None, None, skipped=True)
 
     result = leer_extracto(path, settings.profiles, conn)
-    moneda = moneda_para(conn, result.moneda)
+    moneda = moneda_del_extracto(conn, result, sha256)
     movs = result.movs
     rows_total = len(movs)
     date_min = min((m["date"] for m in movs), default=None)
@@ -227,7 +248,10 @@ def ingest_directory(directory: Path, conn, settings: Settings) -> list[IngestOu
     outcomes = []
     for path in list_excel_files(directory):
         try:
-            outcomes.append(ingest_file(path, conn, settings))
+            try:
+                outcomes.append(ingest_file(path, conn, settings))
+            except OtraMoneda as e:
+                outcomes.append(IngestOutcome(path.name, "", 0, 0, None, None, error=_pasa_a_su_moneda(path, settings, e)))
         except Exception as e:  # noqa: BLE001 — un fichero ilegible o dañado no bloquea a los demás
             msg = str(e) if isinstance(e, ParseError) else f"{type(e).__name__}: {e}"
             try:
@@ -237,6 +261,15 @@ def ingest_directory(directory: Path, conn, settings: Settings) -> list[IngestOu
             outcomes.append(IngestOutcome(path.name, h, 0, 0, None, None, error=msg))
     repo.mark_card_settlements(conn)
     return outcomes
+
+
+def _pasa_a_su_moneda(path: Path, settings: Settings, e: OtraMoneda) -> str:
+    """Un extracto dejado en la carpeta de otra moneda pasa a la de la suya, si está abierta. Abrirla lo decide la persona. Devuelve qué ha pasado."""
+    if (clave := espacios.busca(settings, e.codigo)) is None:
+        return str(e)
+    guarda(espacios.todos(settings)[clave].paths.excel_dir, path.name, path.name, path.read_bytes())
+    path.unlink()
+    return _("está en {moneda}: lo he pasado a la carpeta de esa moneda", moneda=monedas.nombre(monedas.MONEDAS[e.codigo]))
 
 
 def find_overlap_duplicates(conn) -> list[int]:

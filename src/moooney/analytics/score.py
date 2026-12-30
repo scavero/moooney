@@ -400,6 +400,14 @@ def leer_limite(texto: str) -> float | None:
     return x if 0 < x < float("inf") else None
 
 
+def deuda_declarada(conn: sqlite3.Connection) -> tuple[bool, float | None]:
+    """(si todas tus deudas se pagan desde estas cuentas, el límite de la tarjeta). Son de una moneda: las de otra van en su base (espacios.py)."""
+    m = {r[0]: r[1] for r in conn.execute("SELECT key, value FROM meta WHERE key IN ('aparte', 'deudas_completas', 'limite_tarjeta')")}
+    if "aparte" not in m:
+        m = {"deudas_completas": os.environ.get("MOOONEY_DEBTS_COMPLETE"), "limite_tarjeta": os.environ.get("MOOONEY_CARD_LIMIT", "")}
+    return m.get("deudas_completas") == "1", leer_limite(m.get("limite_tarjeta", ""))
+
+
 def _entradas(conn: sqlite3.Connection, as_of: str, first: str | None) -> tuple[list[MonthSummary], dict]:
     """Los meses completos y los agregados que necesita score_from, todo con fecha <= as_of."""
     # el histórico usa los recibos detectados con los datos de hoy
@@ -437,11 +445,11 @@ def _entradas(conn: sqlite3.Connection, as_of: str, first: str | None) -> tuple[
 
     cuotas = por_mes("subcategory = 'hipoteca y prestamo'", -1)
     deuda = None
-    if os.environ.get("MOOONEY_DEBTS_COMPLETE") == "1":
+    completas, limite = deuda_declarada(conn)
+    if completas:
         # shortcut: la liquidación es lo facturado, no lo pendiente; si se aplaza el pago (revolving) se queda
         # corta. Pedir el saldo dispuesto si algún día el banco lo exporta.
-        deuda = Deuda(cuotas, por_mes("flow_type IN ('card_settlement', 'card_settlement_covered')", -1),
-                      leer_limite(os.environ.get("MOOONEY_CARD_LIMIT", "")))
+        deuda = Deuda(cuotas, por_mes("flow_type IN ('card_settlement', 'card_settlement_covered')", -1), limite)
     nulos = 0
     if validas:
         ph = ",".join("?" for _ in validas)

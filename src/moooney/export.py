@@ -52,8 +52,10 @@ def _texto(v: str | None) -> str:
     return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
 
 
-def export_filename(*, month: str | None = None, category: str | None = None) -> str:
+def export_filename(*, month: str | None = None, category: str | None = None, moneda: str | None = None) -> str:
     partes = ["moooney-movimientos"]
+    if moneda:
+        partes.append(moneda)
     if month:
         partes.append(month)
     if category:
