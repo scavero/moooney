@@ -98,7 +98,7 @@ sin tilde y se enseñan con ella.
 - **Tendencias**: previsión a fin de mes, colchón en meses y qué está cambiando en cada categoría (tendencia,
   cambios de escalón, meses raros y cuánto es gasto de fondo), con sus dos últimos años dibujados, su previsión y su
   rango. También la solvencia estimada, dónde se ha ido el dinero y la tabla mes a mes.
-- **Inversiones** (dentro de Tendencias): lo que valen tus fondos y planes frente al IPC, mes a mes, y el ahorro
+- **Inversiones** (dentro de Tendencias): lo que valen tus fondos y planes frente al IPC de tu país, mes a mes, y el ahorro
   aparte (otra cuenta o efectivo, que no se revaloriza), con su proyección a interés compuesto (rentabilidad supuesta por ti).
 - **Trimestre, año o rango** (selector de periodo del Resumen): los totales del periodo frente al anterior
   equivalente (cortado a la misma altura si está en curso): ingresos, gastos, ahorro, cada categoría con su
@@ -141,6 +141,18 @@ las categorías, y *Pregunta* responde en ese idioma. Las categorías que añada
 (CSV, QIF) las categorías van siempre en castellano, para que otros programas las reconozcan aunque cambies de idioma. Vale para toda la instalación; también se puede fijar con
 `MOOONEY_IDIOMA=en`.
 
+## País
+
+En *Ajustes*, «País»: decide con qué inflación se comparan tus inversiones y qué comercios se reconocen sin modelo. Quien ya usaba
+moooney sigue en España. En una instalación nueva lo pone tu primer extracto si no deja dudas (es del Santander, del BBVA o Norma 43, o su
+moneda es de un solo país); si las deja, te lo pregunta. Al cambiarlo se repasan las categorías que no has puesto tú.
+
+- **Inflación**: España (INE), los demás países de la UE, Islandia, Noruega y Suiza (Eurostat), Reino Unido (ONS) y Estados Unidos
+  (BLS, los últimos 20 años). Si tus cuentas van en otra moneda que la del país, no se compara, y la página lo dice.
+- **Comercios**: hay reglas para España, Reino Unido, Irlanda, Francia, Alemania, Italia, Portugal y Estados Unidos. En los demás solo se
+  reconocen las marcas internacionales; el resto lo decides tú o el modelo.
+- **Precios de los fondos**: se buscan en la moneda de tus cuentas. Los de Estados Unidos no suelen encontrarse: pon tú el valor.
+
 ## Privacidad
 
 - `data/`, `reports/`, `config/budgets.yaml` y `.env` están ignorados por git y fuera de la imagen Docker.
@@ -150,8 +162,8 @@ las categorías, y *Pregunta* responde en ese idioma. Las categorías que añada
   referencia larga antes de enviarlo. El saldo de las cuentas y del ahorro aparte, lo que valen y han ganado tus
   inversiones y las proyecciones que salen de ahí los pone la app en la respuesta de Pregunta: el modelo solo ve un hueco.
   Lo que aportas cada mes a inversión, y si vas ganando o perdiendo, sí le llega. Todo queda en `llm_calls` y `web_calls`, a la vista en *Ajustes*.
-- Para comparar tus inversiones con el IPC se consultan Financial Times, quefondos.com e INE: solo sale el nombre
-  del fondo o su código, cuando tú pulsas «Buscar» o lo has confirmado. Nunca importes ni fechas.
+- Para comparar tus inversiones con el IPC se consultan Financial Times, quefondos.com y la oficina de estadística que toque (INE,
+  Eurostat, ONS o BLS): solo salen el nombre del fondo o su código, cuando tú pulsas «Buscar» o lo has confirmado, y tu país. Nunca importes ni fechas.
 - Lo que escribe un modelo se enseña sin enlaces, imágenes ni HTML, y el navegador solo deja que las páginas carguen
   y envíen datos a tu moooney.
 - La web solo escucha en `127.0.0.1` por defecto. Si la expones en tu red (`--host 0.0.0.0`, Docker, un proxy),
@@ -281,8 +293,8 @@ Para pasar de un clon al paquete, copia dentro tus carpetas `data`, `config` y `
 |---|---|
 | `config/settings.yaml` | Rutas, perfil del Santander y perfiles de otros bancos (`banks:`), alias de columnas |
 | `config/categories.yaml` | Taxonomía cerrada; las descripciones son lo que se le explica al modelo |
-| `config/rules.yaml` | Reglas regex → categoría, la primera que casa gana |
-| `config/rules.local.yaml` | Reglas propias (comercios de tu zona, servicios que usas); ignorado por git y con prioridad sobre `rules.yaml` |
+| `config/rules.yaml` | Reglas regex → categoría para España, la primera que casa gana. Las de otros países van dentro del programa (`src/moooney/categorize/paises/`) |
+| `config/rules.local.yaml` | Reglas propias (comercios de tu zona, servicios que usas); ignorado por git y con prioridad sobre las demás, en cualquier país |
 | `config/llm.yaml` | Servidor y modelos por defecto (vacío). Lo que pongas en *Ajustes* manda |
 | `config/enrichment.yaml` | Enriquecimiento: disparador, vetos, proveedores, tope de consultas. Viene apagado; el interruptor de la web guarda tu elección en `enrichment.local.yaml` (fuera de git). Solo se buscan compras con tarjeta |
 | `config/budgets.yaml` | Tus límites mensuales (ignorado por git; `budget init` lo crea) |

@@ -66,7 +66,7 @@ flowchart LR
     DB --> GUI --> DB
     METRICS --> INS --> GUI
     METRICS --> SCORE --> GUI
-    INV["investments.py · Inversiones frente al IPC<br/>precios (FT, quefondos) e IPC (INE) por enrich/markets.py"] --> GUI
+    INV["investments.py · Inversiones frente al IPC<br/>precios (FT, quefondos) e IPC del país (INE, Eurostat, ONS, BLS) por enrich/markets.py"] --> GUI
     INS --> REPORT --> DB
     WATCH --> DETECT
 
@@ -83,7 +83,7 @@ resultado se guarda en la tabla `merchants` con su fuente, y la fuente manda al 
 flowchart TD
     KEY["Clave de comercio nueva<br/>(p. ej. CAFETERIA GATO AZUL)"]
     MEM{"¿Ya está en<br/>merchants?"}
-    RULES{"¿Casa con una regla<br/>de config/rules.yaml?"}
+    RULES{"¿Casa con una regla<br/>del país?<br/>(España: config/rules.yaml;<br/>otro: categorize/paises/)"}
     EMB{"¿Se parece (≥ 0,92)<br/>a una clave user/rule?<br/>(si hay embeddings)"}
     CLEF["Modelo<br/>state: clave + importe medio redondeado<br/>+ nº apariciones + intervalo<br/>preguntas: category, flow_type, is_recurring"]
     CONF{"¿confianza ≥ 0,6<br/>y no es Otros?"}

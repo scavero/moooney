@@ -30,7 +30,9 @@ Qué decide cada parte y por qué. Los diagramas están en [ARQUITECTURA.md](ARQ
 - **Una moneda por base.** La fija el primer extracto (`meta.moneda`; sin ella, euros) y otra se rechaza: sumarla como si fuera la misma
   falsearía todas las cifras. No se convierte. Un símbolo que usan varias monedas, como «$», se pregunta. Si el fichero mezcla monedas,
   se elige una y se dice cuántas filas quedan fuera. Los umbrales de los avisos están pensados en euros y se llevan a la escala de cada
-  moneda (`monedas.py`). El IPC y los precios de los fondos son de la zona euro, así que con otra moneda no salen.
+  moneda (`monedas.py`). Los precios de los fondos se buscan en esa moneda.
+- **Un país por base** (`meta.pais`, en `pais.py`): decide el IPC y las reglas de comercios. Las bases anteriores al ajuste no llevan la fila
+  y son de España. En una nueva solo se deduce lo que es seguro: un euro o un dólar no dicen el país, así que se pregunta.
 - El concepto se reescribe a una forma interna, con la operación delante, que es la del Santander (`ingest/banks.py` y
   `ingest/operaciones.py`). El resto de la app no distingue bancos. Con las transferencias importa además por privacidad: es lo que separa
   el nombre de la persona de la clave que puede ver un modelo.
@@ -52,6 +54,10 @@ un HMAC con una sal que solo existe en tu equipo: cada destinatario conserva su 
 La clave baja por esta cascada y se queda donde encaja: tu corrección, tus reglas, las reglas generales, el parecido con otra
 clave ya conocida (si hay modelo de embeddings) y, por último, el modelo. Con poca confianza o «Otros», pasa a la cola de
 revisión. La lista de categorías es cerrada (`config/categories.yaml`) y sus descripciones son lo que se le explica al modelo.
+
+**Reglas por país.** España usa solo `config/rules.yaml`, sin el paquete común: así ninguna categoría cambia para quien ya estaba. Los demás
+cargan `categorize/paises/comun.yaml` (marcas internacionales y operaciones del banco) y el de su país, si lo hay. Un paquete solo lleva marcas
+que no admiten duda: una palabra corriente o un nombre que vende de todo se deja sin regla, porque un hueco se revisa y un error no se ve.
 
 Los nombres se guardan en mayúsculas y sin tildes, como los escribe el banco. Las tildes y las mayúsculas correctas se ponen
 al enseñarlos (`nombres.py`, `taxonomy.py`), así que no afectan a las comparaciones.
@@ -105,6 +111,11 @@ El extracto dice cuánto aportas, no lo que vale. Las participaciones se estiman
 su día, y puedes corregir el valor con el que da tu banco. El listón es el IPC: cada aportación, actualizada desde su
 mes. Así, aportar más no parece rentabilidad.
 
+El IPC es el del país de la base y solo se usa si sus precios van en la moneda de las cuentas. Al actualizar se cambia la serie entera, porque
+las oficinas cambian de base y mezclar dos daría una inflación falsa. Si falta un mes en medio (Estados Unidos no publicó octubre de 2025), la
+subida entre sus vecinos se reparte por igual y la página lo dice. Eurostat se lee de `prc_hicp_minr`: `prc_hicp_midx` acaba en diciembre
+de 2025.
+
 ## Modelos
 
 La app habla con cualquier servidor compatible con la API de OpenAI y no trae ninguno puesto. Todo pasa por `llm/client.py`,
@@ -141,7 +152,7 @@ como texto y responde con otro.
 
 Son opcionales y quedan en `web_calls`. Para un comercio dudoso se busca solo su nombre limpio (OpenStreetMap, un SearXNG tuyo,
 DuckDuckGo o Google Places) y el resultado sirve para volver a preguntar al modelo. Para las inversiones se consulta el precio
-de los fondos que confirmas y el IPC del INE. Nunca salen importes ni fechas de movimientos.
+de los fondos que confirmas y el IPC del país (INE, Eurostat, ONS o BLS), del que solo sale su código. Nunca salen importes ni fechas de movimientos.
 
 ## Web
 

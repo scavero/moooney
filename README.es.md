@@ -137,8 +137,8 @@ El detalle, en la [guía](docs/GUIA.md#privacidad).
 
 - Santander y BBVA están probados con extractos reales. Los demás se leen y se comprueban en *Importar*: la primera vez,
   míralo antes de aceptar.
-- Una moneda por instalación: la fija tu primer extracto, y otro en una distinta se rechaza en vez de sumarse mal. El IPC y el precio de
-  los fondos, solo en euros.
+- Una moneda por instalación: la fija tu primer extracto, y otro en una distinta se rechaza en vez de sumarse mal. La inflación, solo de
+  la UE, Islandia, Noruega, Suiza, Reino Unido y Estados Unidos, y si tus cuentas van en la moneda del país.
 - Es para una persona y un ordenador: no hay cuentas de usuario ni sincronización.
 
 ## Desarrollo

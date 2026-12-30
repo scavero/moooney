@@ -143,7 +143,8 @@ More in the [guide](docs/GUIA.md#privacidad), in Spanish.
 - Santander and BBVA (Spain) are tested with real statements. Any other bank is read and checked when you import it: the
   first time, look at it before you accept.
 - One currency per installation, set by your first statement. A statement in another one is rejected rather than added up
-  wrongly. Inflation and fund prices are for euros only.
+  wrongly. Inflation covers only the EU, Iceland, Norway, Switzerland, the UK and the US, and only if your accounts are in that
+  country's currency.
 - It is for one person and one computer: there are no user accounts and no sync.
 
 ## Development
