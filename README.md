@@ -18,16 +18,20 @@ month will end and which bills have gone up. Nothing leaves your computer unless
 <img src="docs/img/portada-en.svg" width="100%" alt="moooney in numbers. 140 of 145 public bank statements read correctly: 114 first time and 26 more after fixing the reader. 67 currencies, and two different ones are never added up. More than 900 tests on every change.">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/resumen-oscuro.webp">
-  <img src="docs/img/resumen-claro.webp" alt="One month at a glance: expected savings, daily balance with a 30-day forecast, and the flow of money from salary to each spending category">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro-en-fija.jpg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-resumen-claro-en-fija.jpg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro-en.webp">
+  <img src="docs/img/clip-resumen-claro-en.webp" width="100%" alt="moooney in use: the pointer reads the balance day by day, past and forecast, then picks spending categories and the page follows them">
 </picture>
 
-**[Try it in your browser](https://scavero.github.io/moooney/)**, nothing to install. The demo and every screenshot use
+**[Try it in your browser](https://scavero.github.io/moooney/)**, nothing to install. The demo and every clip here use
 made-up data.
 
 > [!NOTE]
-> **The app itself is still in Spanish.** It reads statements from other countries and currencies today, and the English
-> interface is what we are working on next.
+> **English is under way.** Once installed, press *English* at the top: the summary, transactions, import and settings pages
+> are ready. The other pages, the category names and the online demo are still in Spanish.
+
+<img src="docs/img/tira-saldo.svg" width="100%" alt="">
 
 ## What it does
 
@@ -44,10 +48,22 @@ made-up data.
 
 <table>
   <tr>
-    <td width="68%"><img src="docs/img/tendencias.webp" alt="Trends: the last 24 months of each category, what is changing, and the forecast with its range"></td>
-    <td><img src="docs/img/movil.webp" alt="The monthly summary on a phone"></td>
+    <td width="74%">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-importar-en-fija.jpg">
+        <img src="docs/img/clip-importar-en.webp" alt="Importing a statement from a bank moooney has never seen: it reads the columns, checks that the balances add up, asks for the account name and imports it">
+      </picture>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-movil-en-fija.jpg">
+        <img src="docs/img/clip-movil-en.webp" alt="The monthly summary on a phone">
+      </picture>
+    </td>
   </tr>
 </table>
+
+<img src="docs/img/tira-reparto.svg" width="100%" alt="">
 
 ## Get started
 
@@ -65,6 +81,8 @@ With Docker, `docker compose up -d`.
 
 The **[user guide](docs/GUIA.md)** (in Spanish for now) covers downloading statements from each bank, connecting a model,
 getting alerts on your phone and every other option.
+
+<img src="docs/img/tira-dos-veces.svg" width="100%" alt="">
 
 ## Why trust the numbers
 

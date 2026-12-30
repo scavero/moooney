@@ -19,12 +19,16 @@ decidas enviar.
 <img src="docs/img/portada.svg" width="100%" alt="moooney en cifras. 140 de 145 extractos públicos de bancos, bien leídos: 114 a la primera y 26 más tras corregir el lector. 67 monedas, y dos distintas nunca se suman. Más de 900 pruebas en cada cambio.">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/resumen-oscuro.webp">
-  <img src="docs/img/resumen-claro.webp" alt="Resumen de un mes: previsión de ahorro, saldo día a día con su previsión a 30 días y el flujo del dinero desde la nómina hasta cada categoría de gasto">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro-fija.jpg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-resumen-claro-fija.jpg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro.webp">
+  <img src="docs/img/clip-resumen-claro.webp" width="100%" alt="moooney en uso: el puntero lee el saldo día a día, el pasado y el previsto, y luego elige categorías de gasto y la página las sigue">
 </picture>
 
-**[Pruébalo en el navegador](https://scavero.github.io/moooney/)**, sin instalar nada. Todas las capturas y la
-demo usan datos inventados.
+**[Pruébalo en el navegador](https://scavero.github.io/moooney/)**, sin instalar nada. Los vídeos y la demo usan
+datos inventados.
+
+<img src="docs/img/tira-saldo.svg" width="100%" alt="">
 
 ## Qué hace
 
@@ -39,10 +43,22 @@ demo usan datos inventados.
 
 <table>
   <tr>
-    <td width="68%"><img src="docs/img/tendencias.webp" alt="Tendencias: los 24 últimos meses de cada categoría, lo que está cambiando y la previsión con su rango"></td>
-    <td><img src="docs/img/movil.webp" alt="El Resumen en el móvil"></td>
+    <td width="74%">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-importar-fija.jpg">
+        <img src="docs/img/clip-importar.webp" alt="Importar el extracto de un banco que moooney no conoce: lee las columnas, comprueba que los saldos cuadran, pide el nombre de la cuenta y lo importa">
+      </picture>
+    </td>
+    <td>
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-movil-fija.jpg">
+        <img src="docs/img/clip-movil.webp" alt="El Resumen en el móvil">
+      </picture>
+    </td>
   </tr>
 </table>
+
+<img src="docs/img/tira-reparto.svg" width="100%" alt="">
 
 ## Empezar
 
@@ -60,6 +76,8 @@ Con Docker, `docker compose up -d`.
 
 La **[guía de uso](docs/GUIA.md)** explica cómo descargar el extracto de cada banco, conectar un modelo, recibir
 avisos en el móvil y el resto de opciones.
+
+<img src="docs/img/tira-dos-veces.svg" width="100%" alt="">
 
 ## Por qué fiarse de las cifras
 
