@@ -32,7 +32,7 @@ made-up data.
   <img src="docs/img/clip-resumen-claro-en.webp" width="100%" alt="moooney in use: the pointer reads the balance day by day, past and forecast, then picks spending categories and the page follows them">
 </picture>
 
-“You’re on track to save €47 this month.” The reasons are right below: your balance day by day, the next 30 days with your
+“You’re on track to save €45 this month.” The reasons are right below: your balance day by day, the next 30 days with your
 salary and bills in place, and the path of the money from your salary to each category. Pick one and the page follows it.
 It also warns you about bills that go up, duplicate charges and budgets about to run over.
 

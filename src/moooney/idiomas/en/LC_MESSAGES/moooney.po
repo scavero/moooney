@@ -6895,8 +6895,8 @@ msgid "Tu mes, en una frase"
 msgstr "Your month, in one sentence"
 
 #: src/moooney/web/templates/presentacion.html
-msgid "«Vas camino de ahorrar 47 € este mes». Debajo está el porqué: tu saldo día a día y los próximos 30 días, con tu nómina y tus recibos en su sitio."
-msgstr "“You’re on track to save €47 this month.” The reasons are right below: your balance day by day and the next 30 days, with your salary and bills in place."
+msgid "«Vas camino de ahorrar 45 € este mes». Debajo está el porqué: tu saldo día a día y los próximos 30 días, con tu nómina y tus recibos en su sitio."
+msgstr "“You’re on track to save €45 this month.” The reasons are right below: your balance day by day and the next 30 days, with your salary and bills in place."
 
 #: src/moooney/web/templates/presentacion.html
 msgid "Ver el resumen en la demo"

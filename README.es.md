@@ -32,7 +32,7 @@ datos inventados.
   <img src="docs/img/clip-resumen-claro.webp" width="100%" alt="moooney en uso: el puntero lee el saldo día a día, el pasado y el previsto, y luego elige categorías de gasto y la página las sigue">
 </picture>
 
-«Vas camino de ahorrar 47 € este mes». Debajo está el porqué: tu saldo día a día, los próximos 30 días con tu nómina y tus
+«Vas camino de ahorrar 45 € este mes». Debajo está el porqué: tu saldo día a día, los próximos 30 días con tu nómina y tus
 recibos en su sitio, y el recorrido del dinero de la nómina a cada categoría. Pulsa una y la página se queda con ella.
 También te avisa de recibos que suben, cargos duplicados y presupuestos que se van a pasar.
 

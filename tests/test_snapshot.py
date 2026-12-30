@@ -41,6 +41,10 @@ def test_snapshot_relativo_y_sin_nada_del_entorno(tmp_path, monkeypatch):
     index = (out / "index.html").read_text(encoding="utf-8")
     assert "Demo de solo lectura" in index and 'hx-boost="false"' in index
     assert 'src="static/snapshot.js"' in index
+    # la frase con que empieza el README es la que se ve en la demo y en la presentación
+    frase = "Vas camino de ahorrar 45 € este mes"
+    assert all(frase in t.replace("\xa0", " ").replace("\u202f", " ") for t in (
+        index, (REPO_CONFIG.parent / "README.es.md").read_text(encoding="utf-8"), (sitio / "es" / "index.html").read_text(encoding="utf-8")))
     # la otra lengua, en su carpeta: se va y se vuelve a la misma página, y si allí no está, a su sección
     en = out / "en"
     assert 'href="en/index.html" lang="en"' in index and 'href="../index.html" lang="es"' in (en / "index.html").read_text(encoding="utf-8")
