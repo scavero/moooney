@@ -45,7 +45,8 @@ def valid_token(creds: Creds, token: str | None, now: float | None = None) -> bo
     if not creds:
         return False
     exp, _, sig = (token or "").partition(".")
-    return exp.isdigit() and int(exp) > (now or time.time()) and hmac.compare_digest(sig, _sign(creds, exp))
+    # la firma, lo primero: con ella buena, `exp` es un número nuestro. En bytes, porque con texto una tilde es un error 500
+    return hmac.compare_digest(sig.encode(), _sign(creds, exp).encode()) and int(exp) > (now or time.time())
 
 
 def check(creds: Creds, user: str, password: str) -> bool:
@@ -82,7 +83,7 @@ def totp_ok(secret: str, code: str, now: float | None = None) -> bool:
     """Código de la app (Aegis, Google Authenticator…), con un paso de margen por relojes desfasados."""
     code = (code or "").strip().replace(" ", "")
     now = now or time.time()
-    return any(hmac.compare_digest(code, totp_code(secret, now + d * 30)) for d in (-1, 0, 1))
+    return any(hmac.compare_digest(code.encode(), totp_code(secret, now + d * 30).encode()) for d in (-1, 0, 1))
 
 
 def new_totp_secret() -> str:

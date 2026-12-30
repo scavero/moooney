@@ -254,3 +254,11 @@ def test_a_un_modelo_no_va_un_numero_personal_escrito_de_otra_forma():
             assert_safe_text(f"¿esto es mío: {malo}?", max_chars=100)
     for bueno in ("gasté 1.234.567 y ahorré 2.000 €", "del 2026-10-05 al 2026-11-06", '{"m":"2026-10","t":1234.5}', "2024 2025 2026", "de 612 a 634 €"):
         assert assert_safe_text(bueno, max_chars=100) == bueno
+
+
+def test_una_cookie_o_un_codigo_raros_no_dan_error(app_con_clave, monkeypatch):
+    monkeypatch.setenv("MOOONEY_TOTP_SECRET", auth.new_totp_secret())
+    with TestClient(app_con_clave, follow_redirects=False) as c:
+        for rara in (b"9\xb2.abc", b"9999999999.\xe9", b"1" * 5000 + b".abc", b"."):
+            assert c.get("/transactions", headers={b"Cookie": auth.COOKIE.encode() + b"=" + rara}).status_code == 303
+        assert c.post("/login", data={"user": "ana", "password": "clave-de-prueba", "code": "ñ"}).status_code == 401
