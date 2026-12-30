@@ -12,11 +12,18 @@
 
 [English](README.md) · **Castellano**
 
-Finanzas personales en tu ordenador. Le das el extracto del banco y te dice a dónde se va el dinero, cómo
-acabarás el mes y qué recibos te han subido. Nada sale de tu ordenador, salvo lo que tú
-decidas enviar.
+Lo normal es saber cómo ha ido el mes cuando ya ha terminado. moooney te lo dice cuando aún puedes hacer algo: le das el
+extracto de tu banco y te enseña en qué se va el dinero, cómo acabará el mes y qué te ha subido. Funciona en tu ordenador, y
+nada sale de él si tú no lo decides.
 
 <img src="docs/img/portada.svg" width="100%" alt="moooney: tus cuentas, claras, y tus datos en casa. Lee el extracto del banco y dice en qué se va el dinero, prevé cómo acabará el mes y contesta preguntas con una IA que funciona en tu ordenador. Gratis y de código abierto.">
+
+**[Pruébalo en el navegador](https://scavero.github.io/moooney/)**, sin instalar nada. Los vídeos y la demo usan
+datos inventados.
+
+<img src="docs/img/tira-saldo.svg" width="100%" alt="">
+
+## Tu mes, en una frase
 
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro-fija.jpg">
@@ -25,21 +32,86 @@ decidas enviar.
   <img src="docs/img/clip-resumen-claro.webp" width="100%" alt="moooney en uso: el puntero lee el saldo día a día, el pasado y el previsto, y luego elige categorías de gasto y la página las sigue">
 </picture>
 
-**[Pruébalo en el navegador](https://scavero.github.io/moooney/)**, sin instalar nada. Los vídeos y la demo usan
-datos inventados.
+«Vas camino de ahorrar 47 € este mes». Debajo está el porqué: tu saldo día a día, los próximos 30 días con tu nómina y tus
+recibos en su sitio, y el recorrido del dinero de la nómina a cada categoría. Pulsa una y la página se queda con ella.
+También te avisa de recibos que suben, cargos duplicados y presupuestos que se van a pasar.
 
-<img src="docs/img/tira-saldo.svg" width="100%" alt="">
+## Qué está cambiando
 
-## Qué hace
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-tendencias-fija.jpg">
+  <img src="docs/img/clip-tendencias.webp" width="100%" alt="La página Tendencias: ingresos, gastos y ahorro mes a mes y, después, qué categorías suben o bajan y cuánto se prevé en cada una el mes que viene, con su rango">
+</picture>
 
-- **Responde primero.** Cada mes abre con una frase: «Vas camino de ahorrar 47 € este mes». Debajo está el porqué.
-- **Prevé el saldo.** Dibuja los próximos 30 días con tu nómina, tus recibos y tu gasto habitual, y señala el punto
-  más bajo.
-- **Enseña el recorrido del dinero**, de la nómina a cada categoría. Pulsa una y toda la página se queda con ella.
-- **Vigila por ti**: recibos que suben, cargos duplicados, ingresos que no llegan, presupuestos que se van a pasar.
-- **Compara tus inversiones con el IPC**, mes a mes, que es lo que hay que superar.
-- **Pone categoría a cada comercio** y te pregunta solo los que duda. Lo que corriges vale para siempre. Lee el
-  extracto de tu banco en Excel, CSV, Norma 43, OFX, QIF, MT940 o CAMT.053, y te enseña cómo lo ha entendido antes de guardar nada.
+Mira lo que entra y lo que sale, mes a mes. Después, categoría por categoría, qué sube, qué baja y qué esperar el mes que
+viene, siempre con un rango en lugar de una sola promesa.
+
+<details>
+<summary>Cómo se calculan las tendencias</summary>
+
+- **Solo meses completos.** Medio mes nunca cuenta como un mes barato.
+- **Lo comparable con lo comparable.** Los 12 últimos meses frente a los 12 anteriores: así la Navidad o el verano no engañan.
+  Con menos de dos años de datos compara 3 meses con 3 y dice que es provisional. Necesita al menos 6.
+- **Un nivel nuevo no es un mes raro.** Si un gasto lleva tres meses o más por encima, o por debajo, te dice desde cuándo. Si fue
+  un mes suelto fuera de lo normal, te dice eso.
+- **La previsión se gana el puesto.** Tres métodos sencillos intentan predecir meses que ya se conocen y se usa el que menos se
+  equivoca. De sus propios fallos sale el rango, que busca acertar 8 de cada 10 veces.
+
+</details>
+
+## Tu solvencia, de 0 a 100
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-solvencia-fija.jpg">
+  <img src="docs/img/clip-solvencia.webp" width="100%" alt="La solvencia estimada, 72 sobre 100, sus cinco factores y cómo se calcula cada uno">
+</picture>
+
+Cuánto ahorras, cuántos meses aguantaría tu colchón, lo estables que son tus ingresos, cuántas veces acabas en rojo y cuánto se
+llevan los gastos fijos. Ves lo que aporta cada cosa, cómo se calcula y qué subiría la nota. Es una estimación propia de
+moooney con los movimientos que importas, no la puntuación de ningún banco.
+
+## Tus inversiones, frente a la inflación
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-inversiones-fija.jpg">
+  <img src="docs/img/clip-inversiones.webp" width="100%" alt="La página Inversiones: un fondo frente al IPC mes a mes, y a dónde llegaría en cinco años">
+</picture>
+
+Ganar un 2 % cuando los precios suben un 3 % es perder. moooney compara tus fondos con el IPC mes a mes y te enseña a dónde
+llegarías en unos años si sigues así, con la rentabilidad que tú supongas. Aportar más dinero nunca cuenta como ganancia.
+
+## IA local, si la quieres
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-pregunta-fija.jpg">
+  <img src="docs/img/clip-pregunta.webp" width="100%" alt="Alguien pregunta si puede permitirse un viaje de 600 € y la respuesta da el saldo de antes y de después, el ahorro previsto este mes y el gasto probable del que viene">
+</picture>
+
+<sub>En este vídeo, las palabras del modelo están guionizadas. Las cifras son las de la app: moooney las ha consultado, calculado y
+puesto en su sitio con los datos de la demo.</sub>
+
+**El modelo pone las palabras. Las cuentas las hace código corriente, y se comprueban.** Cada importe de una respuesta tiene que
+salir de lo que ha calculado moooney; si no, la respuesta no se enseña.
+
+El modelo es opcional y puede funcionar en tu propio ordenador, con [Ollama](https://ollama.com),
+[LM Studio](https://lmstudio.ai) o [llama.cpp](https://github.com/ggml-org/llama.cpp). Así, nada de lo que preguntas sale de él.
+También vale cualquier servicio compatible con la API de OpenAI: se elige en *Ajustes* ([cómo](docs/GUIA.md#modelos)). Sin modelo
+te quedas sin *Pregunta*, y los comercios y cargos repetidos de los que moooney duda los decides tú.
+
+<details>
+<summary>Qué recibe el modelo y qué no recibe nunca</summary>
+
+| Para qué sirve | Qué recibe | Qué no recibe nunca |
+|---|---|---|
+| Proponer la categoría de un comercio que moooney no conoce | El nombre limpio del comercio, el tipo de operación, su importe medio, cuánto aparece y, si activas las consultas, lo que se haya encontrado de él en Internet | El concepto original del banco ni los nombres de persona que moooney reconoce |
+| Decir si un cargo repetido es normal | Lo mismo, con el importe exacto y los días de separación | Tu número de cuenta |
+| Responder a tus preguntas | Tu pregunta y totales por mes, categoría o comercio | Tu saldo ni lo que valen tus inversiones: deja un hueco y lo rellena la app |
+
+</details>
+
+<img src="docs/img/tira-reparto.svg" width="100%" alt="">
+
+## Con el extracto de tu banco
 
 <table>
   <tr>
@@ -58,7 +130,8 @@ datos inventados.
   </tr>
 </table>
 
-<img src="docs/img/tira-reparto.svg" width="100%" alt="">
+Excel, CSV, Norma 43, OFX, QIF, MT940 y CAMT.053. Te enseña cómo ha entendido el fichero antes de guardar nada, pone categoría a
+cada comercio y te pregunta solo los que duda. Lo que corriges vale para siempre.
 
 ## Empezar
 
@@ -107,6 +180,11 @@ de código normal, no de un modelo, y las pruebas los comprueban así:
 
 ## Cómo funciona
 
+Está hecho con FastAPI, Jinja, HTMX, Chart.js y SQLite, sin paso de compilación. La web no carga nada de terceros.
+
+<details>
+<summary>El recorrido de un extracto</summary>
+
 ```mermaid
 flowchart LR
     X["Extracto<br/>del banco"] --> I["Lectura y<br/>limpieza"] --> C["Categorías<br/>reglas, memoria y,<br/>si hace falta, un modelo"] --> A["Cálculos<br/>previsión, recibos,<br/>presupuestos, avisos"] --> W["Web local"]
@@ -115,13 +193,10 @@ flowchart LR
     D --> A
 ```
 
-El modelo es opcional y lo pones tú en *Ajustes*: uno en tu equipo, con Ollama por ejemplo, o cualquier servicio compatible
-con la API de OpenAI. Hace solo dos cosas: proponer la categoría de un comercio que la app no conoce y redactar las
-respuestas de *Pregunta*. Recibe nombres de comercio limpios, importes y totales del mes; nunca el concepto original
-del banco, tu saldo ni tu cuenta. Sin modelo, todo lo demás funciona.
+Los diagramas están en [ARQUITECTURA.md](docs/ARQUITECTURA.md) y el motivo de cada decisión, en
+[DESIGN.md](docs/DESIGN.md).
 
-Está hecho con FastAPI, Jinja, HTMX, Chart.js y SQLite, sin paso de compilación, y la web no carga nada de terceros. Los
-diagramas están en [ARQUITECTURA.md](docs/ARQUITECTURA.md) y el motivo de cada decisión, en [DESIGN.md](docs/DESIGN.md).
+</details>
 
 ## Privacidad
 

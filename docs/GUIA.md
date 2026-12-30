@@ -62,6 +62,7 @@ servidor compatible con la API de OpenAI, y no viene ninguno puesto.
 | [Ollama](https://ollama.com), en tu equipo | `http://localhost:11434/v1` |
 | Ollama, con moooney en Docker | `http://host.docker.internal:11434/v1` |
 | [LM Studio](https://lmstudio.ai), en tu equipo | `http://localhost:1234/v1` |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server`), en tu equipo | `http://localhost:8080/v1` |
 | Un servicio de pago | La que indique, casi siempre acabada en `/v1` |
 
 **Quién recibe qué.** Con un modelo en tu equipo no sale nada. Con un servicio de terceros, ese servicio recibe lo que se

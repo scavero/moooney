@@ -12,17 +12,11 @@
 
 **English** · [Castellano](README.es.md)
 
-Personal finance on your own computer. Give it your bank statement and it tells you where the money goes, how your
-month will end and which bills have gone up. Nothing leaves your computer unless you decide to send it.
+You usually find out how the month went when it is over. moooney tells you while you can still do something about it: give it
+your bank statement and it shows where the money goes, how the month will end and what has gone up. It runs on your own
+computer, and nothing leaves it unless you decide to send it.
 
 <img src="docs/img/portada-en.svg" width="100%" alt="moooney: your money made clear, your bank data at home. It reads your bank statement and tells you where the money goes, forecasts how your month ends and answers questions with an AI that runs on your own computer. Free and open source.">
-
-<picture>
-  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro-en-fija.jpg">
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-resumen-claro-en-fija.jpg">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro-en.webp">
-  <img src="docs/img/clip-resumen-claro-en.webp" width="100%" alt="moooney in use: the pointer reads the balance day by day, past and forecast, then picks spending categories and the page follows them">
-</picture>
 
 **[Try it in your browser](https://scavero.github.io/moooney/en/)**, nothing to install. The demo and every clip here use
 made-up data.
@@ -32,18 +26,96 @@ made-up data.
 
 <img src="docs/img/tira-saldo.svg" width="100%" alt="">
 
-## What it does
+## Your month, in one sentence
 
-- **Answers first.** Each month opens with one sentence, such as “You are on track to save €47 this month”. The reasons
-  are right below.
-- **Forecasts your balance.** It draws the next 30 days from your salary, your bills and your usual spending, and marks
-  the lowest point.
-- **Shows where the money flows**, from your salary to each category. Pick one and the whole page follows it.
-- **Keeps watch for you**: bills that go up, duplicate charges, income that does not arrive, budgets about to run over.
-- **Compares your investments with inflation**, month by month, because that is what they have to beat.
-- **Sorts every merchant into a category** and only asks about the ones it is unsure of. Your corrections stick. It reads
-  Excel, CSV, OFX, QIF, MT940, CAMT.053 and Norma 43 (the Spanish bank format), and shows you how it understood the
-  file before saving anything.
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro-en-fija.jpg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-resumen-claro-en-fija.jpg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/clip-resumen-oscuro-en.webp">
+  <img src="docs/img/clip-resumen-claro-en.webp" width="100%" alt="moooney in use: the pointer reads the balance day by day, past and forecast, then picks spending categories and the page follows them">
+</picture>
+
+“You’re on track to save €47 this month.” The reasons are right below: your balance day by day, the next 30 days with your
+salary and bills in place, and the path of the money from your salary to each category. Pick one and the page follows it.
+It also warns you about bills that go up, duplicate charges and budgets about to run over.
+
+## What is changing
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-tendencias-en-fija.jpg">
+  <img src="docs/img/clip-tendencias-en.webp" width="100%" alt="The Trends page: income, spending and savings month by month, then which categories are going up or down and what each is expected to cost next month, with its range">
+</picture>
+
+See what comes in and what goes out, month by month. Then, category by category, what is going up, what is going down and
+what to expect next month, always with a range instead of a single promise.
+
+<details>
+<summary>How trends are worked out</summary>
+
+- **Full months only.** Half a month never counts as a cheap one.
+- **Like with like.** The last 12 months against the 12 before, so Christmas or summer does not mislead. With less than two
+  years of data it compares 3 months with 3 and says it is provisional. It needs at least 6.
+- **A new level is not an odd month.** If a cost has stayed higher, or lower, for three months or more, it tells you since
+  when. If it was one unusual month, it says that instead.
+- **The forecast has to earn its place.** Three simple methods try to predict months that are already known, and the one
+  that misses by least is used. Its own misses set the range, which aims to be right 8 times out of 10.
+
+</details>
+
+## Your financial health, from 0 to 100
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-solvencia-en-fija.jpg">
+  <img src="docs/img/clip-solvencia-en.webp" width="100%" alt="The estimated financial health score, 72 out of 100, its five factors and how each one is worked out">
+</picture>
+
+How much you save, how many months your cushion would last, how steady your income is, how often you end in the red and how
+much is already committed to fixed costs. You see what each one adds, how it is worked out and what would raise the score.
+It is moooney’s own estimate from the transactions you import, not a bank’s credit score.
+
+## Investments against inflation
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-inversiones-en-fija.jpg">
+  <img src="docs/img/clip-inversiones-en.webp" width="100%" alt="The Investments page: a fund against inflation month by month, and where it would be in five years">
+</picture>
+
+Gaining 2% while prices go up 3% is losing. moooney compares your funds with inflation month by month and shows where you
+would be in a few years if you carry on like this, with the return you choose to assume. Putting more money in never counts
+as a gain.
+
+## Local AI, if you want it
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/clip-pregunta-en-fija.jpg">
+  <img src="docs/img/clip-pregunta-en.webp" width="100%" alt="Someone asks whether they can afford a €600 trip and the answer gives the balance before and after, the savings expected this month and next month’s likely spending">
+</picture>
+
+<sub>In this clip the model’s words are scripted. The figures are real app output: moooney looked them up, worked them out and
+filled them in from the demo data.</sub>
+
+**The model finds the words. Ordinary code does the sums, and checks them.** Every amount in an answer has to come from what
+moooney worked out, or the answer is not shown.
+
+The model is optional, and it can run on your own computer with [Ollama](https://ollama.com),
+[LM Studio](https://lmstudio.ai) or [llama.cpp](https://github.com/ggml-org/llama.cpp). Then nothing you ask leaves it. Any
+service compatible with the OpenAI API works too: you choose it in *Settings* ([how](docs/GUIA.md#modelos), in Spanish).
+Without a model you miss *Ask*, and the merchants and repeated charges moooney is unsure of are yours to judge.
+
+<details>
+<summary>What the model receives, and what it never does</summary>
+
+| What it is for | What it receives | What it never receives |
+|---|---|---|
+| Suggesting a category for a merchant moooney does not know | The clean merchant name, the kind of payment, its average amount, how often it appears and, if you turn on lookups, what was found about it online | The bank’s original description, or the names of people moooney recognises |
+| Telling whether a repeated charge is normal | The same, with the exact amount and the days in between | Your account number |
+| Answering your questions | Your question, and totals by month, category or merchant | Your balance or what your investments are worth: it leaves a gap and the app fills it in |
+
+</details>
+
+<img src="docs/img/tira-reparto.svg" width="100%" alt="">
+
+## Works with your bank’s file
 
 <table>
   <tr>
@@ -62,7 +134,8 @@ made-up data.
   </tr>
 </table>
 
-<img src="docs/img/tira-reparto.svg" width="100%" alt="">
+Excel, CSV, OFX, QIF, MT940, CAMT.053 and Norma 43 (the Spanish bank format). It shows you how it understood the file before
+saving anything, sorts each merchant into a category and only asks about the ones it is unsure of. Your corrections stick.
 
 ## Get started
 
@@ -111,6 +184,11 @@ ordinary code, not from a model, and the tests check them like this:
 
 ## How it works
 
+Built with FastAPI, Jinja, HTMX, Chart.js and SQLite, with no build step. The web app loads nothing from third parties.
+
+<details>
+<summary>The path of a statement</summary>
+
 ```mermaid
 flowchart LR
     X["Bank<br/>statement"] --> I["Read and<br/>clean"] --> C["Categories<br/>rules, memory and,<br/>if needed, a model"] --> A["Calculations<br/>forecast, bills,<br/>budgets, alerts"] --> W["Local web app"]
@@ -119,21 +197,17 @@ flowchart LR
     D --> A
 ```
 
-The model is optional, and you choose it in *Ajustes* (settings): one on your own machine, with Ollama for example, or
-any service compatible with the OpenAI API. It does only two things: suggest a category for a merchant the app does not
-know, and write the answers in *Pregunta* (ask). It receives clean merchant names, amounts and monthly totals; never the
-bank's original description, your balance or your account. Without a model, everything else works.
-
-It is built with FastAPI, Jinja, HTMX, Chart.js and SQLite, with no build step, and the web app loads nothing from third
-parties. The diagrams are in [ARQUITECTURA.md](docs/ARQUITECTURA.md) and the reason for each decision in
+The diagrams are in [ARQUITECTURA.md](docs/ARQUITECTURA.md) and the reason for each decision in
 [DESIGN.md](docs/DESIGN.md), both in Spanish.
+
+</details>
 
 ## Privacy
 
 - The web app listens only on your computer. To open it to your network there is a username, a password and a second factor.
 - Your data, keys and reports stay out of git and out of the Docker image.
 - A filter rejects any text that looks like an IBAN, a card or a reference before it goes to a model, and everything that
-  goes out is logged where you can see it, in *Ajustes*.
+  goes out is logged where you can see it, in *Settings*.
 - Internet lookups are optional: what an unclear merchant is, the price of your funds, and inflation. Only that name or
   code is sent.
 - `MOOONEY_OFFLINE=1` cuts off all outgoing traffic.
