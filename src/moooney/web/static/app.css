@@ -53,6 +53,7 @@
   --side-bg: var(--dominant);
   --side-ink: #d8e6df;
   --side-strong: #ffffff;
+  --side-accent: #ff6b4a;
   --side-muted: #b7cbc1;
   --chart-text: #4a5550;
   --chart-grid: rgba(14, 59, 46, .08);
@@ -101,6 +102,7 @@
   --side-bg: #0c1311;
   --side-ink: #c9d6cf;
   --side-strong: #ffffff;
+  --side-accent: #ff6b4a;
   --side-muted: #9fb2a8;
   --chart-text: #bac6c0;
   --chart-grid: rgba(220, 235, 228, .1);
@@ -141,7 +143,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
   gap: var(--s4); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .brand { color: var(--side-strong); font-family: var(--font-display); font-weight: 800; font-size: 28px; letter-spacing: -.02em; line-height: 1; }
 /* La tercera o es la marca: fin de mes. */
-.brand b { color: #ff6b4a; font-weight: inherit; }
+.brand b { color: var(--side-accent); font-weight: inherit; }
 .sidebar nav { display: flex; flex-direction: column; gap: 0; }
 .sidebar nav a { color: var(--side-ink); min-height: 40px; padding: 0 var(--s2); margin-left: calc(-1 * var(--s2)); display: flex; justify-content: space-between;
   align-items: center; font-weight: 400; font-size: 15px; border-left: 3px solid transparent; }
