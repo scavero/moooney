@@ -17,9 +17,9 @@
   <h2 style="margin-bottom:4px">{{ r.n|cuantos('movimiento') }}, del {{ r.desde|fecha(true) }} al {{ r.hasta|fecha(true) }}</h2>
   <div class="concept" style="margin-bottom:12px">Entran {{ r.ingresos|eur(2) }} y salen {{ r.gastos|eur(2) }}.{% if leido.incompletas %} {{ leido.incompletas|cuantos('fila') }} sin fecha o sin importe que no se {{ 'carga' if leido.incompletas == 1 else 'cargan' }}.{% endif %}{% if leido.descartadas %} {{ leido.descartadas|cuantos('fila') }} pendientes o rechazadas que no se cargan.{% endif %}</div>
   <div class="scroll-x" tabindex="0" role="region" aria-label="Primeros movimientos">
-  <table>
-    <tr><th>Fecha</th><th>Concepto</th><th class="num">Importe</th>{% if r.con_saldo %}<th class="num">Saldo</th>{% endif %}</tr>
-    {% for f in filas %}<tr><td style="white-space:nowrap">{{ f.date|fecha(true) }}</td><td style="overflow-wrap:anywhere">{{ f.concept }}</td><td class="num">{{ f.amount|eur(2) }}</td>{% if r.con_saldo %}<td class="num">{% if f.balance == f.balance %}{{ f.balance|eur(2) }}{% endif %}</td>{% endif %}</tr>{% endfor %}
+  <table class="vista-tabla">
+    <tr><th>Fecha</th><th class="concepto">Concepto</th><th class="num">Importe</th>{% if r.con_saldo %}<th class="num">Saldo</th>{% endif %}</tr>
+    {% for f in filas %}<tr><td style="white-space:nowrap">{{ f.date|fecha(true) }}</td><td class="concepto">{{ f.concept }}</td><td class="num">{{ f.amount|eur(2) }}</td>{% if r.con_saldo %}<td class="num">{% if f.balance == f.balance %}{{ f.balance|eur(2) }}{% endif %}</td>{% endif %}</tr>{% endfor %}
   </table>
   </div>
 </div>

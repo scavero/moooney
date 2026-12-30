@@ -814,6 +814,13 @@ main code { font-size: max(.9em, 12px); }
 /* ---------- Tendencias: leyenda del ahorro e inversión ---------- */
 
 /* Entrada con usuario y contraseña (solo si está configurada) */
+.vista-tabla .concepto { overflow-wrap: anywhere; }
+@media (max-width: 720px) {  /* en el móvil, el concepto en su línea y las cifras debajo */
+  .vista-tabla tr { display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 8px 0; border-bottom: 1px solid var(--hair); }
+  .vista-tabla tr:last-child { border-bottom: 0; }
+  .vista-tabla :is(th, td) { border: 0; padding: 2px 0; }
+  .vista-tabla .concepto { grid-row: 1; grid-column: 1 / -1; }
+}
 .login { max-width: 320px; margin: 0 auto; padding: 96px var(--s2) var(--s4); }
 .login h1 { margin-bottom: var(--s3); }
 .login h1 b { color: var(--accent); font-weight: inherit; }
