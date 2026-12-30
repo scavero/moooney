@@ -210,7 +210,7 @@ The diagrams are in [ARQUITECTURA.md](docs/ARQUITECTURA.md) and the reason for e
   goes out is logged where you can see it, in *Settings*.
 - Internet lookups are optional: what an unclear merchant is, the price of your funds, and inflation. Only that name or
   code is sent.
-- `MOOONEY_OFFLINE=1` cuts off all outgoing traffic.
+- `MOOONEY_OFFLINE=1` cuts off all outgoing traffic, except phone alerts if you set them up.
 
 More in the [guide](docs/GUIDE.md#privacy).
 

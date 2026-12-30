@@ -206,7 +206,7 @@ Los diagramas están en [ARQUITECTURA.md](docs/ARQUITECTURA.md) y el motivo de c
   que sale queda apuntado y a la vista en *Ajustes*.
 - Las consultas a Internet son opcionales: qué es un comercio dudoso, el precio de tus fondos y el IPC. Sale solo ese
   nombre o ese código.
-- `MOOONEY_OFFLINE=1` corta toda salida.
+- `MOOONEY_OFFLINE=1` corta toda salida, menos los avisos al móvil si los pones.
 
 El detalle, en la [guía](docs/GUIA.md#privacidad).
 

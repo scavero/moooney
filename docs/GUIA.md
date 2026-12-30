@@ -214,9 +214,10 @@ siguientes extractos van solos a la suya. Con una sola moneda no verás nada de 
   (puede hacer lo mismo que tú; se retira quitando esas dos variables y reiniciando).
   Sin usuario y contraseña la web solo responde por IP o `localhost`; para entrar por un nombre de dominio
   añádelo a `MOOONEY_ALLOWED_HOSTS` (separados por comas) o, mejor, pon usuario y contraseña.
-  Tras 5 intentos fallidos en 15 minutos desde una IP hay que esperar. Para cerrar todas las sesiones, borra la
+  Tras 5 intentos fallidos en 15 minutos desde una IP hay que esperar. Con un proxy delante, que solo él llegue al puerto de moooney:
+  quien llega directo puede inventarse su IP (`X-Forwarded-For`) y saltarse la espera. «Salir» cierra solo ese navegador. Para cerrar todas las sesiones, borra la
   línea `MOOONEY_SESSION_SECRET` de `data/.env` y reinicia.
-- `MOOONEY_OFFLINE=1` bloquea toda llamada a modelos y a Internet; todo lo demás sigue funcionando.
+- `MOOONEY_OFFLINE=1` bloquea toda llamada a modelos y a Internet, menos los avisos al móvil si los has puesto (`MOOONEY_NTFY_URL`).
 - Las librerías y las fuentes de la web (htmx, Chart.js, Fraunces, Work Sans y los símbolos de DejaVu Sans) se sirven desde el propio repo:
   la web no hace ninguna petición externa.
 
