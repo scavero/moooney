@@ -1079,13 +1079,15 @@ def web(
         console.print(f"Tus datos y tu configuración están en {raiz()}", soft_wrap=True, highlight=False)
     if demo:
         os.environ["MOOONEY_FORCE_DEMO"] = "1"
+    # proxy_headers: de serie, uvicorn cambia la dirección de quien llama desde este equipo por la que ponga en X-Forwarded-For, y con la
+    # de MOOONEY_TRUSTED_PROXIES entraba sin contraseña. Quien necesita esa cabecera (web/app.py) la lee por su cuenta.
     if reload:
-        uvicorn.run("moooney.web.app:app_from_env", host=host, port=port, reload=True, factory=True)
+        uvicorn.run("moooney.web.app:app_from_env", host=host, port=port, reload=True, factory=True, proxy_headers=False)
     else:
         web_app = create_app(config, force_demo=demo)
         # en un contenedor se escucha en todas y quien abre el puerto es Docker: ahí no se sabe
         web_app.state.moooney.en_red = host not in ("127.0.0.1", "localhost", "::1") and not Path("/.dockerenv").exists()
-        uvicorn.run(web_app, host=host, port=port)
+        uvicorn.run(web_app, host=host, port=port, proxy_headers=False)
 
 
 @app.command()

@@ -7,10 +7,11 @@ import time
 from pathlib import Path
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
-from moooney import envfile
+from moooney import cli, envfile
 from moooney.demo import build_demo
 from moooney.export import _texto
 from moooney.ingest import parse_santander
@@ -215,3 +216,22 @@ def test_sin_sesion_no_se_puede_mandar_un_fichero_a_la_entrada(app_con_clave):
         assert c.post("/login", content=iter([b"user=ana&password=clave-de-prueba"]),  # a trozos, sin decir cuánto ocupa
                       headers={"Content-Type": "application/x-www-form-urlencoded"}).status_code == 413
         assert c.post("/login", data=datos).status_code == 303
+
+
+def test_desde_este_equipo_no_se_finge_ser_el_proxy(tmp_path, monkeypatch):
+    """Por debajo está uvicorn, que de serie se cree el X-Forwarded-For de quien llama desde 127.0.0.1."""
+    for nombre, valor in (("MOOONEY_USER", ""), ("MOOONEY_PASSWORD", ""), ("MOOONEY_AUTH_HEADER", "Remote-User"),
+                          ("MOOONEY_TRUSTED_PROXIES", "10.0.0.5"), ("MOOONEY_ALLOWED_HOSTS", "testserver")):
+        monkeypatch.setenv(nombre, valor)
+    monkeypatch.setenv("MOOONEY_CONFIG", "")  # lo cambia el arranque
+    arranque = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, **opciones: arranque.update(app=app, **opciones))
+    cli.web(host="127.0.0.1", port=8765, open_browser=False, reload=False, demo=False,
+            config=build_demo(tmp_path / "demo", source_config=REPO_CONFIG, months=3))
+    servidor = uvicorn.Config(**arranque)
+    servidor.load()
+
+    def entra(desde):
+        cabeceras = {"Remote-User": "ana", "X-Forwarded-For": "10.0.0.5"}
+        return TestClient(servidor.loaded_app, client=(desde, 5000)).get("/transactions", headers=cabeceras).status_code
+    assert entra("127.0.0.1") == 401 and entra("10.0.0.5") == 200
