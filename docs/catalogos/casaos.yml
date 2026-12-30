@@ -1,0 +1,52 @@
+# moooney en CasaOS y ZimaOS: App Store → Custom install → Import → pega este fichero. Pon tu contraseña antes de instalar.
+name: moooney
+services:
+  moooney:
+    container_name: moooney
+    image: ghcr.io/scavero/moooney:latest
+    user: $PUID:$PGID  # la carpeta de datos la crea CasaOS con este dueño
+    environment:
+      MOOONEY_HOME: /moooney
+      MOOONEY_USER: moooney
+      MOOONEY_PASSWORD: ${MOOONEY_PASSWORD:?pon una contraseña}  # se ve desde toda tu red: sin ella no arranca
+    ports:
+      - target: 8765
+        published: "8765"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/data
+        target: /moooney
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    read_only: true
+    tmpfs: [/tmp, /app/data, /app/config, /app/reports]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    x-casaos:
+      envs:
+        - container: MOOONEY_USER
+          description: {en_US: User name to sign in, es_ES: Usuario para entrar}
+        - container: MOOONEY_PASSWORD
+          description: {en_US: Password to sign in, es_ES: Contraseña para entrar}
+      ports:
+        - container: "8765"
+          description: {en_US: Web interface, es_ES: Página web}
+      volumes:
+        - container: /moooney
+          description: {en_US: Your data and settings, es_ES: Tus datos y ajustes}
+x-casaos:
+  architectures: [amd64, arm64]
+  main: moooney
+  index: /
+  port_map: "8765"
+  scheme: http
+  author: scavero
+  developer: scavero
+  category: Finance
+  icon: https://raw.githubusercontent.com/scavero/moooney/main/src/moooney/web/static/icon-512.png
+  tagline: {en_US: "Your money, made clear. Your bank data stays home.", es_ES: "Tus cuentas, claras. Tus datos no salen de casa."}
+  description:
+    en_US: Give it your bank statement and it tells you where the money goes, how your month will end and which bills have gone up. An AI model on your own computer is optional.
+    es_ES: Dale el extracto de tu banco y te dice en qué se va el dinero, cómo acabará el mes y qué recibos han subido. Un modelo de IA en tu propio equipo es opcional.
+  title: {en_US: moooney}

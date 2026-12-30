@@ -27,6 +27,7 @@ Done when someone who does not read Spanish imports a statement and can explain 
 - [x] Run with `uv` or `docker compose` (the image is built on your machine)
 - [ ] Published images and a PyPI package
 - [ ] Guided first start, and upgrades tested from earlier versions
+- [x] Templates for [CasaOS](catalogos/casaos.yml) and [Unraid](catalogos/unraid.xml), to be tried on the real systems
 - [ ] Home server catalogues
 
 Done when five people install it without help in under ten minutes.

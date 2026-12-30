@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!-- moooney en Unraid: copia este fichero en /boot/config/plugins/dockerMan/templates-user/ y elígelo en Docker, Add Container, Template. -->
+<Container version="2">
+  <Name>moooney</Name>
+  <Repository>ghcr.io/scavero/moooney:latest</Repository>
+  <Registry>https://github.com/scavero/moooney/pkgs/container/moooney</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/scavero/moooney/issues</Support>
+  <Project>https://github.com/scavero/moooney</Project>
+  <Overview>Give it your bank statement and it tells you where the money goes, how your month will end and which bills have gone up. Your bank data stays home. An AI model on your own computer is optional.</Overview>
+  <Category>Productivity: Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:8765]</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/scavero/moooney/main/docs/catalogos/unraid.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/scavero/moooney/main/src/moooney/web/static/icon-512.png</Icon>
+  <ExtraParams>--user=99:100 --read-only --tmpfs /tmp --tmpfs /app/data --tmpfs /app/config --tmpfs /app/reports --cap-drop=ALL --security-opt=no-new-privileges --restart=unless-stopped --add-host=host.docker.internal:host-gateway</ExtraParams>
+  <Config Name="Web interface" Target="8765" Default="8765" Mode="tcp" Description="Port of the web page" Type="Port" Display="always" Required="true" Mask="false">8765</Config>
+  <Config Name="Data" Target="/moooney" Default="/mnt/user/appdata/moooney" Mode="rw" Description="Your data and settings" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/moooney</Config>
+  <Config Name="User" Target="MOOONEY_USER" Default="moooney" Mode="" Description="User name to sign in" Type="Variable" Display="always" Required="true" Mask="false">moooney</Config>
+  <Config Name="Password" Target="MOOONEY_PASSWORD" Default="" Mode="" Description="Password to sign in. Your whole network can reach this page, so do not leave it empty." Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Home folder" Target="MOOONEY_HOME" Default="/moooney" Mode="" Description="Do not change" Type="Variable" Display="advanced-hide" Required="true" Mask="false">/moooney</Config>
+</Container>

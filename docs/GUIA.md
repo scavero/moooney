@@ -218,6 +218,10 @@ docker compose --profile watch up -d
 El puerto solo se publica en `127.0.0.1`. Si la sirves a otros equipos, pon antes usuario y contraseña
 ([Privacidad](#privacidad)): sin ellos, cualquiera que llegue a la web ve tus movimientos.
 
+**En un servidor doméstico.** Hay una ficha para [CasaOS y ZimaOS](catalogos/casaos.yml) (*App Store → Custom install → Import*) y otra
+para [Unraid](catalogos/unraid.xml) (cópiala en `/boot/config/plugins/dockerMan/templates-user/`). Las dos piden contraseña, porque
+ahí la página se ve desde toda la red. No están en sus tiendas ni probadas en esos sistemas: solo con Docker y sus mismas opciones.
+
 ## Automatizar en Windows
 
 En lugar de dejar `watch` corriendo, una tarea programada que ejecute `moooney watch --once` cada día a las 9
