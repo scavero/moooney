@@ -288,6 +288,8 @@ def test_web_la_pregunta_de_la_moneda_aparece_al_cambiar_de_columna(web):  # noq
     pagina = c.get(destino).text
     datos = {**_formulario(pagina), "cuenta": "Inventada"}
     assert "moneda" not in datos  # el título ya lo dice
+    # desde el formulario, htmx no la pediría hasta tener escrito el nombre de la cuenta
+    assert "hx-post" not in re.search(r'<form[^>]*id="banco"[^>]*>', pagina)[0]
     datos |= {"col_importe": "3", "col_moneda": "4"}
     vista = c.post(destino + "/vista", data=datos).text
     assert 'hx-swap-oob="true"' in vista and 'value="GBP"' in vista and 'value="EUR"' not in vista

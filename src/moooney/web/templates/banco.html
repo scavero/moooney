@@ -3,8 +3,9 @@
 {% block content %}
 <div class="topbar"><div><h1>¿Lo leo bien?</h1><div class="subtitle">{{ fichero }}. Compáralo con lo que ves en tu banco; nada se guarda hasta que lo importes.</div></div></div>
 
-<form method="post" action="/pipeline/banco/{{ digest }}" id="banco"
-      hx-post="/pipeline/banco/{{ digest }}/vista" hx-trigger="change" hx-target="#vista" hx-swap="innerHTML">
+<form method="post" action="/pipeline/banco/{{ digest }}" id="banco">
+{# en un bloque y no en el formulario: htmx valida los formularios, y sin el nombre de la cuenta la vista previa no se pediría #}
+<div hx-post="/pipeline/banco/{{ digest }}/vista" hx-trigger="change" hx-target="#vista" hx-swap="innerHTML">
   <div id="vista">{% include "partials/banco_vista.html" %}</div>
 
   <div class="card section">
@@ -29,6 +30,7 @@
     </details>
   </div>
 
+</div>
   <div class="actions section">
     <button class="btn" type="submit">Importar</button>
     <button class="btn ghost" type="submit" formaction="/pipeline/banco/{{ digest }}/descartar" formnovalidate>Descartar</button>
