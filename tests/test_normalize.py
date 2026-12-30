@@ -26,7 +26,7 @@ def test_recibo_domiciliado_corta_el_concepto():
 
 
 def test_bizum_sin_nombre_de_persona():
-    assert clean_concept("BIZUM A FAVOR DE Ana Ficticia Inventada CONCEPTO: CENA") == "BIZUM ENVIADO"
+    assert clean_concept("BIZUM A FAVOR DE Ana Ficticia Inventada CONCEPTO: CENA") == "BIZUM ENVIADO RESTAURANTES"
     assert clean_concept("BIZUM DE María Do Val Río CONCEPTO: BIEN") == "BIZUM RECIBIDO"
 
 

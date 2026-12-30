@@ -3,6 +3,7 @@
 La lista de config/rules.yaml está ordenada: la primera que casa gana.
 Se casa con re.search sobre la clave normalizada (mayúsculas, sin acentos).
 Esa lista es la de España. Fuera valen las de `paises/`: `comun.yaml` y, si lo hay, el fichero del país.
+Los Bizum llevan las suyas delante (`bizum.yaml`), en cualquier país.
 """
 
 import re
@@ -16,6 +17,7 @@ from moooney.config import config_dir
 from moooney.pais import ESPANA
 
 PAISES = Path(__file__).with_name("paises")
+BIZUM = Path(__file__).with_name("bizum.yaml")
 _COMPILED: dict[str, re.Pattern[str]] = {}
 
 
@@ -24,6 +26,13 @@ class Rule(BaseModel):
     category: str
     subcategory: str
     flow_type: str
+
+
+# Las que traía config/rules.yaml hasta la 2.7: quien tenga su copia las conserva, y taparían las de bizum.yaml.
+_BIZUM_DE_ANTES = [
+    Rule(pattern="^BIZUM ENVIADO", category="Transferencias", subcategory="bizum enviado", flow_type="expense"),
+    Rule(pattern="^BIZUM RECIBIDO", category="Transferencias", subcategory="bizum recibido", flow_type="income"),
+]
 
 
 class RuleMatch(BaseModel):
@@ -55,9 +64,15 @@ def load_rules(path: Path | None = None, taxonomy: Taxonomy | None = None, pais:
         raise FileNotFoundError(f"no se encuentra la configuracion de reglas: {path}")
     if pais == ESPANA:
         rules = _read_rules(path)
+        # si la persona escribió en ese fichero su propia regla de Bizum, la suya va antes
+        suyas = [r for r in rules if "BIZUM" in r.pattern and r not in _BIZUM_DE_ANTES]
     else:
         suyo = PAISES / f"{(pais or '').lower()}.yaml"
-        rules = _read_rules(PAISES / "comun.yaml") + (_read_rules(suyo) if suyo.is_file() else [])
+        rules, suyas = _read_rules(PAISES / "comun.yaml") + (_read_rules(suyo) if suyo.is_file() else []), []
+    # las que nombran una categoría que la persona ha quitado de la suya se saltan: valdrá la general de Bizum
+    de_bizum = [r for r in _read_rules(BIZUM) if taxonomy is None or (
+        (spec := taxonomy.categories.get(r.category)) is not None and r.subcategory in spec.subcategories)]
+    rules = suyas + de_bizum + rules
     # Reglas propias del usuario (comercios de su zona, servicios que usa): fuera de git y con
     # prioridad sobre las generales. Primero las escritas a mano, después las creadas en la web.
     web = path.with_name("rules.web.yaml")

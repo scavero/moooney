@@ -106,9 +106,11 @@ def recurrentes_por_ver(conn: sqlite3.Connection, as_of: str, flows: tuple[str, 
 
 def variable_al_dia(conn: sqlite3.Connection, history: list[str], keys: set[str], aparte: set[str]) -> dict[tuple[str, str], float]:
     """{(cuenta, categoría): euros al día} de lo que se gasta de media en los meses `history`, sin lo fijo (`keys`) ni las cuentas
-    `aparte` (`en_el_cobro`). Si en una categoría han devuelto más de lo gastado, nada: una devolución no se repite cada mes."""
+    `aparte` (`en_el_cobro`). Si en una categoría han devuelto más de lo gastado, la mediana de los meses, y solo si también lo dice ella: los
+    Bizum que te devuelven cada mes se repiten; una devolución suelta, no."""
     flujos, fijas = (",".join("?" for _ in xs) for xs in (EXPENSE_FLOWS, keys))
     out: dict[tuple[str, str], float] = {}
+    por_mes: dict[str, dict[str, float]] = {}
     for m in history:
         for r in conn.execute(
                 "SELECT account, COALESCE(category, '(sin categoría)') AS c, -SUM(amount) AS gasto FROM transactions"
@@ -116,11 +118,16 @@ def variable_al_dia(conn: sqlite3.Connection, history: list[str], keys: set[str]
                 (*periods.month_bounds(m), *EXPENSE_FLOWS, *keys)):
             if r["account"] not in aparte:
                 k = r["account"], r["c"]
-                out[k] = out.get(k, 0.0) + r["gasto"] / periods.days_in_month(m) / len(history)
-    total: dict[str, float] = {}
-    for (_c, c), v in out.items():
-        total[c] = total.get(c, 0.0) + v
-    return {k: v for k, v in out.items() if total[k[1]] > 0}
+                al_dia = r["gasto"] / periods.days_in_month(m)
+                out[k] = out.get(k, 0.0) + al_dia / len(history)
+                suyo = por_mes.setdefault(r["c"], dict.fromkeys(history, 0.0))
+                suyo[m] += al_dia
+    parte: dict[str, float] = {}
+    for c, meses in por_mes.items():
+        media, normal = sum(meses.values()) / len(history), median(meses.values())
+        # con uno o dos meses no se sabe qué es lo normal
+        parte[c] = 1.0 if media > 0 else normal / media if len(history) > 2 and normal < 0 and media < 0 else 0.0
+    return {k: v * parte[k[1]] for k, v in out.items() if parte[k[1]]}
 
 
 def ingreso_al_dia(conn: sqlite3.Connection, history: list[str]) -> dict[str, float]:

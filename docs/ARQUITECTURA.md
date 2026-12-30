@@ -83,7 +83,7 @@ resultado se guarda en la tabla `merchants` con su fuente, y la fuente manda al 
 flowchart TD
     KEY["Clave de comercio nueva<br/>(p. ej. CAFETERIA GATO AZUL)"]
     MEM{"¿Ya está en<br/>merchants?"}
-    RULES{"¿Casa con una regla<br/>del país?<br/>(España: config/rules.yaml;<br/>otro: categorize/paises/)"}
+    RULES{"¿Casa con una regla<br/>del país?<br/>(España: config/rules.yaml;<br/>otro: categorize/paises/;<br/>Bizum: categorize/bizum.yaml)"}
     EMB{"¿Se parece (≥ 0,92)<br/>a una clave user/rule?<br/>(si hay embeddings)"}
     CLEF["Modelo<br/>state: clave + importe medio redondeado<br/>+ nº apariciones + intervalo<br/>preguntas: category, flow_type, is_recurring"]
     CONF{"¿confianza ≥ 0,6<br/>y no es Otros?"}

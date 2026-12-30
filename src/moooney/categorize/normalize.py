@@ -4,7 +4,8 @@ clean_concept convierte el concepto libre del banco en una clave estable:
 la misma tienda, con distinto terminal o ciudad, debe dar la misma clave.
 Los nombres de personas se eliminan: en Bizum, transferencias, pagos y abonos a o de
 particulares, y en cualquier recibo o ingreso cuya clave parezca un nombre. La clave se queda en
-"BIZUM ENVIADO" o "TRANSFERENCIA A PARTICULAR XXXX", donde XXXX es un código de cuatro letras
+"BIZUM ENVIADO" (con su tema si la nota lo deja claro: "BIZUM RECIBIDO RESTAURANTES") o en
+"TRANSFERENCIA A PARTICULAR XXXX", donde XXXX es un código de cuatro letras
 derivado del nombre: cada destinatario tiene su clave (el casero, tu otra cuenta) sin que el
 nombre aparezca en ella. El código es un HMAC con una sal local (`MOOONEY_PARTY_SALT`, en
 `data/.env`): sin ella, quien vea la clave no puede probar nombres candidatos.
@@ -17,7 +18,7 @@ import re
 import unicodedata
 
 # Sube cuando cambia la forma de las claves: las bases ya cargadas se recalculan solas (keys.py).
-KEYS_VERSION = 9
+KEYS_VERSION = 10
 SALT_ENV = "MOOONEY_PARTY_SALT"
 
 # Prefijos de operación que no identifican al comercio. Se prueban en orden
@@ -160,6 +161,85 @@ _DESTINO = re.compile(r"\bCONCEPTO\b.*?\b(BTC|BITCOIN|OPENBANK|MYINVESTOR|INDEXA
 # Una factura va aparte de los gastos: puede ser un reembolso o lo que cobra un autónomo.
 _MOTIVO = re.compile(r"\bCONCEPTO\b.*?\b(?:(GASTOS|DESPLAZAMIENTOS?|DESPLAZAMENTOS?|DESPRAZAMENTOS?|DIETAS?|KILOMETRAJE|REEMBOLSO)|FACTURA|FTRA|FRA)\b")
 
+# De qué va un Bizum según la nota de quien lo manda, para que lo que te devuelven de una cena reste de Restaurantes. Vocabulario cerrado y
+# de palabras enteras: en la clave entra el tema (una de estas palabras), nunca la nota ni el nombre. Precisión antes que cantidad: lo que
+# puede ser varias cosas («casa», «gas», «coche», «cumple», «Luz» a secas, «alquiler» si te lo pagan a ti) se queda fuera y la clave va sin tema.
+# La categoría de cada tema está en bizum.yaml.
+_MESES = "ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE|OCTUBRE|NOVIEMBRE|DICIEMBRE"
+_CONSUMO = [(tema, re.compile(rf"\b(?:{palabras})\b")) for tema, palabras in (
+    ("VIAJE", r"VIAJES?|VIAJECITO|VIAXES?|TRIP|HOTEL(?:ES)?|HOSTAL|HOSTEL|ALBERGUE|AIRBNB|BOOKING|ALOJAMIENTO|ALOXAMENTO|CASA RURAL|CAMPING|VUELOS?|"
+              r"VOOS?|AVION|FLIGHTS?|FERRY|CRUCERO|ESCAPADA|VACACIONES|VACACIONS|HOLIDAYS?"),
+    ("REGALO", r"(?<!TARJETA )REGAL(?:IT)?OS?|REGALAZO|AGASALLOS?|GIFTS?|AMIGO INVISIBLE"),
+    ("RESTAURANTES", r"CENAS?|CENITAS?|CENAZA|CEAS?|(?<!COMPRA )(?<!COMPRA DE )COMIDAS?(?! (?:DEL? |PARA )?(?:EL |LA |LOS )?(?:PERR|GAT))|COMIDITAS?|COMDIA|"
+                     r"XANTAR(?:ES)?|ALMUERZOS?|MERIENDAS?|MERENDAS?|DESAYUNOS?|ALMORZOS?|BRUNCH|DINNER|LUNCH|BREAKFAST|DRINKS|BEERS?|COFFEE|"
+                     r"RESTAURANTES?|BAR|BARES|TAPAS|TAPITAS|TAPEO|PINCHOS|PINTXOS|RACIONES|(?<!PUNTA )CANAS?|CANITAS?|CERVEZAS?|CERBEZAS?|CERVECITAS?|"
+                     r"CERVES?|BIRRAS?|BIRRITAS?|COPAS|COPITAS?|VERMUT?S?|VERMUTS|VINITOS?|CAFES?|CAFELITOS?|CAFETITOS?|PIZZAS?|SUSHI|BURGERS?|"
+                     r"HAMBURGUESAS?|KEBABS?|MC ?DONALDS?|MCDO|TELEPIZZA|GLOVO|JUST ?EAT|UBER ?EATS|BOCATAS?|BOCADILLOS?|HELADOS?|XEADOS?|CHURROS|"
+                     r"PAELLA|BARBACOA|BBQ|CHURRASCO|FURANCHO"),
+    ("SUPERMERCADO", r"SUPERMERCADO|SUPERMARKET|GROCERIES|MERCADONA|LIDL|ALDI|EROSKI|CARREFOUR|GADIS|FROIZ|(?:AL|DEL|EL|COMPRA) SUPER|"
+                     r"COMPRA (?:DE LA |DE )?(?:SEMANAL|SEMANA|COMIDA)"),
+    ("GASOLINA", r"GASOLINA|GASOLINERA|GASOFA|GASOLINITA|GASOIL|GASOLEO|DIESEL|PETROL"),
+    ("TRANSPORTE", r"PEAJES?|PEAXES?|TAXIS?|UBER(?! ?EATS)|CABIFY|BOLT|BLA ?BLA ?CAR|PARKING|APARCAMIENTO|APARCAMENTO|AUTOBUS(?:ES)?|BUS|TREN|TRENES|"
+                   r"TRAIN|METRO|RENFE|AVE"),
+    ("DEPORTE", r"PADEL|FUTBOL|FUTBITO|FUTSAL|TENIS|BALONCESTO|BASKET|GYM|GIMNASIO|XIMNASIO|YOGA|PILATES|ZUMBA|SPINNING|SURF|ESQUI|FORFAIT|NATACION|PISCINA"),
+    ("OCIO", r"ENTRADAS|CINE|PELI|CONCIERTOS?|CONCERTOS?|CONCERT|CINEMA|TEATRO|MUSEO|FESTIVAL|FESTI|BOLOS|BOLERA|KARTS?|ESCAPE ?ROOM|PAINTBALL"),
+    ("SUSCRIPCION", r"SUSCRIPCION(?:ES)?|SUBSCRICION|SUBSCRIPTION|NETFLIX|SPOTIFY|ESPOTIFY|SPOTIFI|SPOTI|SPOTY|HBO|DISNEY(?! ?(?:PARIS|LAND|WORLD))|DAZN|"
+                    r"FILMIN|YOUTUBE|AMAZON PRIME|PRIME VIDEO"),
+    ("HOGAR", rf"INTERNET|WIFI|FIBRA|BUTANO|SUMINISTROS|(?:RECIBOS?|FACTURAS?) (?:DEL? )?(?:LA |EL )?(?:LUZ|AGUA|AUGA|GAS)|"
+              rf"(?:LUZ|AGUA|AUGA|GAS) (?:Y |E )?(?:LA |EL )?(?:LUZ|AGUA|AUGA|GAS)|^LUZ(?: (?:DE )?(?:{_MESES}|\d+))+$"),
+    ("SALUD", r"FARMACIA|MEDICINAS?|MEDICAMENTOS?|MENCINAS?|DENTISTA|FISIO|FISIOTERAPEUTA|MEDICO|PSICOLOG[OA]|PHARMACY"),
+    ("COMPRAS", r"AMAZON(?! PRIME)|ALIEXPRESS|SHEIN|IKEA"),
+)]
+_INGRESO = [(tema, re.compile(regex)) for tema, regex in (
+    ("CLASES", r"\bCLASES\b|^(?:(?:PAGO|POR|LA|DE|UNA|TU|BONO|\d+)(?: |$))*CLASE\b|\bCLASE PARTICULAR\b|\bCLASECITAS?\b|\bLECCION(?:ES)?\b|\bLESSONS?\b|"
+               r"\bTUTORIAS?\b|\bTUTORING\b|\bMATES\b|\bMATEMATICAS\b"),
+    ("VENTA", r"\bWALLAPOP\b|\bWALLA\b|\bVINTED\b|\bMILANUNCIOS\b|^VENTA\b"),
+    ("TRABAJO", r"^(?:(?:PAGO|POR|DEL?|EL|LOS|TU)(?: |$))*TRABAJOS?\b|\bHONORARIOS\b|\bSUELDO\b|\bSALARIO\b|\bBABYSITTING\b"),
+)]
+# Con esto al lado, «clases» o «trabajo» ya no dicen que sea un ingreso (la lotería del trabajo), y un regalo puede ser para ti.
+_COMPARTIDO = re.compile(r"\b(?:LOTERIA|DECIMOS?|PORRA|FIESTA|FESTA|BOTE|CUMPLE|EXCURSION|ORLA|MITAD|MEDIAS|PARTE|GASTOS?|DEBO|DEBIA|DEUDA|DEVOLUCION|"
+                         r"DEVUELVO|REEMBOLSO|PRESTAMO|PRESTASTE|MATERIAL|LIBROS?|FOTOCOPIAS)\b")
+_FELICITA = re.compile(r"\b(?:FELIZ|FELICIDADES|PARABENS|HAPPY|ENHORABUENA|(?:TU|MI) REGAL(?:IT)?O)\b")
+_NOTA_BIZUM = re.compile(r"^(?:DEVOLUCION |ANULACION )?(?:DE )?BIZUM\b.*?(?:\bCONCEPTO\b|(?<= ENVIADO)\s?:|(?<= RECIBIDO)\s?:)(.*)")
+TEMAS_BIZUM = (*(t for t, _ in _CONSUMO), "ALQUILER", *(t for t, _ in _INGRESO))
+_CON_TEMA = re.compile(rf"(?:DEVOLUCION )?BIZUM (?:ENVIADO|RECIBIDO) (?:{'|'.join(TEMAS_BIZUM)})")
+
+
+def nota_bizum(concept: str) -> str:
+    """Lo que escribió quien mandó el Bizum, en mayúsculas y sin signos; '' si no puso nada o no es un Bizum entre personas."""
+    m = _NOTA_BIZUM.match(re.sub(r"\s+", " ", _upper_sin_acentos(concept or "")).strip())
+    nota = " ".join(re.sub(r"[^A-Z0-9 ]+", " ", m[1]).split()) if m else ""
+    return "" if nota == "SIN CONCEPTO" else nota
+
+
+def con_tema(clave: str) -> bool:
+    """La clave es de un Bizum cuya nota dice de qué va."""
+    return _CON_TEMA.fullmatch(clave) is not None
+
+
+def _tema(concept: str, recibido: bool) -> str:
+    """' RESTAURANTES': de qué va un Bizum, o '' si la nota no lo deja claro. Dos temas a la vez no lo dejan claro, salvo lo que abarca a lo demás
+    (la cena de un viaje es del viaje). En uno recibido, tampoco si puede ser a la vez un ingreso y algo compartido."""
+    nota = nota_bizum(concept)
+    if not nota:
+        return ""
+    nota = re.sub(r"([A-Z])\1{2,}", r"\1", nota)  # «CENAAAA»
+    consumo = {t for t, r in _CONSUMO if r.search(nota)}
+    ingreso = {t for t, r in _INGRESO if r.search(nota)}
+    if not recibido:
+        ingreso &= {"CLASES"}  # las que pagas tú
+        if not consumo and re.search(rf"\bALQUILER(?= (?:DEL? )?(?:PISO|CASA|HABITACION|{_MESES})\b|$)", nota):
+            return " ALQUILER"
+    if ingreso:
+        return f" {min(ingreso)}" if len(ingreso) == 1 and not consumo and not _COMPARTIDO.search(nota) else ""
+    for abarca, demas in (("VIAJE", consumo), ("REGALO", consumo), ("GASOLINA", {"TRANSPORTE"}), ("DEPORTE", {"OCIO"})):
+        if abarca in consumo:
+            consumo = consumo - demas | {abarca}
+    if len(consumo) != 1 or (recibido and "REGALO" in consumo and _FELICITA.search(nota)):
+        return ""
+    return f" {min(consumo)}"
+
+
 # Nombres de pila frecuentes: si la clave empieza por uno, probablemente es una
 # persona: no entra en la clave (ni en los modelos) ni se consulta fuera.
 _FIRST_NAMES = {
@@ -272,10 +352,10 @@ def _family_key(texto: str, original: str) -> str | None:
             if comercio:
                 return f"BIZUM ENVIADO {comercio}"
         if resto.startswith(("A FAVOR DE", "ENVIADO", "A ")):
-            return "BIZUM ENVIADO"
+            return "BIZUM ENVIADO" + _tema(original, False)
         if resto.startswith("DE ") or resto.startswith("RECIBIDO"):
-            return "BIZUM RECIBIDO"
-        return "BIZUM ENVIADO"
+            return "BIZUM RECIBIDO" + _tema(original, True)
+        return "BIZUM ENVIADO" + _tema(original, False)
     if texto.startswith("LIQUIDACION") and "TARJETAS DE CREDITO" in texto:
         # el Santander liquida la tarjeta del Vía-T igual que las demás; su contrato es del producto 532
         return "LIQUIDACION DE TELEPEAJE" if re.search(r"CONTRATO \d{4} \d{4} 532 ", texto) else "LIQUIDACION DE TARJETAS DE CREDITO"

@@ -1,0 +1,24 @@
+# Qué es un Bizum según el tema de su nota (TEMAS_BIZUM, en normalize.py). Es la única copia: va en el código y no en config/rules.yaml para
+# que también llegue a quien ya tiene la suya. Mandan antes config/rules.local.yaml y las reglas creadas en la web.
+#
+# Lo de consumo es siempre «expense»: si lo pagas, suma en su categoría; si te lo devuelven, resta de ella, como la devolución de una tienda.
+rules:
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) RESTAURANTES$', category: Alimentacion, subcategory: restaurantes, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) SUPERMERCADO$', category: Alimentacion, subcategory: supermercado, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) GASOLINA$', category: Transporte, subcategory: combustible, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) TRANSPORTE$', category: Transporte, subcategory: transporte publico, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) VIAJE$', category: Ocio, subcategory: viajes, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) REGALO$', category: Ocio, subcategory: regalos, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) DEPORTE$', category: Ocio, subcategory: deporte, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) OCIO$', category: Ocio, subcategory: cultura, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) SUSCRIPCION$', category: Suscripciones, subcategory: streaming, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) HOGAR$', category: Vivienda, subcategory: suministros, flow_type: expense}
+  - {pattern: '^BIZUM ENVIADO ALQUILER$', category: Vivienda, subcategory: alquiler, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) SALUD$', category: Salud, subcategory: medicina, flow_type: expense}
+  - {pattern: '^BIZUM (ENVIADO|RECIBIDO) COMPRAS$', category: Compras, subcategory: online, flow_type: expense}
+  - {pattern: '^BIZUM ENVIADO CLASES$', category: Educacion, subcategory: formacion, flow_type: expense}
+  # --- lo que ganas ---
+  - {pattern: '^BIZUM RECIBIDO (CLASES|VENTA|TRABAJO)$', category: Ingresos, subcategory: otros ingresos, flow_type: income}
+  # --- sin una nota clara: casi siempre son gastos compartidos, y lo recibido devuelve lo que adelantaste ---
+  - {pattern: '^BIZUM ENVIADO', category: Transferencias, subcategory: bizum enviado, flow_type: expense}
+  - {pattern: '^BIZUM RECIBIDO', category: Transferencias, subcategory: bizum recibido, flow_type: expense}

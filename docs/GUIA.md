@@ -106,6 +106,10 @@ sin tilde y se enseñan con ella.
 - **Movimientos**: filtros por periodo (mes, trimestre, año o un rango de fechas), categoría, flujo, cuenta y texto, totales del filtro; la
   categoría se corrige en la propia fila; **Exportar CSV** descarga el filtro completo listo
   para Excel. Con varios bancos, el saldo del resumen es la suma del último saldo de cada cuenta.
+- **Los Bizum** van por lo que pone la nota. Si te devuelven una «cena», resta de Restaurantes; si pagas la «gasolina», suma en Transporte; si te
+  pagan unas «clases», es un ingreso. Sin una nota clara, lo recibido se toma como la devolución de un gasto compartido y resta del gasto, en
+  Transferencias. El ahorro del mes es el mismo de las dos formas. Si casi todos los que recibes son ingresos, ponle Ingresos a «Bizum recibido» en
+  *Comercios*.
 - **Comercios**: la **cola de revisión** es la página. Cada clave dudosa o sin categoría (las que importan primero: dos o más
   movimientos o 30 € o más; dentro de ellas, de más a menos dinero) aparece como titular con su evidencia (los últimos movimientos, la categoría actual
   con su confianza y lo que dice la web), tres sugerencias con tecla (1-3), Enter para confirmar y S para
@@ -293,7 +297,7 @@ Para pasar de un clon al paquete, copia dentro tus carpetas `data`, `config` y `
 |---|---|
 | `config/settings.yaml` | Rutas, perfil del Santander y perfiles de otros bancos (`banks:`), alias de columnas |
 | `config/categories.yaml` | Taxonomía cerrada; las descripciones son lo que se le explica al modelo |
-| `config/rules.yaml` | Reglas regex → categoría para España, la primera que casa gana. Las de otros países van dentro del programa (`src/moooney/categorize/paises/`) |
+| `config/rules.yaml` | Reglas regex → categoría para España, la primera que casa gana. Las de otros países y las de los Bizum van dentro del programa (`src/moooney/categorize/paises/` y `bizum.yaml`) |
 | `config/rules.local.yaml` | Reglas propias (comercios de tu zona, servicios que usas); ignorado por git y con prioridad sobre las demás, en cualquier país |
 | `config/llm.yaml` | Servidor y modelos por defecto (vacío). Lo que pongas en *Ajustes* manda |
 | `config/enrichment.yaml` | Enriquecimiento: disparador, vetos, proveedores, tope de consultas. Viene apagado; el interruptor de la web guarda tu elección en `enrichment.local.yaml` (fuera de git). Solo se buscan compras con tarjeta |

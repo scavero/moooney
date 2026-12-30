@@ -2,7 +2,8 @@
 
 import sqlite3
 
-from moooney.categorize.normalize import FALLBACK_KEY, clean_concept, keys_version
+from moooney.categorize.normalize import FALLBACK_KEY, clean_concept, con_tema, keys_version
+from moooney.db import repo
 
 
 def backfill_clean_keys(conn: sqlite3.Connection) -> int:
@@ -51,8 +52,6 @@ def apply_merchant_memory(conn: sqlite3.Connection) -> int:
               AND transactions.category IS NULL AND m.category IS NOT NULL
             """
         )
-    from moooney.db import repo
-
     repo.mark_card_settlements(conn)  # puede haber entrado una liquidación de tarjeta, y lo que sigue sin categoría ya tiene su clave
     return cur.rowcount
 
@@ -64,8 +63,9 @@ def rebuild_clean_keys(conn: sqlite3.Connection) -> tuple[int, int]:
     entrada (fuente y confianza incluidas): las correcciones del usuario no se
     pierden por renombrar la clave. Si la clave antigua se divide en varias (una
     por destinatario de transferencia), todas heredan la entrada: nada cambia de
-    categoría al reconstruir y el usuario afina después cada parte. Salvo lo que sale de «SIN CLAVE»: ahí
-    había cosas sin relación entre sí, así que vuelve a quedar por categorizar.
+    categoría al reconstruir y el usuario afina después cada parte. Salvo lo que sale de «SIN CLAVE», donde
+    había cosas sin relación entre sí, y los Bizum que pasan a tener tema (`con_tema`), que antes no se podían
+    distinguir: vuelven a quedar por categorizar. También los Bizum sin tema, si no los puso el usuario: su regla cambió en la 2.8.
     Las inversiones identificadas se guardan por clave: también pasan a la nueva.
     Devuelve (filas_cambiadas, claves_migradas).
     """
@@ -77,7 +77,7 @@ def rebuild_clean_keys(conn: sqlite3.Connection) -> tuple[int, int]:
         nueva = clean_concept(r["concept"])
         if nueva != r["concept_clean"]:
             cambios.append((nueva, r["id"]))
-            if r["concept_clean"] == FALLBACK_KEY:
+            if r["concept_clean"] == FALLBACK_KEY or con_tema(nueva):
                 sueltos.append((r["id"],))
             elif r["concept_clean"]:
                 renombres.setdefault(r["concept_clean"], set()).add(nueva)
@@ -86,6 +86,9 @@ def rebuild_clean_keys(conn: sqlite3.Connection) -> tuple[int, int]:
         conn.executemany("UPDATE transactions SET concept_clean = ? WHERE id = ?", cambios)
         conn.executemany("UPDATE transactions SET category = NULL, subcategory = NULL, flow_type = NULL,"
                          " confidence = NULL WHERE id = ?", sueltos)
+        if conn.execute("DELETE FROM merchants WHERE key IN ('BIZUM ENVIADO', 'BIZUM RECIBIDO') AND source IS NOT 'user'").rowcount:
+            conn.execute("UPDATE transactions SET category = NULL, subcategory = NULL, flow_type = NULL, confidence = NULL"
+                         " WHERE concept_clean IN ('BIZUM ENVIADO', 'BIZUM RECIBIDO') AND concept_clean NOT IN (SELECT key FROM merchants)")
         for vieja, nuevas in renombres.items():
             conn.executemany(
                 "INSERT OR IGNORE INTO investments (key, state, ref, code, name, candidates, updated_at)"

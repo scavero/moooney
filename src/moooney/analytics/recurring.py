@@ -207,6 +207,8 @@ def detect_recurring(conn: sqlite3.Connection, as_of: str) -> list[RecurringItem
         if result is None:
             continue
         label, period, cv = result
+        if key.startswith("BIZUM ") and cv > STABLE_AMOUNT_CV:
+            continue  # la clave junta a varias personas: cenas de cada viernes no son un recibo; tu parte de Spotify, sí
         next_expected = siguiente(dates, label, period)
         ref = date.fromisoformat(visto.get(txs[-1]["account"], (as_of,))[0])
         active = key not in cubiertas and (ref - date.fromisoformat(next_expected)).days <= min(period * GRACE_SHARE, GRACE_MAX_DAYS)

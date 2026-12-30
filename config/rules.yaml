@@ -21,14 +21,7 @@ rules:
     category: Transferencias
     subcategory: traspaso interno
     flow_type: transfer_internal
-  - pattern: '^BIZUM ENVIADO'
-    category: Transferencias
-    subcategory: bizum enviado
-    flow_type: expense # un bizum a una persona suele ser consumo
-  - pattern: '^BIZUM RECIBIDO'
-    category: Transferencias
-    subcategory: bizum recibido
-    flow_type: income
+  # los Bizum tienen las suyas, según su nota, en src/moooney/categorize/bizum.yaml
   - pattern: '^TRANSFERENCIA (A|DE) PARTICULAR AEAT'
     category: Impuestos y tasas
     subcategory: hacienda

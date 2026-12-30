@@ -176,7 +176,7 @@ def recurring_alerts(conn: sqlite3.Connection, as_of: str) -> list[Alert]:
             expected = date.fromisoformat(r["next_expected"])
             visto = date.fromisoformat(r["visto"])  # si el extracto de su cuenta aún no llega a ese día, no se sabe
             recent = (visto - last_seen).days <= r["period_days"] * MISSING_INCOME_MAX_PERIODS
-            if recent and (visto - expected).days > RETRASO:
+            if recent and (visto - expected).days > RETRASO and not r["key"].startswith("BIZUM "):  # una clase que no se da no es una nómina que falta
                 out.append(Alert(
                     type="missing_income", severity="critical", date=r["next_expected"],
                     message=_("{comercio}: ingreso {cada_cuánto} esperado el {día} y no ha llegado", comercio=r["key"], cada_cuánto=_(r["period_label"]),

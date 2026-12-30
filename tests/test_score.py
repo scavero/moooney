@@ -248,7 +248,7 @@ def test_nota_de_la_demo(demo):
     assert as_of == "2026-10-10"
     s = score.score(conn, as_of, first)
     assert (s.raw_total, s.total, s.band, s.confidence) == (76, 76, "Estable", "alta")
-    assert s.cap_reason is None and s.delta == 1
+    assert s.cap_reason is None and s.delta == 0
 
 
 def _plantillas() -> jinja2.Environment:
@@ -268,7 +268,7 @@ def test_parcial_se_renderiza(demo):
     tpl = env.get_template("partials/solvency.html")
     html = tpl.render(solv=score.score(conn, as_of, first), solv_hist=score.history(conn, as_of, first))
     assert 'id="solvencia"' in html and "Estimación propia de moooney" in html and "/100" in html
-    assert "Estable" in html and "Cómo se calcula" in html and "--h: 75%" in html
+    assert "Estable" in html and "Cómo se calcula" in html and "--h: 76%" in html
     assert "850" not in html and "FICO" not in html
     vacio = tpl.render(solv=None, solv_hist=[], solv_faltan=["Faltan datos: hacen falta al menos 3 meses"])
     assert "Faltan datos" in vacio and "Estimación propia de moooney" in vacio

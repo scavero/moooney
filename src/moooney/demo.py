@@ -49,7 +49,7 @@ MERCHANTS = [
     ("COMPRA EN AMAZON", "Compras", "online", "expense", -36.0, 0.9, 2, "rule", 1.0),
     ("PAGO MOVIL EN ZARA", "Compras", "ropa y calzado", "expense", -45.0, 0.7, 1, "rule", 1.0),
     ("BIZUM A FAVOR DE AMIGO", "Transferencias", "bizum enviado", "expense", -20.0, 0.8, 2, "rule", 1.0),
-    ("BIZUM DE AMIGO", "Transferencias", "bizum recibido", "income", 15.0, 0.8, 1, "rule", 1.0),
+    ("BIZUM DE AMIGO", "Transferencias", "bizum recibido", "expense", 15.0, 0.8, 1, "rule", 1.0),
     ("TRASPASO A HUCHA VACACIONES", "Ahorro e inversion", "cuenta de ahorro o efectivo", "investment", -100.0, 0.0, 1, "rule", 1.0),
     ("PAGO MOVIL EN TIENDA RARA XYZ", "Otros", "otros", "expense", -19.0, 0.5, 1, "clef", 0.31),
     ("PAGO MOVIL EN SERVICIOS OPACOS", "Otros", "otros", "expense", -42.0, 0.3, 1, "clef", 0.44),

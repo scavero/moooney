@@ -55,12 +55,27 @@ La clave baja por esta cascada y se queda donde encaja: tu corrección, tus regl
 clave ya conocida (si hay modelo de embeddings) y, por último, el modelo. Con poca confianza o «Otros», pasa a la cola de
 revisión. La lista de categorías es cerrada (`config/categories.yaml`) y sus descripciones son lo que se le explica al modelo.
 
-**Reglas por país.** España usa solo `config/rules.yaml`, sin el paquete común: así ninguna categoría cambia para quien ya estaba. Los demás
+**Reglas por país.** España usa solo `config/rules.yaml` (y `bizum.yaml`, que vale para todos), sin el paquete común: así ninguna categoría cambia para quien ya estaba. Los demás
 cargan `categorize/paises/comun.yaml` (marcas internacionales y operaciones del banco) y el de su país, si lo hay. Un paquete solo lleva marcas
 que no admiten duda: una palabra corriente o un nombre que vende de todo se deja sin regla, porque un hueco se revisa y un error no se ve.
 
 Los nombres se guardan en mayúsculas y sin tildes, como los escribe el banco. Las tildes y las mayúsculas correctas se ponen
 al enseñarlos (`nombres.py`, `taxonomy.py`), así que no afectan a las comparaciones.
+
+### Bizum: lo que dice la nota
+
+Casi todo Bizum recibido devuelve un gasto compartido. Contarlo como ingreso inflaba a la vez lo que entra y lo que se gasta en cenas o gasolina.
+
+- **El tema entra en la clave, la nota no.** `normalize.py` busca en la nota palabras enteras de una lista cerrada y añade el tema: `BIZUM RECIBIDO RESTAURANTES`.
+  Del texto libre y del nombre no queda nada en la clave, así que tampoco llega a un modelo.
+- **Ante la duda, sin tema.** Se quedan fuera las palabras con varios sentidos («casa», «gas», «coche»), las notas con dos temas y las que pueden ser un
+  ingreso o algo compartido («clases de pádel»). La cena de un viaje es del viaje.
+- **Lo compartido es `expense` con importe positivo**, como la devolución de una tienda: resta de su categoría y el ahorro no cambia. Transferencias
+  puede salir en negativo. La previsión lo repite solo si es lo normal de los últimos meses (la mediana), no por una devolución suelta.
+- **Las reglas están en `categorize/bizum.yaml`**, dentro del paquete, y no en `config/rules.yaml`: quien tiene su copia no las habría recibido. Mandan
+  antes las reglas propias.
+- **Al actualizar**, los que ganan tema se vuelven a decidir aunque la clave vieja estuviera corregida a mano: entonces no se podían distinguir. Los que
+  siguen sin tema conservan esa corrección.
 
 ### Tipo de flujo
 

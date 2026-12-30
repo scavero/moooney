@@ -451,7 +451,7 @@ def _entradas(conn: sqlite3.Connection, as_of: str, first: str | None) -> tuple[
     return ms, {
         "balance": balance, "neg_close_months": neg, "penalty_fee_months": pen,
         "nomina_by_month": por_mes("subcategory = 'nomina'", +1), "has_balance_accounts": bool(validas),
-        "bizum_by_month": por_mes("subcategory = 'bizum recibido' AND flow_type = 'income'", +1),
+        "bizum_by_month": por_mes("(subcategory = 'bizum recibido' OR concept_clean LIKE 'BIZUM RECIBIDO%') AND flow_type = 'income'", +1),
         "loan_by_month": cuotas, "deuda": deuda,
         "incidents": incid, "null_balance_accounts": nulos, "ancla": ancla,
     }

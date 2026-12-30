@@ -128,6 +128,20 @@ def test_llm_connection(paths: Paths, *, transport=None, conn: sqlite3.Connectio
 # ---------- ediciones directas (rápidas, en la petición) ----------
 
 
+def _elegida(taxonomy: Taxonomy, category: str, subcategory: str | None = None, flow_type: str | None = None) -> tuple[str, str | None, str]:
+    """(categoría, subcategoría, flujo) de lo que manda un desplegable: "Categoría|subcategoría" o la categoría sola. Sin flujo válido, el suyo."""
+    if "|" in category:
+        category, _sep, subcategory = category.partition("|")
+    if category not in taxonomy.categories:
+        raise ValueError(_("categoría desconocida: {categoría}", categoría=category))
+    if subcategory not in taxonomy.categories[category].subcategories:
+        subcategory = None
+    if flow_type not in taxonomy.flow_types:
+        # un Bizum no es un traspaso, aunque vaya en Transferencias: el recibido devuelve un gasto y el enviado lo es
+        flow_type = "expense" if (subcategory or "").startswith("bizum ") else taxonomy.default_flow_type(category)
+    return category, subcategory, flow_type
+
+
 def set_merchant_category(
     conn: sqlite3.Connection, taxonomy: Taxonomy, key: str, category: str, flow_type: str | None,
     subcategory: str | None = None,
@@ -136,17 +150,10 @@ def set_merchant_category(
 
     `category` puede venir como "Categoría|subcategoría" (el desplegable único de la web).
     Sin subcategoría válida se conserva la que tenía el comercio, si la categoría no cambia."""
-    if "|" in category:
-        category, _sep, subcategory = category.partition("|")
-    if category not in taxonomy.categories:
-        raise ValueError(_("categoría desconocida: {categoría}", categoría=category))
-    if not flow_type or flow_type not in taxonomy.flow_types:
-        flow_type = taxonomy.default_flow_type(category)
-    subs = taxonomy.categories[category].subcategories
-    if subcategory not in subs:
-        old = repo.get_merchant(conn, key)
-        keep = old is not None and old["category"] == category and old["subcategory"] in subs
-        subcategory = old["subcategory"] if keep else None
+    old = repo.get_merchant(conn, key)
+    if old is not None and "|" not in category and old["category"] == category and subcategory not in taxonomy.categories[category].subcategories:
+        subcategory = old["subcategory"]
+    category, subcategory, flow_type = _elegida(taxonomy, category, subcategory, flow_type)
     repo.upsert_merchant(
         conn, key=key, category=category, subcategory=subcategory, flow_type=flow_type,
         source="user", confidence=1.0, updated_at=_now(),
@@ -209,7 +216,7 @@ def _reclassify_key(conn: sqlite3.Connection, key: str, paths: Paths | None):
     Devuelve su fila de merchants o None si ninguna regla casa."""
     from moooney.categorize.pipeline import _save
 
-    rules = load_rules(paths.rules if paths else None, pais=pais.guardado(conn))
+    rules = load_rules(paths.rules if paths else None, taxonomy_for(paths) if paths else None, pais.guardado(conn))
     match = match_rules(key, rules)
     if match is None:
         return None

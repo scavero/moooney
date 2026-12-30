@@ -74,8 +74,8 @@ categories:
 
 # Opciones de flow_type con su descripcion para el modelo
 flow_types:
-  expense: "Gasto: dinero que se gasta en consumir, incluidos siempre los bizum enviados; un pago cuyo comercio no conoces sigue siendo un gasto"
-  income: "Ingreso: dinero que entra como ganancia o devolucion, incluidos los bizum recibidos"
+  expense: "Gasto: dinero que se gasta en consumir, incluidos siempre los bizum enviados y, restando, los recibidos que devuelven un gasto compartido; un pago cuyo comercio no conoces sigue siendo un gasto"
+  income: "Ingreso: dinero que entra como ganancia o devolucion de Hacienda; un bizum que devuelve un gasto compartido no lo es"
   transfer_internal: "Traspaso entre cuentas o huchas propias y transferencias bancarias a otras personas: no es ni gasto ni ingreso. Los bizum nunca son traspasos"
   investment: "Aportacion a inversion (fondo, plan, acciones): es ahorro, no gasto"
   card_settlement: "Liquidacion mensual de la tarjeta de credito del propio banco (concepto LIQUIDACION DE TARJETAS): las compras ya se contaron por su cuenta"
