@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-30 18:30+0000\n"
+"POT-Creation-Date: 2026-12-30 23:58+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -1675,6 +1675,78 @@ msgstr "the text"
 msgid "el texto supera {n} caracteres"
 msgstr "the text is longer than {n} characters"
 
+#: src/moooney/llm/client.py
+msgid "el modo offline está activado y no se llama a ningún modelo. Se quita en Ajustes"
+msgstr "offline mode is on and no model is called. You can turn it off in Settings"
+
+#: src/moooney/llm/client.py
+msgid "el modelo ha respondido algo que no se entiende. Vuelve a intentarlo"
+msgstr "the model’s reply makes no sense. Try again"
+
+#: src/moooney/llm/client.py
+msgid "el modelo gasta todo el texto que se le deja sin terminar de responder. Les pasa a los que razonan antes: prueba otro en Ajustes"
+msgstr "the model uses up all the text it is allowed without finishing its answer. This happens with models that think first: try another one in Settings"
+
+#: src/moooney/llm/client.py
+msgid "el modelo ha dejado la respuesta en blanco. Vuelve a intentarlo"
+msgstr "the model left the answer blank. Try again"
+
+#: src/moooney/llm/client.py
+msgid "no se llega al servidor. Revisa la dirección y la conexión"
+msgstr "the server can’t be reached. Check the address and the connection"
+
+#: src/moooney/llm/client.py
+msgid "el servidor no acepta la clave. Revísala"
+msgstr "the server doesn’t accept the key. Check it"
+
+#: src/moooney/llm/client.py
+msgid "en esa dirección no está la lista de modelos. Suele faltar /v1 al final"
+msgstr "the list of models isn’t at that address. Often /v1 is missing at the end"
+
+#: src/moooney/llm/client.py
+msgid "el servidor responde con un error. Vuelve a intentarlo en un rato"
+msgstr "the server replies with an error. Try again in a while"
+
+#: src/moooney/llm/client.py
+msgid "el servidor responde, pero no como uno de modelos. Revisa la dirección"
+msgstr "the server replies, but not like a model server. Check the address"
+
+#: src/moooney/llm/client.py
+msgid "no hay servidor de modelos. Ponlo en Ajustes"
+msgstr "there is no model server. Set one in Settings"
+
+#: src/moooney/llm/client.py
+msgid "el servidor no acepta la clave. Revísala en Ajustes"
+msgstr "the server doesn’t accept the key. Check it in Settings"
+
+#: src/moooney/llm/client.py
+msgid "el servidor de modelos rechaza la petición. Prueba la conexión en Ajustes"
+msgstr "the model server rejects the request. Test the connection in Settings"
+
+#: src/moooney/llm/client.py
+msgid "el servidor de modelos no puede atender ahora. Vuelve a intentarlo en un rato"
+msgstr "the model server can’t answer right now. Try again in a while"
+
+#: src/moooney/llm/client.py
+msgid "el modelo no ha respondido a tiempo. Puede que no quepa en la memoria de tu gráfica: prueba uno más pequeño en Ajustes"
+msgstr "the model didn’t answer in time. It may not fit in your graphics card’s memory: try a smaller one in Settings"
+
+#: src/moooney/llm/client.py
+msgid "el modelo tarda demasiado en responder. Vuelve a intentarlo en un rato"
+msgstr "the model is taking too long to answer. Try again in a while"
+
+#: src/moooney/llm/client.py
+msgid "no se llega al servidor de modelos. Revisa la conexión en Ajustes"
+msgstr "the model server can’t be reached. Check the connection in Settings"
+
+#: src/moooney/llm/decide.py
+msgid "el modelo no contesta en el formato que se le pide (JSON). Prueba otro en Ajustes"
+msgstr "the model doesn’t answer in the format it is asked for (JSON). Try another one in Settings"
+
+#: src/moooney/llm/decide.py
+msgid "no hay modelo elegido. Ponlo en Ajustes"
+msgstr "no model has been chosen. Set one in Settings"
+
 #: src/moooney/llm/ocultos.py
 msgid "(cifra no disponible; mírala en Inversiones)"
 msgstr "(figure not available; see it in Investments)"
@@ -3000,6 +3072,11 @@ msgstr "Set aside"
 #, python-brace-format
 msgid "Otras {n} categorías"
 msgstr "{n} other categories"
+
+#: src/moooney/web/jobs.py
+#, python-brace-format
+msgid "Se ha dejado de preguntar al modelo: {motivo}. Lo ya clasificado se guarda; al lanzarlo otra vez, sigue por donde iba."
+msgstr "moooney has stopped asking the model: {motivo}. What is already categorised is kept; run it again and it picks up where it left off."
 
 #: src/moooney/web/jobs.py
 msgid "Las cifras de esta página ya están al día."

@@ -19,9 +19,10 @@ from moooney.categorize.taxonomy import Taxonomy, nombre_categoria
 from moooney.db import repo
 from moooney.dinero import cuantos
 from moooney.enrich.query import sanitize_summary
-from moooney.idioma import escribe_en
+from moooney.idioma import _, escribe_en
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
+from moooney.llm.decide import FORMATO
 from moooney.monedas import actual
 
 SOURCE = "llm"
@@ -112,10 +113,10 @@ def parse_opinions(raw: str, taxonomy: Taxonomy) -> list[Opinion]:
     try:
         data = json.loads(cleaned)
     except json.JSONDecodeError as exc:
-        raise LLMError("la segunda opinión no es JSON válido") from exc
+        raise LLMError(FORMATO) from exc
     answers = data.get("answers") if isinstance(data, dict) else data
     if not isinstance(answers, list):
-        raise LLMError("la segunda opinión no trae una lista de respuestas")
+        raise LLMError(FORMATO)
     out: list[Opinion] = []
     for a in answers:
         if not isinstance(a, dict):
@@ -135,15 +136,16 @@ def parse_opinions(raw: str, taxonomy: Taxonomy) -> list[Opinion]:
 def ask_batch(client: LLMClient, llm: LLMSettings, jobs: list[KeyJob], taxonomy: Taxonomy,
               web: dict[str, str]) -> list[Opinion]:
     content = assert_safe_text(build_batch_prompt(jobs, taxonomy, web), max_chars=12000)
-    raw = client.chat(
-        model=llm.models["redaccion"],
-        messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}],
-        purpose="second_opinion",
-        response_format={"type": "json_object"},
-        max_tokens=200 + 90 * len(jobs),
-        extra=llm.chat_extra,
-    )
-    return parse_opinions(raw, taxonomy)
+    with client.racha(llm.models["redaccion"]):
+        raw = client.chat(
+            model=llm.models["redaccion"],
+            messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}],
+            purpose="second_opinion",
+            response_format={"type": "json_object"},
+            max_tokens=200 + 90 * len(jobs),
+            extra=llm.chat_extra,
+        )
+        return parse_opinions(raw, taxonomy)
 
 
 def apply_opinion(conn: sqlite3.Connection, job: KeyJob, op: Opinion, taxonomy: Taxonomy,
@@ -194,7 +196,7 @@ def run_second_opinion(
         except (LLMError, ValueError) as e:
             summary.failed += len(lote)
             if on_progress:
-                on_progress(cuantos(len(lote), "comercio"), f"sin respuesta ({e})")
+                on_progress(cuantos(len(lote), "comercio"), f"sin respuesta ({_(str(e))})")
             continue
         seen: set[str] = set()
         for op in opinions:

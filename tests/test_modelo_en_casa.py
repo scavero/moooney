@@ -1,5 +1,8 @@
 """Un modelo en el propio equipo tarda en cargar y atiende de una en una. Se prueba contra un servidor de mentira que se porta así."""
 
+import re
+import time
+
 import pytest
 
 from moooney.config import load_settings
@@ -140,3 +143,58 @@ def test_cortada_con_el_json_entero_vale(monkeypatch, texto, vale):
         else:
             with pytest.raises(LLMError, match="sin terminar de responder"):
                 _pregunta(cli)
+
+
+@pytest.mark.parametrize(("respuesta", "peticiones", "motivo"), [
+    ((400, {"error": {"message": "nope"}}), 3, "rechaza la petición"),
+    ((401, {}), 1, "no acepta la clave"),
+    ((200, {"choices": [{"message": {"content": "Claro, es una tienda."}}]}), 8, "formato que se le pide"),
+    ((200, {"choices": [{"message": {"content": '{"tienda": "Compras"}'}}]}), 8, "formato que se le pide"),
+])
+def test_varios_fallos_seguidos_paran_la_tanda_y_se_dice_por_que(ajustes, respuesta, peticiones, motivo):
+    with ServidorFalso(rechaza=lambda _c, _h: respuesta) as f:
+        s = ajustes(f)
+        job = _categoriza(s)
+        assert len(f.peticiones) == peticiones
+    assert len(job.pausas) == 1 and motivo in job.pausas[0] and job.pausas[0] in job.lines
+    assert _sin_categoria(s) == 12
+
+
+def test_lo_clasificado_se_conserva_y_luego_se_sigue_por_donde_iba(ajustes):
+    vistas: list = []
+
+    def se_cae(cuerpo, _cabeceras):
+        vistas.append(cuerpo)
+        return (400, {}) if len(vistas) > 10 else None
+    with ServidorFalso(rechaza=se_cae) as f:
+        s = ajustes(f)
+        assert _categoriza(s).pausas
+        quedan = _sin_categoria(s)
+        assert 0 < quedan < 12
+        f.rechaza = None
+        assert not _categoriza(s).pausas
+    assert _sin_categoria(s) == 0
+
+
+def test_un_fallo_suelto_no_para_nada(ajustes):
+    turnos = iter(range(1000))
+    with ServidorFalso(rechaza=lambda _c, _h: (400, {}) if next(turnos) % 3 == 0 else None) as f:
+        job = _categoriza(ajustes(f))
+    assert not job.pausas and any("rechaza la petición" in linea for linea in job.lines)  # pero se dice qué ha pasado
+
+
+def test_el_aviso_de_la_pausa_sale_en_la_tarjeta_del_trabajo(ajustes, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from moooney.web.app import create_app
+
+    with ServidorFalso(rechaza=lambda _c, _h: (400, {})) as f:
+        ajustes(f)
+        with TestClient(create_app(tmp_path / "demo" / "config" / "settings.yaml"), headers={"Origin": "http://testserver"}) as web:
+            t = web.post("/pipeline/jobs/categorize").text
+            for _i in range(200):
+                if 'data-job-status="running"' not in t:
+                    break
+                time.sleep(0.05)
+                t = web.get("/pipeline/jobs/" + re.search(r'id="job-(\w+)"', t)[1]).text
+    assert '<div class="notice warn">Se ha dejado de preguntar al modelo: el servidor de modelos rechaza' in t

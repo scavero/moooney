@@ -27,7 +27,7 @@ from moooney.enrich.runner import (
 )
 from moooney.enrich.settings import EnrichmentSettings, load_enrichment_settings
 from moooney.llm.anonymize import assert_safe_state
-from moooney.llm.client import LLMError
+from moooney.llm.client import LLMError, Parado
 from moooney.llm.decide import Answer
 
 MINI_CATEGORIES = {
@@ -273,6 +273,23 @@ def test_run_enrichment_mejora_cambia_registra_y_cachea(tmp_path, taxonomy):
     )
     assert summary2.candidates == 1 and provider.queries == [q_peta]
     assert select_candidates(conn, settings) == []
+
+
+def test_si_el_modelo_se_para_se_deja_de_consultar_y_se_sigue_otro_dia(tmp_path, taxonomy):
+    nombres = ["CAFETERIA GATO AZUL", "CAFETERIA GATO VERDE"]
+    conn = _db(tmp_path, [(k, -4.0, "Otros", 0.4, "clef", "expense") for k in nombres])
+    provider = FakeProvider({k: Enrichment("fake", k, "Cafetería", ["amenity/cafe"]) for k in nombres})
+    settings = _settings()
+
+    class Caido:
+        def decide(self, state, questions):
+            raise Parado("no se llega al servidor de modelos")
+
+    def pasa(decider):
+        return run_enrichment(conn, settings, [provider], decider, taxonomy, build_questions(taxonomy), candidates=select_candidates(conn, settings))
+    pasa(Caido())
+    assert len(provider.queries) == 1
+    assert pasa(FakeDecider({k: _answers("Alimentacion", 0.9) for k in nombres})).improved == 2
 
 
 def test_segunda_ronda_no_pisa_si_no_mejora(tmp_path, taxonomy):

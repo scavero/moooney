@@ -12,6 +12,7 @@ from typing import Protocol
 
 from pydantic import BaseModel
 
+from moooney.idioma import N_
 from moooney.llm.anonymize import assert_safe_state
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
 
@@ -26,6 +27,7 @@ class Decider(Protocol):
     def decide(self, state: str, questions: dict) -> dict[str, Answer]: ...
 
 
+FORMATO = N_("el modelo no contesta en el formato que se le pide (JSON). Prueba otro en Ajustes")
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
 
 
@@ -36,9 +38,9 @@ def parse_clef_response(text: str) -> dict[str, Answer]:
     try:
         data = json.loads(cleaned)
     except json.JSONDecodeError as exc:
-        raise LLMError("la respuesta del modelo no es JSON valido") from exc
+        raise LLMError(FORMATO) from exc
     if not isinstance(data, dict):
-        raise LLMError("la respuesta del modelo no es un objeto JSON")
+        raise LLMError(FORMATO)
     answers = data.get("answers") if isinstance(data.get("answers"), dict) else data
     out: dict[str, Answer] = {}
     for qid, value in answers.items():
@@ -65,9 +67,16 @@ def _ask_json(client: LLMClient, *, model: str, state: str, questions: dict, pur
     assert_safe_state(state)
     content = json.dumps({"state": state, "questions": questions}, ensure_ascii=False)
     messages = [*([{"role": "system", "content": system}] if system else []), {"role": "user", "content": content}]
-    raw = client.chat(model=model, messages=messages, purpose=purpose,
-                      response_format=response_format, max_tokens=MAX_TOKENS)
-    return parse_clef_response(raw)
+    with client.racha(model):
+        raw = client.chat(model=model, messages=messages, purpose=purpose,
+                          response_format=response_format, max_tokens=MAX_TOKENS)
+        try:
+            answers = parse_clef_response(raw)
+        except (ValueError, TypeError) as exc:  # una confianza que no es un número
+            raise LLMError(FORMATO) from exc
+        if not answers.keys() & questions.keys():
+            raise LLMError(FORMATO)
+        return answers
 
 
 class ClefChatDecider:
@@ -157,4 +166,4 @@ def build_decider(settings: LLMSettings, client: LLMClient, purpose: str = "cate
         return ClefChatDecider(client, clef, purpose)
     if modelo := settings.models.get("redaccion"):
         return ChatJsonDecider(client, modelo, purpose)
-    raise LLMError("no hay modelo elegido. Ponlo en Ajustes")
+    raise LLMError(N_("no hay modelo elegido. Ponlo en Ajustes"))

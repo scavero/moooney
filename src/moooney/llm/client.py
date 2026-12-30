@@ -13,7 +13,8 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -24,12 +25,13 @@ from pydantic import BaseModel
 
 from moooney.config import config_dir
 from moooney.db import repo
+from moooney.idioma import N_
 
 OFFLINE_ENV = "MOOONEY_OFFLINE"
 _RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
 _registro = logging.getLogger(__name__)
-_OFFLINE = "el modo offline está activado y no se llama a ningún modelo. Se quita en Ajustes"
-_ILEGIBLE = "el modelo ha respondido algo que no se entiende. Vuelve a intentarlo"
+_OFFLINE = N_("el modo offline está activado y no se llama a ningún modelo. Se quita en Ajustes")
+_ILEGIBLE = N_("el modelo ha respondido algo que no se entiende. Vuelve a intentarlo")
 
 
 BASE_URL_ENV = "LITELLM_BASE_URL"
@@ -41,12 +43,20 @@ NINGUNO = "-"
 
 class LLMError(RuntimeError):
     """Fallo al hablar con el servidor de modelos (red, HTTP o respuesta malformada). El texto sale en pantalla: dice
-    qué pasa y qué hacer; el detalle técnico va al registro."""
+    qué pasa y qué hacer, marcado con N_ y traducido al enseñarlo; el detalle técnico va al registro."""
+
+    seguidos = 8  # cuántos seguidos hacen falta para dejar una tanda. De una respuesta mala suelta se sigue; de un servidor caído, no
 
 
-def _fallo(texto: str, detalle: object) -> LLMError:
+class Parado(LLMError):
+    """No se ha preguntado: ese modelo ya ha fallado varias veces seguidas (`LLMClient.racha`)."""
+
+
+def _fallo(texto: str, detalle: object, *, seguidos: int = LLMError.seguidos) -> LLMError:
     _registro.warning("%s [%s]", texto, re.sub(r"Bearer [^'\"]+", "Bearer …", str(detalle)))  # httpx puede citar la cabecera
-    return LLMError(texto)
+    error = LLMError(texto)
+    error.seguidos = seguidos
+    return error
 
 
 def es_ollama(url: str) -> bool:
@@ -199,6 +209,9 @@ class LLMClient:
         self._sleeper = sleeper
         self._client: httpx.Client | None = None
         self._http_lock = threading.Lock()
+        self._racha: dict[str, int] = {}
+        self.parado: dict[str, str] = {}  # {modelo: por qué se ha dejado de preguntarle}
+        self.ultimo_fallo = ""  # de una tanda
 
     def __enter__(self) -> "LLMClient":
         return self
@@ -217,6 +230,24 @@ class LLMClient:
         return {"model": model, "messages": messages} | ({"reasoning_effort": "none"} if es_ollama(self.settings.base_url) else {})
 
     # ---- API pública ----
+
+    @contextmanager
+    def racha(self, model: str) -> Iterator[None]:
+        """Envuelve cada pregunta de una tanda, con la lectura de su respuesta. Con varios fallos seguidos se deja de llamar a ese modelo
+        y las que quedan fallan al momento: `parado` guarda el motivo. Vale para lo que dure el cliente, así que la tanda siguiente empieza de cero."""
+        if motivo := self.parado.get(model):
+            raise Parado(motivo)
+        try:
+            yield
+        except LLMError as e:
+            with self._http_lock:
+                self.ultimo_fallo = str(e)
+                self._racha[model] = self._racha.get(model, 0) + 1
+                if self._racha[model] >= e.seguidos:
+                    self.parado.setdefault(model, str(e))
+            raise
+        with self._http_lock:
+            self._racha[model] = 0
 
     def chat(
         self,
@@ -246,10 +277,10 @@ class LLMClient:
             content = "".join(p.get("text", "") for p in content if isinstance(p, dict))
         # con todo el JSON escrito no importa: hay modelos que siguen soltando espacios hasta el tope
         if choice.get("finish_reason") == "length" and not str(content or "").rstrip(" \n\t`").endswith(("}", "]")):
-            raise _fallo("el modelo gasta todo el texto que se le deja sin terminar de responder. Les pasa a los que razonan antes: prueba otro en Ajustes",
-                         f"finish_reason=length, max_tokens={max_tokens}")
+            raise _fallo(N_("el modelo gasta todo el texto que se le deja sin terminar de responder. Les pasa a los que razonan antes: prueba otro en Ajustes"),
+                         f"finish_reason=length, max_tokens={max_tokens}", seguidos=3)
         if not isinstance(content, str) or not content.strip():
-            raise _fallo("el modelo ha dejado la respuesta en blanco. Vuelve a intentarlo",
+            raise _fallo(N_("el modelo ha dejado la respuesta en blanco. Vuelve a intentarlo"),
                          f"content vacío, finish_reason={choice.get('finish_reason')}")
         return content
 
@@ -314,25 +345,25 @@ class LLMClient:
         try:
             resp = self._http().get("/models", headers=self._auth())
         except httpx.HTTPError as exc:
-            raise _fallo("no se llega al servidor. Revisa la dirección y la conexión", repr(exc)) from exc
+            raise _fallo(N_("no se llega al servidor. Revisa la dirección y la conexión"), repr(exc)) from exc
         if self.recorder is not None:  # también la prueba de conexión queda registrada (sin datos)
             self.recorder.record(model="-", purpose="connection_test", payload_hash=None)
         if resp.status_code in (401, 403):
-            raise _fallo("el servidor no acepta la clave. Revísala", f"HTTP {resp.status_code}")
+            raise _fallo(N_("el servidor no acepta la clave. Revísala"), f"HTTP {resp.status_code}")
         if resp.status_code == 404:
-            raise _fallo("en esa dirección no está la lista de modelos. Suele faltar /v1 al final", "HTTP 404")
+            raise _fallo(N_("en esa dirección no está la lista de modelos. Suele faltar /v1 al final"), "HTTP 404")
         if resp.status_code >= 400:
-            raise _fallo("el servidor responde con un error. Vuelve a intentarlo en un rato", f"HTTP {resp.status_code}")
+            raise _fallo(N_("el servidor responde con un error. Vuelve a intentarlo en un rato"), f"HTTP {resp.status_code}")
         try:
             return [str(m["id"]) for m in resp.json().get("data", [])]
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
-            raise _fallo("el servidor responde, pero no como uno de modelos. Revisa la dirección", repr(exc)) from exc
+            raise _fallo(N_("el servidor responde, pero no como uno de modelos. Revisa la dirección"), repr(exc)) from exc
 
     # ---- interno ----
 
     def _http(self) -> httpx.Client:
         if not self.settings.base_url:
-            raise LLMError("no hay servidor de modelos. Ponlo en Ajustes")
+            raise LLMError(N_("no hay servidor de modelos. Ponlo en Ajustes"))
         with self._http_lock:
             if self._client is None:
                 self._client = httpx.Client(
@@ -371,9 +402,10 @@ class LLMClient:
                     return self._post(path, otro, model=model, purpose=purpose)
                 if status not in _RETRYABLE_STATUS:
                     self._record(model, purpose, ph, None)
-                    texto = ("el servidor no acepta la clave. Revísala en Ajustes" if status in (401, 403)
-                             else "el servidor de modelos rechaza la petición. Prueba la conexión en Ajustes")
-                    raise _fallo(texto, f"{path}: HTTP {status}") from exc
+                    sin_clave = status in (401, 403)
+                    texto = (N_("el servidor no acepta la clave. Revísala en Ajustes") if sin_clave
+                             else N_("el servidor de modelos rechaza la petición. Prueba la conexión en Ajustes"))
+                    raise _fallo(texto, f"{path}: HTTP {status}", seguidos=1 if sin_clave else 3) from exc
                 last_error = exc
             except httpx.TransportError as exc:  # incluye timeouts
                 last_error = exc
@@ -382,15 +414,16 @@ class LLMClient:
             if attempt < self.settings.max_retries:
                 self._sleeper(self.settings.backoff_s * (2**attempt))
         self._record(model, purpose, ph, None)
+        agotado = isinstance(last_error, httpx.ReadTimeout) and es_local(self.settings.base_url)  # ya han sido minutos
         if isinstance(last_error, httpx.HTTPStatusError):
-            texto = "el servidor de modelos no puede atender ahora. Vuelve a intentarlo en un rato"
-        elif isinstance(last_error, httpx.ReadTimeout) and es_local(self.settings.base_url):
-            texto = "el modelo no ha respondido a tiempo. Puede que no quepa en la memoria de tu gráfica: prueba uno más pequeño en Ajustes"
+            texto = N_("el servidor de modelos no puede atender ahora. Vuelve a intentarlo en un rato")
+        elif agotado:
+            texto = N_("el modelo no ha respondido a tiempo. Puede que no quepa en la memoria de tu gráfica: prueba uno más pequeño en Ajustes")
         elif isinstance(last_error, httpx.ReadTimeout):
-            texto = "el modelo tarda demasiado en responder. Vuelve a intentarlo en un rato"
+            texto = N_("el modelo tarda demasiado en responder. Vuelve a intentarlo en un rato")
         else:
-            texto = "no se llega al servidor de modelos. Revisa la conexión en Ajustes"
-        raise _fallo(texto, f"{path}, tras {attempt + 1} intentos: {last_error!r}")
+            texto = N_("no se llega al servidor de modelos. Revisa la conexión en Ajustes")
+        raise _fallo(texto, f"{path}, tras {attempt + 1} intentos: {last_error!r}", seguidos=1 if agotado else 3)
 
     def _record(self, model: str, purpose: str, ph: str, data: dict | None) -> None:
         if self.recorder is None:

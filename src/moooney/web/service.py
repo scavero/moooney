@@ -48,7 +48,7 @@ from moooney.llm.client import (
 )
 from moooney.llm.decide import build_decider
 from moooney.monedas import actual, umbral
-from moooney.web.jobs import Logger, report, stage
+from moooney.web.jobs import Logger, pausa, report, stage
 
 
 def _now() -> str:
@@ -120,7 +120,7 @@ def _prueba_modelo(client: LLMClient, modelo: str) -> tuple[bool, str]:
     try:
         sabe = client.usa_herramientas(modelo)
     except LLMError as e:
-        return False, _("{modelo} no contesta: {motivo}.", modelo=modelo, motivo=e)
+        return False, _("{modelo} no contesta: {motivo}.", modelo=modelo, motivo=_(str(e)))
     if not sabe:
         return False, _("{modelo} puede clasificar comercios, pero no hace consultas: Pregunta no funcionará con él. Prueba otro.", modelo=modelo)
     hay = client.contexto(modelo)
@@ -155,7 +155,7 @@ def test_llm_connection(paths: Paths, *, transport=None, conn: sqlite3.Connectio
     try:
         return {"url": encontrado, **_comprueba(client, llm)}
     except LLMError as e:
-        return {"ok": False, "message": _("No funciona: {motivo}.", motivo=e)}
+        return {"ok": False, "message": _("No funciona: {motivo}.", motivo=_(str(e)))}
     finally:
         client.close()
         if recorder is not None:
@@ -448,7 +448,7 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
                     n_emb, restantes = apply_embeddings(conn, restantes, cli, llm.models["embeddings"])
                     log(ngettext("por parecido: {n} clasificado", "por parecido: {n} clasificados", n_emb))
             except LLMError as e:
-                log(_("por parecido: no se ha podido comprobar ({motivo}); se sigue sin ello", motivo=e))
+                log(_("por parecido: no se ha podido comprobar ({motivo}); se sigue sin ello", motivo=_(str(e))))
             if restantes and not no_llm:
                 decider = build_decider(llm, cli)
                 n_clef, n_fail = apply_decider(
@@ -457,6 +457,8 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
                     on_count=lambda k, n: report(log, _("Preguntando al modelo por cada comercio"), k, n),
                 )
                 log(ngettext("por el modelo: {n} clasificado, {fallos} sin respuesta", "por el modelo: {n} clasificados, {fallos} sin respuesta", n_clef, fallos=miles(n_fail)))
+                if n_fail and cli.ultimo_fallo and not cli.parado:  # si se ha parado, ya lo dice `pausa`
+                    log(f"  {_(cli.ultimo_fallo)}")
         elif restantes:
             log(ngettext("{n} comercio sigue sin categoría: no se ha preguntado al modelo ({motivo})",
                          "{n} comercios siguen sin categoría: no se ha preguntado al modelo ({motivo})", len(restantes), motivo=sin_modelo()))
@@ -496,6 +498,8 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
                     max_workers=llm.a_la_vez)
                 log(_("subcategorías: {total} comercios sin ella, {rellenados} rellenados, {fallos} sin respuesta válida",
                       total=miles(n_exam), rellenados=miles(n_ok), fallos=miles(n_ko)))
+        if cliente is not None:
+            pausa(log, cliente.parado)
         apply_refunds(conn)  # otra vez: su comercio puede haberse categorizado en esta misma pasada
         repo.mark_card_settlements(conn)
         sin = conn.execute("SELECT COUNT(*) AS n FROM transactions WHERE category IS NULL").fetchone()["n"]
@@ -562,6 +566,7 @@ def job_enrich(settings: Settings, paths: Paths, log: Logger, *, limit: int | No
                   fallos=miles(summary.errors)))
             log(_("{mejoran} mejoran ({cambian} cambian de categoría), {siguen} siguen dudosos", mejoran=miles(summary.improved),
                   cambian=miles(summary.changed_category), siguen=miles(len(summary.still_low))))
+            pausa(log, cliente.parado)
     finally:
         recorder.flush()
         conn.close()
@@ -663,6 +668,7 @@ def job_duplicates(settings: Settings, paths: Paths, log: Logger) -> None:
                                        max_workers=llm.a_la_vez)
         log(_("posibles duplicados: {revisados} grupos revisados, {probables} probables, {fallos} sin respuesta válida",
               revisados=miles(n), probables=miles(dup), fallos=miles(ko)))
+        pausa(log, cliente.parado)
     finally:
         cliente.close()
         recorder.flush()
@@ -718,7 +724,7 @@ def chat_ask(conn: sqlite3.Connection, paths: Paths, question: str):
         answer = agent.ask(client, llm, Context(conn, paths.budgets), q, previous)
         agent.save(conn, "assistant", answer.content, tools_used=answer.tools_used)
     except LLMError as e:
-        answer = agent.Answer(content="", error=_("El modelo no ha podido responder: {motivo}.", motivo=e))
+        answer = agent.Answer(content="", error=_("El modelo no ha podido responder: {motivo}.", motivo=_(str(e))))
         agent.save(conn, "assistant", answer.error, error=True)
     finally:
         client.close()

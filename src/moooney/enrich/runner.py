@@ -30,7 +30,7 @@ from moooney.enrich.providers import Enrichment, Provider, ProviderError
 from moooney.enrich.query import build_query, sanitize_summary
 from moooney.enrich.settings import EnrichmentSettings
 from moooney.llm.anonymize import AnonymizeError
-from moooney.llm.client import LLMError
+from moooney.llm.client import LLMError, Parado
 from moooney.llm.decide import Decider
 
 SOURCE_WEB = "clef_web"
@@ -72,7 +72,8 @@ def select_candidates(
     force: bool = False,
     only_key: str | None = None,
 ) -> list[Candidate]:
-    """Claves que cumplen el disparador, con su consulta (o None si se descartan)."""
+    """Claves que cumplen el disparador, con su consulta (o None si se descartan). Vuelve a salir la que se encontró pero el modelo
+    no llegó a leer (sin `helped`)."""
     trig = settings.trigger
     placeholders_cat = ",".join("?" for _ in trig.also_if_category) or "''"
     placeholders_flow = ",".join("?" for _ in trig.skip_flow_types) or "''"
@@ -85,7 +86,7 @@ def select_candidates(
         WHERE m.source != 'user'
           AND (m.confidence < ? OR m.category IN ({placeholders_cat}))
           AND (m.flow_type IS NULL OR m.flow_type NOT IN ({placeholders_flow}))
-          {"" if force else "AND e.key IS NULL"}
+          {"" if force else "AND (e.key IS NULL OR (e.summary IS NOT NULL AND e.helped IS NULL))"}
           {"AND m.key = ?" if only_key else ""}
         GROUP BY m.key
         HAVING COUNT(t.id) > 0
@@ -267,6 +268,9 @@ def run_enrichment(
                 conn, job, cand, enrichment, decider, taxonomy, questions,
                 max_summary_chars=settings.max_summary_chars,
             )
+        except Parado:  # sin modelo, seguir consultando Internet no sirve: las que quedan se piden otro día
+            summary.still_low.append(cand.key)
+            break
         except (LLMError, AnonymizeError, ValueError):
             summary.errors += 1
             summary.still_low.append(cand.key)

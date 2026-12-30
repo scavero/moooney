@@ -26,6 +26,16 @@ from moooney.idioma import _
 Logger = Callable[[str], None]
 
 
+def pausa(log: Logger, parado: dict[str, str]) -> None:
+    """Dice por qué se ha dejado de preguntar a un modelo (`LLMClient.parado`): en el registro y, en la web, encima del progreso."""
+    for motivo in dict.fromkeys(parado.values()):
+        texto = _("Se ha dejado de preguntar al modelo: {motivo}. Lo ya clasificado se guarda; al lanzarlo otra vez, sigue por donde iba.",
+                  motivo=_(motivo))
+        log(texto)
+        if isinstance(log, Job) and texto not in log.pausas:  # una vez, aunque pase con las cuentas de dos monedas
+            log.pausas.append(texto)
+
+
 def report(log: Logger, text: str, done: int | None = None, total: int | None = None) -> None:
     """Cuenta qué se está haciendo ahora, si el logger lo admite (un Job sí; un lambda no)."""
     fn = getattr(log, "detail", None)
@@ -48,6 +58,7 @@ class Job:
     finished_at: str | None = None
     lines: list[str] = field(default_factory=list)
     aviso: str = ""  # HTML ya escapado que va encima del progreso: los ficheros que no se han guardado
+    pausas: list[str] = field(default_factory=list)  # por qué se ha quedado algo a medias (`pausa`)
     stages: list[str] = field(default_factory=list)
     stage_index: int = 0
     current: str = ""  # qué está haciendo ahora, en palabras

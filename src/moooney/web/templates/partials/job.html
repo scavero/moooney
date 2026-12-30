@@ -9,6 +9,7 @@
   </div>
 
   {{ job.aviso|safe }}
+  {% for p in job.pausas %}<div class="notice warn">{{ p }}</div>{% endfor %}
 
   {% if job.stages|length > 1 %}
   <ol class="job-stages">

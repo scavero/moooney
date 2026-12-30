@@ -147,6 +147,9 @@ not publish October 2025), the rise between its neighbours is split evenly and t
 The app talks to any server compatible with the OpenAI API and ships with none set. Everything goes through `llm/client.py`, which retries, records
 each call in `llm_calls` and adapts to servers that reject `max_tokens`, `response_format` or `temperature`.
 
+When classifying in a batch, a model that fails several times in a row stops being asked (`LLMClient.racha`): once is enough if it rejects the key or if, on
+the same computer, the wait runs out; three times if the server does not respond; eight if its answers are no use. What is classified is kept and the reason is shown on screen.
+
 There are four roles (`redaccion`, `embeddings`, `sugerencias` and `clef`: writing, embeddings, suggestions, decisions) and only the first is needed.
 They are chosen in *Settings* or in `config/llm.yaml`. If you change the address to another server, the stored key is deleted: that way it is not sent
 to someone it does not belong to.

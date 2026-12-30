@@ -1,6 +1,7 @@
 """Reintento y segunda opinión sobre dudosas; tipo de operación en el estado. Todo sintético."""
 
 import json
+from contextlib import nullcontext
 
 from moooney.categorize.normalize import operation_type
 from moooney.categorize.pipeline import KeyJob, build_state, dudosa_jobs
@@ -91,6 +92,9 @@ class _Client:
     def __init__(self, answers):
         self.answers = answers
         self.calls = []
+
+    def racha(self, _model):
+        return nullcontext()
 
     def chat(self, **kw):
         self.calls.append(kw)

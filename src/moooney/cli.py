@@ -39,6 +39,7 @@ from moooney.llm.client import (
 from moooney.llm.decide import build_decider
 from moooney.monedas import actual
 from moooney.web import service
+from moooney.web.jobs import pausa
 
 
 class _Ordenes(typer.core.TyperGroup):
@@ -503,6 +504,7 @@ def enrich(
                 conn, enr, build_providers(enr), build_decider(llm, cliente), taxonomy, build_questions(taxonomy),
                 candidates=candidates, limit=limit or None,
             ))
+            pausa(console.print, cliente.parado)
     finally:
         if recorder is not None:
             recorder.flush()
@@ -693,6 +695,8 @@ def eval_modelo(
         recorder.flush()
         conn.close()
 
+    for motivo in cliente.parado.values():
+        console.print(f"[red]Se ha dejado de preguntar al modelo: {motivo}.[/red] La medida está incompleta.")
     table = Table(title="Calibración del decider")
     table.add_column("Confianza")
     table.add_column("Aciertos", justify="right")
