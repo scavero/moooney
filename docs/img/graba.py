@@ -329,7 +329,7 @@ def foto(page: Page, nombre: str, ruta: str, selector: str, margen: int = 24, pu
         page.click(pulsa)
         page.wait_for_timeout(600)
     baja(page, selector, margen=margen)
-    page.mouse.move(-99, -99)
+    page.evaluate("document.querySelector('html > div').remove()")  # el puntero pintado
     page.wait_for_timeout(600)
     page.screenshot(path=RAIZ / "docs/img" / f"foto-{nombre}.jpg", quality=80, type="jpeg")
 
