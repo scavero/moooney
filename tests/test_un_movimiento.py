@@ -101,7 +101,7 @@ def test_corregir_uno_desde_movimientos(tmp_path, monkeypatch):
         assert c.post(f"/transactions/{ids[0]}/category/undo").status_code == 204
         assert "Usar la de su comercio" not in opciones()
         c.post(f"/transactions/{ids[0]}/category", data={"category": "Ocio|cultura"})
-        assert "Corrección deshecha" in c.get(f"/transactions?key={RECIBIDO}&tx={ids[0]}&undo=1").text and "Usar la de su comercio" not in opciones()
+        assert "Corrección deshecha" in c.get(f"/transactions?key={RECIBIDO}&tx={ids[0]}&undo=1", headers={"Sec-Fetch-Site": "same-origin"}).text and "Usar la de su comercio" not in opciones()
         assert c.post(f"/transactions/{ids[0]}/category", data={"category": "Inventada"}).status_code == 400
         assert c.post("/transactions/999999/category", data={"category": "Ocio|cultura"}).status_code == 404
     conn.close()

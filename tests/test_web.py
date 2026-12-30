@@ -156,7 +156,7 @@ def test_correccion_se_puede_deshacer(client, tmp_path):
     r = client.post("/merchants/MERCADONA/category", data={"category": "Compras|online"})
     toast = r.headers.get("X-Toast", "")
     assert "Deshacer" in toast and "undo=1" in toast
-    r = client.get("/transactions", params={"key": "MERCADONA", "undo": "1"}, follow_redirects=True)
+    r = client.get("/transactions", params={"key": "MERCADONA", "undo": "1"}, headers={"Referer": "http://testserver/merchants"}, follow_redirects=True)
     assert r.status_code == 200 and "Corrección deshecha" in r.text
     assert 'hx-get="/transactions?key=MERCADONA" hx-trigger="tx-changed' in r.text  # otra corrección aquí se lleva el aviso
     # la clave vuelve a la clasificación de la cascada determinista (regla), no a la manual
@@ -185,15 +185,15 @@ def test_deshacer_devuelve_lo_que_dijo_el_modelo(client, tmp_path):
     assert antes[0][0][3] not in ("user", "rule") and antes[1][0][0]
     client.post(f"/merchants/{key}/category", data={"category": "Compras|online"})
     assert estado() != antes
-    client.get("/transactions", params={"key": key, "undo": "1"})
+    client.get("/transactions", params={"key": key, "undo": "1"}, headers={"Referer": "http://testserver/merchants"})
     assert estado() == antes
-    client.get("/transactions", params={"key": key, "undo": "1"})  # repetirlo no cambia nada
+    client.get("/transactions", params={"key": key, "undo": "1"}, headers={"Referer": "http://testserver/merchants"})  # repetirlo no cambia nada
     assert estado() == antes
     # corregir dos veces: se vuelve a la primera corrección, no más atrás
     client.post(f"/merchants/{key}/category", data={"category": "Compras|online"})
     primera = estado()
     client.post(f"/merchants/{key}/category", data={"category": "Ocio|cultura"})
-    client.get("/transactions", params={"key": key, "undo": "1"})
+    client.get("/transactions", params={"key": key, "undo": "1"}, headers={"Referer": "http://testserver/merchants"})
     assert estado() == primera
 
 

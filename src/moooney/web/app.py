@@ -762,6 +762,14 @@ def _same_origin(request: Request) -> bool:
     return not referer or urlsplit(referer).netloc == host
 
 
+def _enlace_propio(request: Request) -> bool:
+    """Para el único enlace (GET) que cambia algo, «Deshacer»: tiene que constar que se ha pulsado en esta web. Un navegador sin https no
+    manda Sec-Fetch-Site, y otro sitio puede callarse el Referer: sin ninguno de los dos, no."""
+    if sitio := request.headers.get("sec-fetch-site"):
+        return sitio == "same-origin"
+    return urlsplit(request.headers.get("referer", "")).netloc == request.headers.get("host")
+
+
 def direccion_valida(url: str) -> bool:
     """http(s) con nombre de servidor y sin usuario ni contraseña: la clave va aparte y nunca se enseña."""
     try:
@@ -1467,6 +1475,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                      group: str | None = None):
         # «Deshacer» del toast de una corrección: vuelve la clasificación de la clave y se avisa.
         # La redirección (303) evita que un F5 del aviso vuelva a deshacer.
+        if undo and not _enlace_propio(request):  # una imagen en otra web borraba correcciones
+            undo = 0
         if undo and tx:
             repo.clear_override(conn, tx)
             return RedirectResponse(f"/transactions?key={quote(key or '')}&deshecho=uno", status_code=303)

@@ -181,3 +181,16 @@ def test_un_excel_pequeno_no_llena_la_memoria(monkeypatch):
     libro.save(f)
     with pytest.raises(parse_santander.ParseError, match="demasiado grande"):
         lee_tabla(f.getvalue())
+
+
+def test_otra_web_no_deshace_correcciones(app_con_clave):
+    """«Deshacer» es un enlace: bastaba con poner esa dirección en una imagen o un enlace de otra página."""
+    with TestClient(app_con_clave) as c:
+        c.post("/login", data={"user": "ana", "password": "clave-de-prueba"})
+        c.post("/merchants/MERCADONA/category", data={"category": "Compras|online"})
+
+        def deshace(**cabeceras):
+            r = c.get("/transactions?key=MERCADONA&undo=1", headers={k.replace("_", "-"): v for k, v in cabeceras.items()})
+            return "Corrección deshecha" in r.text
+        assert not deshace(Sec_Fetch_Site="cross-site") and not deshace(Referer="https://malo.example/") and not deshace()
+        assert deshace(Referer="http://testserver/merchants")
