@@ -22,7 +22,7 @@ from moooney.dinero import eur
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
 from moooney.llm.ocultos import a_castellano, al_idioma, visible
 from moooney.nombres import legible
-from moooney.web.app import create_app, mayuscula
+from moooney.web.app import create_app, demo_settings_path, mayuscula
 from tests.test_bancos import IRLANDES, _espera, _formulario
 
 RAIZ = Path(idioma.__file__).parent
@@ -210,6 +210,23 @@ def test_pregunta_entiende_el_nombre_traducido(client, ingles, tmp_path):
     conn.execute("INSERT INTO alerts (type, severity, date, message, dedup_key) VALUES ('budget_100', 'critical', '2026-10-01',"
                  " 'Leisure: €130 of the €120 limit in October', 'budget_100|Ocio|2026-10|x')")
     assert "Ocio: 130 €" in agent.a_castellano(agent.run_tool(ctx, "alertas", {}))
+
+
+def test_la_demo_en_ingles_lleva_nombres_ingleses_y_las_mismas_cifras(tmp_path, ingles, monkeypatch):
+    from moooney import demo
+    from moooney.config import load_settings
+
+    usados = {r["concept"] for r in demo.generate_transactions(26)}
+    assert not {c for c in usados - {"NETFLIX", "SPOTIFY"} if c not in demo.EN_INGLES}
+    datos = {}
+    ajustes = build_demo(tmp_path / "base", source_config=RAIZ.parent.parent / "config", months=2)
+    for codigo in ("en", "es"):
+        monkeypatch.setenv(idioma.VARIABLE, codigo)
+        ruta = demo_settings_path(load_settings(ajustes), RAIZ.parent.parent / "config")
+        with sqlite3.connect(ruta.parent.parent / "moooney.db") as conn:
+            datos[codigo] = conn.execute("SELECT concept_clean, date, amount, category FROM transactions ORDER BY id").fetchall()
+    assert [f[1:] for f in datos["en"]] == [f[1:] for f in datos["es"]]
+    assert "TESCO" in {f[0] for f in datos["en"]} and "MERCADONA" in {f[0] for f in datos["es"]}
 
 
 def test_los_avisos_se_reescriben_en_el_idioma_de_la_pagina(client, tmp_path):

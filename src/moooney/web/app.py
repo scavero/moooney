@@ -184,7 +184,8 @@ def demo_settings_path(settings: Settings, config_dir: Path) -> Path:
     """Ruta del settings.yaml de la demo, construyéndola si aún no existe."""
     from moooney.demo import build_demo
 
-    target = settings.paths.db_path.parent / "demo"
+    codigo = idioma.actual()  # cada idioma, con sus comercios y sus metas
+    target = settings.paths.db_path.parent / ("demo" if codigo == idioma.CASTELLANO else f"demo-{codigo}")
     settings_path = target / "config" / "settings.yaml"
     with _demo_lock:  # dos peticiones a la vez crearían la base una encima de la otra
         if not (target / "moooney.db").exists() or not settings_path.exists():
@@ -977,10 +978,11 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         """Datos del usuario si existen; si la base real está vacía, la demo (marcada como tal)."""
         if not state.force_demo and not real_is_empty():
             return Active(state.settings, state.paths, demo=False)
-        if "demo" not in _demo_cache:
+        codigo = idioma.actual()
+        if codigo not in _demo_cache:
             sp = demo_settings_path(state.settings, state.paths.config_dir)
-            _demo_cache["demo"] = Active(load_settings(sp), Paths(sp.parent), demo=True)
-        return _demo_cache["demo"]
+            _demo_cache[codigo] = Active(load_settings(sp), Paths(sp.parent), demo=True)
+        return _demo_cache[codigo]
 
     def get_db() -> Iterator[sqlite3.Connection]:
         conn = memoria.abre(active().settings.paths.db_path)

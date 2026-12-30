@@ -3233,6 +3233,14 @@ msgstr ": you’d get there in {mes} ({n} month)"
 msgid ": llegarías en {mes} ({n} meses)"
 msgstr ": you’d get there in {mes} ({n} months)"
 
+#: src/moooney/web/static/snapshot.js
+msgid "Esta vista no está en la demo estática. Clona el repo para verlo todo con los datos de demo."
+msgstr "This view isn’t in the static demo. Clone the repo to see everything with the demo data."
+
+#: src/moooney/web/static/snapshot.js
+msgid "La demo estática es de solo lectura: los cambios no se guardan."
+msgstr "The static demo is read-only: changes aren’t saved."
+
 #: src/moooney/web/static/summary.js
 #, python-brace-format
 msgid "A día {n} llevas {importe} en {categoría}."

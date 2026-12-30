@@ -1,5 +1,6 @@
 """Copia estática de la demo para GitHub Pages: recorre la web sobre los datos inventados y guarda
-cada página como un fichero HTML con enlaces relativos.
+cada página como un fichero HTML con enlaces relativos. En castellano en la raíz y, en su carpeta (`en/`), una copia entera en
+cada uno de los demás idiomas; cada página enlaza a la misma en los otros.
 
 No hay servidor detrás, así que:
 - cada URL de la app (ruta + parámetros) se guarda en un fichero y `static/pages.js` lleva el mapa
@@ -23,6 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
+from moooney import idioma
 from moooney.categorize.taxonomy import load_taxonomy
 from moooney.envfile import MANAGED
 
@@ -35,7 +37,7 @@ SEED_PATHS = ("/", "/trends", "/investments", "/transactions", "/merchants", "/r
 PAGE_NAMES = {"/": "index.html"} | {p: p.strip("/") + ".html" for p in SEED_PATHS if p != "/"}
 LINK_ATTR = re.compile(r'(href|src)="(/[^"]*)"')
 CSS_URL = re.compile(r"""url\((["']?)/static/([^)"']+)\1\)""")
-MAX_PAGES = 6000  # la demo entera son unas 4.200; por si algún día un enlace se multiplica sin fin
+MAX_PAGES = 6000  # por idioma: la demo entera son unas 4.200; por si algún día un enlace se multiplica sin fin
 
 
 @dataclass
@@ -86,13 +88,29 @@ def _relative_css(css: Path, static_root: Path) -> None:
 
 
 def build_snapshot(out: Path, *, repo_config: Path = Path("config")) -> SnapshotResult:
-    """Genera la web estática de la demo en `out` (se vacía antes)."""
+    """Genera la web estática de la demo, en todos los idiomas, en `out` (se vacía antes)."""
+    repo_config, out = Path(repo_config).resolve(), Path(out).resolve()
+    result = SnapshotResult()
+    sitios = {codigo: _paginas(codigo, repo_config, result) for codigo in idioma.disponibles()}
+    if out.exists():
+        shutil.rmtree(out)
+    for codigo in sitios:
+        _escribe(out, codigo, sitios, result)
+    (out / ".nojekyll").write_text("", encoding="utf-8")
+    result.size_bytes = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+    return result
+
+
+def _carpeta(codigo: str) -> str:
+    return "" if codigo == idioma.CASTELLANO else f"{codigo}/"
+
+
+def _paginas(codigo: str, repo_config: Path, result: SnapshotResult) -> dict[str, bytes]:
+    """{URL: contenido} de la demo en ese idioma."""
     from fastapi.testclient import TestClient
 
     from moooney.web.app import create_app
 
-    repo_config = Path(repo_config).resolve()
-    out = Path(out).resolve()
     saved_env = {k: os.environ.pop(k) for k in (*MANAGED, "MOOONEY_CONFIG", "MOOONEY_FORCE_DEMO")
                  if k in os.environ}
     os.environ["MOOONEY_OFFLINE"] = "1"
@@ -103,14 +121,17 @@ def build_snapshot(out: Path, *, repo_config: Path = Path("config")) -> Snapshot
         (work / "data").mkdir()
         for name in CONFIG_FILES:
             shutil.copy(repo_config / name, work / "config" / name)
+        # como si se hubiera elegido en Ajustes: con la variable de entorno, la página diría que está fijado
+        (work / "data" / ".env").write_text(f"{idioma.VARIABLE}={codigo}\n", encoding="utf-8")
         os.chdir(work)  # rutas relativas en las páginas (data/excel), nunca las de la máquina
         try:
             app = create_app(Path("config/settings.yaml"), force_demo=True, snapshot=True)
             with TestClient(app) as client:
-                return _crawl(client, out)
+                return _crawl(client, result)
         finally:
             os.chdir(old_cwd)
             os.environ.pop("MOOONEY_OFFLINE", None)
+            os.environ.pop(idioma.VARIABLE, None)
             os.environ.update(saved_env)
 
 
@@ -131,8 +152,7 @@ def _seeds(months: list[str]) -> list[str]:
     return seeds
 
 
-def _crawl(client, out: Path) -> SnapshotResult:
-    result = SnapshotResult()
+def _crawl(client, result: SnapshotResult) -> dict[str, bytes]:
     bodies: dict[str, bytes] = {}
     months = _months(client)
     queue = deque(canonical(s) for s in _seeds(months))
@@ -151,13 +171,15 @@ def _crawl(client, out: Path) -> SnapshotResult:
             if _crawlable(k, set(months)) and k not in seen:
                 seen.add(k)
                 queue.append(k)
+    return bodies
 
-    if out.exists():
-        shutil.rmtree(out)
+
+def _escribe(raiz: Path, codigo: str, sitios: dict[str, dict[str, bytes]], result: SnapshotResult) -> None:
+    out, bodies = raiz / _carpeta(codigo), sitios[codigo]
     shutil.copytree(HERE / "static", out / "static")
     for css in (out / "static").rglob("*.css"):
         _relative_css(css, out / "static")
-    result.assets = sum(1 for p in (out / "static").rglob("*") if p.is_file())
+    result.assets += sum(1 for p in (out / "static").rglob("*") if p.is_file())
     manifest = {k: file_for(k) for k in bodies}
 
     def rewrite(m: re.Match) -> str:
@@ -170,17 +192,21 @@ def _crawl(client, out: Path) -> SnapshotResult:
         result.missing.add(k)
         return f'{attr}="#" data-falta="1"'
 
+    def en_otro_idioma(texto: str, key: str) -> str:
+        """El enlace que deja base.html, a esta misma página; si allí no está (los comercios se llaman de otra forma), a su sección."""
+        for otro in sitios.keys() - {codigo}:
+            destino = next((k for k in (key, key.partition("?")[0]) if k in sitios[otro]), "/")
+            texto = texto.replace(f'href="#idioma-{otro}"', f'href="{"../" if _carpeta(codigo) else ""}{_carpeta(otro)}{file_for(destino)}"')
+        return texto
+
     for key, body in bodies.items():
         target = out / manifest[key]
         if manifest[key].endswith(".html"):
-            target.write_text(LINK_ATTR.sub(rewrite, body.decode("utf-8")), encoding="utf-8")
+            target.write_text(en_otro_idioma(LINK_ATTR.sub(rewrite, body.decode("utf-8")), key), encoding="utf-8")
         else:
             target.write_bytes(body)
     (out / "static" / "pages.js").write_text(
         "window.MOOONEY_PAGES = " + json.dumps(manifest, ensure_ascii=False, sort_keys=True) + ";\n",
         encoding="utf-8",
     )
-    (out / ".nojekyll").write_text("", encoding="utf-8")
-    result.pages = len(bodies)
-    result.size_bytes = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
-    return result
+    result.pages += len(bodies)

@@ -1,5 +1,5 @@
 # Demo pública en GitHub Pages: genera la web estática de la demo (moooney snapshot, datos inventados,
-# solo lectura) y la publica en https://scavero.github.io/moooney/. Sin secretos ni red: corre en offline.
+# solo lectura), en castellano en https://scavero.github.io/moooney/ y en inglés en /en/, y la publica. Sin secretos ni red: corre en offline.
 name: pages
 
 on:

@@ -3,9 +3,9 @@
 // fichero que la guarda. Lo que no está generado o escribe datos se queda en un aviso.
 (function () {
   'use strict';
-  var PAGES = window.MOOONEY_PAGES || {};
-  var FALTA = 'Esta vista no está en la demo estática. Clona el repo para verlo todo con los datos de demo.';
-  var SOLO_LECTURA = 'La demo estática es de solo lectura: los cambios no se guardan.';
+  var PAGES = window.MOOONEY_PAGES || {}, _ = window.Graf._;
+  var FALTA = _('Esta vista no está en la demo estática. Clona el repo para verlo todo con los datos de demo.');
+  var SOLO_LECTURA = _('La demo estática es de solo lectura: los cambios no se guardan.');
 
   // Misma forma canónica que snapshot.py: ruta + parámetros no vacíos, ordenados, sin codificar.
   function clave(path, params) {

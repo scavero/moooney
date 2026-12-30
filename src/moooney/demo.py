@@ -19,6 +19,7 @@ from moooney.analytics.goals import add_goal
 from moooney.analytics.recurring import detect_recurring, store_recurring
 from moooney.categorize.normalize import clean_concept
 from moooney.db import repo
+from moooney.idioma import CASTELLANO, actual
 
 SEED = 20261011
 
@@ -86,6 +87,40 @@ SUELTAS = [
     ("PAGO MOVIL EN PARKING PLAZA MAYOR", "Transporte", "parking", -9.6), ("PAGO MOVIL EN OPTICA CLARA", "Salud", "medicina", -46.0),
     ("PAGO MOVIL EN FLORISTERIA CAMELIA", "Ocio", "regalos", -27.5), ("PAGO MOVIL EN AUTOBUSES DEL NORTE", "Transporte", "transporte publico", -19.9),
 ]
+
+# Lo inventado, para quien no lee castellano: el generador es el mismo y al final se cambian los nombres.
+EN_INGLES = {
+    "NOMINA EMPRESA FICTICIA SL": "SALARY MADEUP STUDIO LTD", "PAGA EXTRA EMPRESA FICTICIA SL": "BONUS MADEUP STUDIO LTD",
+    "RECIBO ALQUILER PISO CENTRO": "RENT CITY CENTRE FLAT", "RECIBO IBERDROLA CLIENTES": "NORTHWIND ENERGY", "RECIBO AGUAS DE LA VILLA": "VALLEY WATER",
+    "RECIBO MOVISTAR FIBRA": "VODAFONE BROADBAND", "GIMNASIO FORMA FICTICIA": "FICTION FITNESS CLUB",
+    "SUSCRIPCION FONDO INDEXADO GLOBAL": "GLOBAL INDEX FUND", "LIQUIDACION DE TARJETAS DE CREDITO": "MONTHLY CREDIT CARD BILL",
+    "PAGO MOVIL EN MERCADONA": "TESCO", "PAGO MOVIL EN EROSKI": "ALDI", "PAGO MOVIL EN LIDL": "LIDL", "PAGO MOVIL EN CAFETERIA GATO AZUL": "BLUE CAT CAFE",
+    "PAGO MOVIL EN TASCA DEL RIO": "RIVERSIDE TAVERN", "PAGO MOVIL EN PIZZERIA LUNA": "MOON PIZZA", "PAGO MOVIL EN REPSOL": "SHELL",
+    "PEAJE VIA-T AUTOPISTA": "MOTORWAY TOLL", "PAGO MOVIL EN FARMACIA CENTRAL": "CENTRAL PHARMACY", "COMPRA EN AMAZON": "AMAZON", "PAGO MOVIL EN ZARA": "ZARA",
+    "BIZUM A FAVOR DE AMIGO": "REVOLUT TRANSFER SENT", "BIZUM DE AMIGO": "REVOLUT TRANSFER RECEIVED", "TRASPASO A HUCHA VACACIONES": "HOLIDAY POT TRANSFER",
+    "PAGO MOVIL EN TIENDA RARA XYZ": "ODD SHOP XYZ", "PAGO MOVIL EN SERVICIOS OPACOS": "MYSTERY SERVICES", "COMISION MANTENIMIENTO CUENTA": "ACCOUNT MAINTENANCE FEE",
+    "RECIBO SEGURO COCHE NORTE": "NORTHERN CAR INSURANCE", "RECIBO SEGURO HOGAR NORTE": "NORTHERN HOME INSURANCE",
+    "RECIBO AYUNTAMIENTO IMPUESTO VEHICULOS": "COUNCIL MOTOR TAX", "MATRICULA ESCUELA DE IDIOMAS": "LANGUAGE SCHOOL ENROLMENT",
+    "COMPRA EN JUGUETERIA TRENECITO": "LITTLE TRAIN TOYS", "PAGO MOVIL EN CLINICA DENTAL MOLAR": "MOLAR DENTAL CLINIC",
+    "COMPRA EN VUELOS AIRE NORTE": "NORTH AIR FLIGHTS", "PAGO MOVIL EN HOTEL MIRADOR DEL MAR": "SEA VIEW HOTEL",
+    "PAGO MOVIL EN MARISQUERIA EL FAROL": "LIGHTHOUSE SEAFOOD", "COMPRA EN MUEBLES ROBLE Y PINO": "OAK FURNITURE WORKSHOP",
+    "PAGO MOVIL EN LIBRERIA PAPEL Y TINTA": "PAPER TRAIL BOOKS", "COMPRA EN RELOJERIA LA HORA": "GOLDEN HOUR WATCHES",
+    "COMPRA EN ELECTRONICA FARADAY": "FARADAY ELECTRONICS", "COMPRA EN TRENES DEL SUR": "SOUTHERN RAILWAYS",
+    "PAGO MOVIL EN CASA RURAL EL SOTO": "GROVE COUNTRY HOUSE", "PAGO MOVIL EN MESON DEL PUERTO": "HARBOUR INN", "DEVOLUCION COMPRA EN ZARA": "ZARA REFUND",
+    "PAGO MOVIL EN TEATRO DE LA VILLA": "TOWN THEATRE", "PAGO MOVIL EN CINE LUMIERE": "LUMIERE CINEMA", "PAGO MOVIL EN SIDRERIA ROMERO": "ORCHARD CIDER HOUSE",
+    "PAGO MOVIL EN RAMEN KUMO": "KUMO RAMEN", "PAGO MOVIL EN FERRETERIA TORNILLO": "BOLT HARDWARE", "PAGO MOVIL EN DEPORTES CUMBRE": "SUMMIT SPORTS",
+    "PAGO MOVIL EN PARKING PLAZA MAYOR": "MARKET SQUARE PARKING", "PAGO MOVIL EN OPTICA CLARA": "CLEAR VIEW OPTICIANS",
+    "PAGO MOVIL EN FLORISTERIA CAMELIA": "CAMELLIA FLOWERS", "PAGO MOVIL EN AUTOBUSES DEL NORTE": "NORTHERN BUSES",
+    # fuera de España no hay Bizum
+    "bizum enviado": "a particular", "bizum recibido": "desde particular",
+    "Viaje a las Azores": "Trip to the Azores", "Entrada del coche": "Car deposit", "Fondo Indexado Global (inventado)": "Global Index Fund (made up)",
+    "demo_movimientos.xlsx": "demo_transactions.xlsx", "modelo-de-ejemplo": "example-model", "TASCA DEL RIO": "RIVERSIDE TAVERN",
+    "Tasca del Río: amenity/restaurant (Calle Inventada, Toledo)": "Riverside Tavern: amenity/restaurant (Made Up Street, Dublin)",
+}
+
+
+def _t(texto: str) -> str:
+    return texto if actual() == CASTELLANO else EN_INGLES.get(texto, texto)
 
 
 def _ajuste(concept: str, sub: str, mes: int, hace: int) -> float:
@@ -207,12 +242,12 @@ def build_demo(target: Path, *, source_config: Path = Path("config"), months: in
         db_path.unlink()
     conn = repo.connect(db_path)
     try:
-        _populate(conn, generate_transactions(months))
+        _populate(conn, [r | {"concept": _t(r["concept"]), "subcategory": _t(r["subcategory"])} for r in generate_transactions(months)])
         limites = {"Alimentacion": 520.0, "Transporte": 140.0, "Compras": 160.0, "Ocio": 120.0}
         save_budgets_config(config_dir / "budgets.yaml", limites)
         materialize_month(conn, "2026-10", limites, "user")
-        add_goal(conn, "Viaje a las Azores", 1500, 640, f"{date.today().year + 1}-07")
-        add_goal(conn, "Entrada del coche", 7000, 2600)
+        add_goal(conn, _t("Viaje a las Azores"), 1500, 640, f"{date.today().year + 1}-07")
+        add_goal(conn, _t("Entrada del coche"), 7000, 2600)
     finally:
         conn.close()
     return settings_path
@@ -224,8 +259,8 @@ def _demo_inversion(conn: sqlite3.Connection, first: str, last: str, now: str) -
     meses = [f"{a}-{b:02d}" for a, b in _month_iter(date(y, m, 1), 60) if f"{a}-{b:02d}" <= last[:7]]
     with conn:
         conn.execute("INSERT INTO investments (key, state, ref, code, name, candidates, updated_at) VALUES"
-                     " (?, 'confirmada', 'demo:1', 'ES0000000000', 'Fondo Indexado Global (inventado)', '[]', ?)",
-                     (clean_concept("SUSCRIPCION FONDO INDEXADO GLOBAL"), now))
+                     " (?, 'confirmada', 'demo:1', 'ES0000000000', ?, '[]', ?)",
+                     (clean_concept(_t("SUSCRIPCION FONDO INDEXADO GLOBAL")), _t("Fondo Indexado Global (inventado)"), now))
         conn.executemany("INSERT INTO investment_prices (ref, date, price) VALUES ('demo:1', ?, ?)",
                          [(f"{x}-01", round(10 * 1.006**i + (0.25 if i % 4 == 0 else 0), 4)) for i, x in enumerate(meses)])
         conn.executemany("INSERT INTO cpi (month, value) VALUES (?, ?)",
@@ -233,12 +268,12 @@ def _demo_inversion(conn: sqlite3.Connection, first: str, last: str, now: str) -
 
 
 def _populate(conn: sqlite3.Connection, rows: list[dict]) -> None:
-    now = "2026-10-10T12:00:00"
+    now, tasca = "2026-10-10T12:00:00", _t("TASCA DEL RIO")
     with conn:
         conn.execute(
             "INSERT INTO imports (sha256, filename, imported_at, rows_total, rows_new, date_min, date_max)"
-            " VALUES ('demo', 'demo_movimientos.xlsx', ?, ?, ?, ?, ?)",
-            (now, len(rows), len(rows), rows[0]["date"], rows[-1]["date"]),
+            " VALUES ('demo', ?, ?, ?, ?, ?, ?)",
+            (_t("demo_movimientos.xlsx"), now, len(rows), len(rows), rows[0]["date"], rows[-1]["date"]),
         )
         merchants: dict[str, dict] = {}
         for i, r in enumerate(rows):
@@ -259,18 +294,18 @@ def _populate(conn: sqlite3.Connection, rows: list[dict]) -> None:
             )
         conn.execute(
             "INSERT INTO merchant_enrichment (key, provider, query, summary, place_types, url, helped, fetched_at)"
-            " VALUES ('TASCA DEL RIO', 'nominatim', 'TASCA DEL RIO', 'Tasca del Río: amenity/restaurant (Calle Inventada, Toledo)',"
+            " VALUES (?, 'nominatim', ?, ?,"
             " 'amenity/restaurant', NULL, 1, ?)",
-            (now,),
+            (tasca, tasca, _t("Tasca del Río: amenity/restaurant (Calle Inventada, Toledo)"), now),
         )
         conn.execute(
-            "INSERT INTO web_calls (ts, provider, query, status, payload_hash) VALUES (?, 'nominatim', 'TASCA DEL RIO', 'hit', 'x')",
-            (now,),
+            "INSERT INTO web_calls (ts, provider, query, status, payload_hash) VALUES (?, 'nominatim', ?, 'hit', 'x')",
+            (now, tasca),
         )
         conn.execute(
             "INSERT INTO llm_calls (ts, model, purpose, input_tokens, output_tokens, payload_hash)"
-            " VALUES (?, 'modelo-de-ejemplo', 'categorize', 480, 0, 'x')",
-            (now,),
+            " VALUES (?, ?, 'categorize', 480, 0, 'x')",
+            (now, _t("modelo-de-ejemplo")),
         )
     _demo_inversion(conn, rows[0]["date"], rows[-1]["date"], now)
     store_recurring(conn, detect_recurring(conn, rows[-1]["date"]), now)

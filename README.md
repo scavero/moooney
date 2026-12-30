@@ -24,11 +24,11 @@ month will end and which bills have gone up. Nothing leaves your computer unless
   <img src="docs/img/clip-resumen-claro-en.webp" width="100%" alt="moooney in use: the pointer reads the balance day by day, past and forecast, then picks spending categories and the page follows them">
 </picture>
 
-**[Try it in your browser](https://scavero.github.io/moooney/)**, nothing to install. The demo and every clip here use
+**[Try it in your browser](https://scavero.github.io/moooney/en/)**, nothing to install. The demo and every clip here use
 made-up data.
 
 > [!NOTE]
-> moooney starts in Spanish: once installed, press *English* at the top. The online demo is still in Spanish.
+> moooney starts in Spanish: once installed, press *English* at the top.
 
 <img src="docs/img/tira-saldo.svg" width="100%" alt="">
 
