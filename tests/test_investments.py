@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from moooney import automation
+from moooney import automation, pais
 from moooney.analytics import investments as inv
 from moooney.analytics.forecast import project_savings, savings_summary, savings_track
 from moooney.categorize.keys import rebuild_clean_keys
@@ -65,6 +65,7 @@ def red(monkeypatch):
 
 def _base(tmp_path, filas):
     conn = repo.connect(tmp_path / "x.db")
+    pais.pon(conn, pais.ESPANA)
     _mete(conn, filas)
     return conn
 

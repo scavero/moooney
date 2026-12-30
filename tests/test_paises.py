@@ -2,16 +2,23 @@
 
 from datetime import date
 
+import httpx
 import pytest
 import yaml
+from fastapi.testclient import TestClient
 
 from moooney import monedas, pais
+from moooney.analytics import investments as inv
 from moooney.categorize.normalize import clean_concept
 from moooney.categorize.rules import PAISES, load_rules, match_rules
 from moooney.categorize.taxonomy import load_taxonomy
 from moooney.db import repo
+from moooney.demo import build_demo
+from moooney.enrich import markets
+from moooney.enrich.providers import ProviderError
 from moooney.ingest.load import ingest_file
 from moooney.web import service
+from moooney.web.app import create_app
 from tests.conftest import make_santander_xlsx, make_settings
 from tests.test_periods import REPO_CONFIG
 
@@ -132,3 +139,189 @@ def test_el_pais_solo_se_da_por_sabido_si_no_hay_duda(tmp_path):
     assert pais.sin_ipc(conn) == "otro"
     conn.close()
 
+
+# ---------- IPC ----------
+
+INE = {"Data": [{"Anyo": 2025, "FK_Periodo": 12, "Valor": 100.0}, {"Anyo": 2026, "FK_Periodo": 1, "Valor": 101.0}]}  # la forma; el valor, inventado
+EUROSTAT = {"version": "2.0", "class": "dataset", "value": {"0": 100.6, "1": 100.65, "3": 100.58}, "id": ["freq", "unit", "coicop18", "geo", "time"],
+            "size": [1, 1, 1, 1, 4], "dimension": {"unit": {"category": {"index": {"I25": 0}}}, "geo": {"category": {"index": {"SE": 0}}},
+                                                   "time": {"category": {"index": {"2025-12": 0, "2026-01": 1, "2026-02": 2, "2026-03": 3}}}}}
+ONS = {"years": [{"date": "2025", "value": "138.9", "year": "2025", "month": ""}],
+       "months": [{"date": "2025 OCT", "value": "139.8", "label": "2025 OCT", "year": "2025", "month": "October"},
+                  {"date": "2025 NOV", "value": "139.5", "label": "2025 NOV", "year": "2025", "month": "November"}]}
+BLS = {"status": "REQUEST_SUCCEEDED", "message": [], "Results": {"series": [{"seriesID": "CUUR0000SA0", "data": [
+    {"year": "2025", "period": "M11", "periodName": "November", "value": "324.122", "footnotes": [{}]},
+    {"year": "2025", "period": "M10", "periodName": "October", "value": "-", "footnotes": [{"code": "X", "text": "Data unavailable due to the 2025 lapse in appropriations"}]},
+    {"year": "2025", "period": "M09", "periodName": "September", "value": "324.800", "footnotes": [{}]}]}]}}
+
+
+class Red:
+    def __init__(self, **cambia):
+        self.pedidos, self.da = [], {"servicios.ine.es": INE, "ec.europa.eu": EUROSTAT, "www.ons.gov.uk": ONS, "api.bls.gov": BLS, **cambia}
+
+    def __call__(self, req):
+        self.pedidos.append(req.url)
+        if "searchsecurities" in req.url.path:
+            return httpx.Response(200, json={"data": {"security": [{"name": f"Fond {m}", "symbol": f"SE0000000001:{m}", "xid": x} for m, x in (("EUR", "1"), ("SEK", "2"))]}})
+        if "historical" in req.url.path:
+            return httpx.Response(200, json={"html": ""})
+        if "bls" in req.url.host and req.url.params["endyear"] < "2025":  # se pide en dos tandas de diez años
+            return httpx.Response(200, json={**BLS, "Results": {"series": [{"seriesID": "CUUR0000SA0", "data": []}]}})
+        return httpx.Response(200, json=self.da[req.url.host])
+
+
+@pytest.fixture
+def base(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "0")
+    conn = repo.connect(tmp_path / "x.db")
+    with conn:
+        conn.execute("INSERT INTO transactions (fingerprint, date, concept, concept_clean, amount, account, created_at, flow_type, category)"
+                     " VALUES ('a', '2026-01-10', 'FONDO A', 'FONDO A', -1000, 'x', 't', 'investment', 'Ahorro e inversion')")
+        conn.executemany("INSERT INTO investment_prices (ref, date, price) VALUES ('r', ?, ?)", [("2026-01-01", 10.0), ("2026-12-19", 12.0)])
+    inv._guarda(conn, "FONDO A", "confirmada", markets.Candidato("r", "C", "A"))
+    yield conn
+    conn.close()
+    monedas.usa(None)
+
+
+def _vive(conn, codigo, moneda):
+    with conn:
+        pais.pon(conn, codigo)
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('moneda', ?)", (moneda,))
+
+
+def _web(conn, red):
+    return markets.Mercados(conn, httpx.MockTransport(red), 0)
+
+
+def _cpi(conn):
+    return [tuple(r) for r in conn.execute("SELECT month, value FROM cpi ORDER BY month")]
+
+
+@pytest.mark.parametrize(("codigo", "moneda", "sitio", "serie"), [
+    ("ES", "EUR", "servicios.ine.es", [("2025-12", 100.0), ("2026-01", 101.0)]),
+    ("SE", "SEK", "ec.europa.eu", [("2025-12", 100.6), ("2026-01", 100.65), ("2026-03", 100.58)]),
+    ("GB", "GBP", "www.ons.gov.uk", [("2025-10", 139.8), ("2025-11", 139.5)]),
+    ("US", "USD", "api.bls.gov", [("2025-09", 324.8), ("2025-11", 324.122)]),
+])
+def test_cada_pais_con_su_fuente(base, codigo, moneda, sitio, serie):
+    _vive(base, codigo, moneda)
+    red = Red()
+    with _web(base, red) as web:
+        assert inv.refresca(base, web, hoy=HOY) == []
+    assert _cpi(base) == serie and {u.host for u in red.pedidos} == {sitio}
+    llamadas = {(r["provider"], r["query"], r["status"]) for r in base.execute("SELECT provider, query, status FROM web_calls")}
+    assert {("ES", "ine", "IPC general", "hit"), ("SE", "eurostat", "SE", "hit"), ("GB", "ons", "IPC", "hit"), ("US", "bls", "IPC", "hit")} & {(codigo, *x) for x in llamadas}
+    assert inv.informe(base, "2026-12-19").ultimo_ipc == serie[-1][0]
+
+
+def test_a_eurostat_solo_le_llega_el_pais(base):
+    red = Red()
+    with _web(base, red) as web:
+        web.ipc("GR", 24)
+    assert dict(red.pedidos[0].params) == {"geo": "EL", "coicop18": "TOTAL", "unit": "I25"}  # Eurostat llama EL a Grecia
+
+
+def test_sin_red_no_se_pide(base, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    _vive(base, "SE", "SEK")
+    red = Red()
+    with _web(base, red) as web:
+        assert inv.refresca(base, web, hoy=HOY) == ["el IPC"] and not red.pedidos
+
+
+@pytest.mark.parametrize(("codigo", "moneda", "cambia"), [
+    ("US", "USD", {"api.bls.gov": {"status": "REQUEST_NOT_PROCESSED", "message": ["daily threshold"], "Results": {}}}),
+    ("SE", "SEK", {"ec.europa.eu": {**EUROSTAT, "size": [1, 2, 1, 1, 4]}}),  # dos bases a la vez: no se sabe cuál es cuál
+    ("SE", "SEK", {"ec.europa.eu": {**EUROSTAT, "value": {}}}),
+])
+def test_una_respuesta_mala_no_pisa_lo_guardado(base, codigo, moneda, cambia):
+    _vive(base, codigo, moneda)
+    with base:
+        base.execute("INSERT INTO cpi (month, value) VALUES ('2026-01', 100)")
+        base.execute("INSERT INTO meta (key, value) VALUES ('ipc_pais', ?)", (codigo,))
+    with _web(base, Red(**cambia)) as web:
+        assert inv.refresca(base, web, hoy=HOY) == ["el IPC"]
+    assert _cpi(base) == [("2026-01", 100)]
+
+
+def test_al_cambiar_de_pais_o_de_base_no_se_mezclan_dos_series(base):
+    _vive(base, "ES", "EUR")
+    with _web(base, Red()) as web:
+        inv.refresca(base, web, hoy=HOY)
+        _vive(base, "IE", "EUR")
+        assert inv.informe(base, "2026-12-19").ultimo_ipc is None  # el del INE ya no vale y el de Irlanda no ha llegado
+        inv.refresca(base, web, hoy=HOY)
+    assert ("2025-12", 100.6) in _cpi(base) and len(_cpi(base)) == 3
+    otra = {**EUROSTAT, "value": {k: v / 2 for k, v in EUROSTAT["value"].items()}}
+    antes = inv.informe(base, "2026-12-19")
+    with _web(base, Red(**{"ec.europa.eu": otra})) as web:
+        inv.refresca(base, web, hoy=HOY)
+    ahora = inv.informe(base, "2026-12-19")
+    assert _cpi(base)[0][1] == 50.3 and ahora.anio.ipc == pytest.approx(antes.anio.ipc) and ahora.meses[-1].liston == pytest.approx(antes.meses[-1].liston)
+
+
+def test_si_la_moneda_no_es_la_del_pais_no_se_pide_ni_se_compara(base):
+    _vive(base, "SE", "EUR")
+    red = Red()
+    with base:
+        base.execute("INSERT INTO cpi (month, value) VALUES ('2026-01', 100)")
+        base.execute("INSERT INTO meta (key, value) VALUES ('ipc_pais', 'SE')")
+    with _web(base, red) as web:
+        assert inv.refresca(base, web, hoy=HOY) == []
+    r = inv.informe(base, "2026-12-19")
+    assert not red.pedidos and r.ultimo_ipc is None and r.meses[-1].liston is None and r.fondos[0].valor > 0
+
+
+def test_los_precios_se_buscan_en_la_moneda_de_las_cuentas(base):
+    _vive(base, "SE", "SEK")
+    with _web(base, Red()) as web:
+        assert [c.ref for c in web.busca_nombre("FOND INVENTADO")] == ["ft:2"]
+        assert web.busca_codigo("N1234") == []  # los planes españoles van en euros
+    _vive(base, "ES", "EUR")
+    with _web(base, Red()) as web:
+        assert [c.ref for c in web.busca_nombre("FOND INVENTADO")] == ["ft:1"]
+
+
+def test_un_mes_sin_publicar_no_se_come_su_inflacion():
+    precios = [("2025-09-30", 10.0), ("2025-10-31", 10.0), ("2025-11-30", 10.0), ("2025-12-31", 10.0)]
+    entero = [("2025-08", 99.0), ("2025-09", 100.0), ("2025-10", 101.0), ("2025-11", 102.01), ("2025-12", 103.0)]
+    r = {n: inv.calcula([("a", "C", "F", precios, [("2025-09-30", 100.0)])], ipc, "2025-12-31") for n, ipc in (("si", entero), ("no", [entero[i] for i in (0, 1, 3, 4)]))}
+    assert r["si"].huecos == [] and r["no"].huecos == ["2025-10"]
+    assert r["no"].acumulado == pytest.approx(r["si"].acumulado) and [m.ipc for m in r["no"].meses] == pytest.approx([m.ipc for m in r["si"].meses])
+
+
+# ---------- la web ----------
+
+
+def test_web_se_elige_el_pais_y_las_frases_dicen_de_donde_sale(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "0")
+    cfg = build_demo(tmp_path / "d", source_config=REPO_CONFIG, months=8)
+    original = markets.Mercados
+    monkeypatch.setattr(markets, "Mercados", lambda conn: original(conn, httpx.MockTransport(Red()), 0))
+    conn = repo.connect(tmp_path / "d" / "moooney.db")
+    with TestClient(create_app(cfg)) as c:
+        assert 'value="ES" selected' in c.get("/settings").text and "el IPC general del INE desde su mes" in c.get("/investments").text
+        antes = [tuple(r) for r in conn.execute("SELECT key, category, source FROM merchants ORDER BY key")]
+        c.post("/settings/pais", data={"codigo": "ES"})
+        assert antes == [tuple(r) for r in conn.execute("SELECT key, category, source FROM merchants ORDER BY key")]
+        c.post("/settings/pais", data={"codigo": "IE"})
+        h = c.get("/investments").text
+        assert "el IPC armonizado de Irlanda, de Eurostat" in h and "Falta el IPC" in h
+        c.post("/investments/refresh")
+        assert "Falta el IPC" not in c.get("/investments").text
+        c.post("/settings/pais", data={"codigo": "SE"})
+        h = c.get("/investments").text
+        assert "tus cuentas van en euros y el IPC de Suecia, en coronas suecas" in h and "Tú contra el IPC" not in h
+        c.post("/settings/pais", data={"codigo": pais.OTRO})
+        assert "aún no tiene el IPC de tu país" in c.get("/investments").text
+        assert c.post("/settings/pais", data={"codigo": "ZZ"}).status_code == 400
+        with conn:
+            pais.pon(conn, "")
+        assert "¿En qué país vives?" in c.get("/investments").text and "¿En qué país vives?" in c.get("/pipeline").text
+    conn.close()
+
+
+def test_ipc_que_no_existe_es_un_error_y_no_un_dato(base):
+    with _web(base, lambda _r: httpx.Response(404)) as web, pytest.raises(ProviderError):
+        web.ipc("SE", 12)

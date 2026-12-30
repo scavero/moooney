@@ -14,13 +14,13 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from math import prod
 
+from moooney import pais
 from moooney.analytics import periods
 from moooney.categorize.normalize import titulos
 from moooney.enrich.markets import DGS, Candidato, Mercados, candidatos_json
 from moooney.enrich.providers import ProviderError
 from moooney.enrich.query import build_fund_query
 from moooney.idioma import _, ngettext
-from moooney.monedas import guardada
 
 AHORRO = "cuenta de ahorro o efectivo"  # subcategoría de «Ahorro e inversion» que no se revaloriza
 # lo que cuenta como inversión de verdad, con sus reembolsos
@@ -127,6 +127,7 @@ class Informe:
     ultimo_ipc: str | None
     acumulado: tuple[int, float, float] | None  # (meses, inversiones, IPC), como mucho 12
     anio: Anio
+    huecos: list[str] = field(default_factory=list)  # meses sin IPC en medio de la serie, estimados
 
 
 def claves(conn: sqlite3.Connection) -> list[Clave]:
@@ -162,6 +163,22 @@ def precio_en(serie: Serie, dia: str) -> float | None:
     return p0 + (p1 - p0) * (d - a).days / (b - a).days
 
 
+def _sin_huecos(ipc: Serie) -> tuple[Serie, list[str]]:
+    """La serie con los meses que faltan en medio, y cuáles son. La subida entre los dos publicados se reparte por igual: si no, encadenar
+    mes a mes se la saltaría. En Estados Unidos no hubo dato de octubre de 2025."""
+    out, huecos = ipc[:1], []
+    for mes, valor in ipc[1:]:
+        antes, base = out[-1]
+        faltan, m = [], periods.next_month(antes)
+        while m < mes:
+            faltan.append(m)
+            m = periods.next_month(m)
+        out += [(m, base * (valor / base) ** (i / (len(faltan) + 1))) for i, m in enumerate(faltan, 1)]
+        out.append((mes, valor))
+        huecos += faltan
+    return out, huecos
+
+
 def _ipc_en(ipc: Serie, month: str) -> float:
     """El índice de un mes; si aún no se ha publicado, el último que hay."""
     return ipc[max(0, bisect_right(ipc, (month, float("inf"))) - 1)][1]
@@ -184,6 +201,7 @@ def _este_anio(meses: list[Mes], tabla: dict[str, float], ultimo_ipc: str | None
 
 def calcula(fondos: list[tuple[str, str, str, Serie, Serie]], ipc: Serie, hoy: str) -> Informe | None:
     """Pura. `fondos`: (ref, código, nombre, precios, aportaciones) con las aportaciones en positivo."""
+    ipc, huecos = _sin_huecos(ipc)
     tabla = dict(ipc)
     ultimo_ipc = ipc[-1][0] if ipc else None
     out, vivos = [], []
@@ -254,7 +272,7 @@ def calcula(fondos: list[tuple[str, str, str, Serie, Serie]], ipc: Serie, hoy: s
             a, b = a * (1 + x.rento), b * (1 + x.ipc)
         acumulado = (len(comunes), a - 1, b - 1)
     return Informe(sorted(out, key=lambda f: -f.valor), meses, ultimo_ipc, acumulado,
-                   _este_anio(meses, tabla, ultimo_ipc, hoy))
+                   _este_anio(meses, tabla, ultimo_ipc, hoy), [m for m in huecos if m >= meses[0].month])
 
 
 def _coste_medio(compras: list[tuple[str, float, float]], antes: float, precio: float) -> float:
@@ -337,6 +355,8 @@ def informe(conn: sqlite3.Connection, hoy: str) -> Informe | None:
     traspasos = _traspasos([x for x in fs if x.dia], limite)
     ajustes = {x.ref: ajuste for x in fs if x.dia and (ajuste := _cuadra(x))}
     ipc = [tuple(r) for r in conn.execute("SELECT month, value FROM cpi WHERE month <= ? ORDER BY month", (hoy[:7],))]
+    if pais.sin_ipc(conn) or _ipc_de(conn) != pais.guardado(conn):
+        ipc = []
     inf = calcula([(x.ref, x.code, x.name, x.precios, [*x.aportes, *([ajustes[x.ref]] if x.ref in ajustes else [])]) for x in fs], ipc, hoy)
     for f in inf.fondos if inf else []:
         f.ajuste, f.apuntado = ajustes.get(f.ref, ("", 0.0))[1], apuntados.get(f.ref)
@@ -345,6 +365,12 @@ def informe(conn: sqlite3.Connection, hoy: str) -> Informe | None:
                 f.traspasos.append(t)
                 f.aportado += (t.euros - t.coste) * (1 if f.ref == de else -1)  # se lleva lo que costó, no lo que valía
     return inf
+
+
+def _ipc_de(conn: sqlite3.Connection) -> str:
+    """De qué país es el IPC guardado. Sin apuntar, del INE: es de antes de que hubiera otros."""
+    r = conn.execute("SELECT value FROM meta WHERE key = 'ipc_pais'").fetchone()
+    return r["value"] if r else pais.ESPANA
 
 
 def dia_valor(conn: sqlite3.Connection, as_of: str) -> str:
@@ -483,8 +509,6 @@ def olvida(conn: sqlite3.Connection, key: str) -> None:
 
 def refresca(conn: sqlite3.Connection, web: Mercados, *, hoy: date | None = None) -> list[str]:
     """Baja los precios y el IPC que falten de lo confirmado. Devuelve lo que no se ha podido bajar; uno no impide el resto."""
-    if guardada(conn) != "EUR":  # shortcut: precios e IPC solo en euros y de España; para otra moneda, otra fuente
-        return []
     hoy = hoy or date.today()
     primera = conn.execute("SELECT MIN(t.date) AS d FROM transactions t JOIN investments i ON i.key = t.concept_clean"
                            " WHERE i.state = 'confirmada'").fetchone()["d"]
@@ -509,14 +533,20 @@ def refresca(conn: sqlite3.Connection, web: Mercados, *, hoy: date | None = None
             conn.executemany("INSERT OR REPLACE INTO investment_prices (ref, date, price) VALUES (?, ?, ?)",
                              [(ref, d, p) for d, p in nuevos if p > 0])
     r = conn.execute("SELECT MIN(month) AS lo, MAX(month) AS hi FROM cpi").fetchone()
-    if r["hi"] is None or r["hi"] < periods.prev_month(hoy.isoformat()[:7]) or r["lo"] > enero[:7]:
+    codigo = pais.guardado(conn)
+    if pais.sin_ipc(conn):
+        return fallos
+    if _ipc_de(conn) != codigo or r["hi"] is None or r["hi"] < periods.prev_month(hoy.isoformat()[:7]) or r["lo"] > enero[:7]:
         try:
-            # entero cada vez: si el INE cambia de base, no se mezclan dos escalas
-            serie = web.ipc((hoy.year - int(enero[:4]) + 1) * 12)
+            # entero cada vez: si la fuente cambia de base, no se mezclan dos escalas
+            serie = web.ipc(codigo, (hoy.year - int(enero[:4]) + 1) * 12)
             if serie:
                 with conn:
                     conn.execute("DELETE FROM cpi")
                     conn.executemany("INSERT INTO cpi (month, value) VALUES (?, ?)", serie)
+                    conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('ipc_pais', ?)", (codigo,))
+            else:
+                fallos.append(_("el IPC"))
         except ProviderError:
             fallos.append(_("el IPC"))
     return fallos

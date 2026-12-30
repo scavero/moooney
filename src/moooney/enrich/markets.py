@@ -1,8 +1,8 @@
 """Datos públicos para las inversiones: qué fondo es, a qué precio está y el IPC.
 
 Fuentes, sin clave: Financial Times (fondos, ETF y acciones, por nombre o ISIN), quefondos.com (planes de
-pensiones por código DGS y fondos españoles que el FT no tenga) e INE (IPC). Solo salen el nombre limpio del
-fondo o su código: nunca importes, fechas de tus movimientos ni participaciones. El rango de precios pedido
+pensiones por código DGS y fondos españoles que el FT no tenga) y, para el IPC, el INE en España, la ONS en Reino Unido, la BLS en
+Estados Unidos y Eurostat en los demás. Solo salen el nombre limpio del fondo o su código, y el código del país: nunca importes, fechas de tus movimientos ni participaciones. El rango de precios pedido
 empieza el 1 de enero para no revelar cuándo empezaste. Cada consulta queda en web_calls.
 El FT y quefondos no ofrecen una API documentada: si cambian la página, esto da ProviderError, no datos malos.
 """
@@ -13,12 +13,15 @@ import re
 import sqlite3
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
+from math import prod
 
 import httpx
 
+from moooney import pais
 from moooney.db import repo
 from moooney.enrich.providers import ProviderError, RateLimiter, _HttpProvider
 from moooney.enrich.settings import EnrichmentSettings
+from moooney.monedas import guardada
 
 ISIN = re.compile(r"[A-Z]{2}[A-Z0-9]{9}\d")
 DGS = re.compile(r"N\d{1,5}")
@@ -26,6 +29,11 @@ MAX_CANDIDATOS = 6
 _FT = "https://markets.ft.com/data"
 _QF = "https://www.quefondos.com/es"
 _INE = "https://servicios.ine.es/wstempus/js/ES/DATOS_SERIE/IPC290751"  # IPC nacional, índice general
+# Desde febrero de 2026 este conjunto releva a prc_hicp_midx, que acaba en diciembre de 2025. Va con una sola base: nunca se mezclan dos.
+_EUROSTAT = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr"
+_ONS = "https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23/data"  # CPI, todos los artículos
+_BLS = "https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0"  # CPI-U, media de las ciudades, sin desestacionalizar
+_MESES_EN = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 _FT_FILA = re.compile(r'small-below">\w+, (\w+ \d{1,2}, \d{4})</span>.*?</td>'
                       r"<td>[^<]*</td><td>[^<]*</td><td>[^<]*</td><td>([\d.,]+)</td>", re.S)
 
@@ -56,6 +64,7 @@ class Mercados(_HttpProvider):
                  seconds: float = 0.5) -> None:
         super().__init__(EnrichmentSettings(), RateLimiter(seconds), transport)
         self.conn = conn
+        self.moneda = guardada(conn)  # solo valen precios en la de las cuentas: otra exigiría el tipo de cambio
 
     def __enter__(self) -> "Mercados":
         return self
@@ -84,7 +93,7 @@ class Mercados(_HttpProvider):
             out = []
             for s in r.json()["data"]["security"] or []:
                 partes = s["symbol"].split(":")
-                if partes[-1] == "EUR" and str(s["xid"]).isdigit():  # otras divisas exigirían el tipo de cambio
+                if partes[-1] == self.moneda and str(s["xid"]).isdigit():
                     out.append(Candidato(f"ft:{s['xid']}", ":".join(partes[:-1]), s["name"]))
             return out
         return self._pide("ft", texto, f"{_FT}/searchapi/searchsecurities", {"query": texto}, lee)
@@ -116,7 +125,7 @@ class Mercados(_HttpProvider):
 
     def busca_codigo(self, code: str) -> list[Candidato]:
         plan = DGS.fullmatch(code)
-        if plan or code.startswith("ES"):
+        if self.moneda == "EUR" and (plan or code.startswith("ES")):
             ruta = f"{'planes' if plan else 'fondos'}/{code}"
             if ficha := self._ficha_qf(ruta):
                 return [Candidato(f"qf:{ruta}", code, ficha[0])]
@@ -130,9 +139,9 @@ class Mercados(_HttpProvider):
             return suyos[:MAX_CANDIDATOS]
         if not hay or ISIN.fullmatch(hay[0].code):
             return []
-        es_el = self._pide("ft", isin, f"{_FT}/etfs/tearsheet/summary", {"s": f"{hay[0].code}:EUR"},
+        es_el = self._pide("ft", isin, f"{_FT}/etfs/tearsheet/summary", {"s": f"{hay[0].code}:{self.moneda}"},
                            lambda r: f"<td>{isin}</td>" in r.text)
-        return [Candidato(hay[0].ref, isin, hay[0].name)] if es_el else []  # una bolsa basta: en euros valen lo mismo
+        return [Candidato(hay[0].ref, isin, hay[0].name)] if es_el else []  # una bolsa basta: en la misma moneda valen lo mismo
 
     # ---------- precios e IPC ----------
 
@@ -151,9 +160,36 @@ class Mercados(_HttpProvider):
                           {"startDate": desde.replace("-", "/"), "endDate": date.today().strftime("%Y/%m/%d"),
                            "symbol": resto}, lee)
 
-    def ipc(self, meses: int) -> list[tuple[str, float]]:
+    def ipc(self, codigo: str, meses: int) -> list[tuple[str, float]]:
+        """El índice de precios de un país, mes a mes. Solo el INE recibe cuántos meses; los demás dan siempre lo mismo."""
+        if codigo == "GB":
+            return self._pide("ons", "IPC", _ONS, {}, lambda r: [
+                (f"{m['year']}-{_MESES_EN.index(m['date'][5:8]) + 1:02d}", float(m["value"])) for m in r.json()["months"]])
+        if codigo == "US":
+            este = date.today().year  # shortcut: 20 años, en dos veces porque sin clave da 10 como mucho; con inversiones más antiguas, otra más
+            return [x for fin in (este - 10, este) for x in self._ipc_bls(fin - 9, fin)]
+        if codigo != pais.ESPANA:
+            return self._ipc_eurostat("EL" if codigo == "GR" else codigo)
         return self._pide("ine", "IPC general", _INE, {"nult": meses}, lambda r: [
             (f"{d['Anyo']}-{d['FK_Periodo']:02d}", float(d["Valor"])) for d in r.json()["Data"]])
+
+    def _ipc_eurostat(self, geo: str) -> list[tuple[str, float]]:
+        def lee(r: httpx.Response) -> list[tuple[str, float]]:
+            d = r.json()
+            meses = d["dimension"]["time"]["category"]["index"]
+            if len(meses) != prod(d["size"]):  # más de una serie: no se sabría cuál es cuál
+                raise ValueError
+            return [(m, float(d["value"][str(i)])) for m, i in meses.items() if d["value"].get(str(i)) is not None]
+        return self._pide("eurostat", geo, _EUROSTAT, {"geo": geo, "coicop18": "TOTAL", "unit": "I25"}, lee)
+
+    def _ipc_bls(self, desde: int, hasta: int) -> list[tuple[str, float]]:
+        def lee(r: httpx.Response) -> list[tuple[str, float]]:
+            d = r.json()
+            if d["status"] != "REQUEST_SUCCEEDED":  # responde 200 también cuando se pasa el cupo del día
+                raise ValueError
+            return [(f"{x['year']}-{x['period'][1:]}", float(x["value"])) for x in d["Results"]["series"][0]["data"]
+                    if x["value"] != "-" and x["period"] != "M13"]  # «-»: mes que no se publicó; M13: la media del año
+        return self._pide("bls", "IPC", _BLS, {"startyear": desde, "endyear": hasta}, lee)
 
 
 def candidatos_json(cands: list[Candidato]) -> str:

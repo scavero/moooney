@@ -5,8 +5,8 @@
 {% macro porc(v) %}{{ puntos((v * 100)|round(1)) }}{% endmacro %}
 {% macro tipo(key, ahorro, texto) %}<form hx-boost="false" method="post" action="/investments/kind"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="ahorro" value="{{ 1 if ahorro else 0 }}"><button class="btn ghost" type="submit">{{ texto }}</button></form>{% endmacro %}
 <div class="topbar">
-  <div><h1>{{ _('Inversiones') }}</h1>{% set precios = moneda().codigo == "EUR" %}<div class="subtitle">{{ _('Lo que tienes invertido y ahorrado, frente al IPC, y a dónde llega.') if precios else _('Lo que tienes invertido y ahorrado y a dónde llega.') }}</div></div>
-  {% if inf and precios and not snapshot %}<form method="post" action="/investments/refresh"><button class="btn ghost" type="submit" {% if offline %}disabled{% endif %}>{{ _('Actualizar precios e IPC') }}</button></form>{% endif %}
+  <div><h1>{{ _('Inversiones') }}</h1><div class="subtitle">{{ _('Lo que tienes invertido y ahorrado, frente al IPC, y a dónde llega.') if not sin_ipc else _('Lo que tienes invertido y ahorrado y a dónde llega.') }}</div></div>
+  {% if inf and not snapshot %}<form method="post" action="/investments/refresh"><button class="btn ghost" type="submit" {% if offline %}disabled{% endif %}>{{ _('Actualizar precios e IPC') }}</button></form>{% endif %}
 </div>
 {% if notice %}<div class="notice {{ notice_kind or 'ok' }}">{{ notice }}</div>{% endif %}
 
@@ -52,9 +52,13 @@
   <div class="inv-hero">{{ valor|eur }}</div>
   {% if hoy %}{% set gana = redondea(hoy.valor) - redondea(hoy.aportado) %}{# la resta de lo que se enseña, para que cuadre a la vista #}
   <p style="margin:0"><strong class="{{ 'pos' if gana >= 0 else 'neg' }}">{{ _('{importe} ganados', importe=gana|abs|eur) if gana >= 0 else _('{importe} perdidos', importe=gana|abs|eur) }}</strong>{% if hoy.aportado > 0 %} {{ _('sobre {importe} que has puesto', importe=hoy.aportado|eur) if not track.inversion_previa else _('sobre {importe} puestos, contando {previo} que no salen en tus extractos', importe=hoy.aportado|eur, previo=track.inversion_previa|eur) }}{% endif %}.
-  {% if hoy.liston is not none %}{% set dif = hoy.valor - hoy.liston %}{{ _('Vas ganando a la inflación: <strong class="pos">{importe} por encima</strong> de lo que haría falta para no perder poder de compra.', importe=dif|abs|eur) if dif >= 0 else _('La inflación te va ganando: <strong class="neg">{importe} por debajo</strong> de lo que haría falta para no perder poder de compra.', importe=dif|abs|eur) }}{% else %}{{ _('Falta el IPC: pulsa «Actualizar precios e IPC» para compararlo con la inflación.') }}{% endif %}</p>
+  {% if hoy.liston is not none %}{% set dif = hoy.valor - hoy.liston %}{{ _('Vas ganando a la inflación: <strong class="pos">{importe} por encima</strong> de lo que haría falta para no perder poder de compra.', importe=dif|abs|eur) if dif >= 0 else _('La inflación te va ganando: <strong class="neg">{importe} por debajo</strong> de lo que haría falta para no perder poder de compra.', importe=dif|abs|eur) }}{% elif not sin_ipc %}{{ _('Falta el IPC: pulsa «Actualizar precios e IPC» para compararlo con la inflación.') }}
+  {% elif sin_ipc == 'otro' %}{{ _('No se compara con la inflación: moooney aún no tiene el IPC de tu país.') }}
+  {% elif sin_ipc == 'moneda' %}{{ _('No se compara con la inflación: tus cuentas van en {moneda} y el IPC de {país}, en {otra}. Si es otro tu país, <a href="/settings#pais">cámbialo en Ajustes</a>.', moneda=nombre_moneda(moneda()), país=paises.nombre(pais), otra=nombre_moneda(monedas[paises.PAISES[pais]])) }}
+  {% else %}{{ _('¿En qué país vives? Con él se comparan con la inflación.') }}{% endif %}</p>
+  {% if sin_ipc == 'falta' and not snapshot %}<div style="margin-top:8px">{% include "partials/pais.html" %}</div>{% endif %}
   {% endif %}
-  {% if track.sin_valorar and precios %}<p class="concept" style="margin:4px 0 0">{{ _('Incluye {importe} en inversiones sin precio, por lo que apuntaste.', importe=track.sin_valorar|eur) if track.sin_precio_apuntado else _('Incluye {importe} en inversiones sin precio, por lo que aportaste.', importe=track.sin_valorar|eur) }} <a href="#inv-list">{{ _('Identificarlas ↓') }}</a></p>{% endif %}
+  {% if track.sin_valorar %}<p class="concept" style="margin:4px 0 0">{{ _('Incluye {importe} en inversiones sin precio, por lo que apuntaste.', importe=track.sin_valorar|eur) if track.sin_precio_apuntado else _('Incluye {importe} en inversiones sin precio, por lo que aportaste.', importe=track.sin_valorar|eur) }} <a href="#inv-list">{{ _('Identificarlas ↓') }}</a></p>{% endif %}
   {% if not snapshot %}<details class="mini-fold" id="inv-banco">
     <summary>{{ _('¿No coincide con tu banco? Corrígelo') }}</summary>
     <form hx-boost="false" method="post" action="/investments/today">
@@ -62,7 +66,7 @@
       <div class="inv-banco">
         {% for f in (inf.fondos if inf else []) %}<label class="date-field">{{ f.name }} ({{ moneda().simbolo }})<input type="hidden" name="ref" value="{{ f.ref }}"><input type="number" inputmode="decimal" name="vale" min="0" step="any" value="{{ '%.*f'|format(moneda().decimales, f.valor) if f.apuntado else '' }}" placeholder="{{ '%.*f'|format(moneda().decimales, f.valor) }}"></label>
         {% endfor %}
-        <label class="date-field">{{ _('Cripto y otras sin precio') if precios else _('Inversiones') }} ({{ moneda().simbolo }})<input type="number" inputmode="decimal" name="sin_precio" min="0" step="any" value="{{ '%.*f'|format(moneda().decimales, track.sin_valorar) if track.sin_precio_apuntado else '' }}"></label>
+        <label class="date-field">{{ _('Cripto y otras sin precio') }} ({{ moneda().simbolo }})<input type="number" inputmode="decimal" name="sin_precio" min="0" step="any" value="{{ '%.*f'|format(moneda().decimales, track.sin_valorar) if track.sin_precio_apuntado else '' }}"></label>
         <label class="date-field">{{ _('Ahorro aparte: otras cuentas y efectivo') }} ({{ moneda().simbolo }})<input type="number" inputmode="decimal" name="aparte" min="0" step="any" value="{{ '%.*f'|format(moneda().decimales, aparte) if track.aparte_apuntado else '' }}"></label>
       </div>
       <button class="btn primary" type="submit">{{ _('Guardar') }}</button>
@@ -72,14 +76,14 @@
 {% endif %}
 {% if inf %}{% set a = inf.anio %}{% set propio = a.hoy if a.propio is none else a.propio %}
 <div class="grid kpis section" id="inv-anio">
-  <div class="card kpi"><div class="label">{{ _('IPC acumulado en {año}', año=a.anio) }}</div><div class="value">{{ porc(a.ipc) if a.ipc is not none else '—' }}</div>
-    <div class="hint">{% if a.hasta %}{{ _('enero, lo último publicado') if a.hasta[5:] == '01' else _('de enero a {mes}, lo último publicado', mes=idioma.nombre_mes(a.hasta[5:7]|int)) }}{% else %}{{ _('aún no se ha publicado ningún mes') }}{% endif %}</div></div>
+  {% if not sin_ipc %}<div class="card kpi"><div class="label">{{ _('IPC acumulado en {año}', año=a.anio) }}</div><div class="value">{{ porc(a.ipc) if a.ipc is not none else '—' }}</div>
+    <div class="hint">{% if a.hasta %}{{ _('enero, lo último publicado') if a.hasta[5:] == '01' else _('de enero a {mes}, lo último publicado', mes=idioma.nombre_mes(a.hasta[5:7]|int)) }}{% else %}{{ _('aún no se ha publicado ningún mes') }}{% endif %}</div></div>{% endif %}
   <div class="card kpi"><div class="label">{{ _('Tu revalorización en {año}', año=a.anio) }}</div><div class="value {{ '' if a.propio is none else 'pos' if a.propio >= a.ipc else 'neg' }}">{{ porc(propio) if propio is not none else '—' }}</div>
     <div class="hint">{% if a.propio is not none %}{% set dif = ((a.propio * 100)|round(1) - (a.ipc * 100)|round(1))|round(1) %}{{ _('en los mismos meses: {n} puntos por encima del IPC', n=dif|abs|numero(1)) if dif >= 0 else _('en los mismos meses: {n} puntos por debajo del IPC', n=dif|abs|numero(1)) }} · {{ _('hasta hoy, {pct}', pct=porc(a.hoy)) }}{% elif a.hoy is not none %}{{ _('hasta hoy, solo en los meses con inversiones: no se compara con el IPC') if a.hasta else _('hasta hoy') }}{% else %}{{ _('hace falta más de un mes invertido') }}{% endif %}</div></div>
 </div>
 {% endif %}
 {% if inf and inf.meses|length > 1 %}
-<div class="card section" id="inv-ipc">
+{% if not sin_ipc %}<div class="card section" id="inv-ipc">
   <div class="inv-cab"><h2>{{ _('Tú contra el IPC') }}</h2>
     <div class="segmented" role="group" aria-label="{{ _('Periodo de la gráfica') }}"><button type="button" data-rango="anio" aria-pressed="true">{{ _('Este año') }}</button><button type="button" data-rango="12" aria-pressed="false">{{ _('12 meses') }}</button><button type="button" data-rango="todo" aria-pressed="false">{{ _('Todo') }}</button></div></div>
   <p class="inv-leyenda" id="ipc-leyenda" aria-live="polite"></p>
@@ -95,7 +99,7 @@
     {% endfor %}
   </table></div>
   </details>
-</div>
+</div>{% endif %}
 
 <div class="card section">
   <h2 style="margin-bottom:var(--s1)">{{ _('Tu cartera') }}</h2>
@@ -125,7 +129,7 @@
     <label class="date-field">{{ _('Proyección') }} <select id="save-years"><option value="0">{{ _('Solo hasta hoy') }}</option><option value="5" selected>{{ _('A 5 años') }}</option><option value="10">{{ _('A 10 años') }}</option><option value="20">{{ _('A 20 años') }}</option><option value="30">{{ _('A 30 años') }}</option></select></label>
     <label class="date-field">{{ _('Rentabilidad al año (%)') }} <input id="save-rate" type="number" inputmode="decimal" min="-20" max="30" step="0.5" value="4"></label>
   </div>
-  <div class="chart-box small"><canvas id="chart-inv" role="img" aria-label="{{ _('Valor de las inversiones, listón del IPC, lo aportado y el ahorro, mes a mes, y su proyección') if precios else _('Valor de las inversiones, lo aportado y el ahorro, mes a mes, y su proyección') }}"></canvas></div>
+  <div class="chart-box small"><canvas id="chart-inv" role="img" aria-label="{{ _('Valor de las inversiones, listón del IPC, lo aportado y el ahorro, mes a mes, y su proyección') if not sin_ipc else _('Valor de las inversiones, lo aportado y el ahorro, mes a mes, y su proyección') }}"></canvas></div>
   <fieldset class="inv-lineas"><legend class="sr-only">{{ _('Líneas de la gráfica') }}</legend>
     <label><input type="checkbox" data-linea="valor" checked><i style="background:var(--chart-1)"></i>{{ _('Inversiones') }}</label>
     {% if hoy and hoy.liston is not none %}<label><input type="checkbox" data-linea="liston" checked><i style="background:var(--chart-6)"></i>{{ _('Para empatar al IPC') }}</label>{% endif %}
@@ -145,8 +149,10 @@
   <details class="mini-fold">
     <summary>{{ _('Cómo se calcula') }}</summary>
     <div class="concept">
-      {% if precios %}<p>{{ _('El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos. El listón es cada aportación actualizada con el IPC general del INE desde su mes. Los meses sin IPC publicado usan el último') }}{% if inf and inf.ultimo_ipc %} ({{ inf.ultimo_ipc|mes }}){% endif %}. {{ _('Lo que compraste antes de tu primer extracto y los traspasos entre fondos solo se conocen si pones lo que dice tu banco: un traspaso se fecha en la primera aportación al fondo que lo recibe y se lleva lo que te costó. Lo que ya tenías cuenta al precio de tu primera aportación visible: lo ganado antes no se ve.') }}</p>{% endif %}
-      <p>{{ _('Línea continua: lo que ya ha pasado. Discontinua: si sigues a tu ritmo. Lo que ahorras al mes es la media de esos meses, con las pagas extra y los gastos sueltos') }}{% if track.meses_media >= 6 %}; {{ _('lo que va a inversión y a ahorro aparte, la media sin los meses más altos ni los más bajos, para no repetir cada mes una aportación suelta') }}{% endif %}. {{ _('La rentabilidad es una suposición tuya, no una previsión, y solo se aplica a las inversiones: la cuenta y el ahorro aparte crecen con lo que metes. Si el ritmo vacía la cuenta, desde ese mes solo se aparta lo que ahorras.') }}{% if precios %} {{ _('El listón del IPC no se proyecta.') }}{% endif %}</p>
+      <p>{{ _('El extracto no dice cuántas participaciones compraste: se estiman con el precio del día de cada aportación, así que el valor es aproximado y no descuenta comisiones de compra ni impuestos.') }}
+      {% if not sin_ipc %}{% set publica = _('el IPC general del INE') if pais == 'ES' else _('el IPC de {país}, de la ONS', país=paises.nombre(pais)) if pais == 'GB' else _('el IPC de {país}, de la BLS', país=paises.nombre(pais)) if pais == 'US' else _('el IPC armonizado de {país}, de Eurostat', país=paises.nombre(pais)) %}{{ _('El listón es cada aportación actualizada con {índice} desde su mes. Los meses sin IPC publicado usan el último', índice=publica) }}{% if inf and inf.ultimo_ipc %} ({{ inf.ultimo_ipc|mes }}){% endif %}.{% if inf and inf.huecos %} {{ _('No se publicó el de {meses}: se estima repartiendo la subida entre el mes de antes y el de después.', meses=inf.huecos|map('mes')|join(', ')) }}{% endif %}{% endif %}
+      {{ _('Lo que compraste antes de tu primer extracto y los traspasos entre fondos solo se conocen si pones lo que dice tu banco: un traspaso se fecha en la primera aportación al fondo que lo recibe y se lleva lo que te costó. Lo que ya tenías cuenta al precio de tu primera aportación visible: lo ganado antes no se ve.') }}</p>
+      <p>{{ _('Línea continua: lo que ya ha pasado. Discontinua: si sigues a tu ritmo. Lo que ahorras al mes es la media de esos meses, con las pagas extra y los gastos sueltos') }}{% if track.meses_media >= 6 %}; {{ _('lo que va a inversión y a ahorro aparte, la media sin los meses más altos ni los más bajos, para no repetir cada mes una aportación suelta') }}{% endif %}. {{ _('La rentabilidad es una suposición tuya, no una previsión, y solo se aplica a las inversiones: la cuenta y el ahorro aparte crecen con lo que metes. Si el ritmo vacía la cuenta, desde ese mes solo se aparta lo que ahorras.') }}{% if not sin_ipc %} {{ _('El listón del IPC no se proyecta.') }}{% endif %}</p>
     </div>
   </details>
 </div>
@@ -155,28 +161,27 @@
 <div class="card section" id="inv-list">
   {% set pendientes = claves|rejectattr('ahorro')|selectattr('state', 'in', [none, 'propuesta'])|list %}
   <details class="fold"{% if pendientes or not inf %} open{% endif %}>
-  <summary><h2>{{ _('De qué movimientos sale') }}</h2><span class="concept">{{ ngettext('{n} concepto de tu banco', '{n} conceptos de tu banco', claves|length) }}{% if pendientes and precios %} · {{ _('{n} sin identificar', n=pendientes|length) }}{% endif %}</span></summary>
+  <summary><h2>{{ _('De qué movimientos sale') }}</h2><span class="concept">{{ ngettext('{n} concepto de tu banco', '{n} conceptos de tu banco', claves|length) }}{% if pendientes %} · {{ _('{n} sin identificar', n=pendientes|length) }}{% endif %}</span></summary>
   <p class="concept" style="margin:var(--s1) 0 var(--s2)">{{ _('Movimientos marcados como «Ahorro e inversión». ¿Falta alguno, por ejemplo un traspaso a tu cuenta de ahorro? Cámbiale la categoría en <a href="/transactions">Movimientos</a> y aparecerá aquí.') }}</p>
   {% set nuevas = claves|rejectattr('ahorro')|selectattr('state', 'none')|list %}
-  {% if not precios %}<div class="notice">{{ _('moooney solo busca precios de fondos e inflación en euros. Apunta <a href="#inv-banco">lo que valen hoy</a> y desde ahí suma y resta lo que muevas.') }}</div>
-  {% elif nuevas and not snapshot %}
+  {% if nuevas and not snapshot %}
   <div class="notice">{{ ngettext('Hay {n} sin identificar. Para buscarla se envía al Financial Times solo este texto, sin importes ni fechas:', 'Hay {n} sin identificar. Para buscarlas se envía al Financial Times solo este texto, sin importes ni fechas:', nuevas|length) }}
     {% for c in nuevas if c.query %}<strong>{{ c.query }}</strong>{{ ', ' if not loop.last }}{% else %}{{ ngettext('nada (el concepto no dice qué fondo es)', 'nada (los conceptos no dicen qué fondo es)', nuevas|length) }}{% endfor %}.
     <div class="actions" style="margin-top:8px"><button class="btn primary" hx-post="/investments/discover" hx-target="#job-panel" hx-swap="innerHTML" {% if offline %}disabled{% endif %}>{{ _('Buscar qué inversiones son') }}</button></div></div>
   {% endif %}
-  {% if offline and precios and not snapshot %}<div class="flag">{{ _('Modo offline: no se pueden buscar fondos ni precios. <a href="/settings">Ver en Ajustes</a>') }}</div>{% endif %}
+  {% if offline and not snapshot %}<div class="flag">{{ _('Modo offline: no se pueden buscar fondos ni precios. <a href="/settings">Ver en Ajustes</a>') }}</div>{% endif %}
   {% for c in claves %}
   <div style="padding:var(--s2) 0;border-top:1px solid var(--line-soft)">
     <div style="display:flex;justify-content:space-between;gap:var(--s2);flex-wrap:wrap">
       <div><strong>{{ c.key|nombre }}</strong>
-        <div class="concept">{% if c.ahorro %}<span class="tag ok">{{ _('ahorro') }}</span> {{ _('en otra cuenta o en efectivo, no se revaloriza') }}{% elif c.state == 'confirmada' %}<span class="tag ok">{{ _('identificada') }}</span> {{ c.name }} · {{ c.code }}{% elif c.state == 'ignorada' %}<span class="tag info">{{ _('no se sigue') }}</span>{% elif c.state == 'propuesta' %}<span class="tag warn">{{ _('por confirmar') if c.candidatos else _('no encontrada') }}</span>{% else %}<span class="tag info">{{ _('sin buscar') if precios else _('inversión') }}</span>{% endif %}</div></div>
+        <div class="concept">{% if c.ahorro %}<span class="tag ok">{{ _('ahorro') }}</span> {{ _('en otra cuenta o en efectivo, no se revaloriza') }}{% elif c.state == 'confirmada' %}<span class="tag ok">{{ _('identificada') }}</span> {{ c.name }} · {{ c.code }}{% elif c.state == 'ignorada' %}<span class="tag info">{{ _('no se sigue') }}</span>{% elif c.state == 'propuesta' %}<span class="tag warn">{{ _('por confirmar') if c.candidatos else _('no encontrada') }}</span>{% else %}<span class="tag info">{{ _('sin buscar') }}</span>{% endif %}</div></div>
       <div class="num"><strong>{{ c.aportado|eur }}</strong><div class="concept">{{ ngettext('{n} movimiento, el último el {día}', '{n} movimientos, el último el {día}', c.n, día=c.ultimo|fecha(true)) }}</div></div>
     </div>
     <details class="mini-fold"><summary>{{ _('Ver movimientos') }}</summary>
       <table data-more="12">{% for t in c.movimientos %}<tr><td>{{ t.date|fecha(true) }}</td><td class="num">{{ t.amount|eur(2) }}</td></tr>{% endfor %}</table>
       <a href="/transactions?key={{ c.key|urlencode }}">{{ _('Abrir en Movimientos') }}</a></details>
     {% if not snapshot %}
-    {% if not c.ahorro and c.state == 'propuesta' and c.candidatos and precios %}
+    {% if not c.ahorro and c.state == 'propuesta' and c.candidatos %}
     <form hx-boost="false" method="post" action="/investments/confirm" style="margin-top:var(--s1)">
       <input type="hidden" name="key" value="{{ c.key }}">
       <fieldset style="border:0;padding:0;margin:0"><legend>{{ _('¿Es alguna de estas? Compara el ISIN con el de tu banco: hay clases casi iguales.') }}</legend>
@@ -192,10 +197,10 @@
       <form hx-boost="false" method="post" action="/investments/forget"><input type="hidden" name="key" value="{{ c.key }}"><button class="btn ghost" type="submit">{{ _('Cambiar') if c.state == 'confirmada' else _('Volver a seguirla') }}</button></form>
       {% if c.state == 'ignorada' %}{{ tipo(c.key, true, _('Es ahorro, no inversión')) }}{% endif %}
       {% else %}
-      {% if precios %}<form hx-boost="false" method="post" action="/investments/code" class="actions" style="align-items:center"><input type="hidden" name="key" value="{{ c.key }}">
+      <form hx-boost="false" method="post" action="/investments/code" class="actions" style="align-items:center"><input type="hidden" name="key" value="{{ c.key }}">
         <label for="code-{{ loop.index }}" class="concept">{{ _('No es ninguna, su código es') if c.candidatos else _('Código (ISIN, o N… si es un plan)') }}</label>
         <input id="code-{{ loop.index }}" type="text" name="code" required maxlength="20" autocomplete="off" spellcheck="false" placeholder="ES0123456784" style="width:180px">
-        <button class="btn ghost" type="submit" {% if offline %}disabled{% endif %}>{{ _('Buscar código') }}</button></form>{% endif %}
+        <button class="btn ghost" type="submit" {% if offline %}disabled{% endif %}>{{ _('Buscar código') }}</button></form>
       <form hx-boost="false" method="post" action="/investments/ignore"><input type="hidden" name="key" value="{{ c.key }}"><button class="btn ghost" type="submit">{{ _('No seguirla') }}</button></form>
       {{ tipo(c.key, true, _('Es ahorro, no inversión')) }}
       {% endif %}
