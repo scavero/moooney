@@ -1,0 +1,22 @@
+name: An idea
+description: Something moooney should do or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The problem first, in English or Spanish.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+  - type: checkboxes
+    id: no-real-data
+    attributes:
+      label: Before you send
+      options:
+        - label: I have not attached or pasted any real statement or screenshot (no he adjuntado ningún extracto ni captura real).
+          required: true

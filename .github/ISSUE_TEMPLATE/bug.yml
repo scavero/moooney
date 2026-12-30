@@ -1,0 +1,39 @@
+name: Something is broken
+description: A bug in moooney
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Spanish. **This page is public: never attach real statements or screenshots.** To reproduce, use
+        `uv run moooney demo` or a made-up file.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce, with made-up data
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      description: The output of `git log -1 --oneline`, your operating system, and whether you use uv or Docker.
+  - type: textarea
+    id: log
+    attributes:
+      label: Error message
+      description: Read it first and remove names, amounts and account numbers.
+      render: text
+  - type: checkboxes
+    id: no-real-data
+    attributes:
+      label: Before you send
+      options:
+        - label: I have not attached or pasted any real statement or screenshot (no he adjuntado ningún extracto ni captura real).
+          required: true

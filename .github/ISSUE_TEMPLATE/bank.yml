@@ -1,0 +1,42 @@
+name: A bank is not read well
+description: moooney cannot read your bank's statement, or reads it wrong
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Spanish. **This page is public: never attach your statement or a screenshot of it.** A made-up copy with
+        the same shape is enough: [how to make one](https://github.com/scavero/moooney/blob/HEAD/docs/ADD_YOUR_BANK.md#make-up-a-sample).
+  - type: input
+    id: bank
+    attributes:
+      label: Bank, country and file format
+      placeholder: Quasar Bank, Nowhere, CSV
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What goes wrong?
+      description: The message moooney shows, or what it reads differently from your bank.
+    validations:
+      required: true
+  - type: textarea
+    id: profile
+    attributes:
+      label: Learnt format (only if you managed to import it)
+      description: "Import → Advanced → Learnt banks. It holds column names and formats, no transactions. Read it before pasting."
+      render: yaml
+  - type: textarea
+    id: sample
+    attributes:
+      label: Made-up sample
+      description: The header row exactly as your bank writes it, and three or more invented rows.
+      render: text
+  - type: checkboxes
+    id: no-real-data
+    attributes:
+      label: Before you send
+      options:
+        - label: I have not attached or pasted any real statement or screenshot (no he adjuntado ningún extracto ni captura real).
+          required: true
