@@ -2,6 +2,7 @@
 
 import contextvars
 import re
+from pathlib import Path
 
 import pytest
 
@@ -311,3 +312,10 @@ def test_web_un_banco_conocido_que_ahora_pone_un_simbolo_dudoso_se_pregunta(web)
         undo_import(conn, s, 1)
     r = c.post("/pipeline/upload", files=[("files", ("b.csv", f"{cab}05/01/2026,INVENTED A,-$10.00,$90.00\n04/01/2026,INVENTED B,$5.00,$100.00\n".encode(), "text/csv"))])
     assert "Mira la moneda" in c.get(r.headers["HX-Redirect"]).text
+
+
+def test_la_portada_enseña_las_monedas_que_hay():
+    # si falla: uv run docs/img/portada.py, y el número en el README
+    raiz = Path(__file__).parents[1]
+    assert f"{len(monedas.MONEDAS)} monedas: {' '.join(monedas.MONEDAS)};" in (raiz / "docs/img/portada.svg").read_text("utf-8")
+    assert f"{len(monedas.MONEDAS)} monedas" in (raiz / "README.md").read_text("utf-8")

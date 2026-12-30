@@ -14,6 +14,8 @@ Finanzas personales en tu ordenador. Le das el extracto del banco y te dice a d�
 acabarás el mes y qué recibos te han subido. Nada sale de tu ordenador, salvo lo que tú
 decidas enviar.
 
+<img src="docs/img/portada.svg" width="100%" alt="moooney en cifras. 140 de 145 extractos públicos de bancos, bien leídos: 114 a la primera y 26 más tras corregir el lector. 67 monedas, y dos distintas nunca se suman. Más de 900 pruebas en cada cambio.">
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/resumen-oscuro.webp">
   <img src="docs/img/resumen-claro.webp" alt="Resumen de un mes: previsión de ahorro, saldo día a día con su previsión a 30 días y el flujo del dinero desde la nómina hasta cada categoría de gasto">
@@ -68,6 +70,10 @@ de código normal, no de un modelo, y las pruebas los comprueban así:
 - **Los rangos aciertan lo que dicen.** Donde la app promete «8 de cada 10 veces», 1.800 series inventadas, de seis meses
   a tres años, comprueban que así es de media en cada uno de los tres meses previstos. En la clase de gasto más difícil,
   el que va a la deriva, acierta 73 de cada 100 ([`test_trends.py`](tests/test_trends.py)).
+- **El lector se mide con extractos ajenos.** De 145 ficheros públicos que no había visto, leía bien 114 a la primera y 140
+  después de corregirlo ([cambios de la 2.3.0](CHANGELOG.md)).
+- **Dos monedas nunca se suman.** Lleva 67; si el fichero no deja claro cuál es, te lo pregunta
+  ([`test_monedas.py`](tests/test_monedas.py)).
 - **El flujo cuadra.** Lo que entra es igual a lo que sale, también cuando hay devoluciones o gastas de lo ahorrado
   ([`test_graficos.py`](tests/test_graficos.py)).
 - **Nada se cuenta dos veces.** Puedes subir extractos que se solapan, y la compra con tarjeta y su cobro a fin de
