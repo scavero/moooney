@@ -14,6 +14,8 @@ from openpyxl import Workbook
 
 from moooney import cli, envfile
 from moooney.demo import build_demo
+from moooney.enrich.providers import DuckDuckGoProvider, ProviderError, RateLimiter
+from moooney.enrich.settings import EnrichmentSettings
 from moooney.export import _texto
 from moooney.ingest import parse_santander
 from moooney.ingest.formatos import lee_formato
@@ -276,3 +278,18 @@ def test_las_claves_no_pasan_por_un_fichero_que_lean_otros(tmp_path, monkeypatch
     monkeypatch.setattr(Path, "write_text", mira)
     envfile.save_env_value(tmp_path / ".env", "LITELLM_API_KEY", "inventada")
     assert modos == [0o600] and (tmp_path / ".env").stat().st_mode & 0o777 == 0o600
+
+
+def test_buscar_en_duckduckgo_no_pregunta_a_otros(monkeypatch):
+    from ddgs.ddgs import DDGS  # la de verdad: la de `ddgs` es un envoltorio
+
+    monkeypatch.setenv("MOOONEY_OFFLINE", "0")
+    preguntados, elige = [], DDGS._get_engines
+
+    def anota(self, categoria, motores):
+        preguntados.extend(type(m).name for m in elige(self, categoria, motores))
+        return []  # sin red
+    monkeypatch.setattr(DDGS, "_get_engines", anota)
+    with pytest.raises(ProviderError):
+        DuckDuckGoProvider(EnrichmentSettings(), RateLimiter(0)).lookup("TIENDA INVENTADA")
+    assert preguntados == ["duckduckgo"]

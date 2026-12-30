@@ -178,7 +178,8 @@ class DuckDuckGoProvider(_HttpProvider):
         except ImportError as exc:  # pragma: no cover - depende del entorno
             raise ProviderError("duckduckgo: falta el paquete ddgs (uv add ddgs)") from exc
         try:
-            return list(DDGS().text(query, region="es-es", max_results=MAX_RESULTS))
+            # backend: de serie reparte la consulta entre Wikipedia, Grokipedia, Brave, Yahoo… y aquí se promete solo DuckDuckGo
+            return list(DDGS().text(query, region="es-es", max_results=MAX_RESULTS, backend=self.name))
         except Exception as exc:  # la librería lanza tipos propios
             raise ProviderError(f"duckduckgo: {exc.__class__.__name__}") from exc
 
