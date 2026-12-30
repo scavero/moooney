@@ -51,6 +51,7 @@ en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): actualízalos si cambia una eta
 | `web/` | Páginas, trabajos en segundo plano, acceso y demo estática |
 | `idioma.py`, `idiomas/` | En qué idioma se escriben textos, cifras y fechas |
 | `db/` | Esquema, consultas, memoria de cálculos y copias |
+| `config.py`, `defecto/` | Dónde están la configuración y los datos. `defecto/` son enlaces a `config/`, para que el paquete la lleve dentro: un fichero nuevo allí pide su enlace aquí |
 
 Lo que se mueve en el README se genera: `docs/img/portada.py` (cifras), `tiras.py` (separadores con la «o») y `graba.py` (la app en uso, con la demo).
 Si cambia una pantalla que sale en los clips, se vuelve a grabar.

@@ -72,7 +72,10 @@ uv run moooney web
 ```
 
 Abre http://127.0.0.1:8765. Mientras no haya datos tuyos verás la demo; al importar tu primer extracto, desaparece.
-Con Docker, `docker compose up -d`.
+Con Docker, `docker compose up -d` en la misma carpeta.
+
+Para usarlo sin clonar: `uvx --from git+https://github.com/scavero/moooney moooney web`. Tus datos van a tu carpeta de
+usuario, y al arrancar te dice dónde.
 
 La **[guía de uso](docs/GUIA.md)** explica cómo descargar el extracto de cada banco, conectar un modelo, recibir
 avisos en el móvil y el resto de opciones.

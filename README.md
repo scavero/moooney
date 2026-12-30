@@ -76,7 +76,10 @@ uv run moooney web
 ```
 
 Open http://127.0.0.1:8765. You will see the demo until you import your first statement; then it goes away.
-With Docker, `docker compose up -d`.
+With Docker, `docker compose up -d` in the same folder.
+
+To run it without cloning: `uvx --from git+https://github.com/scavero/moooney moooney web`. Your data goes in your user
+folder, and it tells you where when it starts.
 
 The **[user guide](docs/GUIA.md)** (in Spanish for now) covers downloading statements from each bank, connecting a model,
 getting alerts on your phone and every other option.

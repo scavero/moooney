@@ -265,6 +265,18 @@ Todo lo de la web, desde la terminal. `uv run moooney --help` lista los comandos
 
 ## Configuración
 
+Desde un clon o con Docker, `config/`, `data/` y `reports/` son las de la carpeta del repositorio. Si moooney está instalado como paquete
+(uvx, pipx), las tres están en tu carpeta de usuario; `moooney web` dice cuál al arrancar:
+
+| Sistema | Carpeta |
+|---|---|
+| Windows | `%LOCALAPPDATA%\moooney` |
+| macOS | `~/Library/Application Support/moooney` |
+| Linux | `~/.local/share/moooney` (o `$XDG_DATA_HOME/moooney`) |
+
+Para elegir otra, `MOOONEY_HOME`. Ahí, una versión nueva pone al día los ficheros de `config/` que no hayas cambiado; los que sí, no los toca.
+Para pasar de un clon al paquete, copia dentro tus carpetas `data`, `config` y `reports`.
+
 | Fichero | Para qué |
 |---|---|
 | `config/settings.yaml` | Rutas, perfil del Santander y perfiles de otros bancos (`banks:`), alias de columnas |
