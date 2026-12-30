@@ -1,7 +1,9 @@
 """Robustez. Datos inventados."""
 
 import io
+import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -193,3 +195,25 @@ def test_dos_apuntes_con_su_propio_saldo_no_son_un_repetido(tmp_path):
     mete("c", "CAFE", 98), mete("d", "CAFE", 98)  # el mismo saldo: el mismo apunte dos veces
     mete("e", "TREN", 97), mete("f", "TREN", None)  # sin saldo no se puede saber
     assert {g.key for g in candidates(conn)} == {"CAFE", "TREN"}
+
+
+def test_la_demo_se_crea_una_sola_vez_con_varias_peticiones(tmp_path, monkeypatch):
+    """La primera visita pide varias páginas a la vez; crear la demo dos veces tumbaba el proceso."""
+    from types import SimpleNamespace
+
+    from moooney.web.app import demo_settings_path
+
+    veces = []
+
+    def crea(target, *, source_config):
+        veces.append(1)
+        (target / "config").mkdir(parents=True, exist_ok=True)
+        time.sleep(0.05)
+        (target / "config" / "settings.yaml").touch()
+        (target / "moooney.db").touch()
+
+    monkeypatch.setattr("moooney.demo.build_demo", crea)
+    ajustes = SimpleNamespace(paths=SimpleNamespace(db_path=tmp_path / "moooney.db"))
+    with ThreadPoolExecutor(4) as hilos:
+        list(hilos.map(lambda _: demo_settings_path(ajustes, tmp_path), range(4)))
+    assert len(veces) == 1

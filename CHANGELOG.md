@@ -11,6 +11,7 @@
 - Lo aprendido de un banco se puede copiar para compartirlo, sin movimientos ni cuenta.
 - Los extractos en otra moneda se rechazan con un aviso.
 - Logo e icono nuevos: la tercera «o» de moooney, en color.
+- La primera visita ya no puede tumbar la app: con varias páginas pedidas a la vez, la demo se crea una sola vez.
 
 ## 2.0.0 · 2026-12-30
 

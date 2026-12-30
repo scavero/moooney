@@ -176,14 +176,18 @@ def _real_is_empty(settings: Settings) -> bool:
         conn.close()
 
 
+_demo_lock = threading.Lock()
+
+
 def demo_settings_path(settings: Settings, config_dir: Path) -> Path:
     """Ruta del settings.yaml de la demo, construyéndola si aún no existe."""
     from moooney.demo import build_demo
 
     target = settings.paths.db_path.parent / "demo"
     settings_path = target / "config" / "settings.yaml"
-    if not (target / "moooney.db").exists() or not settings_path.exists():
-        build_demo(target, source_config=config_dir)
+    with _demo_lock:  # dos peticiones a la vez crearían la base una encima de la otra
+        if not (target / "moooney.db").exists() or not settings_path.exists():
+            build_demo(target, source_config=config_dir)
     return settings_path
 
 
