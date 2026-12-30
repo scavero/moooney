@@ -7,11 +7,11 @@ la página enseña el valor y, si ese texto vuelve a un modelo como contexto de 
 import re
 
 from moooney.dinero import eur
-from moooney.monedas import UNIDAD, actual
+from moooney.monedas import actual, con_unidad
 
-_HUECO = re.compile(r"\{\{\s*([\w\\]+)\s*\}\}(?:(\**)\s*(?:" + UNIDAD + r"|meses\b))?")  # el valor ya lleva su unidad; a veces escapan el «_»
+_HUECO = r"\{\{\s*([\w\\]+)\s*\}\}(?:(\**)\s*(?:UNIDAD|meses\b))?"  # el valor ya lleva su unidad; a veces escapan el «_»
 _RELLENO = re.compile(r"⟦(\w+)=([^⟧]*)⟧")
-_IMPORTE = re.compile(r"(\d[\d.]*(?:,\d+)?)\s*" + UNIDAD)
+_IMPORTE = r"(\d[\d.]*(?:,\d+)?)\s*UNIDAD"
 _NUMERO = re.compile(r"\d+(?:\.\d+)?")  # en el JSON de las consultas
 _INTERNO = re.compile(r"(?<=[a-z0-9])\\?_(?=[a-z0-9])")  # «gasto_previsto»: el nombre de un campo, que el modelo a veces copia
 SIN_DATO = "(cifra no disponible; mírala en Inversiones)"
@@ -49,7 +49,7 @@ class Ocultos(dict[str, str]):
 
     def faltan(self, texto: str) -> list[str]:
         """Huecos escritos que ninguna consulta ha dado."""
-        return [h for m in _HUECO.finditer(texto) if (h := m[1].replace("\\", "")) not in self]
+        return [h for m in con_unidad(_HUECO).finditer(texto) if (h := m[1].replace("\\", "")) not in self]
 
     def inventados(self, texto: str, fuentes: str) -> list[str]:
         """Importes escritos que no salen de `fuentes` ni son la suma o la resta de dos de ellas: con huecos de por medio, a veces
@@ -57,8 +57,8 @@ class Ocultos(dict[str, str]):
         def num(s: str) -> float:
             return float(s.rstrip(".").replace(".", "").replace(",", "."))
 
-        dadas = {float(n) for n in _NUMERO.findall(fuentes)} | {num(n) for n in _IMPORTE.findall(fuentes)}
-        return [f"{n} {actual().simbolo}" for n in _IMPORTE.findall(texto)
+        dadas = {float(n) for n in _NUMERO.findall(fuentes)} | {num(n) for n in con_unidad(_IMPORTE).findall(fuentes)}
+        return [f"{n} {actual().simbolo}" for n in con_unidad(_IMPORTE).findall(texto)
                 if not any(abs(num(n) - v) <= 1 for a in dadas for v in (a, *(a + b for b in dadas), *(a - b for b in dadas)))]
 
     def rellena(self, texto: str) -> str:
@@ -66,7 +66,7 @@ class Ocultos(dict[str, str]):
         def pon(m: re.Match) -> str:
             n = m[1].replace("\\", "")
             return (f"⟦{n}={self[n]}⟧" if n in self else SIN_DATO) + (m[2] or "")
-        return _HUECO.sub(pon, texto)
+        return con_unidad(_HUECO).sub(pon, texto)
 
 
 def visible(texto: str) -> str:

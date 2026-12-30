@@ -661,7 +661,7 @@ def recurring_calendar(rows, as_of: str | None, *, months: int = 3) -> str:
     for r in rows:
         for d in map(date.fromisoformat, vencimientos(r, as_of, hasta)):
             signo = "Ingreso" if r["flow_type"] == "income" else "Cargo"
-            texto = f"{signo} {r['key']} ({abs(float(r['amount_avg'])):.2f} {actual().simbolo})".replace(",", "\\,").replace(";", "\\;")
+            texto = f"{signo} {r['key']} ({abs(float(r['amount_avg'])):.{actual().decimales}f} {actual().simbolo})".replace(",", "\\,").replace(";", "\\;")
             lines += ["BEGIN:VEVENT", f"UID:{r['key'].replace(' ', '-')}-{d:%Y%m%d}@moooney",
                       f"DTSTAMP:{d:%Y%m%d}T000000Z", f"DTSTART;VALUE=DATE:{d:%Y%m%d}",
                       f"DTEND;VALUE=DATE:{d + timedelta(days=1):%Y%m%d}", f"SUMMARY:{texto}", "END:VEVENT"]

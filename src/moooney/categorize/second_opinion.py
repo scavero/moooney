@@ -14,13 +14,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from moooney.categorize.pipeline import KeyJob, dudosa_jobs
+from moooney.categorize.pipeline import KeyJob, dudosa_jobs, importe_medio
 from moooney.categorize.taxonomy import Taxonomy
 from moooney.db import repo
 from moooney.dinero import cuantos
 from moooney.enrich.query import sanitize_summary
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
+from moooney.monedas import actual
 
 SOURCE = "llm"
 BATCH = 15
@@ -85,7 +86,7 @@ def build_batch_prompt(jobs: list[KeyJob], taxonomy: Taxonomy, web: dict[str, st
         item: dict = {
             "key": j.key,
             "tipo_operacion": j.op_type or "desconocido",
-            "importe_medio_eur": round(j.avg_amount / 10) * 10,
+            f"importe_medio_{actual().codigo.lower()}": importe_medio(j),
             "apariciones": j.n,
         }
         if j.gap_days:

@@ -25,6 +25,7 @@ from moooney.analytics.price_changes import detect_price_changes
 from moooney.analytics.recurring import al_anio, gastos_fijos, load_recurring
 from moooney.dinero import redondea
 from moooney.llm.ocultos import Ocultos
+from moooney.monedas import actual
 from moooney.report.advice import colchon_tramo
 from moooney.web.queries import gasto_proximos_meses
 
@@ -57,7 +58,7 @@ class Tool:
 def _r(v: float | None, nd: int = 0) -> float | int | None:
     if v is None:
         return None
-    return redondea(v, nd)
+    return redondea(v, min(nd, actual().decimales))
 
 
 def _as_of(ctx: Context) -> str:
@@ -191,7 +192,7 @@ def recurrentes(ctx: Context, args: dict) -> dict:
                 "proximo_cargo": r["next_expected"]}
         if (c := changes.get(r["key"])) is not None:
             item["cambio_precio"] = {"antes": _r(c.old, 2), "ahora": _r(c.new, 2), "pct": _r(c.pct),
-                                     "desde": c.since, "euros_mas_al_anio": _r(c.delta_year)}
+                                     "desde": c.since, "mas_al_anio": _r(c.delta_year)}
         out.append(item)
     return {"recurrentes": out[:40], "total_gastos_al_mes": _r(sum(g[2] for g in gastos_fijos(ctx.conn))),
             "subidas_de_precio": sum(1 for x in out if "cambio_precio" in x)}
@@ -220,7 +221,7 @@ def hallazgos(ctx: Context, args: dict) -> dict:
     m = _month(ctx, args)
     items, _ = build_insights(ctx.conn, m)
     return {"mes": m, "hallazgos": [
-        {"nivel": i.severity, "titulo": i.title, "detalle": i.detail, "euros_al_mes": _r(i.impact)}
+        {"nivel": i.severity, "titulo": i.title, "detalle": i.detail, "importe_al_mes": _r(i.impact)}
         # el del colchón lleva los meses exactos, que salen del saldo: eso lo da prevision, sin enseñárselo al modelo
         for i in [i for i in items if i.kind != "runway"][:12]]}
 

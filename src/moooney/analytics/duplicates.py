@@ -93,7 +93,7 @@ def describe(key: str, op: str | None, n: int, amount: float, span_days: int,
         + (f" Tipo de operacion: {op}." if op else "")
         + f" Aparece {total} veces en total, unas {per_month:.1f} al mes; {same_amount} de ellas con este mismo importe."
         + (f" Es un pago recurrente cada {period_days} dias." if period_days else " No es un pago recurrente detectado.")
-        + f" Hay {n} {'cargos' if amount < 0 else 'abonos'} de {abs(amount):.2f} {actual().codigo} {cuando}."
+        + f" Hay {n} {'cargos' if amount < 0 else 'abonos'} de {abs(amount):.{actual().decimales}f} {actual().codigo} {cuando}."
     )
 
 

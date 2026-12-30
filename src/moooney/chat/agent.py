@@ -6,7 +6,6 @@ llamada queda en llm_calls con purpose="chat". El historial vive en la tabla cha
 """
 
 import json
-import re
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -16,7 +15,7 @@ from moooney.dinero import eur
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
 from moooney.llm.ocultos import para_modelo
-from moooney.monedas import UNIDAD, en_su_moneda, umbral
+from moooney.monedas import con_unidad, en_su_moneda, umbral
 
 MAX_ROUNDS = 5  # consultas encadenadas como mucho por pregunta
 MAX_QUESTION_CHARS = 600
@@ -68,7 +67,7 @@ NUDGE_CIFRAS = ("Has dado cifras sin consultar ninguna herramienta en esta pregu
 NUDGE_HUECOS = ("Esto no sale de ninguna consulta: {}. Escribe otra vez la respuesta entera, solo con cifras que te hayan devuelto y, "
                 "donde haya un hueco entre llaves dobles, el hueco tal cual. El usuario no ha visto la anterior: no te disculpes "
                 "ni la menciones.")
-_EUROS = re.compile(r"\d\s*" + UNIDAD)
+_IMPORTE = r"\d\s*UNIDAD"
 
 _SUGERENCIAS = [
     "¿Cómo voy este mes?",
@@ -164,7 +163,7 @@ def ask(client: LLMClient, settings: LLMSettings, ctx: tools_mod.Context, questi
         if not calls and not last:
             if announces_tool(content):  # a veces el modelo escribe «tengo que llamar a X» en vez de llamarla
                 aviso = NUDGE
-            elif not used and (_EUROS.search(content) or ctx.ocultos.faltan(content)):  # de memoria: del historial o inventado
+            elif not used and (con_unidad(_IMPORTE).search(content) or ctx.ocultos.faltan(content)):  # de memoria: del historial o inventado
                 aviso = NUDGE_CIFRAS
             elif inventados or ctx.ocultos.faltan(content):
                 aviso = NUDGE_HUECOS
@@ -177,7 +176,7 @@ def ask(client: LLMClient, settings: LLMSettings, ctx: tools_mod.Context, questi
         if not calls or last:
             if not content:
                 raise LLMError("el modelo no ha devuelto respuesta")
-            if not used and _EUROS.search(content):  # ni obligándolo ha consultado: cifras inventadas no se enseñan
+            if not used and con_unidad(_IMPORTE).search(content):  # ni obligándolo ha consultado: cifras inventadas no se enseñan
                 raise LLMError("ha dado cifras sin consultar tus datos. Vuelve a preguntarlo")
             if inventados:
                 raise LLMError("ha escrito importes que no salen de tus datos. Vuelve a preguntarlo de otra forma")

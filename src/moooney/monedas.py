@@ -8,6 +8,7 @@ import re
 import sqlite3
 from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 
@@ -97,11 +98,8 @@ EUR = MONEDAS["EUR"]
 # Símbolos que usan varios países: por sí solos no dicen cuál es
 AMBIGUOS = {s: frozenset(m.codigo for m in MONEDAS.values() if m.simbolo == s) for s in ("$", "kr", "¥", "₨")}
 
-# «1.234 €», «5 euros»: la unidad detrás de una cifra, en lo que escribe un modelo
-UNIDAD = (rf"(?:(?:{'|'.join(re.escape(s) for s in sorted({m.simbolo for m in MONEDAS.values()}, key=len, reverse=True))})(?!\w)"
-          rf"|(?:{'|'.join(sorted({m.nombre.split()[0] for m in MONEDAS.values()} | MONEDAS.keys()))})\b)")
-
 _actual: ContextVar[Moneda] = ContextVar("moneda", default=EUR)
+_fija: ContextVar[bool] = ContextVar("moneda_fija", default=False)
 actual = _actual.get
 
 
@@ -109,13 +107,35 @@ def usa(codigo: str | None) -> None:
     _actual.set(MONEDAS.get(codigo or "", EUR))
 
 
+def con_unidad(patron: str) -> re.Pattern:
+    """El patrón con UNIDAD cambiado por cómo se escribe la moneda de ahora detrás de una cifra («€», «euros», «EUR»). Solo esa y el euro:
+    con todas a la vez, «2 reales», «3 L» o «50 KM» pasarían por dinero."""
+    return _con_unidad(patron, actual())
+
+
+@lru_cache
+def _con_unidad(patron: str, m: Moneda) -> re.Pattern:
+    palabras = [p for x in dict.fromkeys((m, EUR)) for p in (x.nombre, x.nombre.split()[0], x.codigo)]
+    simbolos = "|".join(re.escape(x.simbolo) for x in dict.fromkeys((m, EUR)))
+    return re.compile(patron.replace("UNIDAD", rf"(?:(?:{simbolos})(?!\w)|(?:{'|'.join(palabras)})\b)"))
+
+
 def guardada(conn: sqlite3.Connection) -> str:
-    fila = conn.execute("SELECT value FROM meta WHERE key = 'moneda'").fetchone()
+    """La de una base. Sin movimientos (nueva, vaciada o con todo deshecho) no tiene ninguna: vale el euro hasta el próximo extracto."""
+    fila = conn.execute("SELECT value FROM meta WHERE key = 'moneda' AND (EXISTS (SELECT 1 FROM transactions)"
+                        " OR EXISTS (SELECT 1 FROM transactions_removed))").fetchone()
     return fila[0] if fila else "EUR"
 
 
+def al_abrir(conn: sqlite3.Connection) -> None:
+    """Al abrir una base se escribe en su moneda, salvo en una petición web: ahí manda la de la página, aunque de paso se mire otra base."""
+    if not _fija.get():
+        usa(guardada(conn))
+
+
 def usa_la_de(db_path: Path) -> None:
-    """La de una base sin abrirla del todo: va delante de cada petición."""
+    """La moneda de una petición web, de principio a fin: la de la base que enseña."""
+    _fija.set(True)
     try:
         conn = sqlite3.connect(f"{Path(db_path).resolve().as_uri()}?mode=ro", uri=True)
         try:
@@ -134,4 +154,6 @@ def umbral(euros: float) -> float:
 def en_su_moneda(texto: str) -> str:
     """Un texto fijo escrito en euros (instrucciones de un modelo, sugerencias), con la moneda de ahora."""
     m = actual()
+    if not m.decimales:
+        texto = texto.replace("con coma decimal (1.234,56 €)", "sin decimales (1.234 €)")
     return texto if m is EUR else re.sub(r"\beuros\b", m.nombre, texto.replace("€", m.simbolo).replace(" EUR", f" {m.codigo}"))

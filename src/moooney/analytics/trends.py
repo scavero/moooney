@@ -193,7 +193,7 @@ def analyze(name: str, xs: list[float], months: list[str], ahead: list[str]) -> 
     base = mean(mean(v) for v in por_mes.values())
     # un pico de temporada se repite: todos los años por encima de lo normal, no uno solo muy alto
     peaks = sorted(((int(cal), mean(v) / base - 1) for cal, v in por_mes.items()
-                    if yearly and base > 0 and len(v) >= 2 and mean(v) >= 1.25 * base and mean(v) - base >= 20 and min(v) >= 1.1 * base),
+                    if yearly and base > 0 and len(v) >= 2 and mean(v) >= 1.25 * base and mean(v) - base >= umbral(20) and min(v) >= 1.1 * base),
                    key=lambda p: -p[1])
     # solo compite el método que sabe prever esos meses: tras un salto desde casi nada, el del año se queda sin historia
     fallos = {k: f for k, fn in MODELS.items() if all(fn(ys, ms, m) is not None for m in ahead) and (f := _fallos(fn, xs, months))}

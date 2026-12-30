@@ -138,11 +138,15 @@ def refresh_rules(
     return actualizadas, len(rows)
 
 
+def importe_medio(job: KeyJob) -> int:
+    decena = umbral(10)
+    return round(job.avg_amount / decena) * decena
+
+
 def build_state(job: KeyJob) -> str:
     """Redacción del estado para el modelo. Importe redondeado a la decena: ni
     saldos ni importes exactos salen de la máquina."""
-    decena = umbral(10)
-    media = round(job.avg_amount / decena) * decena
+    media = importe_medio(job)
     tipo = "gasto" if job.avg_amount < 0 else "abono"
     gap = f", intervalo medio entre apariciones {round(job.gap_days)} dias" if job.gap_days else ""
     op = f" Tipo de operacion: {job.op_type}." if job.op_type else ""
@@ -227,9 +231,11 @@ def fill_subcategories(conn: sqlite3.Connection, decider: Decider, taxonomy: Tax
     if not jobs:
         return 0, 0, 0
 
+    estados = {j.key: build_state(j) for j in jobs}  # aquí y no en los hilos, que no saben la moneda
+
     def ask(job: KeyJob) -> Answer | None:
         cat = pend[job.key]
-        return decider.decide(build_state(job), sub_question(cat, taxonomy.categories[cat])).get("subcategory")
+        return decider.decide(estados[job.key], sub_question(cat, taxonomy.categories[cat])).get("subcategory")
 
     hechas = fallidas = 0
     with ThreadPoolExecutor(max_workers=max(1, min(max_workers, len(jobs)))) as pool:
@@ -412,8 +418,10 @@ def apply_decider(
     if not jobs:
         return 0, 0
 
+    estados = {j.key: build_state(j) for j in jobs}  # aquí y no en los hilos, que no saben la moneda
+
     def ask(job: KeyJob) -> dict[str, Answer]:
-        return decide_all(decider, build_state(job), questions_for(job, questions), taxonomy)
+        return decide_all(decider, estados[job.key], questions_for(job, questions), taxonomy)
 
     resueltas = fallidas = 0
     with ThreadPoolExecutor(max_workers=max(1, min(max_workers, len(jobs)))) as pool:

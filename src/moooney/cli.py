@@ -300,7 +300,7 @@ def merchants(
     table.add_column("Categoría")
     for row in stats[:limit]:
         cat = row["category"] or "[yellow]sin categorizar[/yellow]"
-        table.add_row(row["key"], str(row["n"]), f"{row['total']:+,.2f} {actual().simbolo}", cat)
+        table.add_row(row["key"], str(row["n"]), f"{row['total']:+,.{actual().decimales}f} {actual().simbolo}", cat)
     console.print(table)
 
 
@@ -804,7 +804,7 @@ def recurring(
     for r in rows:
         t.add_row(
             r["key"][:36], r["category"] or "—", r["period_label"],
-            f"{r['amount_avg']:+,.2f} {actual().simbolo}", "sí" if r["amount_cv"] <= 0.15 else "varía",
+            f"{r['amount_avg']:+,.{actual().decimales}f} {actual().simbolo}", "sí" if r["amount_cv"] <= 0.15 else "varía",
             r["last_seen"], r["next_expected"], "sí" if r["active"] else "no",
         )
     console.print(t)

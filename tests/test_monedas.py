@@ -1,20 +1,27 @@
 """Cada base lleva una moneda, la fija el primer extracto y todo se escribe en ella. Datos inventados."""
 
+import contextvars
 import re
 
 import pytest
 
 from moooney import monedas
+from moooney.categorize.pipeline import KeyJob, apply_decider, build_questions, fill_subcategories
+from moooney.categorize.second_opinion import build_batch_prompt
+from moooney.categorize.taxonomy import load_taxonomy
 from moooney.db import repo
 from moooney.dinero import eur
 from moooney.export import transactions_ofx
 from moooney.ingest import valores
 from moooney.ingest.load import ingest_file, undo_import
 from moooney.ingest.parse_santander import ParseError
-from moooney.llm.ocultos import Ocultos
+from moooney.ingest.reset import reset_data
+from moooney.llm.client import LLMError
+from moooney.llm.ocultos import Ocultos, visible
 from moooney.web.app import eur_cts, html_con_tildes
 from tests.conftest import FAKE_ROWS, make_santander_xlsx, make_settings
 from tests.test_bancos import _espera, _formulario, web  # noqa: F401
+from tests.test_periods import REPO_CONFIG
 
 OFX = """OFXHEADER:100
 <OFX><STMTRS><CURDEF>{moneda}<BANKACCTFROM><ACCTID>000000{cuenta}</BANKACCTFROM><BANKTRANLIST>
@@ -53,7 +60,7 @@ def test_cada_moneda_se_escribe_con_su_simbolo_y_sus_decimales():
     assert eur(5, 2, "EUR") == "5,00\u00a0€"
     monedas.usa("PLN")
     assert eur_cts(1234.5) == '1.234<small class="cts">,50</small>\u00a0zł'
-    assert html_con_tildes("<p>-82 zł, -5 $ y PARKING -2</p>") == "<p>−82 zł, −5 $ y PARKING -2</p>"
+    assert html_con_tildes("<p>-82 zł, -5\u00a0$ y PARKING -2 L</p>") == "<p>−82 zł, −5\u00a0$ y PARKING -2 L</p>"
 
 
 def test_un_extracto_lleva_una_sola_moneda():
@@ -109,6 +116,63 @@ def test_el_modelo_escribe_en_la_moneda_de_ahora():
     o.tapa("saldo", eur(5))
     assert o.rellena("{{saldo}} $ y {{saldo}} dólares") == "⟦saldo=5\u00a0$⟧ y ⟦saldo=5\u00a0$⟧"
     assert o.inventados("gastas 77 $", "[]") == ["77 $"]
+    assert visible(o.rellena("{{saldo}} dólares estadounidenses.")) == "5\u00a0$."
+    monedas.usa("JPY")
+    assert monedas.en_su_moneda("van en euros con coma decimal (1.234,56 €).") == "van en yenes sin decimales (1.234 ¥)."
+
+
+def test_en_euros_solo_los_euros_son_dinero():
+    o = Ocultos()
+    o.tapa("saldo", eur(5))
+    assert visible(o.rellena("Te quedan {{saldo}} reales")) == "Te quedan 5\u00a0€ reales"
+    assert o.inventados("Son 2 reales, 50 KM y 3 L de agua", "[]") == []
+    assert html_con_tildes("<p>BOTELLA -2 L · COCHE -50 KM</p>") == "<p>BOTELLA -2 L · COCHE -50 KM</p>"
+
+
+def test_al_modelo_le_llega_la_moneda_de_la_base(base):
+    conn, _ = base
+    _mete(base, "JPY")
+    clave = "INVENTED GROCER"
+    conn.execute("UPDATE transactions SET concept_clean = ? WHERE amount < 0", (clave,))
+    visto = []
+
+    class Decider:
+        def decide(self, estado, preguntas):
+            visto.append(estado)
+            raise LLMError("basta")
+
+    taxonomia = load_taxonomy(REPO_CONFIG / "categories.yaml")
+    job = KeyJob(key=clave, n=1, avg_amount=-1250.0, gap_days=None, op_type=None)
+    apply_decider(conn, [job], Decider(), taxonomia, build_questions(taxonomia))
+    conn.execute("INSERT INTO merchants (key, category, flow_type, source) VALUES (?, 'Alimentacion', 'expense', 'user')", (clave,))
+    fill_subcategories(conn, Decider(), taxonomia)
+    assert len(visto) == 2 and all("-1000 JPY" in v for v in visto)
+    assert '"importe_medio_jpy": -1000' in build_batch_prompt([job], taxonomia, {})
+
+
+@pytest.mark.parametrize("vacia", ["undo", "reset"])
+def test_una_base_vaciada_se_queda_sin_moneda(base, vacia):
+    conn, settings = base
+    _mete(base, "JPY")
+    assert monedas.guardada(conn) == "JPY"
+    undo_import(conn, settings, 1) if vacia == "undo" else reset_data(conn, settings)
+    assert monedas.guardada(conn) == "EUR"
+
+
+def test_en_una_peticion_manda_la_moneda_de_la_pagina(base):
+    """La página mira de paso otra base (¿está vacía la real?) y no por eso cambia de moneda."""
+    conn, settings = base
+    _mete(base, "JPY")
+
+    def peticion():
+        monedas.usa_la_de(settings.paths.db_path.parent / "no-existe.db")
+        repo.connect(settings.paths.db_path).close()
+        return monedas.actual().codigo
+
+    assert contextvars.copy_context().run(peticion) == "EUR"
+    monedas.usa(None)
+    repo.connect(settings.paths.db_path).close()
+    assert monedas.actual().codigo == "JPY"  # fuera de la web, la de la base que se abre
 
 
 def test_web_en_otra_moneda(web):  # noqa: F811

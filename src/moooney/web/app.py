@@ -621,13 +621,14 @@ _VISIBLES = re.compile(r'(?<=\s)(?:title|label|aria-label)="[^"]*"')  # al pasar
 _HTML_TAG = re.compile(r"""<script\b.*?</script>|<style\b.*?</style>|<[a-zA-Z/!](?:"[^"]*"|'[^']*'|[^>"'])*>""", re.S)
 
 
-_MENOS = re.compile(r"""(?<![^\s(«"])-(?=[\d.]+(?:,\d+)?\s?(?:%|""" + monedas.UNIDAD + "))")  # solo en importes y porcentajes: «PARKING -2» es un concepto del banco
+# Solo en importes y porcentajes: «PARKING -2» es un concepto del banco. El espacio duro lo pone `eur`, en cualquier moneda.
+_MENOS = r"""(?<![^\s(«"])-(?=[\d.]+(?:,\d+)?(?:\u00a0|\s?(?:%|UNIDAD)))"""
 
 
 def _escribe(texto: str) -> str:
     """Tildes de las categorías, el menos de verdad («−82 €»), tan ancho como el «+», y el «%» pegado a su cifra, que no salte de línea. Solo
     al pintar: los datos llevan guion y espacio."""
-    return _MENOS.sub("−", con_tildes(texto)).replace(" %", "\u00a0%")
+    return monedas.con_unidad(_MENOS).sub("−", con_tildes(texto)).replace(" %", "\u00a0%")
 
 
 def html_con_tildes(html_text: str) -> str:
