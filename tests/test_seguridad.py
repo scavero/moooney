@@ -2,6 +2,7 @@
 
 import html
 import re
+import time
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from fastapi.testclient import TestClient
 from moooney import envfile
 from moooney.demo import build_demo
 from moooney.export import _texto
+from moooney.ingest.tablas import lee_tabla
 from moooney.web import auth
 from moooney.web.app import HERE, create_app, md_html
 from tests.test_phase5 import REPO_CONFIG
@@ -156,3 +158,11 @@ def test_la_direccion_no_cuela_codigo_en_la_cola_de_comercios(app_con_clave):
         r = c.get("/merchants", params={"mode": "a');alert(1);//", "queue": "b');alert(2);//"})
     al_corregir = [html.unescape(x) for x in re.findall(r'hx-on::after-request="([^"]*)"', r.text)]  # lo que evaluaría htmx
     assert al_corregir and all("');alert" not in x for x in al_corregir)
+
+
+def test_un_fichero_pequeno_no_deja_la_web_colgada():
+    """Con 40 almohadillas, 100 bytes, buscar si era un QIF no terminaba nunca y paraba todas las páginas."""
+    antes = time.perf_counter()
+    lee_tabla(b"# " * 26 + b"1;2\n3;4\n")
+    assert time.perf_counter() - antes < 2
+    assert lee_tabla(b"# de prueba\n\n# otra\n!Type:Bank\nD01/10/2026\nT-1.00\nPX\n^\n")[0] == "QIF"

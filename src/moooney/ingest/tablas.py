@@ -120,7 +120,7 @@ def lee_tabla(content: bytes) -> tuple[str, list[tuple]]:
         return _read_rows(content, ParserSettings(columns={c: [] for c in ("date", "value_date", "concept", "amount", "balance")}))
     t = texto(content)
     inicio = t.lstrip()[:2000].lower()
-    if re.match(r"(?:#.*\s+)*!(?:type|account|option|clear)", inicio):
+    if re.match(r"(?:#[^\n]*\n\s*)*!(?:type|account|option|clear)", inicio):
         return "QIF", _qif(t)
     if inicio.startswith("<"):
         if "<table" not in t.lower():
