@@ -2,7 +2,7 @@
 
 ## 2.4.0 · 2026-12-30
 
-- **Cuentas en cualquier moneda, no solo en euros.** La fija tu primer extracto, y toda la app pasa a usarla: símbolo, decimales y a partir
+- **Cuentas en 67 monedas, no solo en euros.** La fija tu primer extracto, y toda la app pasa a usarla: símbolo, decimales y a partir
   de qué importe se avisa. Un extracto en otra se rechaza en vez de sumarse mal.
 - Si el banco solo escribe «$», «kr» o «¥», se pregunta qué moneda es. Si el fichero trae varias, eliges cuál se carga y se dice cuántas filas
   quedan fuera.
