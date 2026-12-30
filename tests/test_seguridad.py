@@ -15,6 +15,7 @@ from moooney import cli, envfile
 from moooney.demo import build_demo
 from moooney.export import _texto
 from moooney.ingest import parse_santander
+from moooney.ingest.formatos import lee_formato
 from moooney.ingest.tablas import lee_tabla
 from moooney.llm.client import BASE_URL_ENV, MODEL_ENV
 from moooney.web import auth
@@ -235,3 +236,11 @@ def test_desde_este_equipo_no_se_finge_ser_el_proxy(tmp_path, monkeypatch):
         cabeceras = {"Remote-User": "ana", "X-Forwarded-For": "10.0.0.5"}
         return TestClient(servidor.loaded_app, client=(desde, 5000)).get("/transactions", headers=cabeceras).status_code
     assert entra("127.0.0.1") == 401 and entra("10.0.0.5") == 200
+
+
+@pytest.mark.parametrize("codificacion", ["utf-8", "utf-16"])
+def test_un_xml_con_entidades_se_rechaza(codificacion):
+    xml = f'''<?xml version="1.0" encoding="{codificacion}"?><!DOCTYPE d [<!ENTITY a "TIENDA">]>
+        <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">&a;</Document>'''
+    with pytest.raises(parse_santander.ParseError, match="definiciones"):
+        lee_formato(xml.encode(codificacion))

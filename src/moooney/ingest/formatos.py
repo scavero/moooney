@@ -54,7 +54,7 @@ def _ofx(t: str, monedas: set) -> list[dict]:
 # ---------- CAMT ----------
 
 def _camt(content: bytes, monedas: set) -> list[dict]:
-    if b"<!DOCTYPE" in content or b"<!ENTITY" in content:
+    if b"<!DOCTYPE" in (plano := content.replace(b"\0", b"")) or b"<!ENTITY" in plano:  # sin los ceros de UTF-16, que las escondían
         raise ParseError(_("el XML trae definiciones que un extracto no lleva"))
     try:
         raiz = ET.fromstring(content)
