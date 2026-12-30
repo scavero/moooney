@@ -1,0 +1,23 @@
+# moooney sin clonar nada. Guarda este fichero como compose.yml y ejecuta:   docker compose up -d
+# Luego abre http://127.0.0.1:8765 (solo se ve desde este equipo).
+services:
+  moooney:
+    image: ghcr.io/scavero/moooney:latest
+    ports: ["127.0.0.1:8765:8765"]
+    environment:
+      MOOONEY_HOME: /moooney  # datos y configuración, juntos en el volumen
+    volumes: ["datos:/moooney"]
+    extra_hosts: ["host.docker.internal:host-gateway"]  # para un modelo en tu equipo, fuera de Docker
+    # sin privilegios y de solo lectura, salvo el volumen y lo temporal
+    read_only: true
+    tmpfs: [/tmp, /app/data, /app/config, /app/reports]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+    restart: unless-stopped
+
+volumes:
+  datos:
