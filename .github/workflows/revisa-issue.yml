@@ -1,0 +1,23 @@
+# Avisa si una issue o un comentario parece llevar datos bancarios. El texto no se interpola en ningún `run:`:
+# el script lo lee del fichero del evento (variable de entorno GITHUB_EVENT_PATH).
+name: revisa-issue
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  revisa:
+    if: github.event.sender.type != 'Bot'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - run: python3 .github/scripts/revisa_issue.py
+        env:
+          GH_TOKEN: ${{ github.token }}
