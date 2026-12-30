@@ -758,7 +758,7 @@ def test_lo_que_no_tiene_categoria_se_avisa(client):
         con.execute("INSERT INTO transactions (fingerprint, date, concept, concept_clean, amount, account, created_at)"
                     " VALUES ('x1', '2026-10-01', 'TIENDA INVENTADA', 'TIENDA INVENTADA', -1234.5, 'c', 't')")
     page = _html(client, "/transactions", category="(sin categoría)")
-    assert "1 sin categoría, −1.234,50 €, que no suma<" in page
+    assert "1 sin categoría, −1.234,50 €, que cuenta por su signo<" in page
     assert "<dt>Concepto</dt><dd>TIENDA INVENTADA</dd>" in page  # entero, para quien no puede ver el `title`
     page = _html(client, "/merchants")
     assert "1 movimiento sin categoría" in page and "Sin dudosos" not in page

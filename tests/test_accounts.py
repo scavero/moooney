@@ -34,4 +34,4 @@ def test_saldo_total_es_la_suma_del_ultimo_saldo_de_cada_cuenta(tmp_path):
 def test_filtro_por_cuenta(tmp_path):
     conn = _db(tmp_path)
     assert transactions_page(conn, account="bbva").total == 2
-    assert transactions_totals(conn, account="****1111")["expenses"] == 0.0  # sin flow_type no cuenta como gasto
+    assert transactions_totals(conn, account="****1111")["expenses"] == 30.0  # sin categoría cuenta por su signo

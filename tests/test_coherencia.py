@@ -250,7 +250,7 @@ def _libro(seed, rng_meses=27):
             movs.append((dia(), -r.randint(2, 300) * 50, k, c, "card_settlement" if "COBRO" in k else "expense", "banco A"))
         if r.random() < 0.45 or i == rng_meses - 1:  # devuelto más de lo comprado ese mes
             k, c = r.choice(tiendas)
-            movs.append((dia(), r.randint(100, 900) * 50, "DEVOLUCION " + k, c, "expense", "banco B"))
+            movs.append((dia(), r.randint(100, 900) * 50, "DEVOLUCION " + k, c, "expense" if c else "income", "banco B"))
         if r.random() < 0.3:  # comprado y devuelto: la categoría queda en cero
             movs += [(dia(), s * 7950, p + "CURSO FALSO", "Educacion", "expense", "banco A") for s, p in ((-1, ""), (1, "DEVOLUCION "))]
         if r.random() < 0.3:
@@ -273,7 +273,7 @@ def monta(carpeta, movs):
         conn.executemany(
             "INSERT INTO transactions (fingerprint, date, concept, concept_clean, amount, account, created_at, category, flow_type,"
             " confidence) VALUES (?, ?, 'X', ?, ?, ?, 't', ?, ?, 1.0)",
-            [(f"f{i}", d, k, c / 100, cta, cat, f) for i, (d, c, k, cat, f, cta) in enumerate(movs)])
+            [(f"f{i}", d, k, c / 100, cta, cat, f) for i, (d, c, k, cat, f, cta) in enumerate((*m[:4], m[4] if m[3] else None, m[5]) for m in movs)])  # sin categoría, el flujo lo pone la base
     return ajustes, conn
 
 

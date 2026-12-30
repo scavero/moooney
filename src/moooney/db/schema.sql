@@ -90,6 +90,15 @@ CREATE TABLE IF NOT EXISTS llm_calls (
     payload_hash  TEXT
 );
 
+-- Un movimiento sin categoría cuenta por su signo hasta que la tenga. Está aquí, y no en cada sentencia que deja el flujo vacío, para que
+-- ninguna suma pueda perderlo. En una tarjeta lo que entra es una devolución o su pago: resta gasto, no es un ingreso.
+CREATE TRIGGER IF NOT EXISTS flujo_al_entrar AFTER INSERT ON transactions WHEN NEW.flow_type IS NULL BEGIN
+    UPDATE transactions SET flow_type = CASE WHEN amount > 0 AND account NOT LIKE 'tarjeta%' THEN 'income' ELSE 'expense' END WHERE id = NEW.id;
+END;
+CREATE TRIGGER IF NOT EXISTS flujo_al_vaciar AFTER UPDATE OF flow_type ON transactions WHEN NEW.flow_type IS NULL BEGIN
+    UPDATE transactions SET flow_type = CASE WHEN amount > 0 AND account NOT LIKE 'tarjeta%' THEN 'income' ELSE 'expense' END WHERE id = NEW.id;
+END;
+
 CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
 CREATE INDEX IF NOT EXISTS idx_transactions_account_date ON transactions(account, date);
 CREATE INDEX IF NOT EXISTS idx_transactions_category ON transactions(category);

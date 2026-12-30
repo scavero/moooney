@@ -54,6 +54,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_alerts_dedup ON alerts(dedup_key)"
     )
+    # los que entraron antes de contar por su signo: al vaciarles otra vez el flujo, lo rellena el disparador
+    if conn.execute("SELECT 1 FROM transactions WHERE flow_type IS NULL LIMIT 1").fetchone():
+        conn.execute("UPDATE transactions SET flow_type = NULL WHERE flow_type IS NULL")
 
 
 # ---------- imports ----------

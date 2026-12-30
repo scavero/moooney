@@ -9,7 +9,7 @@
 <div id="movs-head">
 <div class="topbar">
   <div><h1>Movimientos</h1><div class="subtitle">{{ totals.n|cuantos('movimiento') }} · ingresos <strong class="pos">{{ totals.income|eur_cts }}</strong> · gastos <strong class="neg">{{ totals.expenses|eur_cts }}</strong> · neto <strong class="{{ 'pos' if totals.net >= 0 else 'neg' }}">{{ ('+' if totals.net > 0 else '') ~ (totals.net|eur_cts) }}</strong></div>
-    {% if totals.sin_n or totals.fuera_n %}<div class="subtitle">{% if totals.sin_n %}{{ totals.sin_n|miles }} sin categoría, {{ totals.sin_total|eur(2) }}, que no {{ 'suma' if totals.sin_n == 1 else 'suman' }}{% endif %}{{ ' · ' if totals.sin_n and totals.fuera_n }}
+    {% if totals.sin_n or totals.fuera_n %}<div class="subtitle">{% if totals.sin_n %}{{ totals.sin_n|miles }} sin categoría, {{ totals.sin_total|eur(2) }}, que {{ 'cuenta' if totals.sin_n == 1 else 'cuentan' }} por su signo{% endif %}{{ ' · ' if totals.sin_n and totals.fuera_n }}
       {%- if totals.fuera_n %}{{ totals.fuera_n|miles }} en traspasos{{ ', inversión y pagos de tarjeta ya contados' if totals.fuera_tarjeta else ' e inversión' }}, {{ totals.fuera_total|eur(2) }}, que no {{ 'suma' if totals.fuera_n == 1 else 'suman' }}{% endif %}</div>{% endif %}</div>
   {% macro exporta() %}
   <a class="btn ghost" href="{{ tx_url('/transactions/export.csv', group='') }}" hx-boost="false" title="{{ totals.n|cuantos('movimiento') }} del filtro, para Excel">Exportar CSV</a>

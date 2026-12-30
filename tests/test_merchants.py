@@ -153,7 +153,7 @@ def test_lo_que_sale_de_sin_clave_no_hereda_su_categoria(tmp_path):
     rebuild_clean_keys(conn)
     assert [tuple(r) for r in conn.execute("SELECT concept_clean, category, flow_type FROM transactions WHERE fingerprint LIKE 's%'"
                                            " ORDER BY fingerprint")] == [
-        ("ACCIONES EMPRESA INVENTADA", None, None), ("SIN CLAVE", "Transporte", "expense")]
+        ("ACCIONES EMPRESA INVENTADA", None, "expense"), ("SIN CLAVE", "Transporte", "expense")]
     assert repo.get_merchant(conn, "ACCIONES EMPRESA INVENTADA") is None
 
 

@@ -399,16 +399,16 @@ def day_totals(conn: sqlite3.Connection, rows: list, *, month=None, category=Non
 
 def transactions_totals(conn: sqlite3.Connection, *, month=None, category=None, flow=None, key=None, q=None,
                         account=None, dates=None) -> dict:
-    """Ingresos, gastos y neto de TODO el filtro (no solo de la página visible), y lo que no suma: lo que aún no tiene categoría
-    (`sin_*`) y lo que no es ingreso ni gasto (`fuera_*`; `fuera_tarjeta`, si entre ello hay pagos de tarjeta ya contados)."""
+    """Ingresos, gastos y neto de TODO el filtro (no solo de la página visible), lo que aún no tiene categoría y cuenta por su signo
+    (`sin_*`), y lo que no suma por no ser ingreso ni gasto (`fuera_*`; `fuera_tarjeta`, si entre ello hay pagos de tarjeta ya contados)."""
     sql_where, params = _transactions_where(conn, month, category, flow, key, q, account, dates)
     ph = ",".join("?" for _ in EXPENSE_FLOWS)
     row = conn.execute(
         f"""
         SELECT COALESCE(SUM(CASE WHEN t.flow_type = 'income' THEN t.amount END), 0) AS income,
                COALESCE(-SUM(CASE WHEN t.flow_type IN ({ph}) THEN t.amount END), 0) AS expenses,
-               COUNT(*) AS n, COUNT(*) - COUNT(t.flow_type) AS sin_n,
-               COALESCE(SUM(CASE WHEN t.flow_type IS NULL THEN t.amount END), 0) AS sin_total,
+               COUNT(*) AS n, COUNT(*) - COUNT(t.category) AS sin_n,
+               COALESCE(SUM(CASE WHEN t.category IS NULL THEN t.amount END), 0) AS sin_total,
                COUNT(CASE WHEN t.flow_type NOT IN ('income', {ph}) THEN 1 END) AS fuera_n,
                COALESCE(SUM(CASE WHEN t.flow_type NOT IN ('income', {ph}) THEN t.amount END), 0) AS fuera_total,
                COUNT(CASE WHEN t.flow_type = 'card_settlement_covered' THEN 1 END) AS fuera_tarjeta
