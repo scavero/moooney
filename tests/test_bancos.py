@@ -453,6 +453,7 @@ def test_al_azar_o_se_lee_bien_o_se_avisa(semilla):
             bien += 1
         elif not dudas and not c["descuadres"]:
             assert indetectable, (fichero.decode(), leido)  # signo al revés sin saldo: la página pide mirarlo
+    print(f"semilla {semilla}: {bien} de 60 leídos igual que se escribieron")  # con `pytest -s`: docs/RELIABILITY.md
     assert bien >= 45
 
 

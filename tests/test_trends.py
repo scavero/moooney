@@ -171,6 +171,7 @@ def test_el_rango_acierta_ocho_de_cada_diez():
                     for grupo in (f"a {h + 1} meses", f"{n} de historia", clase):
                         dentro[grupo].append(lo <= xs[n + 1 + h] <= hi)
     acierto = {g: sum(v) / len(v) for g, v in dentro.items()}
+    print({g: f"{a:.1%}" for g, a in acierto.items()})  # se ve con `pytest -s`: es la medida de docs/RELIABILITY.md
     assert all(0.72 <= a <= 0.88 for a in acierto.values()), acierto  # lo más difícil, un gasto que va a la deriva: 73 %
     assert all(0.77 <= acierto[f"a {h} meses"] <= 0.85 for h in (1, 2, 3)), acierto
 
