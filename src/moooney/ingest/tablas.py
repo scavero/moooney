@@ -1,4 +1,4 @@
-"""De un fichero cualquiera a filas de celdas: Excel, CSV, tabla HTML con extensión .xls y QIF.
+"""De un fichero cualquiera a filas de celdas: Excel, CSV, tabla HTML con extensión .xls, QIF y PDF (tabla_pdf.py).
 
 Aquí solo se separan las celdas. Qué es cada columna lo dice un perfil (perfil.py). OFX y CAMT.053 no pasan por
 aquí: ya dicen qué es cada dato (formatos.py).
@@ -16,6 +16,7 @@ from moooney.ingest.parse_santander import OLE_MAGIC, ParseError, _read_rows, no
 
 ZIP_MAGIC = b"PK\x03\x04"
 EXCEL_MAGIC = (OLE_MAGIC, ZIP_MAGIC)
+PDF_MAGIC = b"%PDF-"
 
 
 def _columnas(content: bytes, codificacion: str) -> int:
@@ -118,6 +119,10 @@ def lee_tabla(content: bytes) -> tuple[str, list[tuple]]:
     """(nombre de la hoja o del formato, filas)."""
     if content.startswith(EXCEL_MAGIC):
         return _read_rows(content, ParserSettings(columns={c: [] for c in ("date", "value_date", "concept", "amount", "balance")}))
+    if content.startswith(PDF_MAGIC):
+        from moooney.ingest.tabla_pdf import filas_pdf  # aquí: usa perfil.py, que se carga después
+
+        return "PDF", filas_pdf(content)
     t = texto(content)
     inicio = t.lstrip()[:2000].lower()
     if re.match(r"(?:#[^\n]*\n\s*)*!(?:type|account|option|clear)", inicio):

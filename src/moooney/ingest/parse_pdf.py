@@ -7,19 +7,17 @@ el saldo inicial se suma cada importe y tiene que salir cada saldo impreso. Si n
 """
 
 import re
-from io import BytesIO
-
-from pypdf import PdfReader
 
 from moooney.idioma import _, ngettext
 from moooney.ingest.banks import clean_concept
+from moooney.ingest.letras_pdf import MAX_LETRAS, abre, lineas_pdf
 from moooney.ingest.parse_santander import (
+    HeaderError,
     InspectResult,
     ParseError,
     parse_date_value,
 )
 
-MAGIC = b"%PDF-"
 _DIA = r"\d{2}-\d{2}-\d{2}"
 _IMPORTE = r"(\d{1,3}(?:\.\d{3})*,\d{2})\s?([DH])"
 MOVIMIENTO = re.compile(rf"\s*\d?\s*(?:({_DIA})\s+)?({_DIA})\s+({_DIA})\s+(?:\d{{1,4}}\s+)?(?:\d+\s{{2,}})?(?=\S)")
@@ -40,10 +38,12 @@ def _iso(dia: str) -> str:
 
 def _paginas(content: bytes) -> list[str]:
     try:
-        pdf = PdfReader(BytesIO(content))
-        if pdf.is_encrypted and not pdf.decrypt(""):
-            raise ParseError(_("el PDF tiene contraseña"))
-        return [p.extract_text(extraction_mode="layout") for p in pdf.pages]
+        paginas: list[str] = []
+        for p in abre(content).pages:
+            paginas.append(p.extract_text(extraction_mode="layout"))
+            if sum(map(len, paginas)) > MAX_LETRAS:  # rellena los huecos con espacios: una letra muy lejos ocupa miles
+                raise ParseError(_("el PDF es demasiado grande para ser un extracto"))
+        return paginas
     except ParseError:
         raise
     except Exception:  # un PDF roto falla de muchas formas, y el detalle podría llevar texto del extracto
@@ -51,12 +51,10 @@ def _paginas(content: bytes) -> list[str]:
 
 
 def inspect_pdf(content: bytes) -> InspectResult:
+    if "EXTRACTODECUENTASPERSONALES" not in "".join(p.texto for ln in lineas_pdf(content) for p in ln.palabras):  # esto ya pone los topes
+        raise HeaderError(_("el PDF no es un «Extracto de cuentas personales» del Santander"))
     paginas = _paginas(content)
     todo = "\n".join(paginas)
-    if not todo.strip():
-        raise ParseError(_("el PDF no tiene texto que se pueda seleccionar: parece escaneado"))
-    if "EXTRACTODECUENTASPERSONALES" not in re.sub(r"\s", "", todo):
-        raise ParseError(_("el PDF no es un «Extracto de cuentas personales» del Santander"))
     cuenta = re.sub(r"\D", "", m[1]) if (m := CUENTA.search(todo)) else ""
     if len(cuenta) < 4:
         raise ParseError(_("no encuentro el número de la cuenta en el PDF"))

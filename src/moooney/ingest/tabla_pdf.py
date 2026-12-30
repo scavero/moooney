@@ -1,0 +1,944 @@
+"""De un extracto en PDF, sea del banco que sea, a las mismas filas que daría su Excel. Sin plantillas por banco.
+
+Un PDF no tiene celdas, solo palabras con su sitio (letras_pdf.py). La tabla sale de los nombres de columna que ya se conocen (columnas.py)
+y de dónde caen fechas e importes; sin nombres, solo de lo segundo. Lo demás (signo, decimales, moneda, revisión) es el camino
+de siempre, perfil.py. Los saldos inicial y final del extracto van aparte, en `Filas.extremos`: con ellos o con los de cada fila se
+comprueba que no falta ni sobra nada, y lo que no se puede comprobar no entra sin que lo mire una persona.
+"""
+
+import re
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from itertools import combinations, pairwise, product
+from statistics import median
+from typing import NamedTuple
+
+from moooney.idioma import _
+from moooney.ingest.columnas import ALIAS, TODOS
+from moooney.ingest.letras_pdf import Linea, Palabra, lineas_pdf, pies
+from moooney.ingest.parse_santander import IBAN_RE, ParseError, _iban_valido, normalize_name
+from moooney.ingest.perfil import _titulo
+from moooney.ingest.valores import (
+    CODIGOS,
+    _mes,
+    decimal_de,
+    es_fecha,
+    lee_fecha,
+    lee_importe,
+    moneda_escrita,
+)
+
+
+class Filas(list):
+    """Las filas de `lee_tabla` y lo que un PDF dice fuera de la tabla."""
+
+    extremos: list[tuple[str, str]] = []  # (saldo inicial, saldo final) que pone el extracto, como los escribe; «» el que no pone
+    fuera: int = 0  # movimientos de otras tablas del documento, con otras columnas, que no se cargan
+
+
+# ---------- importes y fechas dentro de una línea ----------
+
+_MON = rf"(?:[€£$¥₽₺₴₹₩₪₱₦₫฿₲]|(?:R|US|MX|CA?|AU?|NZ|HK|S)\$|(?:{CODIGOS}|EUROS?|Kč|zł|Ft|kr\.?|лв\.?|руб\.?))"
+_MARCA = r"(?:CR|DR|DB|[DHCS]|[-+\u2212\u2013])"
+_CIFRA = r"(?:\d{1,3}(?:[ .,'’]\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)?[.,]\d{2}"
+_ENTERO = r"(?:\d{1,3}(?:[ .,'’]\d{3})+|\d{1,9})"
+_IMPORTE, _IMPORTE_ENTERO = (re.compile(rf"(?i)[-+\u2212\u2013(]?\s?(?:{_MON}\s?)?[-+\u2212\u2013(]?\s?{c}\s?\)?\s?(?:{_MON}\s?)?(?:{_MARCA}\.?)?(?:\s?{_MON})?")
+                             for c in (_CIFRA, _ENTERO))
+# dentro de una columna de importes, también «445», «90,350» o «5.5»
+_FLOJO = re.compile(rf"(?i)[-+\u2212\u2013(]?\s?(?:{_MON}\s?)?(?:{_ENTERO}|\d*[.,]\d)\s?\)?\s?(?:{_MON}\s?)?(?:{_MARCA}\.?)?")
+_CORTA = re.compile(r"(\d{1,2})[./\- ](\d{1,2})\.?")
+_CORTA_MES = re.compile(r"(\d{1,2})(?:st|nd|rd|th|\.)?[ ./\-]?(?:de )?([^\W\d]{3,10})\.?")
+_CORTA_MES_DELANTE = re.compile(r"([^\W\d]{3,10})\.? (\d{1,2})(?:st|nd|rd|th)?")
+_ENTERA = re.compile(r"\d{4}[./\- ]\d{1,2}[./\- ]\d{1,2}\.?|\d{1,2}[./\- ]\d{1,2}[./\- ](?:\d{4}|\d{2})\.?|\d{8}|[^\W\d]{3,10}\.? \d{1,2},? \d{4}|"
+                     r"\d{1,2}(?:st|nd|rd|th|\.)?[ ./\-]?(?:de )?[^\W\d]{3,10}\.?,?[ ./\-]?(?:de )?(?:\d{4}|\d{2})")
+_HORA = re.compile(r"\d{1,2}:\d{2}(?::\d{2})?h?")
+
+
+def _mes_o_nada(s: str) -> int:
+    try:
+        return _mes(s)
+    except ParseError:
+        return 0
+
+
+def _dia_sin_anio(s: str) -> tuple[str, str] | None:
+    """(«12/03», «») o («3 Jan», «con mes»), listo para ponerle el año detrás. None si no es una fecha sin año."""
+    if m := _CORTA.fullmatch(s):
+        a, b = int(m[1]), int(m[2])
+        return (f"{m[1]}/{m[2]}/", "") if 1 <= min(a, b) <= 12 and max(a, b) <= 31 else None
+    if (m := _CORTA_MES.fullmatch(s)) and _mes_o_nada(m[2]) and 1 <= int(m[1]) <= 31:
+        return f"{m[1]} {m[2]} ", "con mes"
+    if (m := _CORTA_MES_DELANTE.fullmatch(s)) and _mes_o_nada(m[1]) and 1 <= int(m[2]) <= 31:
+        return f"{m[2]} {m[1]} ", "con mes"
+    return None
+
+
+class Trozo(NamedTuple):
+    """Unas palabras seguidas que son una sola cosa: un importe, una fecha, un título."""
+    x0: float
+    x1: float
+    desde: int  # palabras de la línea
+    hasta: int
+    texto: str
+
+
+def _trozo(ps: list[Palabra], i: int, j: int) -> Trozo:
+    return Trozo(ps[i].x0, ps[j - 1].x1, i, j, " ".join(p.texto for p in ps[i:j]))
+
+
+def _seguidas(ps: list[Palabra], i: int, cuantas: int, hueco: float) -> Iterable[int]:
+    """Hasta qué palabra llega cada tramo que empieza en `i`, del más largo al más corto, sin saltarse un hueco de columna."""
+    j = i + 1
+    while j < len(ps) and j - i < cuantas and ps[j].x0 - ps[j - 1].x1 <= hueco * ps[j].alto:
+        j += 1
+    return range(j, i, -1)
+
+
+def _importes(ps: list[Palabra], entero: bool = False) -> list[Trozo]:
+    patron, out, i = _IMPORTE_ENTERO if entero else _IMPORTE, [], 0
+    while i < len(ps):
+        for j in _seguidas(ps, i, 6, 1.2):
+            t = _trozo(ps, i, j)
+            # los miles separados por un espacio van muy juntos, un carácter como mucho: «REF 12 345,00» son dos cosas
+            if patron.fullmatch(t.texto) and all(ps[k + 1].x0 - ps[k].x1 < 0.62 * ps[k].alto for k in range(i, j - 1)
+                                                 if ps[k].texto[-1].isdigit() and ps[k + 1].texto[0].isdigit()):
+                out.append(t)
+                i = j - 1
+                break
+        i += 1
+    return out
+
+
+def _fechas(ps: list[Palabra]) -> list[Trozo]:
+    out, i = [], 0
+    while i < len(ps):
+        for j in _seguidas(ps, i, 4, 1.0):
+            t = _trozo(ps, i, j)
+            if re.search(r"\d", t.texto) and (_dia_sin_anio(t.texto) or _ENTERA.fullmatch(t.texto) and es_fecha(t.texto)):
+                out.append(t)
+                i = j - 1
+                break
+        i += 1
+    return out
+
+
+# ---------- la cabecera ----------
+
+_DE_FECHA = {*ALIAS["fecha"], *ALIAS["fecha_valor"], "valor", "value"}
+_DE_DINERO = {a for c in ("importe", "cargo", "abono", "saldo", "comision") for a in ALIAS[c]}
+_MOVIDO = {a for c in ("importe", "cargo", "abono") for a in ALIAS[c]}
+_PALABRAS_FECHA = {p for a in ALIAS["fecha"] for p in a.split()}
+_PALABRAS_DINERO = {p for a in _MOVIDO for p in a.split()}
+
+
+@dataclass
+class Celda:
+    x0: float
+    x1: float
+    texto: str
+    nombre: str = ""  # el alias conocido, o «»
+
+
+@dataclass
+class Seccion:
+    """Una cabecera y las líneas que lleva debajo, hasta la siguiente."""
+    celdas: list[Celda]
+    lineas: list[Linea] = field(default_factory=list)
+    titulo: str = ""  # la línea de encima: «Deposits», «Checks paid (continued)»
+    antes: list[Linea] = field(default_factory=list)  # lo que hay entre la tabla anterior y esta cabecera
+    corre: float = 0.0  # cuánto se ha movido respecto a la primera
+
+    @property
+    def firma(self) -> tuple[str, ...]:
+        return tuple(normalize_name(c.texto) for c in self.celdas)
+
+
+def _nombres(ps: list[Palabra]) -> list[Celda]:
+    """Los títulos de una línea: el nombre conocido más largo y, lo que no se conoce, por los huecos."""
+    out: list[Celda] = []
+    i = 0
+    while i < len(ps):
+        for j in _seguidas(ps, i, 5, 1.2):
+            t = _trozo(ps, i, j)
+            if (n := _titulo(t.texto)) in TODOS:
+                a = out[-1] if out else None
+                if a and t.x0 - a.x1 < 0.7 * ps[i].alto and a.nombre in _MOVIDO and n in _MOVIDO and (a.nombre in ALIAS["importe"]) != (n in ALIAS["importe"]):
+                    # «Betrag Soll», «Debit amount»: manda la palabra que dice si entra o sale
+                    a.x1, a.texto, a.nombre = t.x1, *((a.texto, a.nombre) if n in ALIAS["importe"] else (t.texto, n))
+                    break
+                out.append(Celda(t.x0, t.x1, t.texto, n))
+                break
+        else:
+            j = i + 1
+            p, a = ps[i], out[-1] if out else None
+            if not re.search(r"\w|[€£$]", p.texto):
+                pass
+            elif a and p.x0 - a.x1 < 0.7 * p.alto:
+                a.x1 = p.x1
+                if not a.nombre:
+                    a.texto += " " + p.texto
+                elif m := moneda_escrita(p.texto.strip("()"), titulo=True):  # «Betrag in EUR»
+                    a.texto = f"{a.texto} ({m})"
+            else:
+                out.append(Celda(p.x0, p.x1, p.texto))
+        i = j
+    return out
+
+
+def _cabecera(ventana: list[Linea]) -> tuple[int, list[Celda]]:
+    """(cuántos títulos conocidos, celdas) si esas líneas son la cabecera de una tabla de movimientos; (0, []) si no."""
+    if len(ventana) == 1:
+        celdas = _nombres(ventana[0].palabras)
+    else:
+        grupos: list[list[Palabra]] = []  # las palabras de cada columna, de arriba abajo
+        for ln in ventana:
+            juntas: list[list[Palabra]] = []
+            for p in ln.palabras:
+                if juntas and p.x0 - juntas[-1][-1].x1 < 0.7 * p.alto:
+                    juntas[-1].append(p)
+                else:
+                    juntas.append([p])
+            for s in juntas:
+                encima = [g for g in grupos if min(p.x0 for p in g) < s[-1].x1 and s[0].x0 < max(p.x1 for p in g)]
+                if encima:
+                    encima[0] += [p for g in encima[1:] for p in g] + s
+                    grupos = [g for g in grupos if not any(g is e for e in encima[1:])]
+                else:
+                    grupos.append(s)
+        celdas = []
+        for g in sorted(grupos, key=lambda g: min(p.x0 for p in g)):
+            texto = " ".join(p.texto for p in g)
+            una = [c for c in _nombres(g) if c.nombre] if len({p.y for p in g}) == 1 else []
+            if (n := _titulo(texto)) in TODOS or not una:
+                if n not in TODOS:  # «Fecha» encima de «Date»: vale el primero que se conozca
+                    n = next((c.nombre for p in range(len(g)) for q in range(len(g), p, -1)
+                              if (c := Celda(0, 0, "", _titulo(" ".join(w.texto for w in g[p:q])))).nombre in TODOS), "")
+                    texto = f"{n} ({texto})" if n else texto
+                celdas.append(Celda(min(p.x0 for p in g), max(p.x1 for p in g), texto, n))
+            else:
+                celdas += una
+    conocidas = [c.nombre for c in celdas if c.nombre]
+    palabras = sum(len(ln.palabras) for ln in ventana)
+    if len(set(conocidas)) < 2 or not any(c in ALIAS["fecha"] for c in conocidas) or not any(c in _MOVIDO for c in conocidas):
+        return 0, []
+    if len(celdas) > 25 or sum(c.nombre in _DE_DINERO for c in celdas) > 8:  # ningún extracto; y casar títulos con importes no acabaría nunca
+        return 0, []
+    # una frase que habla de «la fecha y el importe» no es una cabecera
+    if sum(len(c.texto.split()) for c in celdas if c.nombre) < 0.5 * palabras or len(set(conocidas)) == 2 and palabras > 7:
+        return 0, []
+    return len(set(conocidas)), celdas
+
+
+_CADA_DIA = re.compile(r"\b(?:daily|diarios?|diaria|journaliers?|quotidiens?|taglich\w*|tages\w*|giornalier[oi]|dagelijks\w*|dzienn\w*|ledger)\b")
+
+
+def _de_saldos(cabecera: list[Linea], titulo: str = "") -> bool:
+    """«Fecha Saldo Fecha Saldo», o «Fecha Importe» bajo «Daily ending balance»: una tabla de saldos diarios. Lo que va debajo no son movimientos."""
+    if _CADA_DIA.search(titulo) and re.search(rf"\b{_N_SALDO}s?\b|salden", titulo):
+        return True
+    nombres = [c.nombre for c in _nombres(cabecera[0].palabras)]
+    return len(nombres) > 1 and all(n in ALIAS["fecha"] or n in ALIAS["saldo"] and n not in _MOVIDO for n in nombres) and any(n in ALIAS["saldo"] for n in nombres)
+
+
+def _secciones(lineas: list[Linea]) -> tuple[list[Linea], list[Seccion]]:
+    """(lo que va antes de la primera cabecera, las tablas)."""
+    posibles = []
+    for i, _ln in enumerate(lineas):
+        for n in (1, 2, 3):
+            v = lineas[i:i + n]
+            if len(v) < n or v[0].pagina != v[-1].pagina or any(b.y - a.y > 2.2 * max(a.alto, b.alto) for a, b in pairwise(v)) or _importes(v[-1].palabras):
+                break
+            palabras = {normalize_name(p.texto).strip("()/*") for ln in v for p in ln.palabras}
+            if palabras & _PALABRAS_FECHA and palabras & _PALABRAS_DINERO and (nota := _cabecera(v))[0]:
+                posibles.append((-nota[0], n, i, nota[1]))
+    inicio: dict[int, tuple[int, list[Celda]]] = {}
+    tomadas: set[int] = set()
+    for _nota, n, i, celdas in sorted(posibles, key=lambda p: p[:3]):
+        if not tomadas & set(range(i, i + n)):
+            tomadas |= set(range(i, i + n))
+            inicio[i] = n, celdas
+    antes: list[Linea] = []
+    secciones: list[Seccion] = []
+    diarios: set[tuple[str, ...]] = set()
+    i = 0
+    while i < len(lineas):
+        if i in inicio:
+            n, celdas = inicio[i]
+            titulo = re.sub(r"\W*\b(continued|cont|suite|fortsetzung|continuacion|segue)\b\W*", "", normalize_name(lineas[i - 1].texto)) if i else ""
+            if len({c.nombre for c in celdas if c.nombre}) == 2 and _de_saldos(lineas[i:i + 1], titulo):
+                diarios.add(tuple(c.nombre for c in celdas))
+                celdas = []
+            elif tuple(c.nombre for c in celdas) in diarios and secciones and not secciones[-1].celdas:
+                celdas = []  # la misma tabla, en la página siguiente
+            secciones.append(Seccion(celdas, titulo=titulo))
+            i += n
+            continue
+        if secciones and not re.search(r"\d", lineas[i].texto) and _de_saldos(lineas[i:i + 1]):
+            secciones.append(Seccion([]))
+        (secciones[-1].lineas if secciones else antes).append(lineas[i])
+        i += 1
+    return antes, secciones
+
+
+# ---------- las columnas ----------
+
+@dataclass
+class Tabla:
+    celdas: list[Celda]
+    dinero: list[tuple[float, float, int]]  # por dónde caen los importes de cada columna: x0, x1 y su celda
+    fechas: list[int]
+    textos: list[int]
+    entero: bool = False
+    borde: float | None = None  # dónde empieza el concepto
+
+    def reparte(self, ln: Linea, corre: float) -> tuple[dict[int, str], float | None]:
+        """Cada palabra de la línea, a su columna. Y dónde empieza su texto."""
+        ps = [p._replace(x0=p.x0 - corre, x1=p.x1 - corre) for p in ln.palabras]
+        usadas: set[int] = set()
+        out: dict[int, str] = {}
+        for t in _importes(ps, self.entero):
+            for x0, x1, k in self.dinero:
+                if t.x0 < x1 and x0 < t.x1 and k not in out:
+                    out[k] = t.texto
+                    usadas |= set(range(t.desde, t.hasta))
+                    break
+        for i, p in enumerate(ps):  # lo que cae en una columna de importes, aunque no lleve céntimos
+            k = next((k for x0, x1, k in self.dinero if p.x0 < x1 and x0 < p.x1), None)
+            if k is not None and k not in out and i not in usadas:
+                t = next((t for j in _seguidas(ps, i, 3, 1.2) if _FLOJO.fullmatch((t := _trozo(ps, i, j)).texto)), None)
+                x0, x1 = next((a, b) for a, b, c in self.dinero if c == k)
+                if t and min(abs(t.x0 - x0), abs(t.x1 - x1)) < p.alto and (not i or p.x0 - ps[i - 1].x1 > p.alto):
+                    out[k] = t.texto
+                    usadas |= set(range(t.desde, t.hasta))
+        for t in _fechas(ps) if self.fechas else []:
+            if usadas & set(range(t.desde, t.hasta)):
+                continue
+            k = min(range(len(self.celdas)), key=lambda k: (_lejos(t, self.celdas[k]), abs(t.x0 - self.celdas[k].x0)))
+            if k in self.fechas and k not in out:
+                out[k] = t.texto
+                usadas |= set(range(t.desde, t.hasta))
+                if t.hasta < len(ps) and _HORA.fullmatch(ps[t.hasta].texto):
+                    usadas.add(t.hasta)
+        libres = [p for i, p in enumerate(ps) if i not in usadas]
+        partes: dict[int, list[str]] = {}
+        for p in libres:
+            k = max((k for k in self.textos if self.celdas[k].x0 <= p.x0 + p.alto), default=self.textos[0], key=lambda k: self.celdas[k].x0)
+            partes.setdefault(k, []).append(p.texto)
+        return out | {k: " ".join(v) for k, v in partes.items()}, libres[0].x0 if libres else None
+
+
+def _lejos(t: Trozo, c: Celda) -> float:
+    return max(0.0, c.x0 - t.x1, t.x0 - c.x1)
+
+
+def _pilas(trozos: list[Trozo]) -> list[list[Trozo]]:
+    """Los importes de una misma columna se pisan unos a otros en horizontal; los de columnas distintas, no."""
+    out: list[list[Trozo]] = []
+    tope = 0.0
+    for t in sorted(trozos):
+        if out and t.x0 < tope:
+            out[-1].append(t)
+            tope = max(tope, t.x1)
+        else:
+            out.append([t])
+            tope = t.x1
+    return out
+
+
+def _sueltos(ps: list[Palabra], entero: bool) -> list[Trozo]:
+    """Los importes de la línea que no van metidos dentro de una frase («100,00 USD al 1,10 de cambio»)."""
+    out = []
+    for t in _importes(ps, entero):
+        a, b = ps[t.desde - 1] if t.desde else None, ps[t.hasta] if t.hasta < len(ps) else None
+        if b is not None and b.x0 - t.x1 < 0.8 * b.alto and re.search(r"[^\W\d]", b.texto) or a is not None and t.x0 - a.x1 < 0.35 * a.alto:
+            continue
+        out.append(t)
+    return out
+
+
+def _tabla(secciones: list[Seccion]) -> Tabla | None:
+    """Qué columna es cada pila de importes: la del título que tenga encima, sin cruzarse, con los títulos a un lado o al otro."""
+    celdas = [Celda(c.x0, c.x1, c.texto, c.nombre) for c in secciones[0].celdas]
+    de_dinero = [k for k, c in enumerate(celdas) if c.nombre in _DE_DINERO]
+    fechas = [k for k, c in enumerate(celdas) if c.nombre in _DE_FECHA]
+    primero = min(celdas[k].x0 for k in de_dinero if k not in fechas or celdas[k].nombre not in ("valor", "value"))
+    lineas = [[p._replace(x0=p.x0 - s.corre, x1=p.x1 - s.corre) for p in ln.palabras] for s in secciones for ln in s.lineas]
+    con_fecha = [ps for ps in lineas if any(min(_lejos(t, celdas[k]) for k in fechas) < 2 * ps[0].alto for t in _fechas(ps)[:2])]
+    for entero in (False, True):  # hay monedas sin céntimos
+        trozos = [t for ps in lineas for t in _sueltos(ps, entero) if not entero or t.x1 > primero]
+        if any(t.x1 > primero for t in trozos):
+            break
+    else:
+        return None
+    pilas = _pilas(trozos)
+    datos = [(min(t.x0 for t in p), max(t.x1 for t in p), len(p)) for p in pilas]
+    # con más pilas que títulos sobran las que caen en el concepto: se quedan las de más a la derecha, contando con una sin título
+    datos = sorted(sorted(datos, key=lambda d: (-d[2], -d[1]))[:len(de_dinero) + 4])
+    fin = max(d[1] for d in datos)
+    alto = median(p.alto for ps in lineas for p in ps)
+
+    def coste(d: tuple, i: int, por_la_izquierda: bool) -> float:
+        c = celdas[de_dinero[i]]
+        if por_la_izquierda:  # el título marca dónde empieza la columna
+            sig = celdas[de_dinero[i] + 1].x0 if de_dinero[i] + 1 < len(celdas) else max(fin, c.x1) + 1
+            fuera = max(0, c.x0 - d[0]) + max(0, d[1] - sig)
+        else:  # o dónde acaba
+            ant = celdas[de_dinero[i] - 1].x1 if de_dinero[i] else 0.0
+            fuera = max(0, ant - d[0]) + max(0, d[1] - c.x1)
+        return fuera + 0.1 * min(abs(d[1] - c.x1), abs(d[0] - c.x0), abs(d[0] + d[1] - c.x0 - c.x1) / 2)
+
+    n = min(len(datos), len(de_dinero))
+    mejor: tuple[float, list[tuple[int, int]]] | None = None
+    for lado in (True, False):
+        for ds in combinations(range(len(datos)), n):
+            peso = 3 * alto * sum(datos[i][2] for i in range(len(datos)) if i not in ds) / len(trozos)
+            for ts in combinations(range(len(de_dinero)), n):
+                c = sum(coste(datos[d], t, lado) for d, t in zip(ds, ts, strict=True)) + peso
+                if mejor is None or c < mejor[0]:
+                    mejor = c, list(zip(ds, ts, strict=True))
+    dinero = [(datos[d][0], datos[d][1], de_dinero[t]) for d, t in mejor[1]]
+    textos = [k for k in range(len(celdas)) if k not in de_dinero and k not in fechas]
+    for i, (x0, x1, veces) in enumerate(datos):  # una columna de importes sin título: el saldo, muchas veces
+        if i not in {d for d, _t in mejor[1]} and veces >= 0.5 * len(con_fecha) and x0 > max(d[1] for d in dinero):
+            celdas.append(Celda(x0, x1, ""))
+            dinero.append((x0, x1, len(celdas) - 1))
+    if not textos:  # el concepto va sin título: entre las fechas y los importes
+        celdas.append(Celda(max(celdas[k].x1 for k in fechas), min(d[0] for d in dinero), ""))
+        textos = [len(celdas) - 1]
+    return Tabla(celdas, dinero, fechas, textos, entero)
+
+
+def _sin_cabecera(lineas: list[Linea]) -> tuple[Tabla, Seccion] | None:
+    """Un listado sin títulos: las líneas que empiezan por una fecha y acaban en importes, si van alineadas."""
+    buenas = []
+    for ln in lineas:
+        f = _fechas(ln.palabras)
+        if f and f[0].desde <= 1 and (imp := _sueltos(ln.palabras[f[0].hasta:], False)):
+            buenas.append((ln, f, imp))
+    if len(buenas) < 2:
+        return None
+    alto = median(ln.alto for ln, _f, _i in buenas)
+    margen = Counter(round(f[0].x0 / alto) for _ln, f, _i in buenas).most_common(1)[0][0]
+    buenas = [b for b in buenas if abs(b[1][0].x0 / alto - margen) <= 1.5]
+    pilas = [p for p in _pilas([t for _ln, _f, imp in buenas for t in imp]) if len(p) >= 2 or len(buenas) < 4]
+    if len(buenas) < 2 or not pilas:
+        return None
+    celdas = [Celda(min(f[0].x0 for _ln, f, _i in buenas), max(f[0].x1 for _ln, f, _i in buenas), "")]
+    if all(len(f) > 1 and f[1].desde - f[0].hasta <= 0 for _ln, f, _i in buenas):  # operación y valor
+        celdas.append(Celda(min(f[1].x0 for _ln, f, _i in buenas), max(f[1].x1 for _ln, f, _i in buenas), ""))
+    fechas = list(range(len(celdas)))
+    celdas.append(Celda(celdas[-1].x1 + 0.1, min(t.x0 for t in pilas[0]), ""))
+    dinero = []
+    for p in pilas:
+        celdas.append(Celda(min(t.x0 for t in p), max(t.x1 for t in p), ""))
+        dinero.append((celdas[-1].x0, celdas[-1].x1, len(celdas) - 1))
+    primera = lineas.index(buenas[0][0])
+    return Tabla(celdas, dinero, fechas, [len(fechas)]), Seccion(celdas, lineas[primera:], lineas[:primera])
+
+
+# ---------- los saldos del principio y del final ----------
+
+_N_SALDO = r"(?:saldo|solde|balance|kontostand|zustatek|stanje|egyenleg|sold|saldo contable|konto saldo)"
+_ABRE = re.compile(rf"\b(?:(?:opening|previous|beginning|starting|start|initial|old|ancien|alter|vorig|vorige|oud|pocatecni|nyito) (?:\w+ )?{_N_SALDO}|{_N_SALDO} (?:\w+ )?(?:inicial|anterior|previo|"
+                   r"iniziale|precedente|precedent|initial|poczatkowe|brought forward|b/f|at start)|(?:anfangs|start|begin|alku|ingaende |inngaende )saldo|saldovortrag|anfangsbestand|algsaldo)\b")
+_CIERRA = re.compile(rf"\b(?:(?:closing|ending|new|final|nouveau|neuer|nieuw|nieuwe|konecny|zaro) (?:\w+ )?{_N_SALDO}|{_N_SALDO} (?:\w+ )?(?:final|finale|koncowe|at end)|"
+                     r"(?:end|schluss|slut|eind|loppu|utgaende )saldo|endbestand|loppsaldo)\b")
+_DE_UN_DIA = re.compile(rf"\b{_N_SALDO}(?: \w+)?(?: a| al| au| am| on| at| as of| as at| per| dia| del| de| op| vom| zum| na| ao| em)+ (?=\d|[a-z]{{3}})")
+
+
+# ---------- las filas ----------
+
+# Una línea hecha solo de estas palabras, y con alguna de las primeras, es un total o un saldo y no un movimiento.
+_SALDO = set("""saldo saldos solde balance kontostand ubertrag uebertrag saldovortrag endsaldo anfangssaldo schlusssaldo startsaldo eindsaldo beginsaldo
+    riporto zustatek stanje egyenleg sold anfangsbestand endbestand slutsaldo loppusaldo alkusaldo algsaldo loppsaldo""".split())
+_TOTAL = _SALDO | set("""total totals totales totale totali totais totaux totaal suma sumas summe somme subtotal subtotales zwischensumme razem turnover umsatze
+    reporte report sigue""".split())
+_RELLENO = set("""de del della di do da la el los las al a au of the for this in im on at as per to from und and y et e i en le les du des der die das den dem zum vom het van
+    inicial inicio final anterior previo actual contable disponible apertura cierre iniziale finale precedente initial opening closing previous beginning
+    starting ending start end new old available current brought carried forward b/f c/f bf cf ancien nouveau precedent crediteur debiteur crediteurs debiteurs
+    alter neuer altes neues am vorig vorige nieuw oud begin eind koncowe poczatkowe koncove pocatecni konecny periodo periode period mes month monat
+    mois cargos abonos cargo abono debe haber debitos creditos debits credits debit credit gastos ingresos entradas salidas payments receipts withdrawals
+    deposits money out paid entrate uscite dare avere addebiti accrediti sorties entrees soll haben movimientos movimiento operaciones transactions
+    movements mouvements operations movimenti pagina page seite cuenta account konto compte conto suma sigue y nuevo a reportar extracto statement
+    importe amount betrag montant importo eur usd gbp euro euros h d cr dr acreedor deudor""".split())
+
+
+def _es_resumen(texto: str, clave: set[str] = _TOTAL) -> bool:
+    palabras = [p for p in re.findall(r"[^\W\d_]+(?:/[^\W\d_]+)?", normalize_name(texto)) if not _mes_exacto(p)]
+    return any(p in clave for p in palabras) and all(p in _TOTAL or p in _RELLENO for p in palabras)
+
+
+def _suma(v: str) -> int:
+    return int(re.sub(r"\D", "", v) or 0)
+
+
+def _mes_exacto(p: str) -> bool:
+    return 3 <= len(p) <= 10 and bool(_mes_o_nada(p)) and p not in _TOTAL and p not in _RELLENO
+
+
+@dataclass
+class _Mov:
+    celdas: dict[int, str]
+    lineas: list[Linea]
+    textos: list[tuple[float, dict[int, str]]]  # (orden en el documento, trozos de texto por columna)
+    seccion: int = 0
+
+
+def _movimientos(tabla: Tabla, secciones: list[Seccion]) -> list[_Mov]:
+    """Agrupa las líneas en movimientos: uno por importe, con la fecha de su línea o la última que se vio."""
+    movidos = {k for _a, _b, k in tabla.dinero if tabla.celdas[k].nombre not in ALIAS["saldo"] or tabla.celdas[k].nombre in _MOVIDO}
+    if not any(c.nombre for c in tabla.celdas):  # sin títulos no se sabe cuál es el saldo: cualquiera vale para empezar un movimiento
+        movidos = {k for _a, _b, k in tabla.dinero}
+    dineros = {k for _a, _b, k in tabla.dinero}
+    dia_col = next((k for k in tabla.fechas if tabla.celdas[k].nombre in ALIAS["fecha"]), tabla.fechas[0])
+    repartidas = [(n, ln, *tabla.reparte(ln, s.corre)) for n, s in enumerate(secciones) for ln in s.lineas]
+    con_todo = [(c, x) for _n, _ln, c, x in repartidas if c.keys() & set(tabla.fechas) and c.keys() & movidos]
+    bordes = Counter(round(x) for _c, x in con_todo if x is not None).most_common(1)
+    tabla.borde = bordes[0][0] if bordes else None
+    saltos = [b[1].y - a[1].y for a, b in pairwise(repartidas) if a[1].pagina == b[1].pagina and a[0] == b[0]]
+    paso = median(saltos) if saltos else 12.0
+
+    movs: list[_Mov] = []
+    abierto: _Mov | None = None  # tiene fecha y le falta el importe
+    dia, orden = "", 0
+    espera: list[tuple[Linea, dict[int, str], int]] = []  # texto que aún no se sabe si es del de arriba o del de abajo
+    anterior: tuple[int, Linea] | None = None  # la última línea de la tabla
+    cerrada = -1  # la sección que ya ha puesto su total o su saldo: lo que siga sin fecha no es suyo
+    hereda = False  # este banco pone la fecha solo en el primer movimiento del día
+    dentro, vista = True, -1
+    # ¿el importe va en la primera línea del movimiento o en la última?
+    al_final = sum(bool(a[2].keys() & set(tabla.fechas)) and not a[2].keys() & dineros and bool(b[2].keys() & movidos) and not b[2].keys() & set(tabla.fechas)
+                   for a, b in pairwise(repartidas))
+    al_final_gana = al_final * 2 > len(con_todo)
+
+    sumas: Counter[tuple[int, int]] = Counter()  # lo que lleva sumado cada columna de cada sección
+    contados = 0
+
+    def es_total(n: int, texto: str, dinero: dict[int, str]) -> bool:
+        """«Total Deposits and Additions 1,525.25»: empieza por una de esas palabras y suma lo que hay encima. «TOTAL GASOLINERA», no."""
+        nonlocal contados
+        if normalize_name(texto).split(" ")[0] not in _TOTAL:
+            return False
+        cerrados = len(movs) - (abierto is not None)  # el último puede estar esperando su importe
+        for m in movs[contados:cerrados]:
+            for k, v in m.celdas.items():
+                if k in dineros:
+                    sumas[m.seccion, k] += _suma(v)
+        contados = cerrados
+        return any(_suma(v) == sumas[n, k] > 0 for k, v in dinero.items())
+
+    def reparte_espera(hasta: Linea | None) -> list[tuple[int, dict[int, str]]]:
+        """Lo que espera va con el movimiento de arriba o con el que empieza: se corta por el hueco más grande."""
+        nonlocal espera
+        if not espera:
+            return []
+        arriba = movs[-1] if movs and anterior is not None else None
+        corte = len(espera)  # todo al de arriba
+        if hasta is not None:
+            ls = [*([anterior[1]] if anterior is not None else []), *(e[0] for e in espera), hasta]
+            huecos = [b.y - a.y if a.pagina == b.pagina else None for a, b in pairwise(ls)]
+            medibles = [h for h in huecos if h is not None]
+            if len(medibles) > 1 and max(medibles) > 1.04 * min(medibles) + 0.3:
+                corte = huecos.index(max(medibles))
+                corte -= anterior is None
+            elif al_final_gana or arriba is None:
+                corte = 0
+        corte = max(corte, 0)
+        if arriba is not None:
+            arriba.textos += [(o, c) for _ln, c, o in espera[:corte]]
+        abajo = [(o, c) for _ln, c, o in espera[corte:]]
+        espera = []
+        return abajo
+
+    for n, ln, celdas, x in repartidas:
+        orden += 1
+        if n != vista:
+            vista, dentro = n, True
+        fechas = {k: v for k, v in celdas.items() if k in tabla.fechas}
+        dinero = {k: v for k, v in celdas.items() if k in dineros}
+        textos = {k: v for k, v in celdas.items() if k in tabla.textos}
+        texto = " ".join(textos.values())
+        cambia = anterior is not None and (anterior[1].pagina != ln.pagina or anterior[0] != n)
+        nueva_seccion = anterior is None and dentro or anterior is not None and anterior[0] != n
+        lejos = anterior is not None and not cambia and ln.y - (espera[-1][0] if espera else anterior[1]).y > 3.5 * max(paso, ln.alto)
+        # un saldo nunca es un movimiento. «TOTAL», sin fecha, lo es si no suma lo de encima: hay gasolineras que se llaman así
+        plano = normalize_name(texto)
+        de_saldo = _es_resumen(texto, _SALDO) or not fechas and len(texto) < 60 and (_ABRE.search(plano) or _CIERRA.search(plano) or _DE_UN_DIA.match(plano))
+        if de_saldo or dinero and (not dinero.keys() & movidos and _es_resumen(texto) or not fechas and es_total(n, texto, dinero)):
+            reparte_espera(None)
+            if fechas.get(dia_col):
+                dia = fechas[dia_col]
+            if not fechas and dinero and (es_total(n, texto, dinero) or len(movs) > 2 and not hereda):
+                cerrada = n
+            # unas palabras sin importe en otra página no son un «suma y sigue»: es el resumen de arriba
+            abierto, anterior, dentro = None, None, dentro and not lejos and not (cambia and not dinero)
+            continue
+        solo_total = not fechas and abierto is None and _es_resumen(texto)
+        if fechas and dinero.keys() & movidos or not solo_total and dinero.keys() & movidos and (cerrada != n and (dentro and not lejos and not cambia or nueva_seccion) or abierto is not None and not fechas):
+            if dia_col in fechas:
+                dia, cerrada = fechas[dia_col], -1
+            if abierto is not None and not fechas:
+                reparte_espera_a = abierto
+                reparte_espera_a.textos += [(o, c) for _l, c, o in espera]
+                espera = []
+                abierto.celdas |= dinero
+                abierto.textos.append((orden, textos))
+                abierto.lineas.append(ln)
+                abierto = None
+            else:
+                previos = reparte_espera(ln)
+                hereda = hereda or not fechas
+                movs.append(_Mov(({dia_col: dia} if dia else {}) | fechas | dinero, [ln], [*previos, (orden, textos)], n))
+                abierto = None
+            anterior, dentro = (n, ln), True
+        elif fechas.get(dia_col) or fechas and texto:
+            previos = reparte_espera(ln)
+            dia = fechas.get(dia_col, dia)
+            abierto = _Mov({dia_col: dia} | fechas | dinero, [ln], [*previos, (orden, textos)], n)
+            movs.append(abierto)
+            anterior, dentro = (n, ln), True
+        elif dinero.keys() & movidos:
+            # un importe sin fecha y lejos de la tabla: puede ser de otra cosa. Se cuenta como fila incompleta y se avisa
+            reparte_espera(None)
+            movs.append(_Mov(dinero, [ln], [(orden, textos)], n))
+            abierto, anterior, dentro = None, None, False
+        elif dinero and movs and anterior is not None and not texto:
+            for k, v in dinero.items():  # el saldo, en la línea de debajo
+                movs[-1].celdas.setdefault(k, v)
+        elif texto and not dinero:
+            sangrado = tabla.borde is None or x is None or abs(x - tabla.borde) <= 3 * ln.alto
+            if lejos or cambia and not nueva_seccion or not sangrado:
+                reparte_espera(None)
+                anterior, dentro = (None, False) if lejos or cambia else (anterior, dentro)
+            elif anterior is not None or nueva_seccion:
+                espera.append((ln, textos, orden))
+    reparte_espera(None)
+    return movs
+
+
+def _fila(tabla: Tabla, m: _Mov) -> list[str]:
+    fila = [m.celdas.get(k, "") for k in range(len(tabla.celdas))]
+    for _o, textos in sorted(m.textos, key=lambda t: t[0]):
+        for k, v in textos.items():
+            fila[k] = f"{fila[k]} {v}".strip()
+    return fila
+
+
+# ---------- el año que falta ----------
+
+_CON_ANIO = re.compile(r"\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}[./-](?:\d{4}|\d{2})\b|\d{1,2}(?:st|nd|rd|th|\.)?[ -]?(?:de )?[^\W\d]{3,10}\.?,?[ -]?(?:del? )?\d{4}"
+                       r"|[^\W\d]{3,10}\.? \d{1,2},? \d{4}")
+_MES_Y_ANIO = re.compile(r"([^\W\d]{3,10})\.?(?: del?| of)?[ ,/-]{1,2}(20\d\d)\b")
+
+
+def _fechas_enteras(texto: str) -> list[date]:
+    """Las fechas con año de una línea, todas en el mismo orden: «05/01/2026 - 05/31/2026» es mayo."""
+    mejor: list[date] = []
+    for orden in ("dmy", "mdy"):
+        out = []
+        for m in _CON_ANIO.finditer(texto):
+            try:
+                out.append(date.fromisoformat(lee_fecha(re.sub(r"\bdel\b|,(?=\d)", "de", m[0]) if "del" in m[0] else m[0], orden)))
+            except ParseError:
+                pass
+        mejor = max(mejor, out, key=len)
+    return mejor
+
+
+def _periodo(lineas: list[Linea]) -> tuple[date, date]:
+    """De cuándo a cuándo va el extracto: dos fechas en la misma línea, un mes con su año o, si no, el año que acaba en la última fecha escrita."""
+    todas: list[date] = []
+    textos = [ln.texto for ln in lineas]
+    for t in textos:
+        f = _fechas_enteras(t)
+        if len(f) == 2 and 5 <= (f[1] - f[0]).days <= 400:
+            return f[0], f[1]
+        todas += f
+    for t in textos:
+        if (m := _MES_Y_ANIO.search(t)) and (mes := _mes_o_nada(m[1])):
+            siguiente = date(int(m[2]) + mes // 12, mes % 12 + 1, 1)
+            return date(int(m[2]), mes, 1), siguiente - timedelta(days=1)
+    pasadas = [f for f in todas if f <= date.today() + timedelta(days=7)]
+    if not pasadas:
+        raise ParseError(_("las fechas no llevan el año y no encuentro en el PDF de qué periodo es"))
+    fin = max(pasadas)
+    return fin - timedelta(days=358), fin
+
+
+def _pon_anio(filas: list[list[str]], columnas: list[int], lineas: list[Linea]) -> None:
+    """«03 Jan» pasa a «2026-01-03»: el año que lo deja dentro del periodo del extracto o más cerca. Si «05/04» puede ser abril o mayo, se queda en
+    «05/04/2026» y ya lo resolverá, o lo preguntará, perfil.py."""
+    cortas = [(f, k, d) for f in filas for k in columnas if f[k] and not es_fecha(f[k]) and (d := _dia_sin_anio(f[k]))]
+    if not cortas:
+        return
+    desde, hasta = _periodo(lineas)
+
+    def completa(orden: str) -> tuple[int, list[tuple[str, str]]]:
+        lejos, out = 0, []
+        for _f, _k, (dia, _con_mes) in cortas:
+            opciones = []
+            for a in range(desde.year - 1, hasta.year + 2):
+                try:
+                    f = date.fromisoformat(lee_fecha(f"{dia}{a}", orden))
+                except ParseError:
+                    continue
+                opciones.append((max((desde - f).days, (f - hasta).days, 0), f.isoformat(), f"{dia}{a}"))
+            if not opciones:
+                return 10**9, []
+            mejor = min(opciones)
+            lejos += mejor[0]
+            out.append(mejor[1:])
+        return lejos, out
+
+    dmy, mdy = completa("dmy"), completa("mdy")
+    lejos, puestas = min(dmy, mdy, key=lambda c: c[0])
+    dudosa = dmy[0] == mdy[0] and dmy[1] != mdy[1]
+    if not puestas or lejos > 45 * len(cortas):
+        raise ParseError(_("las fechas no llevan el año y no encuentro en el PDF de qué periodo es"))
+    for (f, k, _d), nueva in zip(cortas, puestas, strict=True):
+        f[k] = nueva[dudosa]
+
+
+def _saldos(lineas: list[Linea]) -> list[tuple[str, str]]:
+    """Los pares (inicial, final) que podrían ser, con lo que pone el extracto junto a esas palabras o justo debajo."""
+    abren, cierran, dias = [], [], []
+    for i, ln in enumerate(lineas):
+        texto, sitios = "", []
+        for p in ln.palabras:
+            sitios.append(len(texto))
+            texto += normalize_name(p.texto) + " "
+        marcas = sorted([(m.start(), m.end(), lista) for patron, lista in ((_ABRE, abren), (_CIERRA, cierran)) for m in patron.finditer(texto)], key=lambda m: m[:2])
+        if not marcas and (m := _DE_UN_DIA.search(texto)) and (f := _fechas_enteras(ln.texto)):
+            marcas = [(m.start(), m.end(), f[-1])]
+        if not marcas:
+            continue
+        importes = _importes(ln.palabras)
+        for k, (a, b, lista) in enumerate(marcas):
+            sigue = marcas[k + 1][0] if k + 1 < len(marcas) else len(texto) + 1
+            suyos = [t for t in importes if b - 1 <= sitios[t.desde] < sigue]
+            if not suyos:
+                ps = [p for p, s in zip(ln.palabras, sitios, strict=True) if a <= s < b]
+                debajo = [t for otra in lineas[i + 1:i + 3] if otra.pagina == ln.pagina and otra.y - ln.y < 4 * ln.alto for t in _importes(otra.palabras)
+                          if ps and t.x0 < ps[-1].x1 + ln.alto and ps[0].x0 - ln.alto < t.x1]
+                suyos = debajo[:1]
+            if not suyos:
+                continue
+            v = suyos[-1].texto  # con cargos y abonos en la misma línea, el saldo es el último
+            if re.search(r"debiteur|deudor|debit\b|soll", texto[a:sigue]) and not re.search(r"-|\u2212|D", v):
+                v = f"-{v}"
+            if isinstance(lista, date):
+                dias.append((lista, v))
+            else:
+                lista.append(v)
+    if len({d for d, _v in dias}) > 1:
+        primero, ultimo = min(d for d, _v in dias), max(d for d, _v in dias)
+        abren = abren or [v for d, v in dias if d == primero]
+        cierran = cierran or [v for d, v in dias if d == ultimo]
+    if not abren and not cierran:
+        return []
+    return list(product(dict.fromkeys(abren or [""]), dict.fromkeys(cierran or [""])))[:200]
+
+
+# ---------- todo junto ----------
+
+_N_CUENTA = re.compile(r"\b(?:cuenta|account|compte|konto|kontonummer|conto|conta|rekening|rekeningnummer|a/c)\b[^\d]{0,25}((?:\d[ ./-]?){6,24})")
+
+
+def _iban(ln: Linea) -> str:
+    for m in IBAN_RE.finditer(ln.texto.upper()):
+        c = re.sub(r"[^A-Z0-9]", "", m[0])
+        if v := next((c[:n] for n in range(min(34, len(c)), 14, -1) if _iban_valido(c[:n])), ""):
+            return v
+    return ""
+
+
+def _cuentas(secciones: list[Seccion], antes: list[Linea]) -> list[set[str]]:
+    """Qué cuenta se nombra encima de cada tabla con movimientos, si se nombra alguna."""
+    out = []
+    for s in secciones:
+        lineas = s.antes or (antes if s is secciones[0] else [])
+        ids = {v for ln in lineas if (v := _iban(ln))} or {re.sub(r"\D", "", m[1]) for ln in lineas if (m := _N_CUENTA.search(normalize_name(ln.texto)))}
+        out.append(ids)
+    return out
+
+
+def _centimos(v: str, dec: str) -> int:
+    return round(lee_importe(v, dec) * 100)
+
+
+def _con_signo(v: str) -> bool:
+    return bool(re.search(r"[-+\u2212\u2013(]|\d\s?(?:CR|DR|DB|[DHCS])\.?$", re.sub(f"(?i){_MON}", "", v).strip(), re.IGNORECASE))
+
+
+def _elige_grupos(grupos: list[list[int]], libres: list[bool], extremos: list[tuple[str, str]], dec: str) -> list[int] | None:
+    """Hay bancos que ponen los ingresos en una tabla y los gastos en otra igual y sin signo, y cuentan aparte los cheques. Para cada tabla,
+    1 si suma, -1 si resta y 0 si no es de esta cuenta: lo que haga que el saldo inicial llegue al final dejando fuera lo menos posible.
+    Solo vale si no hay más que una manera."""
+    if not extremos or not all(extremos[0]) or len(grupos) > 9:
+        return None
+    sumas = [sum(g) for g in grupos]
+    pares = [(_centimos(a, dec), _centimos(b, dec)) for a, b in extremos]
+    valen = {signos for signos in product(*[(1, -1, 0) if libre else (1, 0) for libre in libres]) for a, b in pares
+             if any(signos) and a + sum(s * n for s, n in zip(signos, sumas, strict=True)) == b}
+    menos = min((v.count(0) for v in valen), default=0)
+    mejores = [v for v in valen if v.count(0) == menos]
+    return list(mejores[0]) if len(mejores) == 1 else None
+
+
+def _signos_del_saldo(filas: list[list[str]], imp: int, sal: int, extremos: list[tuple[str, str]], dec: str) -> None:
+    """Importes sin signo con el saldo al lado: suma o resta según suba o baje el saldo. Si falla uno solo, no se toca nada."""
+    utiles = [f for f in filas if f[imp]]
+    if len(utiles) < 2 or not all(f[sal] for f in utiles) or any(_con_signo(f[imp]) for f in utiles):
+        return
+    for orden in (utiles, utiles[::-1]):
+        importes, saldos = [_centimos(f[imp], dec) for f in orden], [_centimos(f[sal], dec) for f in orden]
+        antes = next((o for a, _b in extremos if a and abs(saldos[0] - (o := _centimos(a, dec))) == importes[0]), None)
+        pasos = [b - a for a, b in pairwise(saldos)]
+        if antes is not None and all(abs(p) == i for p, i in zip(pasos, importes[1:], strict=True)):
+            for f, p in zip(orden, [saldos[0] - antes, *pasos], strict=True):
+                f[imp] = f"-{f[imp]}" if p < 0 else f[imp]
+            return
+
+
+def _nombra_sin_titulos(tabla: Tabla, filas: list[list[str]], dec: str) -> None:
+    """Sin títulos, dos columnas que no se llenan a la vez y un saldo: cuál es el cargo y cuál el abono lo dice la suma."""
+    columnas = [k for _a, _b, k in tabla.dinero]
+    if len(columnas) != 3:
+        return
+    for sal in columnas:
+        a, b = (k for k in columnas if k != sal)
+        utiles = [f for f in filas if f[sal] and bool(f[a]) != bool(f[b])]
+        if len(utiles) < max(3, 0.9 * len(filas)):
+            continue
+        for cargo, abono in ((a, b), (b, a)):
+            for orden in (utiles, utiles[::-1]):
+                if all(_centimos(y[sal], dec) - _centimos(x[sal], dec) == (_centimos(y[abono], dec) if y[abono] else -abs(_centimos(y[cargo], dec)))
+                       for x, y in pairwise(orden)):
+                    for k, nombre in ((tabla.fechas[0], "fecha"), (tabla.textos[0], "concepto"), (cargo, "cargo"), (abono, "abono"), (sal, "saldo")):
+                        tabla.celdas[k].texto = tabla.celdas[k].nombre = nombre
+                    return
+
+
+def _junta(tabla: Tabla, otra: Tabla, m: _Mov) -> _Mov | None:
+    """El movimiento de otra tabla del documento, puesto en las columnas de la principal. None si no caben."""
+    def que_es(t: Tabla, k: int) -> str:
+        return next((c for c in ("fecha", "importe", "cargo", "abono", "saldo", "fecha_valor") if t.celdas[k].nombre in ALIAS[c]), "")
+
+    sitio = {que_es(tabla, k): k for k in range(len(tabla.celdas) - 1, -1, -1)}
+    if any(que_es(otra, k) not in sitio for k in m.celdas):
+        return None
+    return _Mov({sitio[que_es(otra, k)]: v for k, v in m.celdas.items()}, m.lineas,
+                [(o, {tabla.textos[0]: " ".join(t.values())}) for o, t in m.textos], m.seccion)
+
+
+def filas_pdf(content: bytes) -> Filas:
+    lineas = lineas_pdf(content)
+    antes, secciones = _secciones(lineas)
+    sobran = pies(lineas)
+    for s in secciones:
+        # y lo escrito en grande es el resumen del extracto, no una fila
+        cuerpo = median([ln.alto for ln in s.lineas if _fechas(ln.palabras)] or [ln.alto for ln in s.lineas] or [0])
+        s.lineas = [ln for ln in s.lineas if id(ln) not in sobran and (ln.alto <= 1.35 * cuerpo or _fechas(ln.palabras))]
+    leidas: list[tuple[list[Seccion], Tabla, list[_Mov]]] = []
+    por_firma: dict[tuple, list[Seccion]] = {}
+    for s in secciones:
+        if not s.celdas:
+            continue
+        por_firma.setdefault(s.firma, []).append(s)
+    for grupo in por_firma.values():
+        for s in grupo:
+            s.corre = s.celdas[0].x0 - grupo[0].celdas[0].x0
+        if tabla := _tabla(grupo):
+            leidas.append((grupo, tabla, _movimientos(tabla, grupo)))
+
+    def completos(leida: tuple) -> int:
+        return sum(bool(m.celdas.keys() & set(leida[1].fechas) and m.celdas.keys() & {d[2] for d in leida[1].dinero}) for m in leida[2])
+
+    leidas = [x for x in leidas if completos(x)]
+    if not leidas and (sin := _sin_cabecera([ln for ln in lineas if id(ln) not in sobran])):
+        tabla, seccion = sin
+        antes, secciones = seccion.antes, [seccion]
+        leidas = [([seccion], tabla, _movimientos(tabla, [seccion]))]
+    if not leidas:
+        raise ParseError(_("no encuentro en el PDF una tabla de movimientos con fechas e importes"))
+    leidas.sort(key=completos, reverse=True)
+    grupo, tabla, movs = leidas[0]
+    con_titulos = any(c.nombre for c in tabla.celdas)
+
+    # lo que queda tras el último movimiento de cada tabla es lo que hay antes de la siguiente
+    usadas = {id(ln) for _g, _t, ms in leidas for m in ms if len(m.celdas) > 1 for ln in m.lineas}
+    for a, b in pairwise(secciones):
+        ultima = max((i for i, ln in enumerate(a.lineas) if id(ln) in usadas), default=-1)
+        b.antes = a.lineas[ultima + 1:]
+    con_movs = [s for s in secciones if any(id(ln) in usadas for ln in s.lineas)]
+    nombradas = [c for c in _cuentas(con_movs, antes) if c]
+    if len(nombradas) > 1 and not set.intersection(*nombradas):
+        raise ParseError(_("el PDF trae varias cuentas: descarga un extracto por cuenta"))
+
+    en_tabla = {id(ln) for _g, _t, ms in leidas for m in ms for ln in m.lineas}
+    resto = [ln for ln in lineas if id(ln) not in en_tabla]
+    out = Filas()
+    out.extremos = _saldos(resto)
+    dinero = [k for _a, _b, k in tabla.dinero]
+    importe = next((k for k in dinero if tabla.celdas[k].nombre in ALIAS["importe"]), None)
+    saldo = next((k for k in dinero if tabla.celdas[k].nombre in ALIAS["saldo"]), None)
+    dec = decimal_de([v for m in movs for k, v in m.celdas.items() if k in dinero])[0]
+
+    grupos: dict[tuple, list[_Mov]] = {}
+    sin_fecha: list[_Mov] = []  # se quedan en la lista, a la vista como filas incompletas
+    for i, (g, t, ms) in enumerate(leidas):
+        for m in ms:
+            if not m.celdas.keys() & set(t.fechas):
+                sin_fecha += [m] if not i else []
+            elif (j := _junta(tabla, t, m) if i else m) is not None:
+                grupos.setdefault((i, g[m.seccion].titulo if len(leidas) > 1 or len(g) > 1 else ""), []).append(j)
+    try:
+        if importe is not None:
+            for ms in grupos.values():
+                _marca_gastos([m.celdas for m in ms], importe)
+        if len(grupos) > 1 and saldo is None:
+            sumas = [[_centimos(m.celdas[importe], dec) for m in ms if m.celdas.get(importe)] if importe is not None else
+                     [_centimos(v, dec) * (-1 if tabla.celdas[k].nombre in ALIAS["cargo"] else 1) for m in ms for k, v in m.celdas.items() if k in dinero]
+                     for ms in grupos.values()]
+            libres = [importe is not None and not any(_con_signo(m.celdas.get(importe, "")) for m in ms) for ms in grupos.values()]
+            if elegidos := _elige_grupos(sumas, libres, out.extremos, dec):
+                movs = sin_fecha
+                for (i, _nombre), ms, signo in zip(grupos, grupos.values(), elegidos, strict=True):
+                    if signo:
+                        movs += ms
+                    elif not i:
+                        out.fuera += len(ms)
+                    if signo < 0:
+                        for m in ms:
+                            if m.celdas.get(importe):
+                                m.celdas[importe] = f"-{m.celdas[importe]}"
+                movs.sort(key=lambda m: (m.lineas[0].pagina, m.lineas[0].y))
+                leidas = [x if not i else (x[0], x[1], [] if any(s and g[0] == i for g, s in zip(grupos, elegidos, strict=True)) else x[2]) for i, x in enumerate(leidas)]
+        filas = [_fila(tabla, m) for m in movs]
+        if not con_titulos:
+            _nombra_sin_titulos(tabla, filas, dec)
+        elif importe is not None and saldo is not None:
+            _signos_del_saldo(filas, importe, saldo, out.extremos, dec)
+    except ParseError:  # un importe que no se entiende: que lo diga perfil.py, con su fila
+        filas = [_fila(tabla, m) for m in movs]
+    out.fuera += sum(map(completos, leidas[1:]))
+    _pon_anio(filas, tabla.fechas, resto)
+    ibanes = {v for ln in resto if (v := _iban(ln))}
+    if len(ibanes) == 1:  # con más de uno no se sabe cuál es el de la cuenta: se pregunta
+        out.append((ibanes.pop(),))
+    if any(c.nombre for c in tabla.celdas):
+        out.append(tuple(c.texto for c in tabla.celdas))
+    out += map(tuple, filas)
+    return out
+
+
+def _marca_gastos(celdas: list[dict[int, str]], k: int) -> None:
+    """«CR» solo en los ingresos: lo que no lleva nada es un gasto."""
+    escritos = [re.sub(f"(?i){_MON}", "", c[k]).strip() for c in celdas if c.get(k)]
+    marcas = {m[1].upper() if (m := re.search(r"(?i)\d\s?(CR|DR|DB|[DHCS])\.?$", v)) else "" for v in escritos}
+    if marcas & {"CR", "C", "H"} and "" in marcas and marcas <= {"", "CR", "C", "H"} and not any(re.search(r"[-+\u2212\u2013(]", v) for v in escritos):
+        for c in celdas:
+            if c.get(k) and not _con_signo(c[k]):
+                c[k] = f"-{c[k]}"

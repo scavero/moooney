@@ -10,6 +10,7 @@
 {% else %}
 <div class="notice" role="status">{{ _('Este extracto no trae saldo, así que no puedo comprobarlo por mi cuenta: mira que las fechas y los signos estén bien.') }}</div>
 {% endif %}
+{% if r.sin_comprobar and r.con_saldo > 1 and not r.descuadres %}<div class="notice warn">{{ ngettext('{n} movimiento no lleva un saldo con el que comprobarlo: míralo.', '{n} movimientos no llevan un saldo con el que comprobarlos: míralos.', r.sin_comprobar) }}</div>{% endif %}
 {% if 'fecha' in dudas %}<div class="notice warn">{{ _('<strong>Mira las fechas:</strong> con este fichero no se distingue el día del mes.') }}</div>{% endif %}
 {% if 'decimal' in dudas %}<div class="notice warn">{{ _('<strong>Mira los importes:</strong> no se distinguen los miles de los céntimos.') }}</div>{% endif %}
 {% if 'signo' in dudas %}<div class="notice warn">{{ _('<strong>Mira los signos:</strong> salen más ingresos que gastos. Si es al revés, elige abajo que los gastos vienen «en positivo».') }}</div>{% endif %}
@@ -17,11 +18,11 @@
 {% if r %}
 <div class="card section">
   <h2 style="margin-bottom:4px">{{ ngettext('{n} movimiento, del {desde} al {hasta}', '{n} movimientos, del {desde} al {hasta}', r.n, desde=r.desde|fecha(true), hasta=r.hasta|fecha(true)) }}</h2>
-  <div class="concept" style="margin-bottom:12px">{{ _('Entran {ingresos} y salen {gastos}.', ingresos=r.ingresos|eur(2, moneda_leida), gastos=r.gastos|eur(2, moneda_leida)) }}{% if leido.incompletas %} {{ ngettext('{n} fila sin fecha o sin importe que no se carga.', '{n} filas sin fecha o sin importe que no se cargan.', leido.incompletas) }}{% endif %}{% if leido.descartadas %} {{ ngettext('{n} fila pendiente o rechazada que no se carga.', '{n} filas pendientes o rechazadas que no se cargan.', leido.descartadas) }}{% endif %}{% if leido.otra_moneda %} {{ ngettext('{n} movimiento en otra moneda que no se carga.', '{n} movimientos en otra moneda que no se cargan.', leido.otra_moneda) }}{% endif %}</div>
+  <div class="concept" style="margin-bottom:12px">{{ _('Entran {ingresos} y salen {gastos}.', ingresos=r.ingresos|eur(2, moneda_leida), gastos=r.gastos|eur(2, moneda_leida)) }}{% if leido.incompletas %} {{ ngettext('{n} fila sin fecha o sin importe que no se carga.', '{n} filas sin fecha o sin importe que no se cargan.', leido.incompletas) }}{% endif %}{% if leido.fuera %} {{ ngettext('{n} movimiento de otra tabla del PDF que no se carga.', '{n} movimientos de otras tablas del PDF que no se cargan.', leido.fuera) }}{% endif %}{% if leido.descartadas %} {{ ngettext('{n} fila pendiente o rechazada que no se carga.', '{n} filas pendientes o rechazadas que no se cargan.', leido.descartadas) }}{% endif %}{% if leido.otra_moneda %} {{ ngettext('{n} movimiento en otra moneda que no se carga.', '{n} movimientos en otra moneda que no se cargan.', leido.otra_moneda) }}{% endif %}</div>
   <div class="scroll-x" tabindex="0" role="region" aria-label="{{ _('Primeros movimientos') }}">
   <table class="vista-tabla">
-    <tr><th>{{ _('Fecha') }}</th><th class="concepto">{{ _('Concepto') }}</th><th class="num">{{ _('Importe') }}</th>{% if r.con_saldo %}<th class="num">{{ _('Saldo') }}</th>{% endif %}</tr>
-    {% for f in filas %}<tr><td style="white-space:nowrap">{{ f.date|fecha(true) }}</td><td class="concepto">{{ f.escrito or f.concept }}</td><td class="num">{{ f.amount|eur(2, moneda_leida) }}</td>{% if r.con_saldo %}<td class="num">{% if f.balance is not none %}{{ f.balance|eur(2, moneda_leida) }}{% endif %}</td>{% endif %}</tr>{% endfor %}
+    <tr><th>{{ _('Fecha') }}</th><th class="concepto">{{ _('Concepto') }}</th><th class="num">{{ _('Importe') }}</th>{% if columna_saldo %}<th class="num">{{ _('Saldo') }}</th>{% endif %}</tr>
+    {% for f in filas %}<tr><td style="white-space:nowrap">{{ f.date|fecha(true) }}</td><td class="concepto">{{ f.escrito or f.concept }}</td><td class="num">{{ f.amount|eur(2, moneda_leida) }}</td>{% if columna_saldo %}<td class="num">{% if f.balance is not none %}{{ f.balance|eur(2, moneda_leida) }}{% endif %}</td>{% endif %}</tr>{% endfor %}
   </table>
   </div>
 </div>

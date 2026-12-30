@@ -54,6 +54,8 @@ class InspectResult:
     moneda: str | None = None  # la que lleva escrita o la que dijo la persona; un símbolo si no se sabe de qué país; None si nadie lo dice
     moneda_escrita: str | None = None  # solo lo que pone el fichero
     otra_moneda: int = 0  # filas en una moneda que no es la elegida: no se cargan
+    fuera: int = 0  # en un PDF, movimientos de otras tablas del documento: no se cargan
+    extremos: list[tuple[float | None, float | None]] = field(default_factory=list)  # en un PDF, qué saldos inicial y final puede tener
     movs: list[dict] = field(default_factory=list)  # con las claves de TARGET_COLUMNS_FULL; saldo y fecha valor, None si no hay
 
 
@@ -308,7 +310,7 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
     from moooney.ingest.valores import codigo_de, una_moneda
 
     path = path if isinstance(path, bytes) else path.read_bytes()
-    if path.startswith(parse_pdf.MAGIC):
+    if path.startswith(b"%PDF-"):
         return parse_pdf.inspect_pdf(path)
     profiles = [parser] if isinstance(parser, ParserSettings) else list(parser)
     by_sheet: dict[str | None, tuple[str, list[tuple]]] = {}

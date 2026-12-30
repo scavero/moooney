@@ -2302,10 +2302,12 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             return {**ctx, "leido": leido, "otra": monedas.MONEDAS[e.codigo], "abierta": espacios.busca(real, e.codigo) is not None}
         except ParseError as e:
             return {**ctx, "error": str(e), "leido": leido}
-        r = perfiles.comprueba(leido.movs)
-        # si no encadena ni la mitad, no es que falte algún movimiento: es que se está leyendo mal
-        mal_leido = r["con_saldo"] > 1 and r["descuadres"] * 2 > r["con_saldo"]
-        return {**ctx, "r": r, "leido": leido, "mal_leido": mal_leido, "filas": leido.movs[:8], "vale": not mal_leido}
+        pdf = f.suffix == ".pdf"
+        r = perfiles.comprueba_pdf(leido) if pdf else perfiles.comprueba(leido.movs)
+        # si no encadena ni la mitad, no es que falte algún movimiento: es que se está leyendo mal. En un PDF, con uno que falle: la tabla se
+        # deduce de dónde cae cada palabra y lo que no cuadra puede ser una línea perdida
+        mal_leido = r["con_saldo"] > 1 and (r["descuadres"] > 0 if pdf else r["descuadres"] * 2 > r["con_saldo"])
+        return {**ctx, "r": r, "leido": leido, "mal_leido": mal_leido, "filas": leido.movs[:8], "columna_saldo": any(m["balance"] is not None for m in leido.movs), "vale": not mal_leido}
 
     @app.get("/pipeline/banco/{digest}", response_class=HTMLResponse)
     def banco_nuevo(request: Request, conn: DB, digest: str):

@@ -334,7 +334,15 @@ def propone(filas: list[tuple], moneda: str = "") -> tuple[Perfil, list[str]]:
             pass  # lo dirá la vista previa, con su fila
     elif columnas.keys() & {"importe"} and "sentido" not in columnas:
         try:
-            if fmean(m["amount"] < 0 for m in aplica(filas, perfil, "x").movs) < 0.5:
+            leido = aplica(filas, perfil, "x")
+            gastos = fmean(m["amount"] < 0 for m in leido.movs)
+            if leido.extremos and comprueba_pdf(leido)["descuadres"]:
+                # con los saldos de un PDF: si va del final al inicial, o todo son gastos sin signo o es lo que se debe en una tarjeta
+                otro = perfil.model_copy(update={"tarjeta": True} if gastos else {"invertir": True})
+                nuevo = aplica(filas, otro, "x")
+                if not comprueba_pdf(nuevo)["descuadres"]:
+                    return otro, dudas
+            if gastos < 0.5:
                 dudas.append("signo")  # en una cuenta hay más gastos que ingresos, y no hay saldo con que comprobarlo
         except ParseError:
             pass
@@ -436,9 +444,15 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
             raise ParseError(_("{motivo} (fila {n})", motivo=e, n=n)) from None
     if not movs:
         raise ParseError(_("no trae ningún movimiento"))
+    try:
+        extremos = [tuple(lee_importe(x, perfil.decimal) if x else None for x in par) for par in getattr(filas, "extremos", ())]
+    except ParseError:
+        extremos = []  # sin ellos no se da por comprobado
+    if perfil.tarjeta:  # lo que se debe: comprar lo sube
+        extremos += [tuple(None if x is None else -x for x in par) for par in extremos]
     return InspectResult(sheet_name=hoja, header_row=inicio, bank=perfil.banco or "otro banco", account_found=not perfil.cuenta,
                          mapping={k: (perfil.cabecera[i] if i < len(perfil.cabecera) else f"columna {i + 1}") for k, i in col.items()},
-                         incompletas=incompletas, descartadas=descartadas, otra_moneda=otra_moneda, moneda=una_moneda(monedas, perfil.moneda), moneda_escrita=una_moneda(monedas), movs=movs)
+                         incompletas=incompletas, descartadas=descartadas, otra_moneda=otra_moneda, fuera=getattr(filas, "fuera", 0), extremos=extremos, moneda=una_moneda(monedas, perfil.moneda), moneda_escrita=una_moneda(monedas), movs=movs)
 
 
 def comprueba(movs: list[dict]) -> dict:
@@ -454,6 +468,44 @@ def comprueba(movs: list[dict]) -> dict:
         "descuadres": sum(min(descuadres([(m["amount"], m["balance"]) for m in d]) for d in (g, sorted(g, key=lambda m: m["date"])))
                           for g in cuentas.values()),
     }
+
+
+def comprueba_pdf(leido: InspectResult) -> dict:
+    """`comprueba` más lo que hace falta en un PDF, donde una línea se puede perder o leer mal sin que nadie lo note.
+
+    El camino de los saldos tiene que empezar por el primer día y acabar en el último, y si el extracto da su saldo inicial o el final, ir de uno
+    a otro. `sin_comprobar`: movimientos que ningún saldo respalda. `seguro`: todo comprobado y nada apartado."""
+    r = comprueba(leido.movs)
+    # de más antiguo a más nuevo, salvo que los saldos ya casen tal como está escrito
+    casan = all(b["balance"] is not None and a["balance"] is not None and round((a["balance"] + b["amount"] - b["balance"]) * 100) == 0
+                for a, b in zip(leido.movs, leido.movs[1:], strict=False))
+    movs = leido.movs if casan or leido.movs[0]["date"] <= leido.movs[-1]["date"] else leido.movs[::-1]
+    tramos, suma, cuantos = [], 0, 0  # (de qué saldo sale, a cuál llega, cuántos movimientos, día en que empieza, día en que acaba)
+    for m in movs:
+        suma += round(m["amount"] * 100)
+        cuantos += 1
+        if m["balance"] is not None:
+            fin = round(m["balance"] * 100)
+            tramos.append((fin - suma, fin, cuantos, movs[sum(t[2] for t in tramos)]["date"], m["date"]))
+            suma, cuantos = 0, 0
+    total = sum(round(m["amount"] * 100) for m in movs)
+    abren, cierran = ({None if x is None else round(x * 100) for x in lado} - {None} for lado in zip(*leido.extremos, strict=True)) if leido.extremos else (set(), set())
+    if abren and cierran:
+        cuadra = any(a + total in cierran for a in abren)
+    elif tramos and (abren or cierran):
+        cuadra = tramos[0][0] in abren or tramos[-1][1] in cierran
+    else:
+        cuadra = None  # no hay con qué
+    if tramos and not r["descuadres"] and any(a[1] != b[0] for a, b in zip(tramos, tramos[1:], strict=False)):  # cada banco ordena el día a su manera
+        salidas = Counter(t[0] for t in tramos) - Counter(t[1] for t in tramos)
+        dias = [d for t in tramos for d in t[3:]]
+        r["descuadres"] = int(bool(salidas) and not any(t[0] in salidas and t[3] == min(dias) for t in tramos))
+    if cuadra is False:
+        r["descuadres"] += 1 if tramos else 2
+    if cuadra is not None and not tramos:
+        r["con_saldo"] = 2  # el inicial y el final
+    sin = 0 if cuadra and abren and cierran else cuantos + (tramos[0][2] - 1 if tramos and not (cuadra and abren) else 0)
+    return r | {"sin_comprobar": sin, "seguro": r["con_saldo"] > 1 and not (r["descuadres"] or sin or leido.incompletas or leido.fuera)}
 
 
 # ---------- lo aprendido ----------

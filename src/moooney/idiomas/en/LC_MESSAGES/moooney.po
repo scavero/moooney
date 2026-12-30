@@ -7964,3 +7964,45 @@ msgstr "likely range"
 msgid "Ahorro"
 msgstr "Savings"
 
+#: src/moooney/ingest/leer.py
+msgid "es un PDF que hay que mirar antes de cargarlo; súbelo en «Importar»"
+msgstr "this PDF needs to be checked before it is loaded; upload it in “Import”"
+
+#: src/moooney/ingest/letras_pdf.py src/moooney/ingest/parse_pdf.py
+msgid "el PDF es demasiado grande para ser un extracto"
+msgstr "the PDF is too big to be a bank statement"
+
+#: src/moooney/ingest/tabla_pdf.py
+msgid "las fechas no llevan el año y no encuentro en el PDF de qué periodo es"
+msgstr "the dates have no year and I cannot find which period the PDF covers"
+
+#: src/moooney/ingest/tabla_pdf.py
+msgid "no encuentro en el PDF una tabla de movimientos con fechas e importes"
+msgstr "I cannot find a table of transactions with dates and amounts in the PDF"
+
+#: src/moooney/ingest/tabla_pdf.py
+msgid "el PDF trae varias cuentas: descarga un extracto por cuenta"
+msgstr "the PDF has several accounts: download one statement per account"
+
+#: src/moooney/web/templates/partials/banco_vista.html
+#, python-brace-format
+msgid "{n} movimiento no lleva un saldo con el que comprobarlo: míralo."
+msgid_plural "{n} movimientos no llevan un saldo con el que comprobarlos: míralos."
+msgstr[0] "{n} transaction has no balance to check it against: take a look."
+msgstr[1] "{n} transactions have no balance to check them against: take a look."
+
+#: src/moooney/web/templates/partials/banco_vista.html
+#, python-brace-format
+msgid "{n} movimiento de otra tabla del PDF que no se carga."
+msgid_plural "{n} movimientos de otras tablas del PDF que no se cargan."
+msgstr[0] "{n} transaction from another table in the PDF will not be loaded."
+msgstr[1] "{n} transactions from other tables in the PDF will not be loaded."
+
+#: src/moooney/web/templates/partials/subir.html
+msgid "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF con texto que se pueda seleccionar, hasta 20 MB."
+msgstr "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 or PDF with text you can select, up to 20 MB."
+
+#: src/moooney/web/templates/settings.html
+msgid "Solo si tienes uno tipo Clef-Flash. Si no, clasifica el principal."
+msgstr "Only if you have one like Clef-Flash. Otherwise the main one categorises."
+
