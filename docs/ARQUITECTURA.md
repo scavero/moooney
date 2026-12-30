@@ -11,12 +11,13 @@ Qué entra, por qué etapas pasa y dónde se guarda cada cosa.
 ```mermaid
 flowchart LR
     subgraph entrada["Entrada manual"]
-        XLSX[("data/excel/*.xlsx · *.xls · *.pdf<br/>cuenta o tarjeta del banco,<br/>copiada a mano o subida en Importar")]
+        XLSX[("data/excel/<br/>Excel, CSV, OFX, QIF, CAMT.053 o PDF,<br/>copiada a mano o subida en Importar")]
     end
 
     subgraph f1["Ingesta (sin IA)"]
         DETECT["detect.py<br/>SHA-256 del fichero"]
-        PARSE["parse_santander.py<br/>cabecera, alias de columnas,<br/>importes es-ES, IBAN → ****NNNN"]
+        PARSE["leer.py<br/>banco conocido, formato o perfil aprendido;<br/>comprueba saldos, IBAN → ****NNNN"]
+        ASIS["perfil.py<br/>banco nuevo: propone y<br/>la persona confirma en la web"]
         LOAD["load.py<br/>clave (cuenta|fecha|importe|saldo),<br/>repeticiones contadas"]
         CSV[("data/clean/*.csv")]
     end
@@ -51,6 +52,7 @@ flowchart LR
     DB[("data/moooney.db<br/>SQLite")]
 
     XLSX --> DETECT --> PARSE --> LOAD
+    PARSE -. "no lo conoce" .-> ASIS -. perfil .-> PARSE
     PARSE --> CSV
     LOAD --> DB
     DB --> NORM --> CASCADE --> DB
@@ -169,7 +171,7 @@ flowchart TB
     end
 
     subgraph src["src/moooney/"]
-        ING["ingest/<br/>detect · parse_santander · banks<br/>load · upload · reset · watch"]
+        ING["ingest/<br/>detect · leer · tablas · formatos · valores<br/>perfil · operaciones · parse_santander · parse_pdf · banks<br/>load · upload · reset · watch"]
         CAT["categorize/<br/>normalize · keys · rules · web_rules · taxonomy<br/>embed · pipeline · evaluate"]
         ENRM["enrich/<br/>settings · query · providers · runner"]
         ANA["analytics/<br/>periods · recurring · metrics · budgets · alerts<br/>insights · forecast · price_changes<br/>yearly · period_summary · goals · duplicates · score · investments"]

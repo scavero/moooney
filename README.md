@@ -22,8 +22,8 @@ demo usan datos inventados.
 - **Enseña el recorrido del dinero**, de la nómina a cada categoría. Pulsa una y toda la página se queda con ella.
 - **Vigila por ti**: recibos que suben, cargos duplicados, ingresos que no llegan, presupuestos que se van a pasar.
 - **Compara tus inversiones con el IPC**, mes a mes, que es lo que hay que superar.
-- **Pone categoría a cada comercio** y te pregunta solo los que duda. Lo que corriges vale para siempre. Lee extractos de
-  Santander (cuenta y tarjeta) y de BBVA.
+- **Pone categoría a cada comercio** y te pregunta solo los que duda. Lo que corriges vale para siempre. Lee el
+  extracto de tu banco en Excel, CSV, OFX, QIF o CAMT.053, y te enseña cómo lo ha entendido antes de guardar nada.
 
 <table>
   <tr>
@@ -97,7 +97,9 @@ El detalle, en la [guía](docs/GUIA.md#privacidad).
 
 ## Límites
 
-- Hay perfiles probados para Santander y BBVA. Otro banco necesita el suyo en `config/settings.yaml`.
+- Santander y BBVA están probados con extractos reales. Los demás se leen y se comprueban en *Importar*: la primera vez,
+  míralo antes de aceptar.
+- Solo cuentas en euros. Un extracto en otra moneda se rechaza en vez de sumarse mal.
 - La interfaz y las categorías están en castellano y pensadas para cuentas españolas.
 - Es para una persona y un ordenador: no hay cuentas de usuario ni sincronización.
 

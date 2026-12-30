@@ -27,8 +27,9 @@ from moooney.dinero import eur as _eur
 from moooney.enrich.providers import build_providers, nominatim_url
 from moooney.enrich.runner import EnrichSummary, run_enrichment, select_candidates
 from moooney.enrich.settings import load_enrichment_settings
+from moooney.ingest.leer import leer_extracto
 from moooney.ingest.load import ingest_directory
-from moooney.ingest.parse_santander import ParseError, inspect_file
+from moooney.ingest.parse_santander import ParseError
 from moooney.llm.client import (
     CallRecorder,
     LLMClient,
@@ -57,13 +58,14 @@ def _settings(config: Path | None) -> Settings:
 
 @app.command()
 def inspect(
-    ruta: Path = typer.Argument(..., help="Fichero .xlsx, .xls o .pdf a comprobar."),
+    ruta: Path = typer.Argument(..., help="Extracto a comprobar."),
     config: Path = CONFIG_OPTION,
 ) -> None:
-    """Comprueba si el parser entiende un Excel. No muestra conceptos ni importes."""
+    """Comprueba si moooney entiende un extracto. No muestra conceptos ni importes."""
     settings = _settings(config)
     try:
-        result = inspect_file(ruta, settings.profiles)
+        conn = repo.connect(settings.paths.db_path) if settings.paths.db_path.exists() else None  # los bancos aprendidos
+        result = leer_extracto(ruta, settings.profiles, conn)
     except ParseError as e:
         console.print(f"[red]No se ha podido interpretar {ruta.name}: {e}[/red]")
         raise typer.Exit(code=1) from None

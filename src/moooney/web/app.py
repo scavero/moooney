@@ -16,6 +16,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -63,9 +64,21 @@ from moooney.dinero import cuantos, eur, miles, redondea, variacion
 from moooney.enrich import markets
 from moooney.enrich.providers import ProviderError
 from moooney.export import export_filename, transactions_csv
+from moooney.ingest import perfil as perfiles
+from moooney.ingest.formatos import etiqueta
 from moooney.ingest.load import balance_gaps, find_overlap_duplicates
+from moooney.ingest.parse_santander import ParseError
 from moooney.ingest.reset import CONFIRM_WORD
-from moooney.ingest.upload import MAX_BYTES, excel_name, save_upload
+from moooney.ingest.tablas import lee_tabla
+from moooney.ingest.upload import (
+    MAX_BYTES,
+    acepta,
+    descarta,
+    excel_name,
+    por_revisar,
+    save_upload,
+)
+from moooney.ingest.valores import ORDENES
 from moooney.llm.client import (
     BASE_URL_ENV,
     MODEL_ENV,
@@ -1824,6 +1837,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                                  *((j.started_at, None, j) for j in state.jobs.recent())], key=lambda h: h[0], reverse=True),
             "excel_dir": state.settings.paths.excel_dir, "demo": a.demo, "reset_word": CONFIRM_WORD,
             "backups": list_backups(state.settings.paths.backups_dir),
+            "bancos": [(h, p.banco or "Banco sin nombre", perfiles.compartible(p)) for h, p in (
+                (r[0], perfiles.Perfil.model_validate_json(r[1])) for r in conn.execute("SELECT header, profile FROM bank_profiles"))],
             "repetidos": len(find_overlap_duplicates(conn)), "huecos": balance_gaps(conn),
         }
 
@@ -1895,46 +1910,172 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     @app.post("/pipeline/upload", response_class=HTMLResponse)
     async def pipeline_upload(request: Request, files: Annotated[list[UploadFile] | None, File()] = None):
-        """Excel subidos desde el navegador: van a la carpeta de entrada y se importan en el acto."""
-        real = state.settings  # como la ingesta: siempre a la carpeta y la base del usuario
+        """Extractos subidos desde el navegador: van a la carpeta de entrada y se importan en el acto. Los de un banco nuevo esperan a
+        que se confirme cómo se leen."""
         results = []
         for f in files or []:
             content = await f.read(MAX_BYTES + 1)
-            # leer y validar el Excel es trabajo de CPU: en un hilo, para no parar el resto de la web
-            results.append(await run_in_threadpool(save_upload, real.paths.excel_dir, f.filename or "", content,
-                                                   real.profiles))
+            # leer y validar el extracto es trabajo de CPU: en un hilo, para no parar el resto de la web
+            results.append(await run_in_threadpool(guarda_subida, f.filename or "", content))
         if not results:
             return HTMLResponse('<div class="notice warn">No ha llegado ningún fichero.</div>')
-        lines = [f"{r.filename}: {r.message}" for r in results]
-        rechazados = [f"{r.filename}: {r.message}" for r in results if not r.ok]
-        titulo = ("No se ha guardado nada." if len(rechazados) == len(results) else
-                  "Un fichero no se ha guardado:" if len(rechazados) == 1 else f"{len(rechazados)} ficheros no se han guardado:")
-        items = "".join(f"<li>{html.escape(line)}</li>" for line in rechazados)
-        aviso = f'<div class="notice crit"><strong>{titulo}</strong><ul>{items}</ul></div>' if rechazados else ""
-        if len(rechazados) == len(results):
-            return HTMLResponse(aviso)
+        nuevos = [r for r in results if r.revisar]
+        rechazados = [f"{r.filename}: {r.message}" for r in results if not r.ok and not r.revisar]
+        guardados = [f"{r.filename}: {r.message}" for r in results if r.ok]
+        aviso = "".join(
+            f'<div class="notice"><strong>{html.escape(r.filename)}</strong> es de un banco que aún no conozco. '
+            f'<a class="btn small" href="/pipeline/banco/{r.revisar}">Ver cómo lo leo</a></div>' for r in nuevos)
+        if rechazados:
+            titulo = ("No se ha guardado nada." if len(rechazados) == len(results) else
+                      "Un fichero no se ha guardado:" if len(rechazados) == 1 else f"{len(rechazados)} ficheros no se han guardado:")
+            aviso += (f'<div class="notice crit"><strong>{titulo}</strong><ul>'
+                      + "".join(f"<li>{html.escape(line)}</li>" for line in rechazados) + "</ul></div>")
+        if not guardados:
+            # uno solo y nuevo: directo a su página, sin un clic de más
+            return HTMLResponse(aviso, headers={"HX-Redirect": f"/pipeline/banco/{nuevos[0].revisar}"} if len(results) == len(nuevos) == 1 else {})
+        try:
+            job = importa_subidos(guardados + rechazados)
+            job.aviso = aviso
+        except RuntimeError as e:
+            return HTMLResponse(f'{aviso}<div class="notice warn">Ficheros guardados en la carpeta, pero {html.escape(str(e))}. '
+                                'Cuando termine, pulsa «Importar».</div>')
+        return job_panel(request, job, started=True)
+
+    def guarda_subida(nombre: str, content: bytes):
+        real = state.settings  # como la ingesta: siempre a la carpeta y la base del usuario
+        with closing(repo.connect(real.paths.db_path)) as conn:
+            return save_upload(real.paths.excel_dir, nombre, content, real.profiles, conn)
+
+    def importa_subidos(lines: list[str]):
         a = active()
         s, p = a.settings, a.paths
-
         stages = ["Subir", "Importar movimientos"] + ([] if a.demo else ["Categorizar", "Recalcular avisos"])
 
         def run(log):
             for line in lines:
                 log(line)
             stage(log, "Importar movimientos")
-            service.job_ingest(real, log)
+            service.job_ingest(state.settings, log)
             if not a.demo:  # en la demo se importa a tu base, pero no se categoriza la de la demo
                 stage(log, "Categorizar")
                 service.job_categorize(s, p, log)
                 stage(log, "Recalcular avisos")
                 service.job_alerts(s, p, log)
 
+        return state.jobs.start("Importar extractos subidos", run, stages=stages, seguir=DUDOSOS)
+
+    # ---------- un banco nuevo ----------
+
+    COLUMNAS = {"fecha": "Fecha", "concepto": "Concepto", "nombre": "Comercio o persona", "tipo": "Tipo de movimiento", "importe": "Importe",
+                "cargo": "Cargos (si van aparte)", "abono": "Abonos (si van aparte)", "saldo": "Saldo", "sentido": "Suma o resta",
+                "comision": "Comisión aparte", "fecha_valor": "Fecha valor", "moneda": "Moneda", "estado": "Estado"}
+
+    def extracto_nuevo(digest: str, form=None) -> dict:
+        """Cómo se leería un extracto que espera confirmación: lo propuesto o lo que diga el formulario."""
+        real = state.settings
+        f = por_revisar(real.paths.excel_dir, digest)
+        if f is None:
+            raise HTTPException(status_code=404, detail="Ese extracto ya no está. Súbelo otra vez.")
+        hoja, filas = lee_tabla(f.read_bytes())
+        perfil, dudas = perfiles.propone(filas)
+        with closing(repo.connect(real.paths.db_path)) as conn:
+            if sabido := perfiles.conocido(conn, filas):
+                perfil, dudas = sabido, []
+            cuentas = [c for (c,) in conn.execute("SELECT DISTINCT account FROM transactions ORDER BY 1")]
+        if form is not None:
+            columnas = {c: int(v) for c in COLUMNAS if (v := str(form.get(f"col_{c}", ""))).isdigit()}
+            if "importe" in columnas:
+                columnas.pop("cargo", None)
+                columnas.pop("abono", None)
+            try:
+                perfil = perfiles.Perfil(
+                    banco=str(form.get("banco", "")).strip(), cabecera=perfil.cabecera, columnas=columnas, fecha=str(form.get("fecha", "dmy")),
+                    decimal=str(form.get("decimal", ",")), invertir=form.get("invertir") == "1", tarjeta=form.get("tarjeta") == "1",
+                    cuenta=str(form.get("cuenta", "")).strip())
+            except ValueError:
+                raise HTTPException(status_code=400, detail="Hay un dato que no vale en el formulario.") from None
+            dudas = []
+        inicio = perfiles.localiza(filas, perfil)
+        cuerpo = [r for r in filas[inicio:] if any(not perfiles.vacia(c) for c in r)]
+        detectada = perfiles.cuenta_del_fichero(filas[:inicio], cuerpo, perfil.tarjeta)
+        cuenta = perfil.cuenta or detectada
+        if len(re.sub(r"\D", "", cuenta)) >= 8:  # un número de cuenta o de tarjeta entero no se guarda nunca
+            cuenta = etiqueta(cuenta)
+        if perfil.tarjeta and cuenta and not cuenta.startswith(repo.CARD_ACCOUNT_PREFIX):
+            cuenta = f"{repo.CARD_ACCOUNT_PREFIX} {cuenta}"  # así se reconocen las tarjetas en toda la aplicación
+        elif not perfil.tarjeta and cuenta.lower().startswith(repo.CARD_ACCOUNT_PREFIX):
+            cuenta = cuenta[len(repo.CARD_ACCOUNT_PREFIX):].strip()
+        ancho = max(len(r) for r in cuerpo[:200])
+        opciones = []
+        for i in range(ancho):
+            ejemplo = next((str(r[i]).strip() for r in cuerpo if i < len(r) and not perfiles.vacia(r[i])), "vacía")
+            titulo = perfil.cabecera[i] if i < len(perfil.cabecera) else ""
+            opciones.append((i, f"{titulo or f'columna {i + 1}'} · {ejemplo[:28]}"))
+        ctx = {"digest": digest, "fichero": f.name.split("_", 1)[1], "perfil": perfil, "cuenta": cuenta, "detectada": detectada, "dudas": dudas,
+               "cuentas": cuentas, "opciones": opciones, "columnas": COLUMNAS, "ordenes": ORDENES, "error": "", "r": None, "filas": [], "vale": False}
         try:
-            job = state.jobs.start("Importar extractos subidos", run, stages=stages, seguir=DUDOSOS)
-            job.aviso = aviso
+            leido = perfiles.aplica(filas, perfil, cuenta or "sin nombre", hoja)
+        except ParseError as e:
+            return {**ctx, "error": str(e)}
+        r = perfiles.comprueba(leido.df)
+        # si no encadena ni la mitad, no es que falte algún movimiento: es que se está leyendo mal
+        mal_leido = r["con_saldo"] > 1 and r["descuadres"] * 2 > r["con_saldo"]
+        return {**ctx, "r": r, "leido": leido, "mal_leido": mal_leido, "filas": leido.df.head(8).to_dict("records"), "vale": not mal_leido}
+
+    @app.get("/pipeline/banco/{digest}", response_class=HTMLResponse)
+    def banco_nuevo(request: Request, conn: DB, digest: str):
+        return render(request, conn, "banco.html", **extracto_nuevo(digest))
+
+    @app.post("/pipeline/banco/{digest}/vista", response_class=HTMLResponse)
+    async def banco_vista(request: Request, digest: str):
+        form = await request.form()
+        ctx = await run_in_threadpool(extracto_nuevo, digest, form)
+        return templates.TemplateResponse(request, "partials/banco_vista.html", {"request": request, **ctx})
+
+    @app.post("/pipeline/banco/{digest}", response_class=HTMLResponse)
+    async def banco_importa(request: Request, digest: str):
+        form = await request.form()
+
+        def confirma():
+            ctx = extracto_nuevo(digest, form)
+            if not ctx["vale"] or not ctx["cuenta"]:
+                return {**ctx, "error": ctx["error"] or ("" if ctx["cuenta"] else "Falta el nombre de la cuenta.")}
+            real = state.settings
+            propia = ctx["cuenta"] != ctx["detectada"]
+            with closing(repo.connect(real.paths.db_path)) as conn:
+                perfiles.guarda(conn, digest, ctx["perfil"].model_copy(update={"cuenta": ctx["cuenta"] if propia else ""}), ctx["cuenta"])
+            r = acepta(real.paths.excel_dir, digest)
+            try:
+                importa_subidos([f"{r.filename}: {r.message}"])
+            except RuntimeError as e:
+                state.compartido = f'<div class="notice warn">Extracto guardado, pero {html.escape(str(e))}. Cuando termine, pulsa «Importar».</div>'
+            return None
+
+        if (ctx := await run_in_threadpool(confirma)) is None:
+            return RedirectResponse("/pipeline", status_code=303)
+        with closing(repo.connect(active().settings.paths.db_path)) as conn:
+            return render(request, conn, "banco.html", **ctx)
+
+    @app.post("/pipeline/banco/{digest}/descartar")
+    def banco_descarta(digest: str):
+        descarta(state.settings.paths.excel_dir, digest)
+        return RedirectResponse("/pipeline", status_code=303)
+
+    @app.post("/pipeline/bancos/olvidar")
+    def banco_olvida(header: Annotated[str, Form()]):
+        with closing(repo.connect(state.settings.paths.db_path)) as conn, conn:
+            conn.execute("DELETE FROM bank_profiles WHERE header = ?", (header,))
+        return RedirectResponse("/pipeline", status_code=303)
+
+    @app.post("/pipeline/imports/{import_id}/undo", response_class=HTMLResponse)
+    def import_undo(request: Request, import_id: int):
+        a = active()
+        if a.demo:
+            raise HTTPException(status_code=400, detail="La demo no tiene importaciones que deshacer.")
+        try:
+            job = state.jobs.start("Deshacer una importación", lambda log: service.job_undo(a.settings, a.paths, import_id, log))
         except RuntimeError as e:
-            return HTMLResponse(f'{aviso}<div class="notice warn">Ficheros guardados en la carpeta, pero {html.escape(str(e))}. '
-                                'Cuando termine, pulsa «Importar».</div>')
+            return HTMLResponse(f'<div class="notice warn">{html.escape(mayuscula(str(e)))}. Espera a que termine.</div>')
         return job_panel(request, job, started=True)
 
     @app.get("/pipeline/jobs/current", response_class=HTMLResponse)

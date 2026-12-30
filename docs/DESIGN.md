@@ -15,12 +15,24 @@ Qué decide cada parte y por qué. Los diagramas están en [ARQUITECTURA.md](ARQ
 
 ## Importar
 
-- El banco se reconoce por la cabecera del fichero. Los nombres de columna y los perfiles están en `config/settings.yaml`.
-  El concepto de otros bancos se reescribe a la forma del Santander en `ingest/banks.py`, y el resto de la app no distingue.
+- Todo se lee por una sola puerta, `ingest/leer.py`. El Excel del Santander y del BBVA se reconoce por la cabecera, con los
+  perfiles de `config/settings.yaml`. OFX y CAMT.053 ya dicen qué es cada dato. Lo demás necesita un perfil aprendido.
+- **Un banco nuevo se propone y lo confirma la persona.** `ingest/perfil.py` deduce columnas, fechas, decimales y signo mirando la
+  columna entera, no celda a celda. Nada entra en la base antes de confirmarlo.
+- **El saldo es la prueba.** El saldo de partida de cada movimiento tiene que ser el final de otro, en cualquier orden. Si falla más
+  de la mitad, no se deja importar. Sin saldo no hay prueba, y la página lo dice y pide mirar lo que no esté claro.
+- **Leer es estricto.** Una celda que no encaja en el perfil es un error con su fila, nunca una cifra aproximada. Lo pendiente o rechazado
+  por el banco no se carga.
+- **Cada fichero recuerda con qué perfil se leyó** (`import_profiles`): releerlo o repararlo da lo mismo aunque el del banco cambie.
+- **Solo euros.** Otra moneda se rechaza: sumarla como si fuera la misma falsearía todas las cifras.
+- El concepto se reescribe a una forma interna, con la operación delante, que es la del Santander (`ingest/banks.py` y
+  `ingest/operaciones.py`). El resto de la app no distingue bancos. Con las transferencias importa además por privacidad: es lo que separa
+  el nombre de la persona de la clave que puede ver un modelo.
+- **Deshacer** quita los movimientos de una importación y su fichero, y relee los demás extractos por si alguno los compartía.
 - El PDF del Santander se comprueba saldo a saldo. Si una sola fila no cuadra, no se importa nada.
 - **Repetidos.** En una cuenta, un movimiento es su cuenta, fecha, importe y saldo posterior. El concepto no cuenta, porque el
   banco lo escribe distinto según el informe. La fecha admite unos días de diferencia si importe y saldo coinciden. En una
-  tarjeta no hay saldo: cuentan cuenta, fecha e importe. Las claves iguales se cuentan: si el fichero trae tres y la base
+  tarjeta no hay saldo: cuentan cuenta, fecha e importe. También cuando la misma cuenta llega por un formato con saldo y otro sin él. Las claves iguales se cuentan: si el fichero trae tres y la base
   tiene dos, entra una.
 - Se avisa de los solapes sospechosos y de los huecos, que es cuando el saldo de una fila no enlaza con la siguiente.
 - Borrar un movimiento lo aparta en `transactions_removed`, para poder deshacerlo y para que no vuelva a entrar.

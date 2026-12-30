@@ -1,7 +1,7 @@
 [project]
 name = "moooney"
 version = "2.0.0"
-description = "Pipeline local de finanzas personales sobre extractos del Santander"
+description = "Pipeline local de finanzas personales sobre los extractos de tu banco"
 readme = "README.md"
 authors = [
     { name = "Santos Cavero", email = "180423992+scavero@users.noreply.github.com" }

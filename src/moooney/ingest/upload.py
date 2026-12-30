@@ -1,4 +1,8 @@
-"""Excel subidos desde la web: se validan y se guardan en la carpeta de entrada.
+"""Extractos subidos desde la web: se validan y se guardan en la carpeta de entrada.
+
+Los de un banco que aún no se conoce esperan en `POR_REVISAR`, donde la vigilancia no mira, a que se confirme en la web cómo se
+leen: nada entra en la base antes.
+
 
 Después la ingesta normal los trata igual que si el usuario los hubiera copiado a mano, así que
 la deduplicación por hash de fichero y por huella de movimiento sigue valiendo.
@@ -10,6 +14,7 @@ import hashlib
 import io
 import logging
 import re
+import time
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +24,9 @@ from moooney.ingest.detect import EXCEL_SUFFIXES, list_excel_files, sha256_file
 MAX_BYTES = 20 * 1024 * 1024  # un extracto de varios años ocupa bastante menos
 # Firmas de los formatos: .xlsx es un zip, .xls un documento OLE.
 MAGIC = {".xlsx": (b"PK\x03\x04",), ".xls": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"PK\x03\x04"), ".pdf": (b"%PDF-",)}
+BINARIOS = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0", b"%PDF-")
+TEXTO = {".csv", ".ofx", ".qfx", ".qif", ".xml", ".xls"}  # .xls: muchos bancos llaman así a una tabla HTML o a un CSV
+POR_REVISAR = ".por-revisar"
 UNSAFE = re.compile(r"[^\w.\- ()]+", re.UNICODE)
 
 
@@ -27,6 +35,7 @@ class UploadResult:
     filename: str
     saved_as: str | None = None  # nombre en la carpeta; None si no se guardó
     message: str = ""
+    revisar: str | None = None  # hash con el que espera en POR_REVISAR
 
     @property
     def ok(self) -> bool:
@@ -64,40 +73,106 @@ def excel_name(filename: str, head: bytes) -> str:
     for suffix in (".xls", ".xlsx", ".pdf"):  # .xls primero: su firma OLE es exclusiva; PK es .xlsx
         if head.startswith(MAGIC[suffix][0]):
             return (Path(filename).stem or "compartido") + suffix
+    if head and not Path(filename).suffix and all(8 < b < 127 for b in head.removeprefix(b"\xef\xbb\xbf")):  # texto: lo dirá el contenido
+        return (Path(filename).stem or "compartido") + ".csv"
     return filename
 
 
-def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list | None = None) -> UploadResult:
-    """Guarda un Excel subido en `excel_dir`. No pisa nada: si ya hay un fichero idéntico no lo
+def _texto_sano(content: bytes) -> bool:
+    from moooney.ingest.parse_santander import ParseError
+    from moooney.ingest.tablas import texto
+
+    try:
+        return any(c.isdigit() for c in texto(content))
+    except ParseError:
+        return False
+
+
+def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list | None = None, conn=None) -> UploadResult:
+    """Guarda un extracto subido en `excel_dir`. No pisa nada: si ya hay un fichero idéntico no lo
     duplica, y si el nombre está ocupado por otro contenido añade (2), (3)…"""
     name = safe_name(filename or "")
     suffix = Path(name).suffix
     if suffix not in EXCEL_SUFFIXES:
-        return UploadResult(filename, message="no es un Excel (.xlsx o .xls) ni un PDF")
+        return UploadResult(filename, message="no es un Excel, un CSV, un PDF ni un extracto OFX, QIF o CAMT.053 (.xml)")
     if not content:
         return UploadResult(filename, message="está vacío")
     if len(content) > MAX_BYTES:
         return UploadResult(filename, message=f"ocupa más de {MAX_BYTES // (1024 * 1024)} MB")
-    if not content.startswith(MAGIC[suffix]):
+    if not (content.startswith(MAGIC.get(suffix, ())) or suffix in TEXTO and not content.startswith(BINARIOS) and _texto_sano(content)):
         return UploadResult(filename, message="el contenido no es lo que dice su extensión")
     if content.startswith(b"PK\x03\x04") and not _xlsx_sano(content):
         # Un fichero roto en la carpeta haría fallar todas las importaciones siguientes.
         return UploadResult(filename, message="el Excel está dañado o incompleto; descárgalo otra vez del banco")
 
     if profiles is not None:
-        # ¿Lo entiende algún perfil de banco? Se comprueba en memoria, antes de escribir nada: un
-        # fichero ilegible en la carpeta se quedaría «pendiente» para siempre.
-        from moooney.ingest.parse_santander import HeaderError, ParseError, inspect_file
+        # ¿Se entiende? Se comprueba en memoria, antes de escribir nada en la carpeta: un fichero
+        # ilegible se quedaría «pendiente» para siempre.
+        from moooney.ingest.leer import leer_extracto
+        from moooney.ingest.parse_santander import HeaderError, ParseError
+        from moooney.ingest.perfil import busca_cabecera
+        from moooney.ingest.tablas import lee_tabla
 
         try:
-            inspect_file(content, profiles)
+            r = leer_extracto(content, profiles, conn)
+            # leído, pero sin que el fichero diga de qué cuenta es: que lo confirme la persona, no se mezclen dos
+            dudoso = not r.account_found and r.bank not in {p.name for p in profiles if p.account != "iban"}
         except HeaderError as e:  # las columnas que faltan solo le sirven a quien configura los perfiles
             logging.getLogger(__name__).warning("%s: %s", filename, e)
-            return UploadResult(filename, message="no parece un extracto del Santander ni del BBVA. Descárgalo del banco en Excel "
-                                                  "y súbelo sin cambiarlo")
+            if conn is None:
+                return UploadResult(filename, message="no parece un extracto de un banco que conozca")
+            dudoso = True
         except ParseError as e:
             return UploadResult(filename, message=f"no reconozco el formato del extracto: {e}")
+        if dudoso and conn is not None and not _importado(conn, content):
+            try:
+                busca_cabecera(lee_tabla(content)[1])
+            except ParseError:
+                return UploadResult(filename, message="no parece un extracto: no encuentro ninguna tabla con fechas e importes")
+            return UploadResult(filename, message="de un banco que aún no conozco", revisar=_aparta(excel_dir, name, content))
+    return _guarda(excel_dir, filename, name, content)
 
+
+def _importado(conn, content: bytes) -> bool:
+    return conn.execute("SELECT 1 FROM imports WHERE sha256 = ?", (hashlib.sha256(content).hexdigest(),)).fetchone() is not None
+
+
+def _aparta(excel_dir: Path, name: str, content: bytes) -> str:
+    carpeta = excel_dir / POR_REVISAR
+    carpeta.mkdir(parents=True, exist_ok=True)
+    for f in carpeta.iterdir():  # los que nadie terminó de revisar no se quedan para siempre
+        if time.time() - f.stat().st_mtime > 86400:
+            f.unlink(missing_ok=True)
+    digest = hashlib.sha256(content).hexdigest()
+    descarta(excel_dir, digest)
+    (carpeta / f"{digest}_{name}").write_bytes(content)
+    return digest
+
+
+def por_revisar(excel_dir: Path, digest: str) -> Path | None:
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        return None
+    return next((excel_dir / POR_REVISAR).glob(f"{digest}_*"), None)
+
+
+def descarta(excel_dir: Path, digest: str) -> None:
+    if f := por_revisar(excel_dir, digest):
+        f.unlink(missing_ok=True)
+
+
+def acepta(excel_dir: Path, digest: str) -> UploadResult:
+    """Pasa a la carpeta de entrada un extracto ya confirmado."""
+    f = por_revisar(excel_dir, digest)
+    if f is None:
+        return UploadResult("", message="ese extracto ya no está; súbelo otra vez")
+    name = f.name.split("_", 1)[1]
+    r = _guarda(excel_dir, name, name, f.read_bytes())
+    f.unlink(missing_ok=True)
+    return r
+
+
+def _guarda(excel_dir: Path, filename: str, name: str, content: bytes) -> UploadResult:
+    suffix = Path(name).suffix
     excel_dir.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256(content).hexdigest()
     for existing in list_excel_files(excel_dir):

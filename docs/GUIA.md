@@ -7,7 +7,7 @@ Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inven
 
 ## Con tus datos
 
-1. **Exporta** los movimientos de tu cuenta a Excel desde la web del banco. Luego súbelos en la página
+1. **Exporta** los movimientos de tu cuenta desde la web del banco. Luego súbelos en la página
    *Importar* (arrastrar o elegir) o déjalos en `data/excel/`:
    - **Santander**: Cuentas → Movimientos → filtro de fechas amplio → Descargar → Excel.
    - **Santander, fechas antiguas**: el PDF «Extracto de cuentas personales», con texto que se pueda seleccionar. Se comprueba
@@ -17,6 +17,12 @@ Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inven
      (`.xlsx` con «Divisa» o `.xls` con «Importe EUR»). La de débito no hace falta: ya viene en la cuenta.
      Las compras cuentan una a una y la liquidación mensual de la cuenta deja de contar
      como gasto en los meses que cubre, así que nada se cuenta dos veces.
+
+   - **Cualquier otro banco**: Excel, CSV, OFX, QIF o CAMT.053 (`.xml`), una cuenta por fichero. Si puedes elegir, mejor uno que
+     traiga el saldo de cada movimiento: con él se comprueba que todo está bien leído. La primera vez se abre
+     *¿Lo leo bien?*, con los movimientos ya interpretados. Compáralos con los de tu banco, cambia lo que no cuadre e
+     impórtalos. El siguiente extracto de ese banco ya se reconoce.
+   - **Si te equivocas**, *Deshacer* en el historial de *Importar* quita ese extracto entero.
 
    Se detecta el banco por la cabecera del fichero; puedes mezclar bancos en la misma carpeta. Los
    extractos pueden solaparse: un movimiento ya cargado no vuelve a entrar. Importar avisa
@@ -260,6 +266,7 @@ Todo lo de la web, desde la terminal. `uv run moooney --help` lista los comandos
 | `config/budgets.yaml` | Tus límites mensuales (ignorado por git; `budget init` lo crea) |
 | `data/.env` | Lo guardado desde *Ajustes*, claves incluidas (ignorado; manda sobre `./.env`, no sobre el entorno) |
 
-Para otro banco se añade un perfil en `settings.yaml` bajo `banks:` (alias de columnas, etiqueta de cuenta)
-y, si su concepto no lleva el tipo de operación delante como el del Santander, un constructor de concepto en
+Otro banco no necesita configuración: se le enseña a moooney en *Importar* y lo aprendido queda en la base
+(*Importar → Avanzado → Bancos aprendidos*, de donde también se copia para compartirlo). Los perfiles de `settings.yaml`, bajo `banks:`, son
+para Excel que haya que reconocer siempre sin preguntar. Si su concepto no lleva el tipo de operación delante como el del Santander, llevan un constructor de concepto en
 `ingest/banks.py` que lo reescriba a esa forma (el del BBVA es el ejemplo).

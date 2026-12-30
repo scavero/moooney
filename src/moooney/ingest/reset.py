@@ -6,7 +6,7 @@ porque, si se quedasen, la vigilancia de la carpeta los volvería a importar en 
 
 Se conserva lo que no depende de un extracto concreto: la memoria de comercios (categorías
 aprendidas y correcciones a mano, así al volver a importar todo sale categorizado sin llamar al
-modelo), sus embeddings y enriquecimiento, los presupuestos, la configuración (`config/`,
+modelo), sus embeddings y enriquecimiento, los bancos aprendidos, los presupuestos, la configuración (`config/`,
 `data/.env`) y los registros de llamadas a modelos y a la web.
 """
 
@@ -19,10 +19,11 @@ from pathlib import Path
 from moooney.config import Settings
 from moooney.db.backup import make_backup
 from moooney.ingest.detect import list_excel_files
+from moooney.ingest.upload import POR_REVISAR
 
 # Orden: primero lo que apunta a transactions, después transactions e imports.
 TABLES = ["alerts", "transactions",
-          "transactions_removed", "duplicate_reviews", "imports", "recurring",
+          "transactions_removed", "duplicate_reviews", "import_profiles", "imports", "recurring",
           "reports", "chat_messages"]
 CONFIRM_WORD = "BORRAR"
 
@@ -58,6 +59,8 @@ def reset_data(conn: sqlite3.Connection, settings: Settings) -> ResetOutcome:
     # Primero los Excel: si la vigilancia da una vuelta a mitad, ya no encuentra nada que importar.
     excel = list_excel_files(excel_dir) if excel_dir.exists() else []
     for f in excel:
+        f.unlink(missing_ok=True)
+    for f in (excel_dir / POR_REVISAR).glob("*"):
         f.unlink(missing_ok=True)
     csvs = list(clean_dir.glob("*.csv")) if clean_dir.exists() else []
     for f in csvs:

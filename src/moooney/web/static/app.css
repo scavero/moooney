@@ -238,7 +238,8 @@ details > summary::-webkit-details-marker { display: none; }
 .concept { color: var(--ink-3); font-size: 13px; font-weight: 400; }
 .campos { display: grid; gap: var(--s2); }
 .campos label { display: grid; gap: 4px; font-size: 15px; }
-.campos input { width: 100%; min-width: 0; }
+.campos :is(input, select) { width: 100%; min-width: 0; }
+.campos.dos { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
 .mini-fold .campos { margin-top: var(--s2); }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: var(--s1) var(--s2); font-size: 15px; align-items: baseline; }
 .kv dt, .kv label { color: var(--ink-2); }

@@ -1,9 +1,9 @@
-"""Detección y hash de los extractos pendientes de importar: Excel y el PDF antiguo del Santander."""
+"""Detección y hash de los extractos pendientes de importar."""
 
 import hashlib
 from pathlib import Path
 
-EXCEL_SUFFIXES = {".xlsx", ".xls", ".pdf"}
+EXCEL_SUFFIXES = {".xlsx", ".xls", ".pdf", ".csv", ".ofx", ".qfx", ".qif", ".xml"}
 
 
 def sha256_file(path: Path) -> str:

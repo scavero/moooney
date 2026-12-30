@@ -9,6 +9,8 @@ Deduplicación entre ficheros que se solapan:
   se admiten `DIAS_FECHA` días de diferencia entre un fichero y otro.
 - Sin saldo (tarjeta): (cuenta, fecha, importe). El concepto no cuenta: el Santander tiene dos formatos de
   extracto de tarjeta y no escriben igual el comercio.
+- La misma cuenta puede llegar por un formato con saldo y por otro sin él (un Excel y un OFX). Entonces basta con que
+  coincidan cuenta, día e importe, y también se cuentan: cada fila de la base responde por una sola del fichero.
 - Una clave puede repetirse de verdad: dos cafés iguales el mismo día en la tarjeta, o en la
   cuenta un cargo, su devolución y otra vez el cargo, que deja el mismo saldo (los
   saldos encadenan fila a fila). Por eso se cuentan: si un fichero trae la
@@ -26,7 +28,8 @@ import pandas as pd
 from moooney.config import Settings
 from moooney.db import repo
 from moooney.ingest.detect import list_excel_files, sha256_file
-from moooney.ingest.parse_santander import ParseError, inspect_file
+from moooney.ingest.leer import leer_extracto
+from moooney.ingest.parse_santander import ParseError
 
 DIAS_FECHA = 5  # un puente: lo que puede moverse la fecha de un movimiento de un extracto a otro
 
@@ -50,6 +53,7 @@ class IngestOutcome:
     skipped: bool = False
     error: str | None = None  # no se pudo leer (formato no reconocido); el resto sigue
     rows_incomplete: int = 0  # filas sin fecha o sin importe: no se cargan, se avisa
+    rows_discarded: int = 0  # pendientes o rechazadas según el banco
 
 
 def dedup_key(account: str, iso_date: str, amount: float, concept: str, balance: float | None) -> tuple:
@@ -86,7 +90,7 @@ def _existing_dates(conn, key: tuple) -> list[str]:
             args.append(concept)
     else:
         _, account, _, amount = key
-        where, args = "balance IS NULL", [account, amount]
+        where, args = "1", [account, amount]  # con saldo o sin él
     # los apartados (borrados o duplicados) también cuentan: reimportar el extracto no los devuelve
     return [r[0] for t in ("transactions", "transactions_removed") for r in conn.execute(
         f"SELECT date FROM {t} WHERE account = ? AND ROUND(amount, 2) = ? AND {where}", args)]
@@ -98,6 +102,7 @@ def select_new_rows(conn, rows: list[dict]) -> list[dict]:
     for r in rows:
         by_key.setdefault(dedup_key(r["account"], r["date"], r["amount"], r["concept"], r["balance"]), []).append(r)
     ya: dict[tuple, list[str]] = {}
+    sin_saldo: dict[tuple, list[str]] = {}  # (cuenta, importe) → fechas de lo que entró por un formato sin saldo
     faltan = []
     for key, group in by_key.items():  # primero los del mismo día, para que uno movido no ocupe su sitio
         if len(group) > 1:  # las ya cargadas, delante: así la que entra es la que falta
@@ -107,8 +112,21 @@ def select_new_rows(conn, rows: list[dict]) -> list[dict]:
         faltan += [(key, k, r) for k, r in enumerate(group, start=1) if _saca_igual(fechas, r["date"], 0) is None]
     # La primera conserva la huella de siempre (bases ya cargadas); las repeticiones
     # legítimas de una tarjeta llevan su número de aparición.
-    return [r if k == 1 else {**r, "fingerprint": r["fingerprint"] + f"#{k}"} for key, k, r in faltan
-            if key[0] != "saldo" or _saca_igual(ya[_sin_fecha(key)], r["date"], DIAS_FECHA) is None]
+    nuevas = []
+    for key, k, r in faltan:
+        if key[0] == "saldo":
+            if _saca_igual(ya[_sin_fecha(key)], r["date"], DIAS_FECHA) is not None:
+                continue
+            cuenta = (r["account"], round(r["amount"], 2))
+            if cuenta not in sin_saldo:
+                sin_saldo[cuenta] = [f for (f,) in conn.execute(
+                    "SELECT date FROM (SELECT date, account, amount, balance FROM transactions UNION ALL"
+                    " SELECT date, account, amount, balance FROM transactions_removed)"
+                    " WHERE account = ? AND ROUND(amount, 2) = ? AND balance IS NULL", cuenta)]
+            if _saca_igual(sin_saldo[cuenta], r["date"], 0) is not None:
+                continue
+        nuevas.append(r if k == 1 else {**r, "fingerprint": r["fingerprint"] + f"#{k}"})
+    return nuevas
 
 
 def _write_clean_csv(df: pd.DataFrame, clean_dir: Path, sha256: str) -> Path:
@@ -144,7 +162,7 @@ def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
     if repo.get_import_by_hash(conn, sha256) is not None:
         return IngestOutcome(path.name, sha256, 0, 0, None, None, skipped=True)
 
-    result = inspect_file(path, settings.profiles)
+    result = leer_extracto(path, settings.profiles, conn)
     df = result.df
     assert df is not None
     rows_total = len(df)
@@ -159,7 +177,7 @@ def ingest_file(path: Path, conn, settings: Settings) -> IngestOutcome:
     except BaseException:
         conn.rollback()
         raise
-    out.rows_incomplete = result.incompletas
+    out.rows_incomplete, out.rows_discarded = result.incompletas, result.descartadas
     return out
 
 
@@ -263,7 +281,7 @@ def recover_missing(conn, settings: Settings) -> int:
     total = 0
     for path in list_excel_files(settings.paths.excel_dir):
         try:
-            df = inspect_file(path, settings.profiles).df
+            df = leer_extracto(path, settings.profiles, conn).df
         except Exception:  # noqa: BLE001 — ilegible o dañado: lo informa la ingesta normal
             continue
         sha256 = sha256_file(path)
@@ -277,6 +295,35 @@ def recover_missing(conn, settings: Settings) -> int:
             conn.commit()
         total += n
     return total
+
+
+def undo_import(conn, settings: Settings, import_id: int) -> tuple[int, int, list[str]]:
+    """Deshace una importación: quita sus movimientos, su fichero de la carpeta (si se quedase, volvería a entrar) y su apunte.
+
+    Un movimiento que también viene en otro extracto se cargó con el primero de los dos, así que al terminar se releen los demás y
+    vuelve a entrar con el suyo. Devuelve (quitados, recuperados, extractos solapados que ya no están en la carpeta: lo que
+    compartieran con este no se puede recuperar). La copia de la base la hace quien llama."""
+    imp = conn.execute("SELECT * FROM imports WHERE id = ?", (import_id,)).fetchone()
+    if imp is None:
+        raise ValueError("esa importación ya no está")
+    carpeta = settings.paths.excel_dir
+    ficheros = {sha256_file(p): p for p in list_excel_files(carpeta)} if carpeta.is_dir() else {}
+    perdidos = [r["filename"] for r in conn.execute(
+        "SELECT * FROM imports WHERE id != ? AND rows_new < rows_total AND date_min <= ? AND date_max >= ?",
+        (import_id, imp["date_max"], imp["date_min"])) if r["sha256"] not in ficheros]
+    if imp["sha256"] in ficheros:
+        ficheros[imp["sha256"]].unlink(missing_ok=True)
+    for f in settings.paths.clean_dir.glob(f"*_{imp['sha256'][:8]}.csv"):
+        f.unlink(missing_ok=True)
+    with conn:
+        for (tx,) in conn.execute("SELECT id FROM transactions WHERE import_id = ?", (import_id,)).fetchall():
+            conn.execute("DELETE FROM alerts WHERE transaction_id = ? OR dedup_key LIKE ? OR dedup_key LIKE ?",
+                         (tx, f"duplicate_charge|{tx}|%", f"duplicate_charge|%|{tx}"))
+        n = conn.execute("DELETE FROM transactions WHERE import_id = ?", (import_id,)).rowcount
+        conn.execute("DELETE FROM transactions_removed WHERE import_id = ?", (import_id,))
+        conn.execute("DELETE FROM import_profiles WHERE sha256 = ?", (imp["sha256"],))
+        conn.execute("DELETE FROM imports WHERE id = ?", (import_id,))
+    return n, recover_missing(conn, settings), perdidos
 
 
 def remove_overlap_duplicates(conn, ids: list[int]) -> int:

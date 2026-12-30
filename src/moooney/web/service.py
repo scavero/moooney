@@ -318,6 +318,8 @@ def job_ingest(settings: Settings, log: Logger) -> None:
                     una = o.rows_incomplete == 1
                     log(f"{o.filename}: OJO, {cuantos(o.rows_incomplete, 'fila')} sin fecha o sin importe que no se "
                         f"{'ha' if una else 'han'} cargado; {'compruébala' if una else 'compruébalas'} en el fichero")
+                if o.rows_discarded:
+                    log(f"{o.filename}: {cuantos(o.rows_discarded, 'fila')} sin cargar porque el banco las da por pendientes o rechazadas")
         report(log, "Identificando el comercio de los movimientos nuevos")
         n = backfill_clean_keys(conn)
         if n:
@@ -525,6 +527,29 @@ def job_repair(real: Settings, settings: Settings, paths: Paths, log: Logger) ->
         stage(log, "Categorizar")
         job_categorize(settings, paths, log)
     stage(log, "Recalcular avisos")
+    job_alerts(settings, paths, log)
+
+
+def job_undo(settings: Settings, paths: Paths, import_id: int, log: Logger) -> None:
+    from moooney.db.backup import make_backup
+    from moooney.ingest.load import undo_import
+
+    conn = repo.connect(settings.paths.db_path, check_same_thread=False)
+    try:
+        copia = make_backup(settings.paths.db_path, settings.paths.backups_dir, reason="antes-de-deshacer")
+        log(f"copia de la base antes de quitar nada: {copia.name}")
+        quitados, vuelven, perdidos = undo_import(conn, settings, import_id)
+        log(f"{cuantos(quitados, 'movimiento quitado', 'movimientos quitados')}")
+        if vuelven:
+            log(f"{cuantos(vuelven, 'movimiento vuelve', 'movimientos vuelven')} a entrar: también venían en otro extracto")
+            backfill_clean_keys(conn)
+        for nombre in perdidos:
+            log(f"OJO: {nombre} cubre las mismas fechas y ya no está en la carpeta; súbelo otra vez por si compartían movimientos")
+        repo.mark_card_settlements(conn)
+    finally:
+        conn.close()
+    if vuelven:
+        job_categorize(settings, paths, log)
     job_alerts(settings, paths, log)
 
 

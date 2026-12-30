@@ -38,13 +38,13 @@
 <div class="grid two section">
   <div class="card">
     <h2 style="margin-bottom:4px">Sube tus extractos</h2>
-    <div class="concept" style="margin-bottom:12px">El Excel del Santander o del BBVA tal como lo descarga el banco y, para fechas antiguas, el PDF «Extracto de cuentas personales» del Santander. Se importa y se categoriza solo; subir el mismo dos veces no duplica nada.{% if demo %} En la demo, lo que importes va a <strong>tu</strong> base.{% endif %}</div>
+    <div class="concept" style="margin-bottom:12px">Tal como los descarga tu banco. Si es la primera vez que ve los de ese banco, te enseña cómo los lee antes de guardar nada. Subir el mismo dos veces no duplica.{% if demo %} En la demo, lo que importes va a <strong>tu</strong> base.{% endif %}</div>
     <form id="upload-form" class="upload" hx-post="/pipeline/upload" hx-encoding="multipart/form-data" hx-target="#job-panel" hx-swap="innerHTML"
           hx-on::after-request="this.reset(); document.getElementById('upload-names').textContent = document.getElementById('upload-names').dataset.hint">
       <label class="dropzone" id="dropzone">
-        <input type="file" name="files" accept=".xlsx,.xls,.pdf" multiple class="visually-hidden" id="upload-input">
+        <input type="file" name="files" accept=".xlsx,.xls,.csv,.pdf,.ofx,.qfx,.qif,.xml" multiple class="visually-hidden" id="upload-input">
         <span class="dz-title"><span class="dz-mouse">Arrastra aquí tus extractos o <span class="dz-link">elígelos</span></span><span class="dz-touch dz-link">Elige tus extractos</span></span>
-        <span class="dz-hint" id="upload-names" aria-live="polite" data-hint=".xlsx, .xls o .pdf, hasta 20 MB cada uno.">.xlsx, .xls o .pdf, hasta 20 MB cada uno.</span>
+        <span class="dz-hint" id="upload-names" aria-live="polite" data-hint="Excel, CSV, OFX, QIF, CAMT.053 o PDF del Santander, hasta 20 MB.">Excel, CSV, OFX, QIF, CAMT.053 o PDF del Santander, hasta 20 MB.</span>
       </label>
     </form>
     {% if files %}<div class="scroll-x" tabindex="0" role="region" aria-label="Extractos">
@@ -87,7 +87,7 @@
     <table class="keys-table" data-more="8">
       <tr><th>Cuándo</th><th>Qué</th><th>Resultado</th></tr>
       {% for _, i, j in historial %}
-      {% if i %}<tr><td style="color:var(--ink-2)" title="{{ i.imported_at }}">{{ i.imported_at|fecha_hora }}</td><td style="min-width:14ch;word-break:break-word">Importación · {{ i.filename }}</td><td>{{ i.rows_total|cuantos('fila')|replace(' ', '\u00a0') }}, {{ i.rows_new|cuantos('nueva')|replace(' ', '\u00a0') }}</td></tr>
+      {% if i %}<tr><td style="color:var(--ink-2)" title="{{ i.imported_at }}">{{ i.imported_at|fecha_hora }}</td><td style="min-width:14ch;word-break:break-word">Importación · {{ i.filename }}</td><td>{{ i.rows_total|cuantos('fila')|replace(' ', '\u00a0') }}, {{ i.rows_new|cuantos('nueva')|replace(' ', '\u00a0') }}{% if not demo %}<br><button class="link-btn" style="padding-left:0" hx-post="/pipeline/imports/{{ i.id }}/undo" hx-target="#job-panel" hx-swap="innerHTML" aria-label="Deshacer la importación de {{ i.filename }}" hx-confirm="Se quitarán de moooney los movimientos de «{{ i.filename }}» y su fichero de la carpeta. Antes se guarda una copia de la base. ¿Seguir?">Deshacer</button>{% endif %}</td></tr>
       {% else %}<tr><td style="color:var(--ink-2)" title="{{ j.started_at }}">{{ j.started_at|fecha_hora }}</td><td style="min-width:14ch"><a href="/pipeline/jobs/{{ j.id }}" hx-target="#job-panel" hx-swap="innerHTML" style="font-weight:500">{{ j.name }}</a></td><td><span class="tag {{ 'ok' if j.status == 'done' else 'crit' if j.status == 'error' else 'info' }}">{{ {'done': 'terminado', 'error': 'error', 'running': 'en marcha'}.get(j.status, j.status) }}</span></td></tr>{% endif %}
       {% else %}<tr><td colspan="3" class="muted">Ninguna importación ni trabajo todavía.</td></tr>{% endfor %}
     </table>
@@ -136,6 +136,17 @@
     <button class="btn ghost" hx-post="/pipeline/jobs/alerts" hx-target="#job-panel" hx-swap="innerHTML">Recalcular recurrentes y avisos</button>
     <button class="btn ghost" hx-post="/pipeline/jobs/ingest" hx-target="#job-panel" hx-swap="innerHTML">Importar extractos nuevos de la carpeta</button>
   </div>
+
+  {% if bancos %}
+  <h3 style="margin:24px 0 8px">Bancos aprendidos</h3>
+  <div class="concept" style="margin-bottom:8px">Para que otra persona con el mismo banco no tenga que enseñárselo, copia el texto y ábrelo como propuesta en el repositorio. Solo dice cómo es el fichero: ningún movimiento ni tu cuenta.</div>
+  {% for h, nombre, yaml in bancos %}
+  <details class="mini-fold"><summary>{{ nombre }}</summary>
+    <textarea readonly rows="12" style="width:100%;margin:8px 0" aria-label="Formato de {{ nombre }}" onfocus="this.select()">{{ yaml }}</textarea>
+    <form method="post" action="/pipeline/bancos/olvidar"><input type="hidden" name="header" value="{{ h }}"><button class="btn ghost" type="submit">Olvidar este banco</button></form>
+  </details>
+  {% endfor %}
+  {% endif %}
 
   <h3 style="margin:24px 0 8px">Extractos solapados</h3>
   <div class="concept" style="margin-bottom:8px">Antes de la versión 1.5.1, al cargar extractos que se solapan algún movimiento podía entrar dos veces (el banco escribe distinto el concepto) y dos movimientos idénticos del mismo día se quedaban en uno; después pasó lo mismo cuando el banco cambia la fecha. Esto guarda una copia de la base, quita las repeticiones (misma cuenta, importe y saldo, en fechas cercanas) y relee los extractos de la carpeta para recuperar lo que faltase.</div>

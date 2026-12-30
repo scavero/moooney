@@ -12,6 +12,19 @@ CREATE TABLE IF NOT EXISTS imports (
     date_max    TEXT
 );
 
+-- Bancos aprendidos en «Importar» (ingest/perfil.py). `header`: la cabecera del extracto, en JSON; con una idéntica se
+-- reconoce el siguiente. No guardan ningún movimiento.
+CREATE TABLE IF NOT EXISTS bank_profiles (
+    header  TEXT PRIMARY KEY,
+    profile TEXT NOT NULL
+);
+
+-- Con qué perfil y para qué cuenta se confirmó cada fichero: releerlo da siempre lo mismo.
+CREATE TABLE IF NOT EXISTS import_profiles (
+    sha256  TEXT PRIMARY KEY,
+    profile TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS transactions (
     id            INTEGER PRIMARY KEY,
     fingerprint   TEXT NOT NULL UNIQUE,

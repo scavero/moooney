@@ -50,6 +50,7 @@ class InspectResult:
     unmapped: list[str] = field(default_factory=list)
     account_found: bool = False
     incompletas: int = 0  # filas con fecha y sin importe, o al revés: no se cargan
+    descartadas: int = 0  # pendientes, rechazadas o anuladas según el propio banco: no han movido dinero
     df: pd.DataFrame | None = None
 
 
@@ -130,6 +131,10 @@ def detect_header(
     )
 
 
+def _iban_valido(iban: str) -> bool:
+    return int("".join(str(int(c, 36)) for c in iban[4:] + iban[:4])) % 97 == 1
+
+
 def extract_account(prelude_rows: list[tuple]) -> str:
     """''****NNNN'' a partir del IBAN de las filas de cabecera, o 'principal'."""
     for row in prelude_rows:
@@ -141,6 +146,8 @@ def extract_account(prelude_rows: list[tuple]) -> str:
                 if candidate.startswith("ES") and len(candidate) > 24:
                     # El Santander añade digitos sueltos detras del IBAN en la celda
                     candidate = candidate[:24]
+                elif not candidate.startswith("ES"):  # lo que venga pegado detrás no es del IBAN: se corta donde cuadren sus dígitos de control
+                    candidate = next((c for n in range(len(candidate), 14, -1) if _iban_valido(c := candidate[:n])), candidate)
                 if re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{10,30}", candidate):
                     return f"****{candidate[-4:]}"
     return "principal"
@@ -169,7 +176,7 @@ def _comprueba_credito(prelude_rows: list[tuple], account: str, con_divisa: bool
     if any(isinstance(c, str) and "debito" in normalize_name(c) for row in prelude_rows for c in row):
         raise ParseError("es de una tarjeta de débito: sus compras ya vienen en el extracto de la cuenta")
     if account == "tarjeta" and not con_divisa:
-        raise ParseError("no trae saldo ni el número de la tarjeta encima de la tabla, y no se sabe de qué es")
+        raise HeaderError("no trae saldo ni el número de la tarjeta encima de la tabla, y no se sabe de qué es")
 
 
 def parse_amount(value: object) -> float:
@@ -343,7 +350,9 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
             amount = parse_amount(raw_amount)
             balance = parse_amount(raw_balance) if raw_balance not in (None, "") else None
         except ParseError as e:
-            raise ParseError(f"{e} en la fila {offset} de la hoja «{sheet_name}»; descarga otra vez el extracto del banco") from None
+            # con los mismos títulos que el Santander pero sin IBAN es de otro banco, que escribe las fechas a su manera
+            clase = HeaderError if account == "principal" else ParseError
+            raise clase(f"{e} en la fila {offset} de la hoja «{sheet_name}»; descarga otra vez el extracto del banco") from None
         records.append(
             {
                 "date": iso_date,
