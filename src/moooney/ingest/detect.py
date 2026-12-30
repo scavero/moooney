@@ -3,7 +3,7 @@
 import hashlib
 from pathlib import Path
 
-EXCEL_SUFFIXES = {".xlsx", ".xls", ".pdf", ".csv", ".ofx", ".qfx", ".qif", ".xml", ".sta", ".940", ".mt940", ".txt"}
+EXCEL_SUFFIXES = {".xlsx", ".xls", ".pdf", ".csv", ".ofx", ".qfx", ".qif", ".xml", ".sta", ".940", ".mt940", ".n43", ".q43", ".c43", ".aeb", ".csb", ".txt"}
 
 
 def sha256_file(path: Path) -> str:

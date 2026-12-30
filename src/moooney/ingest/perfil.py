@@ -60,7 +60,7 @@ class Perfil(BaseModel):
 
 
 def vacia(v: object) -> bool:
-    return v is None or (isinstance(v, str) and not v.strip())
+    return v is None or (isinstance(v, str) and v.strip() in ("", "—"))
 
 
 def _recorta(fila: tuple) -> list:
@@ -70,9 +70,14 @@ def _recorta(fila: tuple) -> list:
     return f
 
 
+_LATINAS = str.maketrans("aceiopxy", "асеіорху")
+
+
 def _titulo(v: object) -> str:
     """«Betrag (EUR)», «Importe EUR» y «Importe (€)» son el mismo nombre de columna."""
-    n = normalize_name("" if v is None else v)
+    n = normalize_name("" if v is None else v).replace("_", " ")
+    if re.search("[а-я]", n):  # hay bancos que mezclan letras latinas que se ven igual
+        n = n.translate(_LATINAS)
     return re.sub(rf"\s*(?:\([^)]*\)|\[[^]]*\]|\ben euros?\b|\b(?:eur|{MONEDAS.lower()})\b|€)\s*$", "", n).strip(" :.*") or n
 
 
@@ -183,14 +188,31 @@ def _por_contenido(out: dict[str, int], filas: list[tuple], ancho: int) -> None:
                     break
             if "importe" in out:
                 break
-        if "importe" not in out and len(dinero) == 1:
-            out["importe"] = dinero[0]
+        if "importe" not in out:
+            _sin_saldo(out, filas, dinero)
+        libres = [i for i in libres if i not in out.values()]
+    if "importe" in out and "saldo" not in out and len(filas) >= 3:  # con un saldo, aunque se llame de otra manera, se comprueba todo
+        out.update({"saldo": i} if (i := next((i for i in libres if (c := _columna(filas, i)) and _vale("importe", c)
+                                               and _cuadra_crudo(filas, out["importe"], i)), None)) is not None else {})
         libres = [i for i in libres if i not in out.values()]
     if "concepto" not in out and "nombre" not in out:
         largo = {i: sum(len(v) for v in c if isinstance(v, str)) for i in libres
                  if not _vale("importe", c := _columna(filas, i)) and not _vale("fecha", c) and not _identificadores(c)}
         if largo and max(largo.values()):
             out["concepto"] = max(largo, key=largo.get)
+
+
+def _sin_saldo(out: dict[str, int], filas: list[tuple], dinero: list[int]) -> None:
+    """El importe, sin nombres ni saldo que lo aclaren: la única columna de dinero o, si hay varias, la única con negativos. Con otra que
+    solo se llena cuando esa está vacía, son cargos y abonos."""
+    negativas = [i for i in dinero if any(str(v).strip().startswith(("-", "\u2212")) for v in _columna(filas, i))]
+    if len(dinero) == 1:
+        out["importe"] = dinero[0]
+    elif len(negativas) == 1:
+        cargo = negativas[0]
+        abono = next((i for i in dinero if i != cargo and all((i < len(f) and not vacia(f[i])) != (cargo < len(f) and not vacia(f[cargo]))
+                                                              for f in filas)), None)
+        out.update({"importe": cargo} if abono is None else {"cargo": cargo, "abono": abono})
 
 
 def _cuadra_crudo(filas: list[tuple], imp: int, sal: int) -> bool:
@@ -200,7 +222,8 @@ def _cuadra_crudo(filas: list[tuple], imp: int, sal: int) -> bool:
         pares = [(lee_importe(i, dec), None if s is None else lee_importe(s, dec)) for i, s in utiles]
     except ParseError:
         return False
-    return sum(s is not None for _, s in pares) >= 3 and descuadres(pares) == 0
+    # en positivo o en negativo: hay bancos que escriben los gastos sin signo
+    return sum(s is not None for _, s in pares) >= 3 and not min(descuadres(pares), descuadres([(-i, s) for i, s in pares]))
 
 
 def descuadres(movs: list[tuple[float, float | None]]) -> int:

@@ -42,16 +42,18 @@ def texto(content: bytes) -> str:
 
 
 def _csv(t: str) -> list[tuple]:
-    """El separador es el que parte más filas en el mismo número de columnas (y, a igualdad, en más columnas)."""
-    mejor: tuple[int, int] = (0, 0)
+    """El separador es el que deja leer más nombres de columna en una fila; si no hay nombres, el que parte más filas en el mismo número de
+    columnas y, a igualdad, en más columnas."""
+    mejor = (0, 0, 0)
     filas: list[list[str]] = []
     for sep in ";,\t|":
         try:
             leidas = list(csv.reader(t.splitlines(keepends=True), delimiter=sep))
         except csv.Error:
             continue
-        anchos = [len(f) for f in leidas if len(f) > 1]
-        if anchos and (nota := (anchos.count(ancho := mode(anchos)), ancho)) > mejor:
+        anchos = [len(f) for f in leidas if sum(bool(c.strip()) for c in f) > 1]
+        nombres = max((sum(normalize_name(c) in TODOS for c in f) for f in leidas[:60]), default=0)
+        if anchos and (nota := (nombres, anchos.count(ancho := mode(anchos)), ancho)) > mejor:
             mejor, filas = nota, leidas
     if not filas:
         raise ParseError("no encuentro columnas en el fichero")

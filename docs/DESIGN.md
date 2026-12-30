@@ -16,7 +16,7 @@ Qué decide cada parte y por qué. Los diagramas están en [ARQUITECTURA.md](ARQ
 ## Importar
 
 - Todo se lee por una sola puerta, `ingest/leer.py`. El Excel del Santander y del BBVA se reconoce por la cabecera, con los
-  perfiles de `config/settings.yaml`. OFX, CAMT.053 y MT940 ya dicen qué es cada dato. Lo demás necesita un perfil aprendido.
+  perfiles de `config/settings.yaml`. OFX, CAMT.053, MT940 y Norma 43 ya dicen qué es cada dato. Lo demás necesita un perfil aprendido.
 - **Un banco nuevo se propone y lo confirma la persona.** `ingest/perfil.py` deduce columnas, fechas, decimales y signo mirando la
   columna entera, no celda a celda. Nada entra en la base antes de confirmarlo.
 - **Cada idioma, en un solo sitio.** Los nombres de las columnas están en `ingest/columnas.py`; con ellos se elige también la codificación del

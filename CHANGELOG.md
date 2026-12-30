@@ -1,5 +1,17 @@
 # Cambios
 
+## 2.3.0 · 2026-12-30
+
+El lector, medido con 145 extractos públicos que no había visto: a la primera leía bien 114. Con estos arreglos, 140.
+
+- **Norma 43** (`.n43`, `.q43`, `.c43`, `.aeb`, `.csb`), el formato común de los bancos españoles, con varias cuentas por fichero. Se comprueba el
+  número de movimientos y el saldo final; si no cuadra o está cortado, no entra.
+- El saldo se encuentra aunque la columna tenga un nombre desconocido, siempre que encaje con todos los movimientos. Así se comprueban más bancos.
+- Ficheros sin cabecera: se distinguen el importe del saldo y los cargos de los abonos.
+- Una portada separada de otra manera que la tabla ya no impide leerla.
+- Nombres de columna de Ucrania, Nationwide y ZKB, y los escritos con guiones bajos.
+- Un MT942, que no es un extracto, dice lo que es y qué pedirle al banco.
+
 ## 2.2.0 · 2026-12-30
 
 El lector de extractos, contrastado con muestras públicas de decenas de bancos.

@@ -19,20 +19,20 @@ _NOMBRES = {
         дата совершения операции|дата обработки|дата|ημερομηνία συναλλαγής|ημερομηνία κίνησης|ημερομηνία|ημ/νία|ημ/νία συναλλαγής
         kirjauspäivä|kirjauspäivämäärä|päivämäärä|pvm|tapahtumapäivä|kuupäev|kande kuupäev|datums|darījuma datums|operacijos data
         bokföringsdag|bokföringsdatum|bokförd|bokförd dag|transaktionsdag|transaktionsdatum|bogføringsdato|bogført dato|bokføringsdato
-        bokført dato|utført dato|dato|işlem tarihi|tarih|started date|initial_date|created""",
+        bokført dato|utført dato|dato|дата і час операції|дата і час|дата операції|işlem tarihi|tarih|started date|initial date|created""",
     "fecha_valor": """
         fecha valor|f.valor|f. valor|value date|date valeur|date de valeur|valutadatum|wertstellung|data valuta|data valor|rentedatum
         data waluty|datum valuty|dátum valuty|datum valute|értéknap|data valutei|вальор|дата на вальор|valeur|ημερομηνία αξίας|arvopäivä
         maksupäivä|valutadag|valørdato|rentedato|balio data|valör|valuta""",
     "concepto": """
-        concepto|descripción|detalle|description|transaction description|details|narrative|verwendungszweck|buchungsdetails
+        concepto|descripción|detalle|description|transaction description|transactions|booking text|details|narrative|verwendungszweck|buchungsdetails
         buchungsinformationen|umsatzbeschreibung|transaktionsbeschreibung|libellé|libellé opération|libellé de l'opération|descrizione
         descrizione operazione|causale|descrição|descritivo|omschrijving|mededelingen|omschrijving-1|memo|concepte|descripció
         descrición|kontzeptua|opis operacji|opis transakcji|tytułem|tytuł|tytuł operacji|zpráva pro příjemce|zpráva|správa pre prijímateľa
         popis transakce|popis|opis plaćanja|opis transakcije|opis|namen|namen plačila|közlemény|megnevezés|detalii tranzacție|descriere|detalii
         explicații|основание|описание на транзакция|описание операции|назначение платежа|описание|αιτιολογία|περιγραφή|viesti|selitys|selite
         selgitus|informācija saņēmējam|maksājuma mērķis|mokėjimo paskirtis|paskirtis|paaiškinimai|beskrivning|meddelande|rubrik|specifikation
-        beskrivelse|forklaring|tekst|açıklama|histórico|remarque|notes|note|observaciones|payment reference|reference|referencia|text""",
+        beskrivelse|forklaring|tekst|açıklama|histórico|remarque|notes|note|observaciones|payment reference|payment ref|деталі операції|деталі|призначення платежу|опис операції|label|reference|referencia|text""",
     "nombre": """
         beneficiario|comercio|contraparte|payee|merchant|merchant name|beneficiary|counterparty|counterparty name|counteraccount name|partner name|name
         beguenstigter/zahlungspflichtiger|begünstigter/zahlungspflichtiger|auftraggeber/empfänger|zahlungsempfänger*in|zahlungsempfänger
@@ -48,20 +48,20 @@ _NOMBRES = {
     "importe": """
         net|net amount|netto|neto|importe|cantidad|monto|amount|transaction amount|betrag|buchungsbetrag|umsatz|montant|importo|montante
         valor|bedrag|mutatie|import|zenbatekoa|kwota operacji|kwota transakcji|kwota|zaúčtovaná částka|částka|suma|iznos|znesek
-        tranzakció összege|összeg|sumă|сумма в валюте счета|сумма операции|сумма|сума|ποσό συναλλαγής|ποσό|määrä|määrä euroa|summa
+        tranzakció összege|összeg|sumă|сумма в валюте счета|сумма операции|сумма|сума в валюті картки|сума|ποσό συναλλαγής|ποσό|määrä|määrä euroa|summa
         belopp|beløb|beløp|işlem tutarı|tutar|value|gross|brut|brutto""",
     "cargo": """
         cargo|cargos|debe|débito|débitos|gastos|salidas|adeudos|debit|debit amount|paid out|money out|withdrawals|withdrawal|withdrawal amt
-        soll|lastschrift|uscite|dare|addebiti|sorties|càrrec|gordailua|obciążenia|obciążenie|na vrub|isplata|duguje|breme|terhelés
+        debits|сума списання|soll|lastschrift|uscite|dare|addebiti|sorties|càrrec|gordailua|obciążenia|obciążenie|na vrub|isplata|duguje|breme|terhelés
         дебит|χρέωση|deebet|debets|debetas|uttag|расход|wydatki|ud|ut|ut fra konto|ut av konto|borç""",
     "abono": """
-        abono|abonos|haber|crédito|créditos|ingresos|entradas|credit|credit amount|paid in|money in|deposits|deposit|deposit amt|haben
+        abono|abonos|haber|crédito|créditos|ingresos|entradas|credit|credit amount|paid in|money in|deposits|deposit|deposit amt|credits|сума зарахування|haben
         gutschrift|entrate|avere|accrediti|entrées|abonament|aboamento|uznania|uznanie|ve prospěch|uplata|potražuje|dobro|jóváírás
         кредит|πίστωση|kreedit|kredīts|kreditas|insättning|приход|wpływy|ind|inn|inn på konto|alacak""",
     "saldo": """
         saldo|saldo disponible|disponible|balance|running balance|runningbalance|account balance|solde|kontostand|saldo nach buchung|saldo contabile
         saldo contabilístico|saldo na mutatie|saldo na trn|saldoa|saldo po operacji|saldo po transakcji|zůstatek|zostatok|stanje|egyenleg
-        sold|салдо|остаток|υπόλοιπο|jääk|atlikums|likutis|bokfört saldo|bakiye""",
+        sold|салдо|остаток|залишок після операції|залишок|υπόλοιπο|jääk|atlikums|likutis|bokfört saldo|bakiye""",
     "sentido": """
         debit/credit|credit/debit|creditdebet|creditdebit|dr/cr|cr/dr|d/c|c/d|debe/haber|d/h|soll/haben|af bij|af/bij|sens|signo
         bevétel/kiadás|terhelés/jóváírás|дебит/кредит|πρόσημο ποσού|deebet/kreedit|deebet/kreedit (d/c)|debets/kredīts|d/k|c/d

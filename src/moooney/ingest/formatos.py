@@ -1,7 +1,7 @@
-"""OFX (y QFX), CAMT.053/052 y MT940: formatos que ya dicen qué es cada dato, así que no hace falta perfil.
+"""OFX (y QFX), CAMT.053/052, MT940 y Norma 43: formatos que ya dicen qué es cada dato, así que no hace falta perfil.
 
-Lo que se pueda comprobar se comprueba: en un CAMT o un MT940 con saldo inicial y final, los movimientos tienen que llevar de uno a
-otro. Los mensajes de error no llevan valores del extracto.
+Lo que se pueda comprobar se comprueba: en un CAMT, un MT940 o un Norma 43 con saldo inicial y final, los movimientos tienen que
+llevar de uno a otro. Los mensajes de error no llevan valores del extracto.
 """
 
 import html
@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 
 import pandas as pd
 
+from moooney.categorize.normalize import operation_type
 from moooney.ingest.operaciones import forma_interna
 from moooney.ingest.parse_santander import TARGET_COLUMNS_FULL, InspectResult, ParseError
 from moooney.ingest.tablas import texto
@@ -111,7 +112,7 @@ def _con_saldos(movs: list[dict], inicial: float | None, final: float | None) ->
 # ---------- MT940 (SWIFT) ----------
 
 _MT_SALDO = re.compile(r"([CD])(\d{6})([A-Z]{3})\s*([\d.]+,?\d*)")
-_MT_MOV = re.compile(r"(\d{6})(\d{4})?(R?[CD])([A-Z])?\s*(\d+,?\d*)\s*(?:[A-Z][A-Z0-9]{3})?([^\n]*)\n?(.*)", re.S)
+_MT_MOV = re.compile(r"(\d{6})(\d{4})?(R?[CDcd])([A-Z])?\s*(\d+,?\d*)\s*(?:[A-Z][A-Z0-9]{3})?([^\n]*)\n?(.*)", re.S)
 _MT_TIPO = {"DDT": "DIRECT DEBIT", "CHG": "FEE", "COM": "FEE"}  # los demás códigos cada banco los usa a su manera
 
 
@@ -165,7 +166,7 @@ def _mt940(t: str) -> list[dict]:
             if m[2]:  # el día del apunte viene sin año: el más cercano a la fecha de valor
                 a = int(valor_dia[:4]) + ((int(valor_dia[5:7]) - int(m[2][:2])) > 6) - ((int(m[2][:2]) - int(valor_dia[5:7])) > 6)
                 dia = lee_fecha(f"{a}{m[2]}", "ymd")
-            v = lee_importe(m[5], ",") * (1 if m[3] in ("C", "RD") else -1)  # R: anula uno del signo contrario
+            v = lee_importe(m[5], ",") * (1 if m[3].upper() in ("C", "RD") else -1)  # R: anula uno del signo contrario
             info = []
             for c, x in campos[i + 1:]:
                 if c != "86":
@@ -184,6 +185,61 @@ def _mt940(t: str) -> list[dict]:
     return movs + suyos
 
 
+# ---------- Norma 43 (Cuaderno 43 de la AEB) ----------
+
+_N43 = re.compile(r"11\d{18}\d{12}[12]\d{14}\d{3}")
+_N43_TIPO = {"03": "RECIBO", "04": "TRANSFERENCIA", "11": "CAJERO", "12": "TARJETA", "15": "NOMINA"}  # los demás mezclan operaciones distintas
+
+
+def _norma43(t: str) -> list[dict]:
+    """El de los bancos españoles: líneas de 80 posiciones. Abre la cuenta la 11, cada movimiento es una 22 con sus conceptos en las 23,
+    y la 33 la cierra con el número de apuntes, los totales y el saldo final."""
+    if re.search(r"[¤¥]", t):  # la ñ y la Ñ de MS-DOS, leídas como si fueran de Windows
+        t = t.encode("cp1252", "replace").decode("cp850")
+    lineas = t.splitlines()
+    if len(lineas) == 1:  # hay bancos que no ponen saltos de línea
+        lineas = [t[i:i + 80] for i in range(0, len(t), 80)]
+    movs: list[dict] = []
+    suyos: list[dict] | None = None
+    cuenta, inicial = "", 0.0
+
+    def importe(signo: str, cifras: str) -> float:
+        if signo not in ("1", "2") or not re.fullmatch(r"\d{14}", cifras):
+            raise ParseError("hay un importe que no entiendo")
+        return (-1 if signo == "1" else 1) * int(cifras) / 100  # 1, debe; 2, haber
+
+    def cierra(linea: str) -> list[dict]:
+        apuntes = linea[20:25] + linea[39:44]
+        if not apuntes.isdigit() or int(apuntes[:5]) + int(apuntes[5:]) != len(suyos):
+            raise ParseError("no están todos los movimientos que el fichero dice traer")
+        for m in suyos:
+            nota = re.sub(r"\s+", " ", m["concept"]).strip()
+            tipo = m.pop("tipo")
+            concepto = forma_interna(nota, None, None, m["amount"])
+            m["concept"] = (concepto if operation_type(concepto) else forma_interna(nota, None, _N43_TIPO.get(tipo), m["amount"])) or "SIN CONCEPTO"
+        return _con_saldos(suyos, inicial, importe(linea[58:59], linea[59:73]))
+
+    for linea in lineas:
+        clase = linea[:2]
+        if clase == "11":
+            if suyos is not None:
+                break
+            solo_euros({"978": "EUR", "840": "USD", "826": "GBP", "756": "CHF"}.get(linea[47:50], linea[47:50]))
+            cuenta, inicial, suyos = etiqueta(linea[10:20]), importe(linea[32:33], linea[33:47]), []
+        elif clase == "22" and suyos is not None:
+            suyos.append({"date": lee_fecha(f"20{linea[10:16]}", "ymd"), 
+                          "value_date": lee_fecha(f"20{linea[16:22]}", "ymd") if linea[16:22].strip(" 0") else None,
+                          "concept": "", "tipo": linea[22:24], "amount": importe(linea[27:28], linea[28:42]), "balance": None, "account": cuenta})
+        elif clase == "23" and suyos:
+            suyos[-1]["concept"] += linea[4:80].ljust(76)  # dos campos de 38 seguidos: una palabra puede empezar en uno y acabar en el otro
+        elif clase == "33" and suyos is not None:
+            movs += cierra(linea)
+            suyos = None
+    if suyos is not None:
+        raise ParseError("el fichero está cortado: le falta el final de una cuenta")
+    return movs
+
+
 def lee_formato(content: bytes) -> InspectResult | None:
     """El extracto, o None si no es de ninguno de estos formatos."""
     if content.startswith((b"PK", b"\xd0\xcf", b"%PDF")):
@@ -193,6 +249,10 @@ def lee_formato(content: bytes) -> InspectResult | None:
         nombre, movs = "ofx", _ofx(texto(content))
     elif b":60F:" in cabeza or b":60M:" in cabeza:
         nombre, movs = "mt940", _mt940(texto(content))
+    elif _N43.match(cabeza.removeprefix(b"\xef\xbb\xbf").decode("latin-1").lstrip()):
+        nombre, movs = "norma43", _norma43(texto(content).lstrip())
+    elif re.search(rb"(?m)^:20:", cabeza) and re.search(rb"(?m)^:61:", content):
+        raise ParseError("no trae el saldo inicial: es un aviso del día (MT942) o un MT940 a medias; pídele al banco el MT940")
     elif b"CAMT.054" in cabeza:
         raise ParseError("es un aviso de abonos (CAMT.054), no un extracto: pídele al banco el CAMT.053")
     elif b"CAMT.05" in cabeza:

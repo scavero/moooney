@@ -42,9 +42,9 @@
     <form id="upload-form" class="upload" hx-post="/pipeline/upload" hx-encoding="multipart/form-data" hx-target="#job-panel" hx-swap="innerHTML"
           hx-on::after-request="this.reset(); document.getElementById('upload-names').textContent = document.getElementById('upload-names').dataset.hint">
       <label class="dropzone" id="dropzone">
-        <input type="file" name="files" accept=".xlsx,.xls,.csv,.pdf,.ofx,.qfx,.qif,.xml,.sta,.940,.mt940,.txt" multiple class="visually-hidden" id="upload-input">
+        <input type="file" name="files" accept=".xlsx,.xls,.csv,.pdf,.ofx,.qfx,.qif,.xml,.sta,.940,.mt940,.n43,.q43,.c43,.aeb,.csb,.txt" multiple class="visually-hidden" id="upload-input">
         <span class="dz-title"><span class="dz-mouse">Arrastra aquí tus extractos o <span class="dz-link">elígelos</span></span><span class="dz-touch dz-link">Elige tus extractos</span></span>
-        <span class="dz-hint" id="upload-names" aria-live="polite" data-hint="Excel, CSV, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB.">Excel, CSV, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB.</span>
+        <span class="dz-hint" id="upload-names" aria-live="polite" data-hint="Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB.">Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB.</span>
       </label>
     </form>
     {% if files %}<div class="scroll-x" tabindex="0" role="region" aria-label="Extractos">

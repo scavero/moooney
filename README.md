@@ -31,7 +31,7 @@ demo usan datos inventados.
 - **Vigila por ti**: recibos que suben, cargos duplicados, ingresos que no llegan, presupuestos que se van a pasar.
 - **Compara tus inversiones con el IPC**, mes a mes, que es lo que hay que superar.
 - **Pone categoría a cada comercio** y te pregunta solo los que duda. Lo que corriges vale para siempre. Lee el
-  extracto de tu banco en Excel, CSV, OFX, QIF, MT940 o CAMT.053, y te enseña cómo lo ha entendido antes de guardar nada.
+  extracto de tu banco en Excel, CSV, Norma 43, OFX, QIF, MT940 o CAMT.053, y te enseña cómo lo ha entendido antes de guardar nada.
 
 <table>
   <tr>

@@ -25,7 +25,7 @@ MAX_BYTES = 20 * 1024 * 1024  # un extracto de varios años ocupa bastante menos
 # Firmas de los formatos: .xlsx es un zip, .xls un documento OLE.
 MAGIC = {".xlsx": (b"PK\x03\x04",), ".xls": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"PK\x03\x04"), ".pdf": (b"%PDF-",)}
 BINARIOS = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0", b"%PDF-")
-TEXTO = {".csv", ".ofx", ".qfx", ".qif", ".xml", ".xls", ".sta", ".940", ".mt940", ".txt"}  # .xls: muchos bancos llaman así a una tabla HTML o a un CSV
+TEXTO = {".csv", ".ofx", ".qfx", ".qif", ".xml", ".xls", ".sta", ".940", ".mt940", ".n43", ".q43", ".c43", ".aeb", ".csb", ".txt"}  # .xls: muchos bancos llaman así a una tabla HTML o a un CSV
 POR_REVISAR = ".por-revisar"
 UNSAFE = re.compile(r"[^\w.\- ()]+", re.UNICODE)
 
@@ -94,7 +94,7 @@ def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list |
     name = safe_name(filename or "")
     suffix = Path(name).suffix
     if suffix not in EXCEL_SUFFIXES:
-        return UploadResult(filename, message="no es un Excel, un CSV, un PDF ni un extracto OFX, QIF, MT940 o CAMT.053 (.xml)")
+        return UploadResult(filename, message="no es un Excel, un CSV, un PDF ni un extracto Norma 43, OFX, QIF, MT940 o CAMT.053 (.xml)")
     if not content:
         return UploadResult(filename, message="está vacío")
     if len(content) > MAX_BYTES:
@@ -123,7 +123,7 @@ def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list |
                 return UploadResult(filename, message="no parece un extracto de un banco que conozca")
             dudoso = True
         except ParseError as e:
-            return UploadResult(filename, message=f"no reconozco el formato del extracto: {e}")
+            return UploadResult(filename, message=f"no lo puedo leer: {e}")
         if dudoso and conn is not None and not _importado(conn, content):
             try:
                 busca_cabecera(lee_tabla(content)[1])

@@ -18,7 +18,7 @@ Lo que hace falta para usar moooney con tus datos. Para probarlo con datos inven
      Las compras cuentan una a una y la liquidación mensual de la cuenta deja de contar
      como gasto en los meses que cubre, así que nada se cuenta dos veces.
 
-   - **Cualquier otro banco**: Excel, CSV, OFX, QIF, MT940 (`.sta`, `.940`) o CAMT.053 (`.xml`), una cuenta por fichero. Si puedes elegir, mejor uno que
+   - **Cualquier otro banco**: Excel, CSV, Norma 43 (`.n43`, `.q43`, `.aeb`), OFX, QIF, MT940 (`.sta`, `.940`) o CAMT.053 (`.xml`), una cuenta por fichero. Si puedes elegir, mejor uno que
      traiga el saldo de cada movimiento: con él se comprueba que todo está bien leído. La primera vez se abre
      *¿Lo leo bien?*, con los movimientos ya interpretados. Compáralos con los de tu banco, cambia lo que no cuadre e
      impórtalos. El siguiente extracto de ese banco ya se reconoce.

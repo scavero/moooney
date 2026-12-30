@@ -92,6 +92,31 @@ Transaction date,Value date,Description,Withdrawals (EUR),Deposits (EUR)
 "2/27/2026","Persona Inventada","General Payment","Completed","EUR","100.00","-3.00","97.00","97.00"
 "2/28/2026","Tienda Inventada","Express Checkout Payment","Completed","EUR","-20.00","0.00","-20.00","77.00"
 """, [97, -20], "PERSONA INVENTADA"),
+    "targobank, cargos y abonos sin cabecera": ("cp1252", """13.01.2026;Lastschrift   Laden Erfunden;-57,24;;;
+20.01.2026;Kartenzahlung   Café Erfunden;-124,00;;;
+29.01.2026;Gutschrift   Firma Erfunden;;3165,03;;
+""", [-57.24, -124, 3165.03], "RECIBO LADEN ERFUNDEN"),
+    "sns, el signo dice cuál de las dos es el importe": ("utf-8", """10-12-2026,0000000000,winkel,EUR,1061.53,EUR,-34.55,'factuur verzonnen'
+11-12-2026,0000000000,werkgever,EUR,1061.53,EUR,99.28,'salaris verzonnen'
+""", [-34.55, 99.28], None),
+    "alpha, con una portada separada de otra manera": ("utf-8", """Αριθμός,**** 0000
+Περίοδος,01/12/2026 - 15/12/2026
+
+Ημ/νία;Αιτιολογία;Ποσό;Πρόσημο ποσού
+14/12/2026;ΑΓΟΡΑ;45,30;Χ
+13/12/2026;ΜΙΣΘΟΣ;500,00;Π
+""", [-45.3, 500], None),
+    "ucrania, con una letra latina en la cabecera y rayas en los huecos": ("utf-8", """Дата i час операції,Деталі операції,Сума в валюті картки (EUR),Сума комісій (EUR),Залишок після операції
+14.12.2026 05:27:35,Відсотки,19.32,—,119.32
+15.12.2026 15:46:23,Кава,-9.32,—,110.00
+""", [19.32, -9.32], None),
+    "nombres con guiones bajos": ("utf-8", """date,payment_ref,amount_eur,transaction_type
+2026-11-03,TIENDA INVENTADA,-25.00,03 DOMICILIADOS - LETRAS - PAGOS POR SU CUENTA
+2026-11-15,CLIENTE INVENTADO,100.00,02 ABONARES - ENTREGAS - INGRESOS
+""", [-25, 100], "RECIBO TIENDA INVENTADA"),
+    "una columna vacía delante": ("utf-8", """\tnull,14/12/2026,00-00-00,-22.22,compra,TIENDA INVENTADA, S.A.   1
+\tnull,13/12/2026,00-00-00,50.00,abono,PERSONA INVENTADA   2
+""", [-22.22, 50], None),
 }
 
 
@@ -104,6 +129,13 @@ def test_se_lee_bien_a_la_primera(banco):
     assert list(r.df["amount"]) == importes
     assert concepto is None or r.df["concept"].iloc[0] == concepto
     assert comprueba(r.df)["descuadres"] == 0
+
+
+def test_el_saldo_se_encuentra_aunque_se_llame_de_otra_manera():
+    filas = lee_tabla(b"Date,Description,Amount,Cash (whatever)\n1/12/2026,A,-10.00,90.00\n2/12/2026,B,-15.00,75.00\n14/12/2026,C,5.00,80.00\n")[1]
+    assert propone(filas)[0].columnas["saldo"] == 3
+    filas[2] = (*filas[2][:3], "76.00")
+    assert "saldo" not in propone(filas)[0].columnas
 
 
 def test_un_saldo_que_no_sale_se_ve_aunque_no_este_en_todas_las_filas():
@@ -183,7 +215,60 @@ def test_mt940_entra_por_la_puerta_de_siempre():
     assert len(leer_extracto(MT940["alemania"][0].encode(), [], None).df) == 2
 
 
+# ---------- Norma 43 ----------
+
+def _n43(*movs, cuenta="0001234567", inicial=100000, final=None, n=None, divisa="978"):
+    """Una cuenta inventada: movs = (AAMMDD, concepto común, céntimos con signo, concepto)."""
+    debe, haber = [-m[2] for m in movs if m[2] < 0], [m[2] for m in movs if m[2] > 0]
+    final = inicial + sum(m[2] for m in movs) if final is None else final
+    lineas = [f"1100000000{cuenta}2612012612312{inicial:014d}{divisa}3EMPRESA INVENTADA"]
+    for dia, comun, v, texto in movs:
+        lineas += [f"22    0000{dia}{dia}{comun}000{1 if v < 0 else 2}{abs(v):014d}{0:010d}", f"2301{texto}"]
+    lineas.append(f"3300000000{cuenta}{len(debe) if n is None else n:05d}{sum(debe):014d}{len(haber):05d}{sum(haber):014d}"
+                  f"{1 if final < 0 else 2}{abs(final):014d}{divisa}")
+    return "\n".join(x.ljust(80) for x in lineas) + "\n"
+
+
+N43 = _n43(("261203", "03", -4550, "RECIBO LUZ INVENTADA"), ("261204", "12", -1000, "CAFETERIA DE LA MAÑANA INVENTADA EN LA PLAZA MAYOR"),
+           ("261205", "04", 25000, "TRANSFERENC. DE CLIENTE INVENTADO"), ("261206", "11", -120000, "OFICINA 0000"))
+
+
+@pytest.mark.parametrize("contenido", [
+    N43.encode("cp1252"), N43.encode("cp850"), N43.encode("utf-8-sig"), N43.replace("\n", "").encode("cp1252"),
+    "\r\n".join(x.rstrip() for x in N43.splitlines()).encode("cp1252"),
+], ids=["windows", "ms-dos", "utf-8", "sin saltos de línea", "sin relleno"])
+def test_norma43(contenido):
+    r = leer_extracto(contenido, [], None)
+    assert r.bank == "norma43" and set(r.df["account"]) == {"****4567"}
+    assert list(zip(r.df["date"], r.df["amount"], r.df["balance"], r.df["concept"], strict=True)) == [
+        ("2026-12-03", -45.5, 954.5, "RECIBO LUZ INVENTADA"),
+        ("2026-12-04", -10, 944.5, "COMPRA EN CAFETERIA DE LA MANANA INVENTADA EN LA PLAZA MAYOR"),
+        ("2026-12-05", 250, 1194.5, "TRANSFERENCIA DE CLIENTE INVENTADO"),
+        ("2026-12-06", -1200, -5.5, "RETIRADA DE EFECTIVO EN CAJERO OFICINA 0000")]
+
+
+def test_norma43_con_varias_cuentas():
+    uno, otro = _n43(("261203", "03", -4550, "RECIBO LUZ")), _n43(("261204", "02", 700, "INGRESO"), cuenta="0007654321", inicial=0)
+    r = lee_formato((uno + otro + "88" + "9" * 18 + "000008").encode())
+    assert dict(zip(r.df["account"], r.df["amount"], strict=True)) == {"****4567": -45.5, "****4321": 7}
+
+
+@pytest.mark.parametrize("cambio,motivo", [
+    ({"final": 1}, "saldo inicial"), ({"n": 2}, "no están todos"), ({"divisa": "840"}, "USD"),
+])
+def test_norma43_que_no_cuadra_se_rechaza(cambio, motivo):
+    with pytest.raises(ParseError, match=motivo):
+        lee_formato(_n43(("261203", "03", -4550, "RECIBO LUZ"), **cambio).encode())
+
+
+def test_norma43_cortado_se_rechaza():
+    with pytest.raises(ParseError, match="cortado"):
+        lee_formato(N43[:N43.index("\n33")].encode("cp1252"))
+
+
 def test_lo_que_no_es_un_extracto_dice_que_es():
+    with pytest.raises(ParseError, match="MT942"):
+        lee_formato(b":20:STARTUMS\n:25:00000000/0001234567\n:34F:EUR0,\n:61:2612310102C1,00NTRFNONREF\n")
     with pytest.raises(ParseError, match="CAMT.053"):
         lee_formato(b'<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.054.001.04"><BkToCstmrDbtCdtNtfctn/></Document>')
     with pytest.raises(ParseError, match="inversi"):
