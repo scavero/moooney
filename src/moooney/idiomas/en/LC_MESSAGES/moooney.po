@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-30 17:44+0000\n"
+"POT-Creation-Date: 2026-12-30 18:15+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -1278,6 +1278,16 @@ msgstr "What would I have to cut to get there sooner?"
 msgid "¿Cuánto debería apartar al mes?"
 msgstr "How much should I set aside a month?"
 
+#: src/moooney/db/repo.py
+#, python-brace-format
+msgid "{base} es de una versión de moooney más nueva que esta. Actualiza moooney para abrirla; no se ha tocado nada."
+msgstr "{base} belongs to a newer version of moooney than this one. Update moooney to open it; nothing has been touched."
+
+#: src/moooney/db/repo.py
+#, python-brace-format
+msgid "No he podido guardar una copia de {base} antes de actualizarla ({motivo}). No se ha tocado nada."
+msgstr "I could not back up {base} before updating it ({motivo}). Nothing has been touched."
+
 #: src/moooney/idioma.py
 #, python-brace-format
 msgid "T{n} {año}"
@@ -1350,13 +1360,22 @@ msgstr "it has no transactions"
 
 #: src/moooney/ingest/load.py
 #, python-brace-format
-msgid "está en {moneda} y tus cuentas, en {tuya}: moooney lleva una sola moneda y no las mezcla"
-msgstr "it’s in {moneda} and your accounts are in {tuya}: moooney keeps a single currency and doesn’t mix them"
+msgid "está en {moneda} y estas cuentas, en {tuya}: no se mezclan. Súbelo en «Importar» para llevarlas aparte"
+msgstr "it is in {moneda} and these accounts are in {tuya}: the two are never mixed. Upload it in “Import” to keep them separately"
 
 #: src/moooney/ingest/load.py
 #, python-brace-format
 msgid "pone «{símbolo}», que usan varios países: súbelo en «Importar» para decir qué moneda es"
 msgstr "it says “{símbolo}”, which several countries use: upload it in “Import” to say which currency it is"
+
+#: src/moooney/ingest/load.py
+msgid "no dice en qué moneda está: súbelo en «Importar» para elegirla"
+msgstr "it does not say which currency it is in: upload it in “Import” to choose"
+
+#: src/moooney/ingest/load.py
+#, python-brace-format
+msgid "está en {moneda}: lo he pasado a la carpeta de esa moneda"
+msgstr "it is in {moneda}: moved to the folder for that currency"
 
 #: src/moooney/ingest/load.py
 msgid "esa importación ya no está"
@@ -1518,6 +1537,10 @@ msgid "el Excel está dañado o incompleto; descárgalo otra vez del banco"
 msgstr "the Excel file is damaged or incomplete; download it from the bank again"
 
 #: src/moooney/ingest/upload.py
+msgid "no parece un extracto: no encuentro ninguna tabla con fechas e importes"
+msgstr "it doesn’t look like a statement: I can’t find any table with dates and amounts"
+
+#: src/moooney/ingest/upload.py
 msgid "no parece un extracto de un banco que conozca"
 msgstr "it doesn’t look like a statement from a bank I know"
 
@@ -1525,10 +1548,6 @@ msgstr "it doesn’t look like a statement from a bank I know"
 #, python-brace-format
 msgid "no lo puedo leer: {motivo}"
 msgstr "I can’t read it: {motivo}"
-
-#: src/moooney/ingest/upload.py
-msgid "no parece un extracto: no encuentro ninguna tabla con fechas e importes"
-msgstr "it doesn’t look like a statement: I can’t find any table with dates and amounts"
 
 #: src/moooney/ingest/upload.py
 msgid "de un banco que aún no conozco"
@@ -2004,6 +2023,10 @@ msgid "manual"
 msgstr "manual"
 
 #: src/moooney/web/app.py
+msgid "antes de actualizar"
+msgstr "before updating"
+
+#: src/moooney/web/app.py
 msgid "antes de borrar"
 msgstr "before deleting"
 
@@ -2376,6 +2399,14 @@ msgid "Deshacer"
 msgstr "Undo"
 
 #: src/moooney/web/app.py
+msgid "Esas cuentas no están"
+msgstr "Those accounts are not here"
+
+#: src/moooney/web/app.py
+msgid "No hay ninguna en esa moneda. Vuelve al Resumen."
+msgstr "There are none in that currency. Go back to Overview."
+
+#: src/moooney/web/app.py
 msgid "No se ha podido completar"
 msgstr "That didn’t work"
 
@@ -2410,6 +2441,15 @@ msgstr "It’s moooney’s fault, not yours: the details are in the log."
 #: src/moooney/web/app.py
 msgid "Demasiados intentos. Espera 15 minutos."
 msgstr "Too many attempts. Wait 15 minutes."
+
+#: src/moooney/web/app.py
+msgid "Ese extracto ya no está. Súbelo otra vez."
+msgstr "That statement is no longer there. Upload it again."
+
+#: src/moooney/web/app.py
+#, python-brace-format
+msgid "Extracto guardado, pero {motivo}. Cuando termine, pulsa «Importar»."
+msgstr "Statement saved, but {motivo}. When it finishes, press “Import”."
 
 #: src/moooney/web/app.py src/moooney/web/templates/investments.html
 #: src/moooney/web/templates/partials/period_nav.html
@@ -2654,6 +2694,11 @@ msgid "Ver cómo lo leo"
 msgstr "See how I read it"
 
 #: src/moooney/web/app.py
+#, python-brace-format
+msgid "En {moneda}: va con tus cuentas en esa moneda."
+msgstr "In {moneda}: it goes with your accounts in that currency."
+
+#: src/moooney/web/app.py
 msgid "No se ha guardado nada."
 msgstr "Nothing was saved."
 
@@ -2742,7 +2787,8 @@ msgstr "Separate fee"
 msgid "Fecha valor"
 msgstr "Value date"
 
-#: src/moooney/web/app.py src/moooney/web/templates/partials/banco_moneda.html
+#: src/moooney/web/app.py src/moooney/web/templates/base.html
+#: src/moooney/web/templates/partials/banco_moneda.html
 msgid "Moneda"
 msgstr "Currency"
 
@@ -2750,10 +2796,6 @@ msgstr "Currency"
 #: src/moooney/web/templates/settings.html
 msgid "Estado"
 msgstr "Status"
-
-#: src/moooney/web/app.py
-msgid "Ese extracto ya no está. Súbelo otra vez."
-msgstr "That statement is no longer there. Upload it again."
 
 #: src/moooney/web/app.py
 msgid "Hay un dato que no vale en el formulario."
@@ -3965,6 +4007,32 @@ msgstr "Can’t reach moooney. Try again."
 #: src/moooney/web/templates/base.html
 msgid "Sin conexión con moooney: no se ha guardado nada. Vuelve a intentarlo."
 msgstr "Can’t reach moooney: nothing was saved. Try again."
+
+#: src/moooney/web/templates/bienvenida.html
+msgid "Empezar"
+msgstr "Get started"
+
+#: src/moooney/web/templates/bienvenida.html
+msgid "Empieza con un extracto"
+msgstr "Start with a bank statement"
+
+#: src/moooney/web/templates/bienvenida.html
+#, python-brace-format
+msgid "<strong>Se puede entrar desde tu red y sin contraseña.</strong> Antes de subir nada, pon <code>MOOONEY_USER</code> y <code>MOOONEY_PASSWORD</code> en <code>{fichero}</code> y reinicia moooney."
+msgstr "<strong>Anyone on your network can open this, with no password.</strong> Before you upload anything, set <code>MOOONEY_USER</code> and <code>MOOONEY_PASSWORD</code> in <code>{fichero}</code> and restart moooney."
+
+#: src/moooney/web/templates/bienvenida.html
+msgid "Descarga tus movimientos en la web de tu banco y súbelos tal cual."
+msgstr "Download your transactions from your bank's website and upload the file as it is."
+
+#: src/moooney/web/templates/bienvenida.html
+#, python-brace-format
+msgid "Se guardan en el equipo donde está moooney, en <code>{carpeta}</code>. No se suben a ningún sitio."
+msgstr "They are kept on the computer that runs moooney, in <code>{carpeta}</code>. They are not uploaded anywhere."
+
+#: src/moooney/web/templates/bienvenida.html
+msgid "Mirar antes una demo con datos inventados"
+msgstr "Look at a demo with made-up data first"
 
 #: src/moooney/web/templates/chat.html
 msgid "Pregunta por tus gastos o pide consejo. El asistente consulta tus totales por mes, categoría y comercio; nunca ve movimientos sueltos. Mientras escribes, te propone cómo terminar la frase."
@@ -5826,6 +5894,25 @@ msgstr "Flow of {comercio}"
 msgid "normalmente lo decide la categoría"
 msgstr "the category usually decides it"
 
+#: src/moooney/web/templates/partials/otra_moneda.html
+#, python-brace-format
+msgid "Está en {moneda} y estas cuentas, en {tuya}. No se mezclan ni se convierten: cada moneda va aparte."
+msgstr "It is in {moneda} and these accounts are in {tuya}. They are never mixed or converted: each currency is kept separately."
+
+#: src/moooney/web/templates/partials/otra_moneda.html
+msgid "Podrás cambiar de una a otra en el menú."
+msgstr "You can switch between them in the menu."
+
+#: src/moooney/web/templates/partials/otra_moneda.html
+#, python-brace-format
+msgid "Pasarlo a mis cuentas en {moneda}"
+msgstr "Move it to my accounts in {moneda}"
+
+#: src/moooney/web/templates/partials/otra_moneda.html
+#, python-brace-format
+msgid "Abrir cuentas en {moneda}"
+msgstr "Open accounts in {moneda}"
+
 #: src/moooney/web/templates/partials/pais.html
 msgid "Elige tu país"
 msgstr "Choose your country"
@@ -5994,6 +6081,31 @@ msgstr "Debts don’t count towards the score because moooney doesn’t know whe
 #: src/moooney/web/templates/partials/solvency.html
 msgid "El alquiler no cuenta como deuda. Son referencias internas de moooney, no normativa."
 msgstr "Rent doesn’t count as debt. These are moooney’s internal references, not regulations."
+
+#: src/moooney/web/templates/partials/subir.html
+msgid "espera a que termine el trabajo en marcha"
+msgstr "wait for the running job to finish"
+
+#: src/moooney/web/templates/partials/subir.html
+msgid "Arrastra aquí tus extractos o <span class=\"dz-link\">elígelos</span>"
+msgstr "Drop your statements here or <span class=\"dz-link\">choose them</span>"
+
+#: src/moooney/web/templates/partials/subir.html
+msgid "Elige tus extractos"
+msgstr "Choose your statements"
+
+#: src/moooney/web/templates/partials/subir.html
+msgid "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB."
+msgstr "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 or Santander PDF, up to 20 MB."
+
+#: src/moooney/web/templates/partials/subir.html
+#, python-brace-format
+msgid "Subiendo {ficheros}"
+msgstr "Uploading {ficheros}"
+
+#: src/moooney/web/templates/partials/subir.html
+msgid "Comprobando los ficheros…"
+msgstr "Checking the files…"
 
 #: src/moooney/web/templates/period.html
 #, python-brace-format
@@ -6173,22 +6285,6 @@ msgid "En la demo, lo que importes va a <strong>tu</strong> base."
 msgstr "In the demo, what you import goes to <strong>your</strong> database."
 
 #: src/moooney/web/templates/pipeline.html
-msgid "espera a que termine el trabajo en marcha"
-msgstr "wait for the running job to finish"
-
-#: src/moooney/web/templates/pipeline.html
-msgid "Arrastra aquí tus extractos o <span class=\"dz-link\">elígelos</span>"
-msgstr "Drop your statements here or <span class=\"dz-link\">choose them</span>"
-
-#: src/moooney/web/templates/pipeline.html
-msgid "Elige tus extractos"
-msgstr "Choose your statements"
-
-#: src/moooney/web/templates/pipeline.html
-msgid "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB."
-msgstr "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 or Santander PDF, up to 20 MB."
-
-#: src/moooney/web/templates/pipeline.html
 msgid "Extractos"
 msgstr "Statements"
 
@@ -6204,15 +6300,6 @@ msgstr "imported"
 #: src/moooney/web/templates/pipeline.html
 msgid "pendiente"
 msgstr "pending"
-
-#: src/moooney/web/templates/pipeline.html
-#, python-brace-format
-msgid "Subiendo {ficheros}"
-msgstr "Uploading {ficheros}"
-
-#: src/moooney/web/templates/pipeline.html
-msgid "Comprobando los ficheros…"
-msgstr "Checking the files…"
 
 #: src/moooney/web/templates/pipeline.html
 msgid "Historial"
@@ -6419,8 +6506,8 @@ msgid "Copias de seguridad"
 msgstr "Backups"
 
 #: src/moooney/web/templates/pipeline.html
-msgid "La vigilancia guarda una copia de la base al día y se conservan las 14 más recientes. Las que haces tú, y las de antes de borrar o restaurar, no se borran solas."
-msgstr "The watcher makes one backup a day and the 14 most recent are kept. The ones you make, and those from before deleting or restoring, are never deleted automatically."
+msgid "La vigilancia guarda una copia de la base al día y se conservan las 14 más recientes. Las que haces tú, y las de antes de actualizar, borrar o restaurar, no se borran solas."
+msgstr "The watcher makes one backup a day and the 14 most recent are kept. The ones you make, and those from before updating, deleting or restoring, are never deleted automatically."
 
 #: src/moooney/web/templates/pipeline.html
 #, python-brace-format
@@ -6441,6 +6528,11 @@ msgstr "There are none yet."
 #: src/moooney/web/templates/pipeline.html
 msgid "Para volver a una: <code>moooney backup --list</code> y <code>moooney backup --restore &lt;fichero&gt;</code>."
 msgstr "To go back to one: <code>moooney backup --list</code> and <code>moooney backup --restore &lt;file&gt;</code>."
+
+#: src/moooney/web/templates/pipeline.html
+#, python-brace-format
+msgid "Antes de la última actualización, tu base se guardó en <code>{copia}</code>."
+msgstr "Before the last update, your data was backed up to <code>{copia}</code>."
 
 #: src/moooney/web/templates/pipeline.html
 msgid "Hacer copia ahora"
@@ -6470,6 +6562,12 @@ msgstr "Turned off in the demo: there is no data of yours to delete here."
 #: src/moooney/web/templates/pipeline.html
 msgid "Antes de borrar se guarda una copia de la base; los extractos borrados no se recuperan."
 msgstr "A backup is made before deleting; deleted statements can’t be recovered."
+
+#: src/moooney/web/templates/pipeline.html
+#: src/moooney/web/templates/settings.html
+#, python-brace-format
+msgid "Solo lo de tus cuentas en {moneda}."
+msgstr "Only for your accounts in {moneda}."
 
 #: src/moooney/web/templates/pipeline.html
 #, python-brace-format
@@ -7511,122 +7609,4 @@ msgstr "likely range"
 #: src/moooney/web/templates/trends.html
 msgid "Ahorro"
 msgstr "Savings"
-
-#: src/moooney/db/repo.py
-#, python-brace-format
-msgid "{base} es de una versión de moooney más nueva que esta. Actualiza moooney para abrirla; no se ha tocado nada."
-msgstr "{base} belongs to a newer version of moooney than this one. Update moooney to open it; nothing has been touched."
-
-#: src/moooney/db/repo.py
-#, python-brace-format
-msgid "No he podido guardar una copia de {base} antes de actualizarla ({motivo}). No se ha tocado nada."
-msgstr "I could not back up {base} before updating it ({motivo}). Nothing has been touched."
-
-#: src/moooney/web/app.py
-msgid "antes de actualizar"
-msgstr "before updating"
-
-#: src/moooney/web/service.py
-msgid "Los que usa moooney están."
-msgstr "The ones moooney uses are there."
-
-#: src/moooney/web/templates/pipeline.html
-msgid "La vigilancia guarda una copia de la base al día y se conservan las 14 más recientes. Las que haces tú, y las de antes de actualizar, borrar o restaurar, no se borran solas."
-msgstr "The watcher makes one backup a day and the 14 most recent are kept. The ones you make, and those from before updating, deleting or restoring, are never deleted automatically."
-
-#: src/moooney/web/templates/pipeline.html
-#, python-brace-format
-msgid "Antes de la última actualización, tu base se guardó en <code>{copia}</code>."
-msgstr "Before the last update, your data was backed up to <code>{copia}</code>."
-
-#: src/moooney/web/templates/settings.html
-msgid "Prueba la conexión y te propone los que ofrece el servidor."
-msgstr "Test the connection and it suggests the ones the server offers."
-
-#: src/moooney/web/templates/transactions.html
-msgid "Cambiar la categoría de una fila corrige el comercio en todos sus movimientos."
-msgstr "Changing the category of a row corrects that merchant in all its transactions."
-
-#: src/moooney/web/templates/bienvenida.html
-msgid "Empezar"
-msgstr "Get started"
-
-#: src/moooney/web/templates/bienvenida.html
-msgid "Empieza con un extracto"
-msgstr "Start with a bank statement"
-
-#: src/moooney/web/templates/bienvenida.html
-#, python-brace-format
-msgid "<strong>Se puede entrar desde tu red y sin contraseña.</strong> Antes de subir nada, pon <code>MOOONEY_USER</code> y <code>MOOONEY_PASSWORD</code> en <code>{fichero}</code> y reinicia moooney."
-msgstr "<strong>Anyone on your network can open this, with no password.</strong> Before you upload anything, set <code>MOOONEY_USER</code> and <code>MOOONEY_PASSWORD</code> in <code>{fichero}</code> and restart moooney."
-
-#: src/moooney/web/templates/bienvenida.html
-msgid "Descarga tus movimientos en la web de tu banco y súbelos tal cual."
-msgstr "Download your transactions from your bank's website and upload the file as it is."
-
-#: src/moooney/web/templates/bienvenida.html
-#, python-brace-format
-msgid "Se guardan en el equipo donde está moooney, en <code>{carpeta}</code>. No se suben a ningún sitio."
-msgstr "They are kept on the computer that runs moooney, in <code>{carpeta}</code>. They are not uploaded anywhere."
-
-#: src/moooney/web/templates/bienvenida.html
-msgid "Mirar antes una demo con datos inventados"
-msgstr "Look at a demo with made-up data first"
-
-#: src/moooney/ingest/load.py
-#, python-brace-format
-msgid "está en {moneda} y estas cuentas, en {tuya}: no se mezclan. Súbelo en «Importar» para llevarlas aparte"
-msgstr "it is in {moneda} and these accounts are in {tuya}: the two are never mixed. Upload it in “Import” to keep them separately"
-
-#: src/moooney/ingest/load.py
-msgid "no dice en qué moneda está: súbelo en «Importar» para elegirla"
-msgstr "it does not say which currency it is in: upload it in “Import” to choose"
-
-#: src/moooney/ingest/load.py
-#, python-brace-format
-msgid "está en {moneda}: lo he pasado a la carpeta de esa moneda"
-msgstr "it is in {moneda}: moved to the folder for that currency"
-
-#: src/moooney/web/app.py
-msgid "Esas cuentas no están"
-msgstr "Those accounts are not here"
-
-#: src/moooney/web/app.py
-msgid "No hay ninguna en esa moneda. Vuelve al Resumen."
-msgstr "There are none in that currency. Go back to Overview."
-
-#: src/moooney/web/app.py
-#, python-brace-format
-msgid "Extracto guardado, pero {motivo}. Cuando termine, pulsa «Importar»."
-msgstr "Statement saved, but {motivo}. When it finishes, press “Import”."
-
-#: src/moooney/web/app.py
-#, python-brace-format
-msgid "En {moneda}: va con tus cuentas en esa moneda."
-msgstr "In {moneda}: it goes with your accounts in that currency."
-
-#: src/moooney/web/templates/partials/otra_moneda.html
-#, python-brace-format
-msgid "Está en {moneda} y estas cuentas, en {tuya}. No se mezclan ni se convierten: cada moneda va aparte."
-msgstr "It is in {moneda} and these accounts are in {tuya}. They are never mixed or converted: each currency is kept separately."
-
-#: src/moooney/web/templates/partials/otra_moneda.html
-msgid "Podrás cambiar de una a otra en el menú."
-msgstr "You can switch between them in the menu."
-
-#: src/moooney/web/templates/partials/otra_moneda.html
-#, python-brace-format
-msgid "Pasarlo a mis cuentas en {moneda}"
-msgstr "Move it to my accounts in {moneda}"
-
-#: src/moooney/web/templates/partials/otra_moneda.html
-#, python-brace-format
-msgid "Abrir cuentas en {moneda}"
-msgstr "Open accounts in {moneda}"
-
-#: src/moooney/web/templates/pipeline.html
-#: src/moooney/web/templates/settings.html
-#, python-brace-format
-msgid "Solo lo de tus cuentas en {moneda}."
-msgstr "Only for your accounts in {moneda}."
 

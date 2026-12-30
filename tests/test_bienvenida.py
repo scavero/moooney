@@ -60,6 +60,15 @@ def test_vacia_pide_el_primer_extracto_y_la_demo_es_un_enlace(config, tmp_path):
         assert "Empieza con un extracto" not in t and "Datos de demostración" not in t and "2025" in t
 
 
+def test_al_revisar_el_primer_extracto_se_ve_lo_que_pone_el_banco_y_nada_de_la_demo(config):
+    csv = b"Date,Description,Amount,Balance,Currency\n2026-11-02,PAYROLL ACME INC,3200.00,4200.00,USD\n2026-11-04,WHOLE FOODS,-84.20,4115.80,USD\n"
+    with TestClient(create_app(config), base_url="http://127.0.0.1") as c:
+        r = c.post("/pipeline/upload", files={"files": ("us.csv", csv)}, headers={"HX-Request": "true"})
+        t = c.get(re.search(r"/pipeline/banco/[0-9a-f]{64}", r.text + str(r.headers))[0]).text
+        assert "PAYROLL ACME INC" in t and "NOMINA" not in t  # por dentro es «NOMINA …»; aquí se compara con el banco
+        assert "Datos de demostración" not in t and "comercios por revisar" not in t
+
+
 @pytest.mark.parametrize(("pide", "sale"), [
     ("en-GB,en;q=0.9,es;q=0.8", "en"), ("es-ES,es;q=0.9,en;q=0.8", "es"), ("gl,es;q=0.5,en;q=0.7", "en"), ("de-DE,de;q=0.9", None),
     ("en;q=0,es", "es"), ("", None), ("*", None), ("en;q=zeta", None)])

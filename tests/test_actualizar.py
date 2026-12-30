@@ -26,6 +26,8 @@ from tests.conftest import REPO_ROOT, make_settings
 
 PUBLICADAS = json.loads(lzma.decompress((Path(__file__).parent / "bases" / "publicadas.json.xz").read_bytes()))
 CAMBIA_SOLO = {"meta"}  # donde la versión nueva apunta lo suyo
+# desde la 2.8 cada Bizum va por su nota: la regla de antes se olvida y se vuelven a decidir al categorizar (test_bizum.py)
+SE_DECIDEN_OTRA_VEZ = {"merchants": {"BIZUM ENVIADO", "BIZUM RECIBIDO"}, "recurring": {"BIZUM RECIBIDO"}}
 
 
 def _base(tmp_path, version="2.7.0") -> Path:
@@ -76,7 +78,10 @@ def test_subir_desde_cada_version(tmp_path, version):
         service.refresh_recurring(conn)
         assert _cifras(conn) == PUBLICADAS[version]["cifras"]
         ahora = _filas(db)
-        assert {t: ahora[t].total() for t in antes if t != "meta"} == {t: f.total() for t, f in antes.items() if t != "meta"}
+        assert {t: ahora[t].total() + len(SE_DECIDEN_OTRA_VEZ.get(t, ())) for t in antes if t != "meta"} == {
+            t: f.total() for t, f in antes.items() if t != "meta"}
+        claves = {t: {k for (k,) in conn.execute(f"SELECT key FROM {t}")} for t in SE_DECIDEN_OTRA_VEZ}
+        assert not any(claves[t] & fuera for t, fuera in SE_DECIDEN_OTRA_VEZ.items())
         assert conn.execute("SELECT source FROM merchants WHERE key = 'PIZZERIA LUNA'").fetchone()[0] == "user"
     finally:
         conn.close()
@@ -95,7 +100,7 @@ def test_un_cambio_del_esquema_sube_su_version():
     """Si falla: suma uno a `repo.ESQUEMA` (así se hace la copia antes) y pon aquí la huella nueva."""
     esquema = files("moooney.db").joinpath("schema.sql").read_text("utf-8")
     sql = " ".join(x.split("--")[0].strip() for x in esquema.splitlines())
-    assert (repo.ESQUEMA, hashlib.sha256(" ".join(sql.split()).encode()).hexdigest()[:12]) == (1, "8aa9d1fb599c")
+    assert (repo.ESQUEMA, hashlib.sha256(" ".join(sql.split()).encode()).hexdigest()[:12]) == (1, "66569c9c9b15")
 
 
 def test_dos_a_la_vez_una_sola_copia_y_de_antes(tmp_path):

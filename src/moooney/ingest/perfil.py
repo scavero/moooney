@@ -426,10 +426,11 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
             if (c := celda(f, "comision")) is not None:
                 importe -= abs(lee_importe(c, perfil.decimal))
             v, s = celda(f, "fecha_valor"), celda(f, "saldo")
+            nota = " ".join([str(celda(f, "concepto") or ""), *sigue(n)])
             movs.append({
                 "date": fecha, "value_date": lee_fecha(v, perfil.fecha) if v is not None and es_fecha(v) else None,
-                "concept": forma_interna(" ".join([str(celda(f, "concepto") or ""), *sigue(n)]), celda(f, "nombre"), celda(f, "tipo"), importe,
-                                         tarjeta=perfil.tarjeta) or "SIN CONCEPTO",
+                "concept": forma_interna(nota, celda(f, "nombre"), celda(f, "tipo"), importe, tarjeta=perfil.tarjeta) or "SIN CONCEPTO",
+                "escrito": " ".join(f"{celda(f, 'nombre') or ''} {nota}".split()),  # como lo pone el banco, para compararlo al revisar
                 "amount": round(importe, 2), "balance": None if s is None else lee_importe(s, perfil.decimal), "account": cuenta})
         except ParseError as e:
             raise ParseError(_("{motivo} (fila {n})", motivo=e, n=n)) from None

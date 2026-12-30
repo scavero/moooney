@@ -1206,12 +1206,16 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     # ---------- resumen ----------
 
+    def sin_demo() -> dict:
+        """Para las páginas del primer extracto: nada de la demo alrededor de lo que sube la persona."""
+        return {"demo_mode": False, "as_of": None, "alerts_counts": {}, "merchants_counts": {}} if active().demo else {}
+
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request, conn: DB, month: str | None = None, period: str | None = None,
                   start: str | None = None, end: str | None = None, demo: int = 0):
         if active().demo and not state.force_demo and not (demo or request.query_params or request.cookies.get(VE_DEMO)):
             return render(request, conn, "bienvenida.html", sin_clave=sin_clave(request), env_path=env_path.resolve(), carpeta=env_path.parent.resolve(),
-                          section_tabs=[], demo_mode=False, as_of=None, alerts_counts={}, merchants_counts={})  # nada de la demo alrededor
+                          section_tabs=[], **sin_demo())
         if demo:
             resp = RedirectResponse("/", status_code=303)
             resp.set_cookie(VE_DEMO, "1", httponly=True, samesite="lax")  # de sesión: al volver otro día se empieza por el principio
@@ -2290,7 +2294,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     @app.get("/pipeline/banco/{digest}", response_class=HTMLResponse)
     def banco_nuevo(request: Request, conn: DB, digest: str):
-        return render(request, conn, "banco.html", **extracto_nuevo(digest))
+        return render(request, conn, "banco.html", **sin_demo(), **extracto_nuevo(digest))
 
     @app.post("/pipeline/banco/{digest}/vista", response_class=HTMLResponse)
     async def banco_vista(request: Request, digest: str):
@@ -2325,7 +2329,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         if (ctx := await run_in_threadpool(confirma)) is None:
             return RedirectResponse("/pipeline", status_code=303)
         with closing(repo.connect(active().settings.paths.db_path)) as conn:
-            return render(request, conn, "banco.html", **ctx)
+            return render(request, conn, "banco.html", **sin_demo(), **ctx)
 
     @app.post("/pipeline/banco/{digest}/descartar")
     def banco_descarta(digest: str):

@@ -344,7 +344,7 @@ def test_web_nada_entra_hasta_confirmar_y_despues_se_puede_deshacer(web):
     destino = r.headers["HX-Redirect"]
     assert "banco que aún no conozco" in r.text and not list(s.paths.excel_dir.glob("*.csv"))
     pagina = c.get(destino).text
-    assert "Los saldos cuadran" in pagina and "COMPRA EN INVENTED GROCER DUBLIN" in pagina
+    assert "Los saldos cuadran" in pagina and "POS INVENTED GROCER DUBLIN" in pagina  # como lo pone el banco
     datos = _formulario(pagina)
     assert datos["decimal"] == "." and datos["col_cargo"] == "2"
     # con las columnas cambiadas los saldos no cuadran, y así no se puede importar
