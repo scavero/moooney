@@ -135,8 +135,7 @@ def claves(conn: sqlite3.Connection) -> list[Clave]:
         "SELECT t.concept_clean AS key, COUNT(*) AS n, -SUM(t.amount) AS aportado, MAX(t.date) AS ultimo,"
         " i.state, i.code, i.name, i.candidates,"
         f" MAX(COALESCE(t.subcategory, '') = '{AHORRO}') AS ahorro FROM transactions t LEFT JOIN investments i ON i.key = t.concept_clean"
-        " WHERE t.concept_clean IN (SELECT concept_clean FROM transactions"
-        "   WHERE flow_type = 'investment' OR category = 'Ahorro e inversion')"
+        " WHERE t.concept_clean IS NOT NULL AND (t.flow_type = 'investment' OR t.category = 'Ahorro e inversion')"
         " GROUP BY t.concept_clean ORDER BY i.state = 'ignorada', ABS(SUM(t.amount)) DESC").fetchall()
     return [Clave(r["key"], r["n"], r["aportado"], r["ultimo"], r["state"], r["code"], r["name"],
                   json.loads(r["candidates"] or "[]"), build_fund_query(r["key"]),

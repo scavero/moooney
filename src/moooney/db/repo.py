@@ -113,6 +113,71 @@ def insert_transactions(
     return inserted
 
 
+# ---------- la categoría de un solo movimiento ----------
+
+
+def clave_nota(concept: str, amount: float) -> str | None:
+    """«+CLASE DE PEPE»: lo que tienen en común los Bizum con la misma nota, recibidos (+) o enviados (-). None si no lleva nota."""
+    from moooney.categorize.normalize import nota_bizum
+
+    nota = nota_bizum(concept)
+    return ("+" if amount > 0 else "-") + nota if nota else None
+
+
+def misma_nota(conn: sqlite3.Connection, notas: set[str]) -> dict[str, list[str]]:
+    """{nota (`clave_nota`): huellas de sus movimientos}, solo de las que se piden."""
+    out: dict[str, list[str]] = {}
+    if notas:
+        for t in conn.execute("SELECT fingerprint, concept, amount FROM transactions WHERE concept LIKE '%BIZUM%'"):
+            if (nota := clave_nota(t["concept"], t["amount"])) in notas:
+                out.setdefault(nota, []).append(t["fingerprint"])
+    return out
+
+
+def set_override(conn: sqlite3.Connection, tx_id: int, *, category: str, subcategory: str | None, flow_type: str, now: str,
+                 con_su_nota: bool = False) -> int:
+    """Pone la categoría a un movimiento, o a todos los Bizum con su misma nota, sin tocar su comercio. Devuelve a cuántos; 0 si no existe."""
+    t = conn.execute("SELECT fingerprint, concept, amount FROM transactions WHERE id = ?", (tx_id,)).fetchone()
+    if t is None:
+        return 0
+    nota = clave_nota(t["concept"], t["amount"]) if con_su_nota else None
+    huellas = misma_nota(conn, {nota})[nota] if nota else [t["fingerprint"]]
+    with conn:
+        conn.executemany("INSERT OR REPLACE INTO overrides (fingerprint, category, subcategory, flow_type, note, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+                         [(h, category, subcategory, flow_type, nota, now) for h in huellas])
+        # con tocar la fila basta: el valor lo pone el disparador (schema.sql)
+        conn.executemany("UPDATE transactions SET category = category, flow_type = NULL WHERE fingerprint = ?", [(h,) for h in huellas])
+    mark_card_settlements(conn)
+    return len(huellas)
+
+
+def clear_override(conn: sqlite3.Connection, tx_id: int) -> int:
+    """El movimiento vuelve a la categoría de su comercio; si se puso a todos los de su nota, todos. Devuelve cuántos."""
+    huellas = [h for h, in conn.execute(
+        "SELECT o.fingerprint FROM transactions t JOIN overrides s ON s.fingerprint = t.fingerprint"
+        " JOIN overrides o ON o.fingerprint = s.fingerprint OR o.note = s.note WHERE t.id = ?", (tx_id,))]
+    with conn:
+        conn.executemany("DELETE FROM overrides WHERE fingerprint = ?", [(h,) for h in huellas])
+        conn.executemany("UPDATE transactions SET category = NULL, subcategory = NULL, flow_type = NULL, confidence = NULL WHERE fingerprint = ?",
+                         [(h,) for h in huellas])
+        for h in huellas:
+            if fila := conn.execute("SELECT id FROM transactions WHERE fingerprint = ?", (h,)).fetchone():
+                category_from_merchant(conn, fila["id"])
+    mark_card_settlements(conn)
+    return len(huellas)
+
+
+def overrides_por_nota(conn: sqlite3.Connection) -> None:
+    """Los movimientos nuevos cuya nota ya tiene categoría la toman."""
+    puestas = {r["note"]: r for r in conn.execute("SELECT * FROM overrides WHERE note IS NOT NULL ORDER BY updated_at")}
+    with conn:
+        for nota, huellas in misma_nota(conn, set(puestas)).items():
+            for h in huellas:
+                if conn.execute("INSERT OR IGNORE INTO overrides SELECT ?, category, subcategory, flow_type, note, updated_at FROM overrides WHERE fingerprint = ?",
+                                (h, puestas[nota]["fingerprint"])).rowcount:
+                    conn.execute("UPDATE transactions SET flow_type = NULL WHERE fingerprint = ?", (h,))
+
+
 # ---------- movimientos apartados (borrados o duplicados) ----------
 
 REMOVE_REASONS = ("borrado", "duplicado")

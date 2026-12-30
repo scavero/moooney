@@ -104,7 +104,8 @@ sin tilde y se enseñan con ella.
   equivalente (cortado a la misma altura si está en curso): ingresos, gastos, ahorro, cada categoría con su
   diferencia, el gasto mes a mes y el mes más caro y el más barato.
 - **Movimientos**: filtros por periodo (mes, trimestre, año o un rango de fechas), categoría, flujo, cuenta y texto, totales del filtro; la
-  categoría se corrige en la propia fila; **Exportar CSV** descarga el filtro completo listo
+  categoría se corrige en la propia fila, para todo el comercio. Para cambiar **solo un movimiento**, ábrelo con «···» y elige en «Solo este»; en un
+  Bizum puedes marcar que valga para todos los de su misma nota. **Exportar CSV** descarga el filtro completo listo
   para Excel. Con varios bancos, el saldo del resumen es la suma del último saldo de cada cuenta.
 - **Los Bizum** van por lo que pone la nota. Si te devuelven una «cena», resta de Restaurantes; si pagas la «gasolina», suma en Transporte; si te
   pagan unas «clases», es un ingreso. Sin una nota clara, lo recibido se toma como la devolución de un gasto compartido y resta del gasto, en

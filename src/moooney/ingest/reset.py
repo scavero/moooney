@@ -5,7 +5,7 @@ recurrentes e informes, los Excel de la carpeta de entrada y sus CSV limpios. Lo
 porque, si se quedasen, la vigilancia de la carpeta los volvería a importar en el acto.
 
 Se conserva lo que no depende de un extracto concreto: la memoria de comercios (categorías
-aprendidas y correcciones a mano, así al volver a importar todo sale categorizado sin llamar al
+aprendidas y correcciones a mano, también las de un solo movimiento, así al volver a importar todo sale categorizado sin llamar al
 modelo), sus embeddings y enriquecimiento, los bancos aprendidos, los presupuestos, la configuración (`config/`,
 `data/.env`) y los registros de llamadas a modelos y a la web.
 """

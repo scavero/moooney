@@ -142,6 +142,12 @@ def _elegida(taxonomy: Taxonomy, category: str, subcategory: str | None = None, 
     return category, subcategory, flow_type
 
 
+def set_transaction_category(conn: sqlite3.Connection, taxonomy: Taxonomy, tx_id: int, category: str, *, con_su_nota: bool = False) -> int:
+    """La categoría de un solo movimiento, o de todos los Bizum con su misma nota. Devuelve cuántos cambian."""
+    category, subcategory, flow_type = _elegida(taxonomy, category)
+    return repo.set_override(conn, tx_id, category=category, subcategory=subcategory, flow_type=flow_type, now=_now(), con_su_nota=con_su_nota)
+
+
 def set_merchant_category(
     conn: sqlite3.Connection, taxonomy: Taxonomy, key: str, category: str, flow_type: str | None,
     subcategory: str | None = None,

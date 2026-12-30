@@ -215,7 +215,7 @@ def detect_recurring(conn: sqlite3.Connection, as_of: str) -> list[RecurringItem
         items.append(
             RecurringItem(
                 key=key,
-                category=txs[-1]["category"],
+                category=Counter(t["category"] for t in reversed(txs)).most_common(1)[0][0],  # la de casi todos: uno puede llevar la suya
                 flow_type=txs[-1]["flow_type"],
                 period_days=period,
                 period_label=label,

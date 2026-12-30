@@ -22,7 +22,7 @@
 <div class="notice">{{ ngettext('<strong>{n} grupo de movimientos iguales y cercanos</strong> podría ser un cobro duplicado.', '<strong>{n} grupos de movimientos iguales y cercanos</strong> podrían ser un cobro duplicado.', dup_groups) }} <a href="/transactions/duplicates">{{ _('Revisar') }}</a></div>
 {% endif %}
 {% if deshecho %}
-<div class="notice ok">{{ _('Corrección deshecha: <strong>{comercio}</strong> vuelve a su clasificación anterior.', comercio=key) }}</div>
+<div class="notice ok">{% if deshecho == 'uno' %}{{ _('Corrección deshecha: vuelve a la categoría de su comercio.') }}{% else %}{{ _('Corrección deshecha: <strong>{comercio}</strong> vuelve a su clasificación anterior.', comercio=key) }}{% endif %}</div>
 {% endif %}
 </div>
 <div class="card">
@@ -70,7 +70,7 @@
   {# El conmutador de agrupación: por día (la de siempre) o por categoría (cabeceras de categoría con
      su color, un avance de filas y enlace al filtro de cada una). #}
   <div style="display:flex;justify-content:space-between;align-items:center;gap:var(--s2);flex-wrap:wrap;margin-bottom:8px">
-    <span class="concept">{{ _('Cambiar la categoría de una fila corrige el comercio en todos sus movimientos.') }}</span>
+    <span class="concept">{{ _('Cambiar la categoría de una fila corrige el comercio en todos sus movimientos. Para cambiar solo uno, ábrelo con «···».') }}</span>
     {% if not category %}<span class="chips" role="group" aria-label="{{ _('Agrupar la lista') }}">
       <a class="chip {{ 'on' if group_mode != 'cat' else 'ghost' }}"{% if group_mode != 'cat' %} aria-current="true"{% endif %} href="{{ tx_url(group='') }}">{{ _('Por día') }}</a>
       <a class="chip {{ 'on' if group_mode == 'cat' else 'ghost' }}"{% if group_mode == 'cat' %} aria-current="true"{% endif %} href="{{ tx_url(group='cat') }}">{{ _('Por categoría') }}</a>
@@ -106,7 +106,7 @@
       <td>
         {# Corrige la memoria del comercio para todos sus movimientos; la respuesta (fila de comercio) se descarta, se avisa
            con un toast que ofrece deshacer (el enlace lleva undo=1, que revierte) y la lista se repinta (tx-changed). #}
-        <form hx-post="/merchants/{{ t.concept_clean|urlencode }}/category" hx-trigger="change" hx-swap="none">
+        <form hx-post="{% if t.suelto %}/transactions/{{ t.id }}/category{% else %}/merchants/{{ t.concept_clean|urlencode }}/category{% endif %}" hx-trigger="change" hx-swap="none">
           <label for="cat-{{ t.id }}" style="position:absolute;left:-9999px">{{ _('Categoría y subcategoría de {comercio}', comercio=t.concept_clean|nombre) }}</label>
           <select id="cat-{{ t.id }}" name="category" class="quiet cat-select {{ 'doubt' if doubt else '' }}">
             {{ cat_actual(taxonomy, t.category, t.subcategory) }}
@@ -125,6 +125,19 @@
           <dt>{{ _('Fecha') }}</dt><dd>{{ t.date|fecha(true) }}{% if accounts|length > 1 %} · {{ _('cuenta {cuenta}', cuenta=t.account) }}{% endif %}</dd>
           <dt>{{ _('Flujo') }}</dt><dd>{{ _(FLOW_LABEL.get(t.flow_type, t.flow_type or '—')) }}</dd>
           <dt>{{ _('Origen') }}</dt><dd>{% if t.source %}<span class="conf {{ 'low' if conf < 0.5 else 'mid' if conf < 0.7 else '' }}" title="{{ _('confianza {n}', n=conf|numero(2)) }}"><i><b style="width:{{ (conf * 100)|round|int }}%"></b></i>{{ _(SOURCE_LABEL.get(t.source, t.source)) }} · {{ _('confianza {n}', n=conf|numero(2)) }}</span>{% else %}{{ _('sin categorizar') }}{% endif %}</dd>
+          <dt>{{ _('Solo este') }}</dt><dd>
+            {% if t.suelto %}
+            <form hx-post="/transactions/{{ t.id }}/category/undo" hx-swap="none">{{ _('Tiene su propia categoría.') }}
+              <button class="btn ghost" type="submit" {{ 'disabled' if snapshot else '' }}>{{ _('Usar la de su comercio') }}</button></form>
+            {% else %}
+            <form hx-post="/transactions/{{ t.id }}/category" hx-trigger="change from:find select" hx-swap="none">
+              {% if con_su_nota.get(t.id) %}<label class="con-nota"><input type="checkbox" name="nota" value="true"> {{ ngettext('Cambiar también los próximos con esta misma nota', 'Cambiar los {n} con esta misma nota, y los próximos', con_su_nota[t.id]) }}</label>{% endif %}
+              <select name="category" class="cat-select" aria-label="{{ _('Categoría solo de este movimiento') }}" {{ 'disabled' if snapshot else '' }}>
+                {{ cat_actual(taxonomy, t.category, t.subcategory) }}
+              </select>
+            </form>
+            {% endif %}
+          </dd>
           <dt>{{ _('Apartar') }}</dt><dd>
             <form hx-post="/transactions/{{ t.id }}/remove" hx-swap="none" style="display:flex;gap:var(--s2);flex-wrap:wrap"
                   hx-confirm="{{ _('¿Apartar este movimiento? Deja de contar en todo y no vuelve aunque reimportes el extracto. Se puede restaurar al final de la página.') }}">

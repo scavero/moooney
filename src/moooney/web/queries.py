@@ -17,6 +17,8 @@ from moooney.ingest.detect import list_excel_files, sha256_file
 from moooney.monedas import umbral
 
 PER_PAGE = 50
+# quién puso la categoría de un movimiento y si es solo suya (`overrides`)
+ORIGEN = "CASE WHEN o.fingerprint IS NULL THEN m.source ELSE 'user' END AS source, o.fingerprint IS NOT NULL AS suelto"
 
 
 def months_available(conn: sqlite3.Connection) -> list[str]:
@@ -67,8 +69,8 @@ def transactions_page(
     rows = conn.execute(
         f"""
         SELECT t.id, t.date, t.concept, t.concept_clean, t.amount, t.balance, t.category,
-               t.subcategory, t.flow_type, t.confidence, t.account, m.source
-        FROM transactions t LEFT JOIN merchants m ON m.key = t.concept_clean
+               t.subcategory, t.flow_type, t.confidence, t.account, {ORIGEN}
+        FROM transactions t LEFT JOIN merchants m ON m.key = t.concept_clean LEFT JOIN overrides o ON o.fingerprint = t.fingerprint
         {sql_where}
         ORDER BY t.date DESC, t.id DESC
         LIMIT ? OFFSET ?
@@ -382,8 +384,8 @@ def transactions_all(conn: sqlite3.Connection, *, month=None, category=None, flo
     return conn.execute(
         f"""
         SELECT t.id, t.fingerprint, t.date, t.concept, t.concept_clean, t.amount, t.balance, t.category, t.subcategory,
-               t.flow_type, t.confidence, t.account, m.source
-        FROM transactions t LEFT JOIN merchants m ON m.key = t.concept_clean
+               t.flow_type, t.confidence, t.account, {ORIGEN}
+        FROM transactions t LEFT JOIN merchants m ON m.key = t.concept_clean LEFT JOIN overrides o ON o.fingerprint = t.fingerprint
         {sql_where}
         ORDER BY {order}
         """,

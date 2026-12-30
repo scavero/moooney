@@ -19,6 +19,8 @@ def backfill_clean_keys(conn: sqlite3.Connection) -> int:
         )
     _rebuild_if_stale(conn)
     apply_merchant_memory(conn)
+    if rows:
+        repo.overrides_por_nota(conn)
     return len(rows)
 
 

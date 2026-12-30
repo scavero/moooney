@@ -100,6 +100,29 @@ CREATE TRIGGER IF NOT EXISTS flujo_al_vaciar AFTER UPDATE OF flow_type ON transa
     UPDATE transactions SET flow_type = CASE WHEN amount > 0 AND account NOT LIKE 'tarjeta%' THEN 'income' ELSE 'expense' END WHERE id = NEW.id;
 END;
 
+-- La categoría que el usuario pone a un solo movimiento, por su huella: así vale también si se quita el extracto y se vuelve a subir. `note`: si la
+-- puso a todos los Bizum con la misma nota (repo.clave_nota), para dársela también a los que lleguen.
+CREATE TABLE IF NOT EXISTS overrides (
+    fingerprint TEXT PRIMARY KEY,
+    category    TEXT NOT NULL,
+    subcategory TEXT,
+    flow_type   TEXT NOT NULL,
+    note        TEXT,
+    updated_at  TEXT NOT NULL
+);
+-- Manda sobre la del comercio, y está aquí por lo mismo que el flujo: ninguna de las sentencias que reparten categorías puede pisarla.
+-- `card_settlement_covered` sí se deja poner: no es una categoría, dice que las compras de ese cobro ya se cuentan una a una.
+CREATE TRIGGER IF NOT EXISTS suelto_al_entrar AFTER INSERT ON transactions
+    WHEN EXISTS (SELECT 1 FROM overrides WHERE fingerprint = NEW.fingerprint) BEGIN
+    UPDATE transactions SET category = o.category, subcategory = o.subcategory, flow_type = o.flow_type, confidence = 1.0
+        FROM overrides o WHERE o.fingerprint = NEW.fingerprint AND transactions.id = NEW.id;
+END;
+CREATE TRIGGER IF NOT EXISTS suelto_al_cambiar AFTER UPDATE OF category, subcategory, flow_type, confidence ON transactions
+    WHEN NEW.flow_type IS NOT 'card_settlement_covered' AND EXISTS (SELECT 1 FROM overrides WHERE fingerprint = NEW.fingerprint) BEGIN
+    UPDATE transactions SET category = o.category, subcategory = o.subcategory, flow_type = o.flow_type, confidence = 1.0
+        FROM overrides o WHERE o.fingerprint = NEW.fingerprint AND transactions.id = NEW.id;
+END;
+
 CREATE INDEX IF NOT EXISTS idx_transactions_date ON transactions(date);
 CREATE INDEX IF NOT EXISTS idx_transactions_account_date ON transactions(account, date);
 CREATE INDEX IF NOT EXISTS idx_transactions_category ON transactions(category);

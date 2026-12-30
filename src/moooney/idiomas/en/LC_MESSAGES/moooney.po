@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-30 17:04+0000\n"
+"POT-Creation-Date: 2026-12-30 17:25+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -2393,12 +2393,26 @@ msgid "Descartado: no es un duplicado."
 msgstr "Dismissed: it isn’t a duplicate."
 
 #: src/moooney/web/app.py
-msgid "motivo no válido"
-msgstr "invalid reason"
-
-#: src/moooney/web/app.py
 msgid "movimiento no encontrado"
 msgstr "transaction not found"
+
+#: src/moooney/web/app.py
+#, python-brace-format
+msgid "Corregido solo este movimiento."
+msgid_plural "Corregidos {n} movimientos con la misma nota."
+msgstr[0] "Only this transaction was corrected."
+msgstr[1] "{n} transactions with the same note corrected."
+
+#: src/moooney/web/app.py
+#, python-brace-format
+msgid "Vuelve a la categoría de su comercio."
+msgid_plural "{n} movimientos vuelven a la categoría de su comercio."
+msgstr[0] "Back to its merchant's category."
+msgstr[1] "{n} transactions are back to their merchant's category."
+
+#: src/moooney/web/app.py
+msgid "motivo no válido"
+msgstr "invalid reason"
 
 #: src/moooney/web/app.py
 msgid "Apartado: ya no cuenta. Se puede restaurar al final de Movimientos."
@@ -6879,6 +6893,10 @@ msgstr[0] "<strong>{n} group of identical, close transactions</strong> could be 
 msgstr[1] "<strong>{n} groups of identical, close transactions</strong> could be duplicate charges."
 
 #: src/moooney/web/templates/transactions.html
+msgid "Corrección deshecha: vuelve a la categoría de su comercio."
+msgstr "Undone: it's back to its merchant's category."
+
+#: src/moooney/web/templates/transactions.html
 #, python-brace-format
 msgid "Corrección deshecha: <strong>{comercio}</strong> vuelve a su clasificación anterior."
 msgstr "Correction undone: <strong>{comercio}</strong> goes back to its previous category."
@@ -6952,8 +6970,8 @@ msgid "Limpiar filtros"
 msgstr "Clear filters"
 
 #: src/moooney/web/templates/transactions.html
-msgid "Cambiar la categoría de una fila corrige el comercio en todos sus movimientos."
-msgstr "Changing the category of a row corrects that merchant in all its transactions."
+msgid "Cambiar la categoría de una fila corrige el comercio en todos sus movimientos. Para cambiar solo uno, ábrelo con «···»."
+msgstr "Changing a row's category corrects the merchant in all its transactions. To change just one, open it with “···”."
 
 #: src/moooney/web/templates/transactions.html
 msgid "Agrupar la lista"
@@ -7008,6 +7026,29 @@ msgstr "confidence {n}"
 #: src/moooney/web/templates/transactions.html
 msgid "sin categorizar"
 msgstr "not categorised"
+
+#: src/moooney/web/templates/transactions.html
+msgid "Solo este"
+msgstr "Just this one"
+
+#: src/moooney/web/templates/transactions.html
+msgid "Tiene su propia categoría."
+msgstr "It has its own category."
+
+#: src/moooney/web/templates/transactions.html
+msgid "Usar la de su comercio"
+msgstr "Use its merchant's"
+
+#: src/moooney/web/templates/transactions.html
+#, python-brace-format
+msgid "Cambiar también los próximos con esta misma nota"
+msgid_plural "Cambiar los {n} con esta misma nota, y los próximos"
+msgstr[0] "Also change future ones with this same note"
+msgstr[1] "Change the {n} with this same note, and future ones"
+
+#: src/moooney/web/templates/transactions.html
+msgid "Categoría solo de este movimiento"
+msgstr "Category for this transaction only"
 
 #: src/moooney/web/templates/transactions.html
 msgid "Apartar"

@@ -77,7 +77,7 @@ flowchart LR
 
 Cada **clave de comercio** (no cada transacción) baja por esta cascada una sola vez. El
 resultado se guarda en la tabla `merchants` con su fuente, y la fuente manda al recategorizar:
-`user > rule > embedding > clef_web > clef > llm`.
+`user > rule > embedding > clef_web > clef > llm`. Lo que el usuario pone a un solo movimiento va en `overrides`, por su huella, y manda sobre todo.
 
 ```mermaid
 flowchart TD
@@ -216,6 +216,7 @@ flowchart TB
         T1[(imports)]
         T2[(transactions)]
         T3[(merchants)]
+        T19[(overrides)]
         T4[(merchant_embeddings)]
         T5[(merchant_enrichment)]
         T6[(llm_calls)]

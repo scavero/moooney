@@ -77,6 +77,10 @@ Casi todo Bizum recibido devuelve un gasto compartido. Contarlo como ingreso inf
 - **Al actualizar**, los que ganan tema se vuelven a decidir aunque la clave vieja estuviera corregida a mano: entonces no se podían distinguir. Los que
   siguen sin tema conservan esa corrección.
 
+**Un solo movimiento.** Un Bizum o una transferencia no dicen siempre lo mismo, así que la categoría de un movimiento puede ir aparte de la de su
+comercio. Se guarda en `overrides` por su huella, y la pone la base con disparadores, como el flujo: vale tras reimportar, recalcular claves o
+recategorizar sin que cada sentencia tenga que acordarse. «Con la misma nota» la da también a los Bizum que lleguen.
+
 ### Tipo de flujo
 
 Cada movimiento lleva un `flow_type`, que decide cómo cuenta:

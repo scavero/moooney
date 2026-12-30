@@ -395,6 +395,7 @@ td.num.exp { color: var(--ink); } td.num.inc { color: var(--dominant); font-weig
 .tx-table tr.tx-more .kv { grid-template-columns: max-content minmax(0, 1fr); font-size: 14px; gap: 6px var(--s2); max-width: 720px; }
 .tx-table tr.tx-more:hover td { background: var(--tint); }
 .tx-more .conf { white-space: normal; }
+.tx-more .con-nota { display: flex; align-items: center; gap: var(--s1); min-height: var(--control); }
 .tx-table tr.selected td { background: var(--tint); }
 
 /* ---------- segmented control (modo de comercios) ---------- */

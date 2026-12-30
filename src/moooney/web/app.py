@@ -1329,11 +1329,14 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     @app.get("/transactions", response_class=HTMLResponse)
     def transactions(request: Request, conn: DB, month: str | None = None, category: str | None = None,
                      flow: str | None = None, key: str | None = None, q: str | None = None,
-                     account: str | None = None, page: int = 1, undo: int = 0,
+                     account: str | None = None, page: int = 1, undo: int = 0, tx: int = 0,
                      period: str | None = None, start: str | None = None, end: str | None = None,
                      group: str | None = None):
         # «Deshacer» del toast de una corrección: vuelve la clasificación de la clave y se avisa.
         # La redirección (303) evita que un F5 del aviso vuelva a deshacer.
+        if undo and tx:
+            repo.clear_override(conn, tx)
+            return RedirectResponse(f"/transactions?key={quote(key or '')}&deshecho=uno", status_code=303)
         if undo and key:
             try:
                 deshacer(conn, key)
@@ -1354,6 +1357,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         else:
             pg = queries.transactions_page(conn, page=page, **filters)
             groups = group_by_day(pg.rows, queries.day_totals(conn, pg.rows, **filters))
+        visibles = [t for g in groups for t in g["rows"]]
+        notas = {t["id"]: repo.clave_nota(t["concept"], t["amount"]) for t in visibles}
+        cuantos = repo.misma_nota(conn, {n for n in notas.values() if n})
         months = queries.months_available(conn)
         aqui = request.url.remove_query_params("deshecho")  # al repintar tras otra corrección, ese aviso ya no es verdad
         month_val = p.key if p and p.kind != "range" else ""
@@ -1385,6 +1391,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             totals=queries.transactions_totals(conn, **filters), taxonomy=taxonomy(),
             accounts=repo.accounts(conn),
             removed=repo.removed_transactions(conn),
+            con_su_nota={i: len(cuantos[n]) for i, n in notas.items() if n},
             dup_groups=queries.duplicados_por_ver(conn),
         )
 
@@ -1393,7 +1400,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     TX_CHANGED = {"HX-Trigger": '{"tx-changed": {"target": "body"}}'}
 
     def tx_changed(aviso: str) -> Response:
-        return Response(status_code=204, headers={**TX_CHANGED, "X-Toast": aviso})
+        return Response(status_code=204, headers={**TX_CHANGED, "X-Toast": cabecera(aviso)})
 
     @app.get("/transactions/duplicates", response_class=HTMLResponse)
     def duplicates_page(request: Request, conn: DB):
@@ -1411,6 +1418,26 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         if not duplicates_mod.dismiss(conn, ids, now=datetime.now().isoformat(timespec="seconds")):
             raise HTTPException(status_code=404, detail=_("grupo no encontrado"))
         return tx_changed(_("Descartado: no es un duplicado."))
+
+    @app.post("/transactions/{tx_id}/category")
+    def tx_set_category(conn: DB, tx_id: int, category: Annotated[str, Form()], nota: Annotated[bool, Form()] = False):
+        """Corrige un solo movimiento (o los Bizum con su misma nota): el comercio y sus demás movimientos se quedan como están."""
+        try:
+            n = service.set_transaction_category(conn, taxonomy(), tx_id, category, con_su_nota=nota)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e)) from None
+        if not n:
+            raise HTTPException(status_code=404, detail=_("movimiento no encontrado"))
+        hecho = ngettext("Corregido solo este movimiento.", "Corregidos {n} movimientos con la misma nota.", n)
+        clave = conn.execute("SELECT concept_clean FROM transactions WHERE id = ?", (tx_id,)).fetchone()[0] or ""
+        return tx_changed(f'{hecho} <a href="/transactions?key={quote(clave)}&amp;tx={tx_id}&amp;undo=1">{_("Deshacer")}</a>')
+
+    @app.post("/transactions/{tx_id}/category/undo")
+    def tx_undo_category(conn: DB, tx_id: int):
+        n = repo.clear_override(conn, tx_id)
+        if not n:
+            raise HTTPException(status_code=404, detail=_("movimiento no encontrado"))
+        return tx_changed(ngettext("Vuelve a la categoría de su comercio.", "{n} movimientos vuelven a la categoría de su comercio.", n))
 
     @app.post("/transactions/{tx_id}/remove")
     def tx_remove(conn: DB, tx_id: int, reason: Annotated[str, Form()] = ""):
