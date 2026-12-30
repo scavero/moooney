@@ -15,6 +15,7 @@ from moooney.demo import build_demo
 from moooney.export import _texto
 from moooney.ingest import parse_santander
 from moooney.ingest.tablas import lee_tabla
+from moooney.llm.client import BASE_URL_ENV, MODEL_ENV
 from moooney.web import auth
 from moooney.web.app import HERE, create_app, md_html
 from tests.test_phase5 import REPO_CONFIG
@@ -194,3 +195,14 @@ def test_otra_web_no_deshace_correcciones(app_con_clave):
             return "Corrección deshecha" in r.text
         assert not deshace(Sec_Fetch_Site="cross-site") and not deshace(Referer="https://malo.example/") and not deshace()
         assert deshace(Referer="http://testserver/merchants")
+
+
+def test_vaciar_el_servidor_no_deja_la_clave_para_el_siguiente(tmp_path, monkeypatch):
+    for nombre in ("LITELLM_API_KEY", BASE_URL_ENV, *MODEL_ENV.values()):
+        monkeypatch.setenv(nombre, "")
+    datos = tmp_path / "demo" / ".env"
+    with TestClient(create_app(build_demo(tmp_path / "demo", source_config=REPO_CONFIG, months=3))) as c:
+        for url, clave in (("https://uno.example/v1", "clave-de-uno"), ("", ""), ("https://dos.example/v1", "")):
+            c.post("/settings/llm", data={"url": url, "key": clave, "redaccion": "m"})
+    guardado = envfile.parse_env(datos.read_text(encoding="utf-8"))
+    assert guardado["LITELLM_BASE_URL"] == "https://dos.example/v1" and not guardado["LITELLM_API_KEY"]

@@ -2457,9 +2457,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             return a_ajustes(_("Hay un carácter que no vale. Escríbelo sin saltos de línea"), "warn")
         if url and url != antes and not direccion_valida(url):
             return a_ajustes(_("La dirección tiene que ser como http://localhost:11434/v1"), "warn")
-        # la clave es de un servidor: al cambiar de servidor no se manda al nuevo la del anterior
-        otro = bool(antes and url) and urlsplit(antes)[:2] != urlsplit(url)[:2]
-        if (otro or key) and desde_entorno(key_env) and os.environ.get(key_env):
+        # la clave es de un servidor: al cambiar de servidor no se manda al nuevo la del anterior, tampoco si antes se deja vacío
+        otro = bool(antes) and urlsplit(antes)[:2] != urlsplit(url)[:2]
+        if (otro and url or key) and desde_entorno(key_env) and os.environ.get(key_env):
             return a_ajustes(_("La clave viene de una variable de entorno: cámbiala o quítala donde está definida"), "warn")
         quitada = otro and not key and bool(os.environ.get(key_env))
         if quitada:
