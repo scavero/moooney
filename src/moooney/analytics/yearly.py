@@ -14,8 +14,7 @@ from dataclasses import dataclass, field
 from moooney.analytics import periods
 from moooney.analytics.metrics import EXPENSE_FLOWS, itemized_since
 from moooney.dinero import variacion
-
-MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+from moooney.idioma import nombre_mes
 
 
 @dataclass
@@ -157,7 +156,7 @@ def year_summary(conn: sqlite3.Connection, year: int) -> YearSummary | None:
         pa, pb = periods.month_bounds(f"{year - 1}-{m:02d}")
         pb = min(pb, periods.add_months(b, -12))
         prev_exp = _totals(conn, pa, pb).expenses if _has_data(conn, pa, pb) else None
-        months.append(MonthYear(month, MESES[m - 1], t.expenses, t.income, prev_exp, has, month in completos))
+        months.append(MonthYear(month, nombre_mes(m, corto=True), t.expenses, t.income, prev_exp, has, month in completos))
 
     return YearSummary(
         year=year, cutoff=cutoff, partial=partial, totals=_totals(conn, first, cutoff),

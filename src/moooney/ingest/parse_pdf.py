@@ -12,6 +12,7 @@ from io import BytesIO
 import pandas as pd
 from pypdf import PdfReader
 
+from moooney.idioma import _, ngettext
 from moooney.ingest.banks import clean_concept
 from moooney.ingest.parse_santander import (
     TARGET_COLUMNS_FULL,
@@ -43,24 +44,24 @@ def _paginas(content: bytes) -> list[str]:
     try:
         pdf = PdfReader(BytesIO(content))
         if pdf.is_encrypted and not pdf.decrypt(""):
-            raise ParseError("el PDF tiene contraseña")
+            raise ParseError(_("el PDF tiene contraseña"))
         return [p.extract_text(extraction_mode="layout") for p in pdf.pages]
     except ParseError:
         raise
     except Exception:  # un PDF roto falla de muchas formas, y el detalle podría llevar texto del extracto
-        raise ParseError("el PDF está dañado; descárgalo otra vez del banco") from None
+        raise ParseError(_("el PDF está dañado; descárgalo otra vez del banco")) from None
 
 
 def inspect_pdf(content: bytes) -> InspectResult:
     paginas = _paginas(content)
     todo = "\n".join(paginas)
     if not todo.strip():
-        raise ParseError("el PDF no tiene texto que se pueda seleccionar: parece escaneado")
+        raise ParseError(_("el PDF no tiene texto que se pueda seleccionar: parece escaneado"))
     if "EXTRACTODECUENTASPERSONALES" not in re.sub(r"\s", "", todo):
-        raise ParseError("el PDF no es un «Extracto de cuentas personales» del Santander")
+        raise ParseError(_("el PDF no es un «Extracto de cuentas personales» del Santander"))
     cuenta = re.sub(r"\D", "", m[1]) if (m := CUENTA.search(todo)) else ""
     if len(cuenta) < 4:
-        raise ParseError("no encuentro el número de la cuenta en el PDF")
+        raise ParseError(_("no encuentro el número de la cuenta en el PDF"))
 
     movs: list[dict] = []
     saldo: int | None = None
@@ -73,9 +74,9 @@ def inspect_pdf(content: bytes) -> InspectResult:
             impreso = None
             if m := MOVIMIENTO.match(linea):
                 if saldo is None:
-                    raise ParseError(f"hay movimientos antes del saldo inicial (página {n})")
+                    raise ParseError(_("hay movimientos antes del saldo inicial (página {n})", n=n))
                 if not cola:
-                    raise ParseError(f"hay un movimiento sin importe (página {n})")
+                    raise ParseError(_("hay un movimiento sin importe (página {n})", n=n))
                 en_tabla, columna = True, m.end()
                 if m[1]:
                     dia = _iso(m[1])
@@ -97,12 +98,13 @@ def inspect_pdf(content: bytes) -> InspectResult:
                 movs[-1]["concept"] += " " + linea.strip()
             if impreso is not None:
                 if impreso != saldo:
-                    raise ParseError(f"los saldos no cuadran en la página {n}: hay algún movimiento que no sé leer")
+                    raise ParseError(_("los saldos no cuadran en la página {n}: hay algún movimiento que no sé leer", n=n))
                 sin_comprobar = 0
     if saldo is None:
-        raise ParseError("no encuentro el saldo inicial en el PDF")
+        raise ParseError(_("no encuentro el saldo inicial en el PDF"))
     if sin_comprobar:
-        raise ParseError(f"los últimos {sin_comprobar} movimientos no llevan un saldo con el que comprobarlos")
+        raise ParseError(ngettext("el último movimiento no lleva un saldo con el que comprobarlo",
+                                  "los últimos {n} movimientos no llevan un saldo con el que comprobarlos", sin_comprobar))
     for x in movs:
         x["concept"] = clean_concept(x["concept"])
     return InspectResult(sheet_name=f"PDF de {len(paginas)} páginas", header_row=1, account_found=True, moneda="EUR", moneda_escrita="EUR",

@@ -4,10 +4,10 @@
 <span id="job-ind" hx-get="/pipeline/jobs/current{{ '?was=running' if running else '' }}" hx-swap="outerHTML"
       hx-trigger="job-started from:body, job-finished from:body{{ ', every 2s' if running else '' }}">
   {%- if running -%}
-  <span class="pill run" title="{{ job.name }}{{ ': ' ~ job.current if job.current else '' }}"><span class="spinner sm" aria-hidden="true"></span><span class="visually-hidden">trabajo en marcha</span></span>
+  <span class="pill run" title="{{ _(job.name) }}{{ ': ' ~ job.current if job.current else '' }}"><span class="spinner sm" aria-hidden="true"></span><span class="visually-hidden">{{ _('trabajo en marcha') }}</span></span>
   {%- elif job and job.status == 'error' and job.seconds_since_finish < 600 -%}
-  <span class="pill crit" title="{{ job.name }}: error">!</span>
+  <span class="pill crit" title="{{ _('{trabajo}: con error.', trabajo=_(job.name)) }}">!</span>
   {%- elif job and job.seconds_since_finish < 600 -%}
-  <span class="pill ok" title="{{ job.name }}: terminado">✓</span>
+  <span class="pill ok" title="{{ _('{trabajo}: terminado.', trabajo=_(job.name)) }}">✓</span>
   {%- endif -%}
 </span>

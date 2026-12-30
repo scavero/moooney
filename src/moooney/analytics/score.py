@@ -17,9 +17,9 @@ from dataclasses import dataclass, field
 from moooney.analytics import forecast, periods
 from moooney.analytics.insights import _eur
 from moooney.analytics.metrics import MonthSummary
-from moooney.analytics.trends import MESES
 from moooney.db.memoria import recuerda
 from moooney.dinero import cuantos
+from moooney.idioma import MESES, escribe_en
 
 # Curvas (x, puntos): interpolación lineal entre nodos, recortada en los extremos.
 CURVAS: dict[str, list[tuple[float, float]]] = {
@@ -486,6 +486,7 @@ def _fin_mes_anterior(month: str) -> str:
 
 
 @recuerda
+@escribe_en("es")
 def score(conn: sqlite3.Connection, as_of: str, first: str | None) -> Solvencia | None:
     """La nota a fecha as_of, con la variación respecto al cierre del mes anterior."""
     s = _score(conn, as_of, first)
@@ -496,6 +497,7 @@ def score(conn: sqlite3.Connection, as_of: str, first: str | None) -> Solvencia 
 
 
 @recuerda
+@escribe_en("es")
 def faltan(conn: sqlite3.Connection, as_of: str, first: str | None) -> list[str]:
     """Por qué no hay nota: lo que falta, para enseñarlo cuando score devuelve None."""
     ms, kw = _entradas(conn, as_of, first)
@@ -509,6 +511,7 @@ def faltan(conn: sqlite3.Connection, as_of: str, first: str | None) -> list[str]
 
 
 @recuerda
+@escribe_en("es")
 def history(conn: sqlite3.Connection, as_of: str, first: str | None, n: int = 12) -> list[tuple[str, int, str]]:
     """La nota al cierre de cada uno de los n últimos meses cerrados (sin persistir nada). Los meses sin
     nota se omiten: no se pintan como 0."""

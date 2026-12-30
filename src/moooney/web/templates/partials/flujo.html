@@ -9,23 +9,24 @@
 <tr class="{{ g.tipo }}"{% if not oculta %} style="height:calc({{ g.fila / 16 }}rem * var(--k))"{% endif %}{% if g.tipo == 'gasto' and not g.resto %} data-cat-row="{{ g.nombre }}"{% endif %}>
   <td class="nodo" aria-hidden="true">{% if not oculta %}<i style="height:calc({{ g.h / 16 }}rem * var(--k))"></i>{% endif %}</td>
   <td class="quien">{% if g.resto %}<button class="cat-pick" type="button" aria-expanded="false" data-flujo-resto="gastos">{{ g.nombre }}</button>
-    {%- elif g.tipo == 'gasto' %}<button class="cat-pick" type="button" aria-pressed="false" title="Ver solo {{ g.nombre }}">{{ g.nombre }}</button>{% if g.fijo %}<span class="concept only-wide">{{ g.fijo|eur }} fijos</span>{% endif %}
+    {%- elif g.tipo == 'gasto' %}<button class="cat-pick" type="button" aria-pressed="false" title="{{ _('Ver solo {categoría}', categoría=g.nombre) }}">{{ g.nombre }}</button>{% if g.fijo %}<span class="concept only-wide">{{ _('{importe} fijos', importe=g.fijo|eur) }}</span>{% endif %}
     {%- else %}{% if g.tipo == 'ahorro' %}<a href="/investments#ahorro">{{ g.nombre }}</a>{% elif g.tipo == 'quitado' %}<a href="/transactions?{{ tx_filter }}&flow=income&category={{ g.categoria|urlencode }}">{{ g.nombre|mayuscula }}</a>{% else %}<span>{{ g.nombre }}</span>{% endif %}{% endif %}</td>
   <td class="num">{{ g.importe|eur }}</td>
   <td class="num pct">{% if g.tipo == 'gasto' and gasto_total > 0 %}{{ (g.importe / gasto_total)|pct }}{% endif %}</td>
-  {% if frente_a %}<td class="num cambio {{ '' if not nota else 'neg' if g.cambio > 0 else 'pos' }}"{% if g.antes is not none and g.antes is defined %} title="antes, {{ g.antes|eur }}"{% endif %}>{% if g.tipo == 'gasto' and not g.resto %}{% if g.cambio is none %}<span class="muted">—</span>{% else %}{{ '+' if g.cambio > 0 }}{{ g.cambio|eur }}{% endif %}{% endif %}</td>{% endif %}
-  <td class="num only-wide">{% if g.tipo == 'gasto' and not g.resto %}<a class="ir" href="/transactions?{{ tx_filter }}&category={{ g.nombre|urlencode }}" aria-label="movimientos de {{ g.nombre }}" title="Ver movimientos">→</a>{% endif %}</td>
+  {% if frente_a %}<td class="num cambio {{ '' if not nota else 'neg' if g.cambio > 0 else 'pos' }}"{% if g.antes is not none and g.antes is defined %} title="{{ _('antes, {importe}', importe=g.antes|eur) }}"{% endif %}>{% if g.tipo == 'gasto' and not g.resto %}{% if g.cambio is none %}<span class="muted">—</span>{% else %}{{ '+' if g.cambio > 0 }}{{ g.cambio|eur }}{% endif %}{% endif %}</td>{% endif %}
+  <td class="num only-wide">{% if g.tipo == 'gasto' and not g.resto %}<a class="ir" href="/transactions?{{ tx_filter }}&category={{ g.nombre|urlencode }}" aria-label="{{ _('movimientos de {categoría}', categoría=g.nombre) }}" title="{{ _('Ver movimientos') }}">→</a>{% endif %}</td>
 </tr>
 {% endmacro %}
 {% if flujo %}
-<section class="flujo section" aria-label="De dónde viene el dinero y en qué se va">
+{% set frente = _('vs {periodo}', periodo=frente_a) if frente_a else '' %}
+<section class="flujo section" aria-label="{{ _('De dónde viene el dinero y en qué se va') }}">
   <div class="flujo-entra" id="ingresos">
-    <h2>De dónde viene</h2>
+    <h2>{{ _('De dónde viene') }}</h2>
     {% macro fuente(e, oculta=false) %}
       <li class="{{ e.tipo }}"{% if not oculta %} style="height:calc({{ e.fila / 16 }}rem * var(--k))"{% endif %}><span>
         {%- if e.resto %}<button class="cat-pick" type="button" aria-expanded="false" data-flujo-resto="ingresos">{{ e.nombre }}</button>
         {%- elif e.categoria is defined %}<a href="/transactions?{{ tx_filter }}&flow=income&category={{ e.categoria|urlencode }}">{{ e.nombre|mayuscula }}</a>
-        {%- elif e.tipo == 'devuelto' %}<a href="/transactions?{{ tx_filter }}&category={{ e.nombre|urlencode }}">{{ e.nombre }}, devuelto</a>
+        {%- elif e.tipo == 'devuelto' %}<a href="/transactions?{{ tx_filter }}&category={{ e.nombre|urlencode }}">{{ _('{categoría}, devuelto', categoría=e.nombre) }}</a>
         {%- else %}{{ e.nombre }}{% endif %}</span>
         <strong>{{ (e.cts / 100)|eur }}</strong>{% if not oculta %}<i class="nodo" style="height:calc({{ e.h / 16 }}rem * var(--k))" aria-hidden="true"></i>{% endif %}</li>
     {% endmacro %}
@@ -36,13 +37,13 @@
   <i class="flujo-centro" style="height:calc({{ 260 / 16 }}rem * var(--k));margin-top:calc({{ flujo.centro / 16 }}rem * var(--k))" aria-hidden="true"></i>
   <svg class="cintas salen" viewBox="0 0 100 {{ flujo.alto }}" preserveAspectRatio="none" style="height:calc({{ flujo.alto / 16 }}rem * var(--k))" aria-hidden="true">{% for g in flujo.sale %}<path class="{{ g.tipo }}"{% if g.tipo == 'gasto' or g.resto %} data-cinta="{{ g.nombre if not g.resto else '' }}"{% endif %} d="{{ g.cinta }}"/>{% endfor %}</svg>
   <div class="flujo-sale">
-    <div class="flujo-cab"><h2>En qué se va</h2><span aria-hidden="true">{{ frente_a }}</span></div>
+    <div class="flujo-cab"><h2>{{ _('En qué se va') }}</h2><span aria-hidden="true">{{ frente }}</span></div>
     <table class="flujo-tabla" style="margin-top:calc({{ flujo.margen[1] / 16 }}rem * var(--k))">
-      <thead class="sr-only"><tr><td></td><th>Categoría</th><th>Importe</th><th>Del gasto</th>{% if frente_a %}<th>{{ frente_a }}</th>{% endif %}<th class="only-wide">Movimientos</th></tr></thead>
+      <thead class="sr-only"><tr><td></td><th>{{ _('Categoría') }}</th><th>{{ _('Importe') }}</th><th>{{ _('Del gasto') }}</th>{% if frente_a %}<th>{{ frente }}</th>{% endif %}<th class="only-wide">{{ _('Movimientos') }}</th></tr></thead>
       <tbody>{% for g in flujo.sale %}{{ fila(g) }}{% endfor %}</tbody>
       {% if flujo.sale[-1].resto %}<tbody class="flujo-resto" data-resto="gastos" hidden>{% for g in flujo.sale[-1].resto %}{{ fila(g, true) }}{% endfor %}</tbody>{% endif %}
     </table>
   </div>
 </section>
-{% if sin_comparar %}<p class="concept">Sin comparar (—): antes de tener el extracto de la tarjeta, sus compras iban juntas en el cobro mensual y no en cada categoría.</p>{% endif %}
+{% if sin_comparar %}<p class="concept">{{ _('Sin comparar (—): antes de tener el extracto de la tarjeta, sus compras iban juntas en el cobro mensual y no en cada categoría.') }}</p>{% endif %}
 {% endif %}

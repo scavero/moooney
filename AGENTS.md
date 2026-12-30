@@ -23,6 +23,8 @@ en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): actualízalos si cambia una eta
 - Python 3.15 con `uv`. SQLite con la biblioteca estándar, sin ORM ni frameworks de agentes. Antes de añadir una
   dependencia, mira si basta con lo que hay.
 - En español: código, commits y documentación, salvo los nombres técnicos habituales (`date`, `amount`, `flow_type`). El README va en inglés (`README.md`) y en castellano (`README.es.md`): se cambian los dos a la vez.
+- Un texto que se ve en la web se escribe con `_("…")` o `ngettext`, con los huecos entre llaves, y se traduce en `idiomas/<código>/LC_MESSAGES/moooney.po`.
+  Cifras, fechas y meses, con `dinero.py` e `idioma.py`. `test_idioma.py` falla si algo se queda sin traducir. Cómo, en ARQUITECTURA.md, «Idiomas».
 - Funciona en Windows, Linux y macOS: rutas con `pathlib` y UTF-8 explícito al leer y escribir.
 - `uv run ruff check .` y `uv run pytest` en verde antes de cada commit. Un tema por commit.
 - Las pruebas crean sus datos en `tmp_path`. Un fallo corregido deja una prueba que falla sin el arreglo.
@@ -47,6 +49,7 @@ en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md): actualízalos si cambia una eta
 | `enrich/` | Consultas opcionales a Internet |
 | `chat/`, `report/` | El asistente *Pregunta* y el informe del mes |
 | `web/` | Páginas, trabajos en segundo plano, acceso y demo estática |
+| `idioma.py`, `idiomas/` | En qué idioma se escriben textos, cifras y fechas |
 | `db/` | Esquema, consultas, memoria de cálculos y copias |
 
 Para probar sin datos propios: `uv run moooney demo` y `uv run moooney web --demo --reload`.

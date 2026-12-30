@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from moooney import idioma
+
 
 @dataclass(frozen=True)
 class Moneda:
@@ -105,6 +107,15 @@ actual = _actual.get
 
 def usa(codigo: str | None) -> None:
     _actual.set(MONEDAS.get(codigo or "", EUR))
+
+
+def nombre(m: Moneda) -> str:
+    """En plural y en el idioma de la página: «francos suizos»."""
+    if (codigo := idioma.actual()) == idioma.CASTELLANO:
+        return m.nombre
+    from babel.numbers import get_currency_name
+
+    return get_currency_name(m.codigo, count=2, locale=codigo)
 
 
 def con_unidad(patron: str) -> re.Pattern:

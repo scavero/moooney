@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 import pandas as pd
 
 from moooney.categorize.normalize import operation_type
+from moooney.idioma import _
 from moooney.ingest.operaciones import forma_interna
 from moooney.ingest.parse_santander import TARGET_COLUMNS_FULL, InspectResult, ParseError
 from moooney.ingest.tablas import texto
@@ -20,7 +21,7 @@ from moooney.ingest.valores import codigo_de, lee_fecha, lee_importe, una_moneda
 def etiqueta(numero: str, tarjeta: bool = False) -> str:
     n = re.sub(r"[^A-Z0-9]", "", numero.upper())
     if len(n) < 4:
-        raise ParseError("no trae el número de la cuenta: si el banco lo da también en CSV o Excel, con ese se puede decir cuál es")
+        raise ParseError(_("no trae el número de la cuenta: si el banco lo da también en CSV o Excel, con ese se puede decir cuál es"))
     return f"{'tarjeta ' if tarjeta else ''}****{n[-4:]}"
 
 
@@ -56,18 +57,18 @@ def _ofx(t: str, monedas: set) -> list[dict]:
 
 def _camt(content: bytes, monedas: set) -> list[dict]:
     if b"<!DOCTYPE" in content or b"<!ENTITY" in content:
-        raise ParseError("el XML trae definiciones que un extracto no lleva")
+        raise ParseError(_("el XML trae definiciones que un extracto no lleva"))
     try:
         raiz = ET.fromstring(content)
     except ET.ParseError:
-        raise ParseError("el XML está dañado; descárgalo otra vez del banco") from None
+        raise ParseError(_("el XML está dañado; descárgalo otra vez del banco")) from None
     for e in raiz.iter():
         e.tag = e.tag.rpartition("}")[2]
 
     def importe(e: ET.Element) -> float:
         amt = e.find("Amt")
         if amt is None or not amt.text:
-            raise ParseError("hay un movimiento sin importe")
+            raise ParseError(_("hay un movimiento sin importe"))
         monedas.add(codigo_de(amt.get("Ccy")))
         return lee_importe(amt.text, ".") * (-1 if e.findtext("CdtDbtInd") == "DBIT" else 1)
 
@@ -87,7 +88,7 @@ def _camt(content: bytes, monedas: set) -> list[dict]:
             v, detalles = importe(n), n.findall("NtryDtls/TxDtls")
             fecha = dia(n, "BookgDt") or dia(n, "ValDt")
             if fecha is None:
-                raise ParseError("hay un movimiento sin fecha")
+                raise ParseError(_("hay un movimiento sin fecha"))
             uno = detalles[0] if len(detalles) == 1 else None
             parte = "Cdtr" if v < 0 else "Dbtr"
             nombre = uno is not None and (uno.findtext(f"RltdPties/{parte}/Nm") or uno.findtext(f"RltdPties/{parte}/Pty/Nm"))
@@ -103,7 +104,7 @@ def _camt(content: bytes, monedas: set) -> list[dict]:
 def _con_saldos(movs: list[dict], inicial: float | None, final: float | None) -> list[dict]:
     if inicial is not None and final is not None:
         if round(inicial + sum(m["amount"] for m in movs) - final, 2):
-            raise ParseError("los movimientos no llevan del saldo inicial al final: falta alguno en el fichero")
+            raise ParseError(_("los movimientos no llevan del saldo inicial al final: falta alguno en el fichero"))
         for m in movs:
             m["balance"] = inicial = round(inicial + m["amount"], 2)
     return movs
@@ -146,7 +147,7 @@ def _mt940(t: str, monedas: set) -> list[dict]:
     def saldo(valor: str) -> float:
         m = _MT_SALDO.match(valor)
         if not m:
-            raise ParseError("hay un saldo que no entiendo")
+            raise ParseError(_("hay un saldo que no entiendo"))
         monedas.add(codigo_de(m[3]))
         return lee_importe(m[4], ",") * (-1 if m[1] == "D" else 1)
 
@@ -160,7 +161,7 @@ def _mt940(t: str, monedas: set) -> list[dict]:
             inicial, suyos = saldo(valor), []
         elif campo == "61":
             if not (m := _MT_MOV.match(valor)):
-                raise ParseError("hay un movimiento que no entiendo")
+                raise ParseError(_("hay un movimiento que no entiendo"))
             valor_dia = lee_fecha("20" + m[1], "ymd")
             dia = valor_dia
             if m[2]:  # el día del apunte viene sin año: el más cercano a la fecha de valor
@@ -207,13 +208,13 @@ def _norma43(t: str, monedas: set) -> list[dict]:
 
     def importe(signo: str, cifras: str) -> float:
         if signo not in ("1", "2") or not re.fullmatch(r"\d{14}", cifras):
-            raise ParseError("hay un importe que no entiendo")
+            raise ParseError(_("hay un importe que no entiendo"))
         return (-1 if signo == "1" else 1) * int(cifras) / 100  # 1, debe; 2, haber
 
     def cierra(linea: str) -> list[dict]:
         apuntes = linea[20:25] + linea[39:44]
         if not apuntes.isdigit() or int(apuntes[:5]) + int(apuntes[5:]) != len(suyos):
-            raise ParseError("no están todos los movimientos que el fichero dice traer")
+            raise ParseError(_("no están todos los movimientos que el fichero dice traer"))
         for m in suyos:
             nota = re.sub(r"\s+", " ", m["concept"]).strip()
             tipo = m.pop("tipo")
@@ -238,7 +239,7 @@ def _norma43(t: str, monedas: set) -> list[dict]:
             movs += cierra(linea)
             suyos = None
     if suyos is not None:
-        raise ParseError("el fichero está cortado: le falta el final de una cuenta")
+        raise ParseError(_("el fichero está cortado: le falta el final de una cuenta"))
     return movs
 
 
@@ -255,17 +256,17 @@ def lee_formato(content: bytes) -> InspectResult | None:
     elif _N43.match(cabeza.removeprefix(b"\xef\xbb\xbf").decode("latin-1").lstrip()):
         nombre, movs = "norma43", _norma43(texto(content).lstrip(), monedas)
     elif re.search(rb"(?m)^:20:", cabeza) and re.search(rb"(?m)^:61:", content):
-        raise ParseError("no trae el saldo inicial: es un aviso del día (MT942) o un MT940 a medias; pídele al banco el MT940")
+        raise ParseError(_("no trae el saldo inicial: es un aviso del día (MT942) o un MT940 a medias; pídele al banco el MT940"))
     elif b"CAMT.054" in cabeza:
-        raise ParseError("es un aviso de abonos (CAMT.054), no un extracto: pídele al banco el CAMT.053")
+        raise ParseError(_("es un aviso de abonos (CAMT.054), no un extracto: pídele al banco el CAMT.053"))
     elif b"CAMT.05" in cabeza:
         nombre, movs = "camt", _camt(content, monedas)
     else:
         return None
     if not movs and b"<INVSTMT" in content.upper():
-        raise ParseError("es de una cuenta de inversión: moooney lee los movimientos de cuentas y tarjetas")
+        raise ParseError(_("es de una cuenta de inversión: moooney lee los movimientos de cuentas y tarjetas"))
     if not movs:
-        raise ParseError("no trae ningún movimiento")
+        raise ParseError(_("no trae ningún movimiento"))
     moneda = una_moneda(monedas)
     return InspectResult(sheet_name=nombre.upper(), header_row=1, bank=nombre, account_found=True, moneda=moneda, moneda_escrita=moneda,
                          df=pd.DataFrame(movs, columns=TARGET_COLUMNS_FULL))

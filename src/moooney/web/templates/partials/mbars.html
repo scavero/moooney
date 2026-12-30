@@ -1,13 +1,13 @@
 {# Tira de barras pulsable del Resumen (month_bars / period_bars en app.py): una columna por mes o periodo,
    ingresos y gastos, previsión en discontinuo y línea de la media en los modos Ingresos y Gastos. #}
 <div class="mbars-head">
-  <h2>{{ bars.title|default('Últimos 12 meses') }}</h2>
+  <h2>{{ bars.title or _('Últimos 12 meses') }}</h2>
   <span class="mbars-legend">
-    <span data-legend="both"><i class="mark inc" aria-hidden="true"></i>ingresos <i class="mark exp" aria-hidden="true"></i>gastos</span>
-    {% if bars.n_avg %}<span data-legend="in">┄ media {{ bars.avg_income|eur }}</span><span data-legend="out">┄ media {{ bars.avg_expenses|eur }}</span>{% endif %}
+    <span data-legend="both"><i class="mark inc" aria-hidden="true"></i>{{ _('ingresos') }} <i class="mark exp" aria-hidden="true"></i>{{ _('gastos') }}</span>
+    {% if bars.n_avg %}<span data-legend="in">┄ {{ _('media {importe}', importe=bars.avg_income|eur) }}</span><span data-legend="out">┄ {{ _('media {importe}', importe=bars.avg_expenses|eur) }}</span>{% endif %}
   </span>
 </div>
-<nav class="mbars" {{ rnav|default('')|safe }} style="--n:{{ bars.cols|length }}" aria-label="Elegir periodo · {{ bars.range_label }}">
+<nav class="mbars" {{ rnav|default('')|safe }} style="--n:{{ bars.cols|length }}" aria-label="{{ _('Elegir periodo') }} · {{ bars.range_label }}">
   {% for c in bars.cols %}
   <{{ 'a' if c.url else 'span' }} class="mcol"{% if c.url %} href="{{ c.url }}"{% else %} aria-disabled="true"{% endif %} aria-label="{{ c.aria }}"{% if c.selected %} aria-current="date"{% endif %}>
     <span class="bars" aria-hidden="true">

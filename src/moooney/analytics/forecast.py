@@ -18,6 +18,7 @@ from moooney.analytics.recurring import fixed_keys, load_recurring, por_ver
 from moooney.db import repo
 from moooney.db.memoria import recuerda
 from moooney.dinero import redondea
+from moooney.idioma import _
 
 HISTORY_MONTHS = 3
 # Los apuntes con saldo, también los apartados: quitar uno de las cuentas no cambia el saldo que dio el banco, y sin él la cadena del
@@ -117,7 +118,7 @@ def variable_al_dia(conn: sqlite3.Connection, history: list[str], keys: set[str]
                 k = r["account"], r["c"]
                 out[k] = out.get(k, 0.0) + r["gasto"] / periods.days_in_month(m) / len(history)
     total: dict[str, float] = {}
-    for (_, c), v in out.items():
+    for (_c, c), v in out.items():
         total[c] = total.get(c, 0.0) + v
     return {k: v for k, v in out.items() if total[k[1]] > 0}
 
@@ -191,7 +192,7 @@ def proximos(conn: sqlite3.Connection, as_of: str) -> list[dict]:
     shortcut: lo que se paga con tarjeta resta el día de la compra, no el del cobro; el aviso puede llegar pronto, nunca tarde."""
     hasta = periods.add_days(as_of, 30)
     ya_tocaban: dict[tuple[str, bool], dict] = {}
-    vienen = [{"key": f"Cobro de la {cuenta}", "account": cuenta, "next_expected": dia, "amount_avg": importe, "flow_type": "card_settlement"}
+    vienen = [{"key": _("Cobro de la {cuenta}", cuenta=cuenta), "account": cuenta, "next_expected": dia, "amount_avg": importe, "flow_type": "card_settlement"}
               for dia, cuenta, importe in repo.pending_card_charges(conn) if importe and dia <= hasta]
     for r in load_recurring(conn, as_of):
         for dia in por_ver(r, as_of, hasta):
@@ -199,7 +200,7 @@ def proximos(conn: sqlite3.Connection, as_of: str) -> list[dict]:
                 vienen.append({**r, "account": None, "next_expected": dia})
                 continue
             fila = ya_tocaban.setdefault((r["account"], r["flow_type"] == "income"), {
-                "key": f"Ya tocaban en {r['account']}", "account": r["account"], "next_expected": as_of, "amount_avg": 0.0,
+                "key": _("Ya tocaban en {cuenta}", cuenta=r["account"]), "account": r["account"], "next_expected": as_of, "amount_avg": 0.0,
                 "flow_type": r["flow_type"], "faltan": 0, "visto": r["visto"]})
             fila["amount_avg"], fila["faltan"] = fila["amount_avg"] + r["amount_avg"], fila["faltan"] + 1
     # de lo que ya tocaba, primero lo que entra: es pasado y solo importa cómo queda; de lo que viene el mismo día, primero lo que sale
@@ -223,7 +224,7 @@ def saldo_previsto(conn: sqlite3.Connection, as_of: str, *, first: str | None = 
     filas, visto = proximos(conn, as_of), periods.coverage(conn, as_of)
     cobro = {cuenta: dia for dia, cuenta, _ in repo.pending_card_charges(conn)}
     ritmo: dict[str, float] = {}
-    for (cuenta, _), al_dia in variable_al_dia(conn, history, fixed_keys(conn, liquidaciones=True), en_el_cobro(conn, as_of)).items():
+    for (cuenta, _c), al_dia in variable_al_dia(conn, history, fixed_keys(conn, liquidaciones=True), en_el_cobro(conn, as_of)).items():
         ritmo[cuenta] = ritmo.get(cuenta, 0.0) + al_dia
     ingreso = ingreso_al_dia(conn, history)
 

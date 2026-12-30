@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Un banco nuevo{% endblock %}
+{% block title %}{{ _('Un banco nuevo') }}{% endblock %}
 {% block content %}
-<div class="topbar"><div><h1>¿Lo leo bien?</h1><div class="subtitle">{{ fichero }}. Compáralo con lo que ves en tu banco; nada se guarda hasta que lo importes.</div></div></div>
+<div class="topbar"><div><h1>{{ _('¿Lo leo bien?') }}</h1><div class="subtitle">{{ _('{fichero}. Compáralo con lo que ves en tu banco; nada se guarda hasta que lo importes.', fichero=fichero) }}</div></div></div>
 
 <form method="post" action="/pipeline/banco/{{ digest }}" id="banco">
 {# en un bloque y no en el formulario: htmx valida los formularios, y sin el nombre de la cuenta la vista previa no se pediría #}
@@ -10,21 +10,21 @@
 
   <div class="card section">
     <div class="campos dos">
-      <label>Banco<input type="text" name="banco" maxlength="60" value="{{ perfil.banco }}" autocomplete="off"></label>
-      <label>Nombre de la cuenta<input type="text" name="cuenta" maxlength="60" required value="{{ cuenta }}" list="cuentas" autocomplete="off"></label>
+      <label>{{ _('Banco') }}<input type="text" name="banco" maxlength="60" value="{{ perfil.banco }}" autocomplete="off"></label>
+      <label>{{ _('Nombre de la cuenta') }}<input type="text" name="cuenta" maxlength="60" required value="{{ cuenta }}" list="cuentas" autocomplete="off"></label>
       <datalist id="cuentas">{% for c in cuentas %}<option value="{{ c }}">{% endfor %}</datalist>
       {% include "partials/banco_moneda.html" %}
-      <label>Es de<select name="tarjeta"><option value="0">una cuenta</option><option value="1" {{ 'selected' if perfil.tarjeta }}>una tarjeta de crédito</option></select></label>
+      <label>{{ _('Es de') }}<select name="tarjeta"><option value="0">{{ _('una cuenta') }}</option><option value="1" {{ 'selected' if perfil.tarjeta }}>{{ _('una tarjeta de crédito') }}</option></select></label>
     </div>
-    <p class="concept">Si ya tienes esta cuenta en moooney, elige el mismo nombre: así no se repiten los movimientos.</p>
+    <p class="concept">{{ _('Si ya tienes esta cuenta en moooney, elige el mismo nombre: así no se repiten los movimientos.') }}</p>
     <details class="mini-fold" {{ 'open' if error or dudas or mal_leido }}>
-      <summary>No lo lee bien: cambiar el formato o las columnas</summary>
+      <summary>{{ _('No lo lee bien: cambiar el formato o las columnas') }}</summary>
       <div class="campos dos">
-        <label>Los gastos vienen<select name="invertir"><option value="0">en negativo o en su columna</option><option value="1" {{ 'selected' if perfil.invertir }}>en positivo</option></select></label>
-        <label>Las fechas vienen como<select name="fecha">{% for k, v in ordenes.items() %}<option value="{{ k }}" {{ 'selected' if k == perfil.fecha }}>{{ v }}</option>{% endfor %}</select></label>
-        <label>Los céntimos van tras<select name="decimal"><option value=",">una coma: 1.234,56</option><option value="." {{ 'selected' if perfil.decimal == '.' }}>un punto: 1,234.56</option></select></label>
+        <label>{{ _('Los gastos vienen') }}<select name="invertir"><option value="0">{{ _('en negativo o en su columna') }}</option><option value="1" {{ 'selected' if perfil.invertir }}>{{ _('en positivo') }}</option></select></label>
+        <label>{{ _('Las fechas vienen como') }}<select name="fecha">{% for k, v in ordenes.items() %}<option value="{{ k }}" {{ 'selected' if k == perfil.fecha }}>{{ _(v) }}</option>{% endfor %}</select></label>
+        <label>{{ _('Los céntimos van tras') }}<select name="decimal"><option value=",">{{ _('una coma: 1.234,56') }}</option><option value="." {{ 'selected' if perfil.decimal == '.' }}>{{ _('un punto: 1,234.56') }}</option></select></label>
         {% for c, rotulo in columnas.items() %}
-        <label>{{ rotulo }}<select name="col_{{ c }}"><option value="">no viene</option>{% for i, texto in opciones %}<option value="{{ i }}" {{ 'selected' if perfil.columnas.get(c) == i }}>{{ texto }}</option>{% endfor %}</select></label>
+        <label>{{ _(rotulo) }}<select name="col_{{ c }}"><option value="">{{ _('no viene') }}</option>{% for i, texto in opciones %}<option value="{{ i }}" {{ 'selected' if perfil.columnas.get(c) == i }}>{{ texto }}</option>{% endfor %}</select></label>
         {% endfor %}
       </div>
     </details>
@@ -32,8 +32,8 @@
 
 </div>
   <div class="actions section">
-    <button class="btn" type="submit">Importar</button>
-    <button class="btn ghost" type="submit" formaction="/pipeline/banco/{{ digest }}/descartar" formnovalidate>Descartar</button>
+    <button class="btn" type="submit">{{ _('Importar') }}</button>
+    <button class="btn ghost" type="submit" formaction="/pipeline/banco/{{ digest }}/descartar" formnovalidate>{{ _('Descartar') }}</button>
   </div>
 </form>
 {% endblock %}

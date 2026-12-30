@@ -1,5 +1,13 @@
 # Cambios
 
+## 2.6.0 · 2026-12-30
+
+- **En inglés: Resumen, Movimientos, Importar y Ajustes.** Se elige en *Ajustes* («Idioma»). El resto de páginas y los nombres de las categorías
+  siguen en castellano por ahora.
+- Los importes, los porcentajes y las fechas se escriben como toca en cada idioma: «1.235 €» y «6 oct», o «€1,235» y «Oct 6».
+- Sin datos y en la demo, un botón cambia de idioma sin tener que encontrar *Ajustes*.
+- Un idioma nuevo es un fichero de traducción, sin tocar código (*Idiomas*, en ARQUITECTURA.md). Una prueba avisa si algo se queda sin traducir.
+
 ## 2.5.0 · 2026-12-30
 
 - **Sin categoría también cuenta.** Un movimiento sin categoría suma como gasto o ingreso por su signo hasta que la tenga. Antes no sumaba, y sin

@@ -28,6 +28,7 @@ import pandas as pd
 from moooney import monedas
 from moooney.config import Settings
 from moooney.db import repo
+from moooney.idioma import _
 from moooney.ingest.detect import list_excel_files, sha256_file
 from moooney.ingest.leer import leer_extracto
 from moooney.ingest.parse_santander import ParseError
@@ -168,10 +169,10 @@ def moneda_para(conn, leida: str | None) -> str:
         return suya
     con_movimientos = conn.execute("SELECT EXISTS (SELECT 1 FROM transactions) OR EXISTS (SELECT 1 FROM transactions_removed)").fetchone()[0]
     if con_movimientos:
-        cual = f"{monedas.MONEDAS[leida].nombre} ({leida})" if leida in monedas.MONEDAS else f"«{leida}»"
-        raise ParseError(f"está en {cual} y tus cuentas, en {monedas.MONEDAS[suya].nombre}: moooney lleva una sola moneda y no las mezcla")
+        cual = f"{monedas.nombre(monedas.MONEDAS[leida])} ({leida})" if leida in monedas.MONEDAS else f"«{leida}»"
+        raise ParseError(_("está en {moneda} y tus cuentas, en {tuya}: moooney lleva una sola moneda y no las mezcla", moneda=cual, tuya=monedas.nombre(monedas.MONEDAS[suya])))
     if leida not in monedas.MONEDAS:
-        raise MonedaDudosa(f"pone «{leida}», que usan varios países: súbelo en «Importar» para decir qué moneda es")
+        raise MonedaDudosa(_("pone «{símbolo}», que usan varios países: súbelo en «Importar» para decir qué moneda es", símbolo=leida))
     return leida
 
 
@@ -327,7 +328,7 @@ def undo_import(conn, settings: Settings, import_id: int) -> tuple[int, int, lis
     compartieran con este no se puede recuperar). La copia de la base la hace quien llama."""
     imp = conn.execute("SELECT * FROM imports WHERE id = ?", (import_id,)).fetchone()
     if imp is None:
-        raise ValueError("esa importación ya no está")
+        raise ValueError(_("esa importación ya no está"))
     carpeta = settings.paths.excel_dir
     ficheros = {sha256_file(p): p for p in list_excel_files(carpeta)} if carpeta.is_dir() else {}
     perdidos = [r["filename"] for r in conn.execute(

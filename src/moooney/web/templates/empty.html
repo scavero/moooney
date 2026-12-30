@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Sin datos{% endblock %}
+{% block title %}{{ _('Sin datos') }}{% endblock %}
 {% block content %}
 <div class="empty">
-  <h1>Todavía no hay movimientos</h1>
-  <p>Descarga tus movimientos en la web de tu banco (en Excel o PDF) y súbelos en <a href="/pipeline">Importar</a>.</p>
+  <h1>{{ _('Todavía no hay movimientos') }}</h1>
+  <p>{{ _('Descarga tus movimientos en la web de tu banco (en Excel o PDF) y súbelos en <a href="/pipeline">Importar</a>.') }}</p>
+  {% include "partials/otro_idioma.html" %}
 </div>
 {% endblock %}

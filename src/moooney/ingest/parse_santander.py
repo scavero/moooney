@@ -21,6 +21,7 @@ import pandas as pd
 from openpyxl import load_workbook
 
 from moooney.config import TARGET_COLUMNS, ParserSettings
+from moooney.idioma import _
 from moooney.ingest.banks import BUILDERS
 from moooney.ingest.banks import clean_concept as clean_concept  # reexportado: lo usan tests y load
 
@@ -177,21 +178,21 @@ def extract_card_account(prelude_rows: list[tuple]) -> str:
 def _comprueba_credito(prelude_rows: list[tuple], account: str, con_divisa: bool) -> None:
     """Las compras de débito ya vienen en la cuenta, y sin divisa ni número podría ser una cuenta sin saldo."""
     if any(isinstance(c, str) and "debito" in normalize_name(c) for row in prelude_rows for c in row):
-        raise ParseError("es de una tarjeta de débito: sus compras ya vienen en el extracto de la cuenta")
+        raise ParseError(_("es de una tarjeta de débito: sus compras ya vienen en el extracto de la cuenta"))
     if account == "tarjeta" and not con_divisa:
-        raise HeaderError("no trae saldo ni el número de la tarjeta encima de la tabla, y no se sabe de qué es")
+        raise HeaderError(_("no trae saldo ni el número de la tarjeta encima de la tabla, y no se sabe de qué es"))
 
 
 def parse_amount(value: object) -> float:
     """Importe a float. Acepta numericos y texto estilo es-ES: 1.234,56 €."""
     if isinstance(value, bool):
-        raise ParseError("importe no válido")
+        raise ParseError(_("importe no válido"))
     if isinstance(value, (int, float)):
         return float(value)
     s = str(value).strip().replace("\u00a0", " ")
     s = re.sub(r"(?i)\s?(eur|€)", "", s).replace(" ", "").replace("\u2212", "-")
     if not s:
-        raise ParseError("importe vacío")
+        raise ParseError(_("importe vacío"))
     if "," in s and "." in s:
         if s.rfind(",") > s.rfind("."):
             s = s.replace(".", "").replace(",", ".")
@@ -206,7 +207,7 @@ def parse_amount(value: object) -> float:
     try:
         return float(s)
     except ValueError:
-        raise ParseError("no entiendo el importe") from None
+        raise ParseError(_("no entiendo el importe")) from None
 
 
 def parse_date_value(value: object) -> str:
@@ -222,14 +223,14 @@ def parse_date_value(value: object) -> str:
         try:
             return date(y, mo, d).isoformat()
         except ValueError:
-            raise ParseError("fecha no válida") from None
+            raise ParseError(_("fecha no válida")) from None
     m = ISO_DATE_RE.fullmatch(s)
     if m:
         try:
             return date(*(int(g) for g in m.groups())).isoformat()
         except ValueError:
-            raise ParseError("fecha no válida") from None
-    raise ParseError("fecha con formato no reconocido")
+            raise ParseError(_("fecha no válida")) from None
+    raise ParseError(_("fecha con formato no reconocido"))
 
 
 OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # .xls binario (Excel 97-2003)
@@ -242,11 +243,11 @@ def _read_rows_xls(content: bytes, parser: ParserSettings) -> tuple[str, list[tu
     try:
         wb = xlrd.open_workbook(file_contents=content, on_demand=True)
     except xlrd.XLRDError as e:
-        raise ParseError(f"el .xls no se puede leer: {e}") from None
+        raise ParseError(_("el .xls no se puede leer: {motivo}", motivo=e)) from None
     try:
         names = wb.sheet_names()
         if parser.sheet and parser.sheet not in names:
-            raise ParseError(f"hoja no encontrada: {parser.sheet!r}")
+            raise ParseError(_("hoja no encontrada: {hoja}", hoja=repr(parser.sheet)))
         sheet_name = parser.sheet or names[0]
         ws = wb.sheet_by_name(sheet_name)
 
@@ -282,7 +283,7 @@ def _read_rows(path: Path | bytes, parser: ParserSettings) -> tuple[str, list[tu
     try:
         sheet_name = parser.sheet or wb.sheetnames[0]
         if parser.sheet and parser.sheet not in wb.sheetnames:
-            raise ParseError(f"hoja no encontrada: {parser.sheet!r}")
+            raise ParseError(_("hoja no encontrada: {hoja}", hoja=repr(parser.sheet)))
         ws = wb[sheet_name]
         rows = [tuple(c for c in row) for row in ws.iter_rows(values_only=True)]
     finally:

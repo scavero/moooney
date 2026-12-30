@@ -3,9 +3,9 @@
 <div class="card job" id="job-{{ job.id }}" data-job-status="{{ job.status }}"
      {% if job.running %}hx-get="/pipeline/jobs/{{ job.id }}" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
   <div class="job-head">
-    <h2>{{ job.name }}</h2>
-    <span class="tag {{ 'info' if job.running else 'ok' if job.status == 'done' else 'crit' }}">{{ 'en marcha' if job.running else 'terminado' if job.status == 'done' else 'error' }}</span>
-    <span class="job-time" title="empezó a las {{ job.started_at[11:19] }}">{{ job.elapsed }}</span>
+    <h2>{{ _(job.name) }}</h2>
+    <span class="tag {{ 'info' if job.running else 'ok' if job.status == 'done' else 'crit' }}">{{ _('en marcha') if job.running else _('terminado') if job.status == 'done' else _('error') }}</span>
+    <span class="job-time" title="{{ _('empezó a las {hora}', hora=job.started_at[11:19]) }}">{{ job.elapsed }}</span>
   </div>
 
   {{ job.aviso|safe }}
@@ -15,7 +15,7 @@
     {% for s in job.stages %}{% set st = job.stage_state(loop.index0) %}
     <li class="{{ st }}"{% if st == 'current' %} aria-current="step"{% endif %}>
       <span class="mark" aria-hidden="true">{{ '✓' if st == 'done' else '!' if st == 'error' else loop.index }}</span>
-      <span>{{ s }}<span class="visually-hidden"> ({{ {'done': 'hecho', 'current': 'en curso', 'error': 'falló', 'todo': 'pendiente'}[st] }})</span></span>
+      <span>{{ s }}<span class="visually-hidden"> ({{ {'done': _('hecho'), 'current': _('en curso'), 'error': _('falló'), 'todo': _('pendiente')}[st] }})</span></span>
     </li>
     {% endfor %}
   </ol>
@@ -25,28 +25,28 @@
   {% if job.running %}
     <div class="job-now">
       <span class="spinner" aria-hidden="true"></span>
-      <span>{{ job.current or 'Empezando…' }}{% if job.total %} · <strong>{{ job.done }} de {{ job.total }}</strong>{% endif %}</span>
+      <span>{{ job.current or _('Empezando…') }}{% if job.total %} · <strong>{{ _('{n} de {total}', n=job.done, total=job.total) }}</strong>{% endif %}</span>
     </div>
     {% if job.percent is not none %}
     <div class="bar" aria-hidden="true"><span style="width: {{ job.percent }}%"></span></div>
     {% endif %}
   {% elif job.status == 'done' %}
-    <div class="job-now done"><span class="mark" aria-hidden="true">✓</span><span>Listo en {{ job.elapsed }}. {{ job.fin }}</span></div>
+    <div class="job-now done"><span class="mark" aria-hidden="true">✓</span><span>{{ _('Listo en {tiempo}.', tiempo=job.elapsed) }} {{ job.fin }}</span></div>
   {% else %}
-    <div class="notice crit" style="margin:0">Se ha parado por un error. Vuelve a intentarlo; el detalle está en el registro.</div>
+    <div class="notice crit" style="margin:0">{{ _('Se ha parado por un error. Vuelve a intentarlo; el detalle está en el registro.') }}</div>
   {% endif %}
   </div>
 
   {% if job.lines %}
-  <div class="log job-log" aria-label="Registro del trabajo"><div>{% for line in job.lines %}{{ line }}
+  <div class="log job-log" aria-label="{{ _('Registro del trabajo') }}"><div>{% for line in job.lines %}{{ line }}
 {% endfor %}</div></div>
   {% endif %}
 
   {% if not job.running %}
   <div class="actions" style="margin-top:16px">
-    {% if job.seguir %}<a class="btn ghost" href="{{ job.seguir[1] }}">{{ job.seguir[0] }}</a>{% endif %}
-    <a class="btn ghost" href="/">Ir al resumen</a>
-    <button type="button" class="btn ghost" onclick="this.closest('.job').remove()">Cerrar</button>
+    {% if job.seguir %}<a class="btn ghost" href="{{ job.seguir[1] }}">{{ _(job.seguir[0]) }}</a>{% endif %}
+    <a class="btn ghost" href="/">{{ _('Ir al resumen') }}</a>
+    <button type="button" class="btn ghost" onclick="this.closest('.job').remove()">{{ _('Cerrar') }}</button>
   </div>
   {% endif %}
 </div>

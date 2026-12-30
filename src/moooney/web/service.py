@@ -31,10 +31,11 @@ from moooney.categorize.taxonomy import Taxonomy, load_taxonomy
 from moooney.config import Settings
 from moooney.db import repo
 from moooney.db.memoria import recuerda, sello
-from moooney.dinero import cuantos, eur, miles, redondea
+from moooney.dinero import eur, miles, redondea
 from moooney.enrich.providers import build_providers, nominatim_url
 from moooney.enrich.runner import run_enrichment, select_candidates
 from moooney.enrich.settings import EnrichmentSettings, load_enrichment_settings
+from moooney.idioma import _, ngettext, numero
 from moooney.ingest.load import ingest_directory
 from moooney.llm.client import (
     CallRecorder,
@@ -98,29 +99,29 @@ def enrichment_settings_or_none(paths: Paths) -> EnrichmentSettings | None:
 def test_llm_connection(paths: Paths, *, transport=None, conn: sqlite3.Connection | None = None) -> dict:
     """Comprueba dirección y clave con GET /models. Nunca registra ni devuelve la clave."""
     if offline_enabled():
-        return {"ok": False, "message": "Modo offline: desactívalo en esta página para probar."}
+        return {"ok": False, "message": _("Modo offline: desactívalo en esta página para probar.")}
     try:
         llm = load_llm_settings(paths.llm)
     except FileNotFoundError:
-        return {"ok": False, "message": "Falta config/llm.yaml."}
+        return {"ok": False, "message": _("Falta config/llm.yaml.")}
     recorder = CallRecorder(conn) if conn is not None else None
     client = LLMClient(llm, transport=transport, recorder=recorder)
     try:
         modelos = client.list_models()
     except LLMError as e:
-        return {"ok": False, "message": f"No funciona: {e}."}
+        return {"ok": False, "message": _("No funciona: {motivo}.", motivo=e)}
     finally:
         client.close()
         if recorder is not None:
             recorder.flush()
-    hay = f"Conecta: {cuantos(len(modelos), 'modelo')}."
+    hay = ngettext("Conecta: {n} modelo.", "Conecta: {n} modelos.", len(modelos))
     if not llm.models.get("redaccion"):
-        return {"ok": False, "models": modelos, "message": f"{hay} Elige uno en «Modelo principal» y guarda."}
+        return {"ok": False, "models": modelos, "message": hay + " " + _("Elige uno en «Modelo principal» y guarda.")}
     ofrecidos = {m.removesuffix(":latest") for m in modelos}  # Ollama añade la etiqueta
     faltan = sorted({m for m in llm.models.values() if m and m.removesuffix(":latest") not in ofrecidos})
     if faltan:
-        return {"ok": False, "models": modelos, "message": f"{hay} El servidor no ofrece: {', '.join(faltan)}."}
-    return {"ok": True, "models": modelos, "message": f"{hay} Los que usa moooney están."}
+        return {"ok": False, "models": modelos, "message": hay + " " + _("El servidor no ofrece: {modelos}.", modelos=", ".join(faltan))}
+    return {"ok": True, "models": modelos, "message": hay + " " + _("Los que usa moooney están.")}
 
 
 # ---------- ediciones directas (rápidas, en la petición) ----------
@@ -301,30 +302,36 @@ def set_enrichment_enabled(paths: Paths, enabled: bool) -> None:
 # ---------- trabajos en segundo plano ----------
 
 
+def sin_modelo() -> str:
+    return _("modo offline") if offline_enabled() else _("sin modelo; se pone en Ajustes")
+
+
 def job_ingest(settings: Settings, log: Logger) -> None:
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
     try:
-        report(log, "Leyendo los extractos de la carpeta y cargando los movimientos")
+        report(log, _("Leyendo los extractos de la carpeta y cargando los movimientos"))
         outcomes = ingest_directory(settings.paths.excel_dir, conn, settings)
         if not outcomes:
-            log(f"no hay extractos en {settings.paths.excel_dir}")
+            log(_("no hay extractos en {carpeta}", carpeta=settings.paths.excel_dir))
         for o in outcomes:
             if o.error:
-                log(f"{o.filename}: no se ha podido leer ({o.error}); los demás siguen")
+                log(_("{fichero}: no se ha podido leer ({motivo}); los demás siguen", fichero=o.filename, motivo=o.error))
             elif o.skipped:
-                log(f"{o.filename}: ya importado, se omite")
+                log(_("{fichero}: ya importado, se omite", fichero=o.filename))
             else:
-                log(f"{o.filename}: {cuantos(o.rows_total, 'fila')}, {cuantos(o.rows_new, 'nueva')} ({o.date_min} … {o.date_max})")
+                log(f"{o.filename}: {ngettext('{n} fila', '{n} filas', o.rows_total)}, {ngettext('{n} nueva', '{n} nuevas', o.rows_new)} ({o.date_min} … {o.date_max})")
                 if o.rows_incomplete:
-                    una = o.rows_incomplete == 1
-                    log(f"{o.filename}: OJO, {cuantos(o.rows_incomplete, 'fila')} sin fecha o sin importe que no se "
-                        f"{'ha' if una else 'han'} cargado; {'compruébala' if una else 'compruébalas'} en el fichero")
+                    log(ngettext("{fichero}: OJO, {n} fila sin fecha o sin importe que no se ha cargado; compruébala en el fichero",
+                                 "{fichero}: OJO, {n} filas sin fecha o sin importe que no se han cargado; compruébalas en el fichero",
+                                 o.rows_incomplete, fichero=o.filename))
                 if o.rows_discarded:
-                    log(f"{o.filename}: {cuantos(o.rows_discarded, 'fila')} sin cargar porque el banco las da por pendientes o rechazadas")
-        report(log, "Identificando el comercio de los movimientos nuevos")
+                    log(ngettext("{fichero}: {n} fila sin cargar porque el banco la da por pendiente o rechazada",
+                                 "{fichero}: {n} filas sin cargar porque el banco las da por pendientes o rechazadas",
+                                 o.rows_discarded, fichero=o.filename))
+        report(log, _("Identificando el comercio de los movimientos nuevos"))
         n = backfill_clean_keys(conn)
         if n:
-            log(f"comercio identificado en {cuantos(n, 'movimiento nuevo', 'movimientos nuevos')}")
+            log(ngettext("comercio identificado en {n} movimiento nuevo", "comercio identificado en {n} movimientos nuevos", n))
     finally:
         conn.close()
 
@@ -349,81 +356,84 @@ def job_categorize(settings: Settings, paths: Paths, log: Logger, *, no_llm: boo
     try:
         if rebuild:
             n_rows, n_mig = rebuild_clean_keys(conn)
-            log(f"nombres de comercio recalculados: {cuantos(n_rows, 'movimiento cambia', 'movimientos cambian')} de nombre y "
-                f"{cuantos(n_mig, 'comercio conserva', 'comercios conservan')} su categoría con el nuevo")
+            log(ngettext("nombres de comercio recalculados: {n} movimiento cambia de nombre", "nombres de comercio recalculados: {n} movimientos cambian de nombre", n_rows))
+            log(ngettext("{n} comercio conserva su categoría con el nombre nuevo", "{n} comercios conservan su categoría con el nombre nuevo", n_mig))
         backfill_clean_keys(conn)
         if refresh:
             n_upd, n_exam = refresh_rules(conn, rules)
-            log(f"reglas reaplicadas: {cuantos(n_upd, 'comercio cambia', 'comercios cambian')}, de {miles(n_exam)} revisados")
+            log(ngettext("reglas reaplicadas: {n} comercio cambia, de {total} revisados", "reglas reaplicadas: {n} comercios cambian, de {total} revisados",
+                         n_upd, total=miles(n_exam)))
         n_dev = apply_refunds(conn)
         if n_dev:
-            log(f"devoluciones de compras: {cuantos(n_dev, 'resta', 'restan')} ya del gasto de su comercio")
-        report(log, "Buscando los comercios sin categoría")
+            log(ngettext("devoluciones de compras: {n} resta ya del gasto de su comercio", "devoluciones de compras: {n} restan ya del gasto de su comercio", n_dev))
+        report(log, _("Buscando los comercios sin categoría"))
         jobs = pending_jobs(conn)[:limit]
-        log(f"comercios sin categoría: {miles(len(jobs))}")
-        report(log, "Aplicando tus reglas")
+        log(_("comercios sin categoría: {n}", n=miles(len(jobs))))
+        report(log, _("Aplicando tus reglas"))
         n_rules, restantes = apply_rules(conn, jobs, rules)
-        log(f"por las reglas: {cuantos(n_rules, 'clasificado')}")
+        log(ngettext("por las reglas: {n} clasificado", "por las reglas: {n} clasificados", n_rules))
         llm = llm_settings_or_none(paths)
         if restantes and llm is not None and not offline_enabled():
             cli = get_cliente()
             try:
-                report(log, f"Buscando parecidos a los comercios ya conocidos ({cuantos(len(restantes), 'comercio')})")
+                report(log, ngettext("Buscando parecidos a los comercios ya conocidos ({n} comercio)",
+                                     "Buscando parecidos a los comercios ya conocidos ({n} comercios)", len(restantes)))
                 if llm.models.get("embeddings"):
                     n_emb, restantes = apply_embeddings(conn, restantes, cli, llm.models["embeddings"])
-                    log(f"por parecido: {cuantos(n_emb, 'clasificado')}")
+                    log(ngettext("por parecido: {n} clasificado", "por parecido: {n} clasificados", n_emb))
             except LLMError as e:
-                log(f"por parecido: no se ha podido comprobar ({e}); se sigue sin ello")
+                log(_("por parecido: no se ha podido comprobar ({motivo}); se sigue sin ello", motivo=e))
             if restantes and not no_llm:
                 decider = build_decider(llm, cli)
                 n_clef, n_fail = apply_decider(
                     conn, restantes, decider, taxonomy, build_questions(taxonomy),
                     max_workers=llm.max_concurrency,
-                    on_count=lambda k, n: report(log, "Preguntando al modelo por cada comercio", k, n),
+                    on_count=lambda k, n: report(log, _("Preguntando al modelo por cada comercio"), k, n),
                 )
-                log(f"por el modelo: {cuantos(n_clef, 'clasificado')}, {miles(n_fail)} sin respuesta")
+                log(ngettext("por el modelo: {n} clasificado, {fallos} sin respuesta", "por el modelo: {n} clasificados, {fallos} sin respuesta", n_clef, fallos=miles(n_fail)))
         elif restantes:
-            motivo = "modo offline" if offline_enabled() else "sin modelo; se pone en Ajustes"
-            log(f"{cuantos(len(restantes), 'comercio sigue', 'comercios siguen')} sin categoría: no se ha preguntado al modelo ({motivo})")
+            log(ngettext("{n} comercio sigue sin categoría: no se ha preguntado al modelo ({motivo})",
+                         "{n} comercios siguen sin categoría: no se ha preguntado al modelo ({motivo})", len(restantes), motivo=sin_modelo()))
         if (retry or second_opinion) and not no_llm:
             if llm is None or offline_enabled():
-                log("no se ha preguntado al modelo por los dudosos: " + ("modo offline" if offline_enabled() else "sin modelo; se pone en Ajustes"))
+                log(_("no se ha preguntado al modelo por los dudosos: {motivo}", motivo=sin_modelo()))
             else:
                 from moooney.categorize.reask import reask_dudosas
                 from moooney.categorize.second_opinion import run_second_opinion
 
                 cli = get_cliente()
                 if retry:
-                    report(log, "Volviendo a preguntar por los comercios dudosos")
+                    report(log, _("Volviendo a preguntar por los comercios dudosos"))
                     rs = reask_dudosas(
                         conn, build_decider(llm, cli), taxonomy, build_questions(taxonomy),
                         max_workers=llm.max_concurrency, on_progress=lambda k, m: log(f"  {k}: {m}"),
                     )
-                    log(f"reintento: {cuantos(rs.examined, 'dudoso')}, {cuantos(rs.improved, 'mejora', 'mejoran')} "
-                        f"({cuantos(rs.changed, 'cambia', 'cambian')} de categoría), {miles(rs.failed)} sin respuesta")
+                    log(_("reintento: {dudosos} dudosos, {mejoran} mejoran ({cambian} cambian de categoría), {fallos} sin respuesta",
+                          dudosos=miles(rs.examined), mejoran=miles(rs.improved), cambian=miles(rs.changed), fallos=miles(rs.failed)))
                 if second_opinion:
                     recorder.flush()
-                    report(log, "El modelo de texto revisa los comercios dudosos")
+                    report(log, _("El modelo de texto revisa los comercios dudosos"))
                     ss = run_second_opinion(conn, cli, llm, taxonomy, on_progress=lambda k, m: log(f"  {k}: {m}"))
-                    log(f"segunda opinión: {cuantos(ss.examined, 'dudoso')}, {cuantos(ss.changed, 'cambia', 'cambian')} de categoría, "
-                        f"{cuantos(ss.confirmed, 'confirmado')}, {cuantos(ss.kept, 'sigue dudoso', 'siguen dudosos')}, "
-                        f"{miles(ss.failed)} sin respuesta")
+                    log(_("segunda opinión: {dudosos} dudosos, {cambian} cambian de categoría, {confirmados} confirmados, {siguen} siguen dudosos, "
+                          "{fallos} sin respuesta", dudosos=miles(ss.examined), cambian=miles(ss.changed), confirmados=miles(ss.confirmed),
+                          siguen=miles(ss.kept), fallos=miles(ss.failed)))
         if fill_subs:
             if llm is None or offline_enabled():
-                log("no se ha preguntado al modelo por las subcategorías: " + ("modo offline" if offline_enabled() else "sin modelo; se pone en Ajustes"))
+                log(_("no se ha preguntado al modelo por las subcategorías: {motivo}", motivo=sin_modelo()))
             else:
                 from moooney.categorize.pipeline import fill_subcategories
 
                 cli = get_cliente()
-                report(log, "Preguntando la subcategoría de los comercios que no la tienen")
+                report(log, _("Preguntando la subcategoría de los comercios que no la tienen"))
                 n_exam, n_ok, n_ko = fill_subcategories(
                     conn, build_decider(llm, cli), taxonomy,
                     max_workers=llm.max_concurrency)
-                log(f"subcategorías: {cuantos(n_exam, 'comercio')} sin ella, {cuantos(n_ok, 'rellenado')}, {miles(n_ko)} sin respuesta válida")
+                log(_("subcategorías: {total} comercios sin ella, {rellenados} rellenados, {fallos} sin respuesta válida",
+                      total=miles(n_exam), rellenados=miles(n_ok), fallos=miles(n_ko)))
         apply_refunds(conn)  # otra vez: su comercio puede haberse categorizado en esta misma pasada
         repo.mark_card_settlements(conn)
         sin = conn.execute("SELECT COUNT(*) AS n FROM transactions WHERE category IS NULL").fetchone()["n"]
-        log(f"movimientos sin categoría: {miles(sin)}")
+        log(_("movimientos sin categoría: {n}", n=miles(sin)))
     finally:
         if cliente is not None:
             cliente.close()
@@ -448,17 +458,17 @@ def enrich_preview(conn: sqlite3.Connection, paths: Paths) -> list[dict]:
 def job_enrich(settings: Settings, paths: Paths, log: Logger, *, limit: int | None = None) -> None:
     enr = enrichment_settings_or_none(paths)
     if enr is None:
-        log("falta config/enrichment.yaml")
+        log(_("falta config/enrichment.yaml"))
         return
     if not enr.enabled:
-        log("la consulta en Internet está desactivada")
+        log(_("la consulta en Internet está desactivada"))
         return
     if offline_enabled():
-        log("modo offline: no se hace ninguna consulta")
+        log(_("modo offline: no se hace ninguna consulta"))
         return
     llm = llm_settings_or_none(paths)
     if llm is None:
-        log("sin modelo no se puede usar lo que se encuentre")
+        log(_("sin modelo no se puede usar lo que se encuentre"))
         return
     taxonomy = taxonomy_for(paths)
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
@@ -467,23 +477,25 @@ def job_enrich(settings: Settings, paths: Paths, log: Logger, *, limit: int | No
         with LLMClient(llm, recorder=recorder) as cliente:
             candidates = select_candidates(conn, enr)
             con_consulta = sum(1 for c in candidates if c.query)
-            log(f"{cuantos(len(candidates), 'comercio dudoso', 'comercios dudosos')}, {miles(con_consulta)} con un nombre que se puede consultar")
+            log(ngettext("{n} comercio dudoso, {con_nombre} con un nombre que se puede consultar",
+                         "{n} comercios dudosos, {con_nombre} con un nombre que se puede consultar", len(candidates), con_nombre=miles(con_consulta)))
             total = min(len(candidates), limit) if limit else len(candidates)
             hechas = [0]
 
             def avance(key: str, prov: str) -> None:
                 hechas[0] += 1
                 log(f"  {key}: {prov}")
-                report(log, "Consultando en Internet los comercios dudosos", min(hechas[0], total), total)
+                report(log, _("Consultando en Internet los comercios dudosos"), min(hechas[0], total), total)
 
-            report(log, "Consultando en Internet los comercios dudosos", 0, total)
+            report(log, _("Consultando en Internet los comercios dudosos"), 0, total)
             summary = run_enrichment(
                 conn, enr, build_providers(enr), build_decider(llm, cliente), taxonomy,
                 build_questions(taxonomy), candidates=candidates, limit=limit, on_progress=avance,
             )
-            log(f"{cuantos(summary.queried, 'consultado')}, {miles(summary.hits)} con resultado, {cuantos(summary.errors, 'fallo')}")
-            log(f"{cuantos(summary.improved, 'mejora', 'mejoran')} ({cuantos(summary.changed_category, 'cambia', 'cambian')} de categoría), "
-                f"{cuantos(len(summary.still_low), 'sigue dudoso', 'siguen dudosos')}")
+            log(_("{total} consultados, {hallados} con resultado, {fallos} fallos", total=miles(summary.queried), hallados=miles(summary.hits),
+                  fallos=miles(summary.errors)))
+            log(_("{mejoran} mejoran ({cambian} cambian de categoría), {siguen} siguen dudosos", mejoran=miles(summary.improved),
+                  cambian=miles(summary.changed_category), siguen=miles(len(summary.still_low))))
     finally:
         recorder.flush()
         conn.close()
@@ -502,16 +514,16 @@ def job_repair_overlaps(settings: Settings, log: Logger) -> int:
 
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
     try:
-        report(log, "Buscando movimientos repetidos entre extractos que se solapan")
+        report(log, _("Buscando movimientos repetidos entre extractos que se solapan"))
         ids = find_overlap_duplicates(conn)
         if ids:
             copia = make_backup(settings.paths.db_path, settings.paths.backups_dir, reason="antes-de-quitar-repetidos")
-            log(f"copia de la base antes de quitar nada: {copia.name}")
+            log(_("copia de la base antes de quitar nada: {fichero}", fichero=copia.name))
         n = remove_overlap_duplicates(conn, ids)
-        log(f"movimientos repetidos quitados: {n}" if n else "ningún movimiento repetido entre extractos")
-        report(log, "Releyendo los extractos de la carpeta por si falta algún movimiento")
+        log(_("movimientos repetidos quitados: {n}", n=n) if n else _("ningún movimiento repetido entre extractos"))
+        report(log, _("Releyendo los extractos de la carpeta por si falta algún movimiento"))
         r = recover_missing(conn, settings)
-        log(f"movimientos recuperados: {r}" if r else "no faltaba ningún movimiento")
+        log(_("movimientos recuperados: {n}", n=r) if r else _("no faltaba ningún movimiento"))
         if r:
             backfill_clean_keys(conn)
         repo.mark_card_settlements(conn)
@@ -522,12 +534,12 @@ def job_repair_overlaps(settings: Settings, log: Logger) -> int:
 
 def job_repair(real: Settings, settings: Settings, paths: Paths, log: Logger) -> None:
     """Revisar extractos solapados y dejar la analítica al día con lo que cambie."""
-    stage(log, "Revisar extractos")
+    stage(log, _("Revisar extractos"))
     recuperados = job_repair_overlaps(real, log)
     if recuperados:
-        stage(log, "Categorizar")
+        stage(log, _("Categorizar"))
         job_categorize(settings, paths, log)
-    stage(log, "Recalcular avisos")
+    stage(log, _("Recalcular avisos"))
     job_alerts(settings, paths, log)
 
 
@@ -538,14 +550,14 @@ def job_undo(settings: Settings, paths: Paths, import_id: int, log: Logger) -> N
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
     try:
         copia = make_backup(settings.paths.db_path, settings.paths.backups_dir, reason="antes-de-deshacer")
-        log(f"copia de la base antes de quitar nada: {copia.name}")
+        log(_("copia de la base antes de quitar nada: {fichero}", fichero=copia.name))
         quitados, vuelven, perdidos = undo_import(conn, settings, import_id)
-        log(f"{cuantos(quitados, 'movimiento quitado', 'movimientos quitados')}")
+        log(ngettext("{n} movimiento quitado", "{n} movimientos quitados", quitados))
         if vuelven:
-            log(f"{cuantos(vuelven, 'movimiento vuelve', 'movimientos vuelven')} a entrar: también venían en otro extracto")
+            log(ngettext("{n} movimiento vuelve a entrar: también venía en otro extracto", "{n} movimientos vuelven a entrar: también venían en otro extracto", vuelven))
             backfill_clean_keys(conn)
         for nombre in perdidos:
-            log(f"OJO: {nombre} cubre las mismas fechas y ya no está en la carpeta; súbelo otra vez por si compartían movimientos")
+            log(_("OJO: {fichero} cubre las mismas fechas y ya no está en la carpeta; súbelo otra vez por si compartían movimientos", fichero=nombre))
         repo.mark_card_settlements(conn)
     finally:
         conn.close()
@@ -557,12 +569,12 @@ def job_undo(settings: Settings, paths: Paths, import_id: int, log: Logger) -> N
 def job_alerts(settings: Settings, paths: Paths, log: Logger) -> int:
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
     try:
-        report(log, "Buscando pagos recurrentes")
+        report(log, _("Buscando pagos recurrentes"))
         n = refresh_recurring(conn)
-        log(f"recurrentes detectados: {n}")
-        report(log, "Comprobando presupuestos y avisos")
+        log(_("recurrentes detectados: {n}", n=n))
+        report(log, _("Comprobando presupuestos y avisos"))
         found, nuevas = refresh_alerts(conn, paths)
-        log(f"avisos detectados: {found}, nuevos: {nuevas}")
+        log(_("avisos detectados: {total}, nuevos: {nuevos}", total=found, nuevos=nuevas))
     finally:
         conn.close()
     return nuevas
@@ -574,16 +586,17 @@ def job_duplicates(settings: Settings, paths: Paths, log: Logger) -> None:
 
     llm = llm_settings_or_none(paths)
     if llm is None or offline_enabled():
-        log("revisión omitida: " + ("modo offline" if offline_enabled() else "sin modelo; se pone en Ajustes"))
+        log(_("revisión omitida: {motivo}", motivo=sin_modelo()))
         return
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
     recorder = CallRecorder(conn)
     cliente = LLMClient(llm, recorder=recorder)
     try:
-        report(log, "Preguntando al modelo por los posibles duplicados")
+        report(log, _("Preguntando al modelo por los posibles duplicados"))
         n, dup, ko = duplicates.review(conn, build_decider(llm, cliente, "duplicates"), now=_now(),
                                        max_workers=llm.max_concurrency)
-        log(f"posibles duplicados: {cuantos(n, 'grupo revisado', 'grupos revisados')}, {cuantos(dup, 'probable')}, {miles(ko)} sin respuesta válida")
+        log(_("posibles duplicados: {revisados} grupos revisados, {probables} probables, {fallos} sin respuesta válida",
+              revisados=miles(n), probables=miles(dup), fallos=miles(ko)))
     finally:
         cliente.close()
         recorder.flush()
@@ -594,11 +607,10 @@ def job_backup(settings: Settings, log: Logger) -> None:
     """Copia de seguridad de la base del usuario (ver db/backup.py)."""
     from moooney.db.backup import make_backup
 
-    stage(log, "Copia de seguridad")
+    stage(log, _("Copia de seguridad"))
     copia = make_backup(settings.paths.db_path, settings.paths.backups_dir, reason="manual")
-    mb = f"{copia.stat().st_size / 1e6:.1f}".replace(".", ",")
-    log(f"copia guardada: {copia.name} ({mb} MB)")
-    log("esta no se borra sola; para volver a ella: moooney backup --restore <fichero>")
+    log(_("copia guardada: {fichero} ({mb} MB)", fichero=copia.name, mb=numero(copia.stat().st_size / 1e6, 1)))
+    log(_("esta no se borra sola; para volver a ella: {orden}", orden="moooney backup --restore"))
 
 
 def job_reset(settings: Settings, log: Logger) -> None:
@@ -606,18 +618,18 @@ def job_reset(settings: Settings, log: Logger) -> None:
     presupuestos y configuración (ver ingest/reset.py)."""
     from moooney.ingest.reset import reset_data
 
-    stage(log, "Borrar movimientos")
+    stage(log, _("Borrar movimientos"))
     conn = repo.connect(settings.paths.db_path, check_same_thread=False)
     try:
-        report(log, "Borrando extractos, movimientos, avisos e informes")
+        report(log, _("Borrando extractos, movimientos, avisos e informes"))
         r = reset_data(conn, settings)
     finally:
         conn.close()
-    log(f"borrado: {cuantos(r.movimientos, 'movimiento')} de {cuantos(r.importaciones, 'importación', 'importaciones')}")
-    log(f"borrado: {cuantos(r.excel, 'extracto')} de la carpeta de entrada, {miles(r.csv)} CSV y {cuantos(r.informes, 'informe')}")
-    log("se conservan la memoria de comercios, los presupuestos y la configuración")
+    log(_("borrados: {movimientos} movimientos, {importaciones} importaciones, {extractos} extractos, {csv} CSV y {informes} informes",
+          movimientos=miles(r.movimientos), importaciones=miles(r.importaciones), extractos=miles(r.excel), csv=miles(r.csv), informes=miles(r.informes)))
+    log(_("se conservan la memoria de comercios, los presupuestos y la configuración"))
     if r.copia is not None:
-        log(f"copia de la base antes de borrar: {r.copia.name} (moooney backup --restore para volver)")
+        log(_("copia de la base antes de borrar: {fichero} ({orden} para volver)", fichero=r.copia.name, orden="moooney backup --restore"))
 
 
 def chat_ask(conn: sqlite3.Connection, paths: Paths, question: str):

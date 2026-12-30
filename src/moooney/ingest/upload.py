@@ -19,6 +19,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from moooney.idioma import _
 from moooney.ingest.detect import EXCEL_SUFFIXES, list_excel_files, sha256_file
 
 MAX_BYTES = 20 * 1024 * 1024  # un extracto de varios años ocupa bastante menos
@@ -94,16 +95,16 @@ def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list |
     name = safe_name(filename or "")
     suffix = Path(name).suffix
     if suffix not in EXCEL_SUFFIXES:
-        return UploadResult(filename, message="no es un Excel, un CSV, un PDF ni un extracto Norma 43, OFX, QIF, MT940 o CAMT.053 (.xml)")
+        return UploadResult(filename, message=_("no es un Excel, un CSV, un PDF ni un extracto Norma 43, OFX, QIF, MT940 o CAMT.053 (.xml)"))
     if not content:
-        return UploadResult(filename, message="está vacío")
+        return UploadResult(filename, message=_("está vacío"))
     if len(content) > MAX_BYTES:
-        return UploadResult(filename, message=f"ocupa más de {MAX_BYTES // (1024 * 1024)} MB")
+        return UploadResult(filename, message=_("ocupa más de {n} MB", n=MAX_BYTES // (1024 * 1024)))
     if not (content.startswith(MAGIC.get(suffix, ())) or suffix in TEXTO and not content.startswith(BINARIOS) and _texto_sano(content)):
-        return UploadResult(filename, message="el contenido no es lo que dice su extensión")
+        return UploadResult(filename, message=_("el contenido no es lo que dice su extensión"))
     if content.startswith(b"PK\x03\x04") and not _xlsx_sano(content):
         # Un fichero roto en la carpeta haría fallar todas las importaciones siguientes.
-        return UploadResult(filename, message="el Excel está dañado o incompleto; descárgalo otra vez del banco")
+        return UploadResult(filename, message=_("el Excel está dañado o incompleto; descárgalo otra vez del banco"))
 
     if profiles is not None:
         # ¿Se entiende? Se comprueba en memoria, antes de escribir nada en la carpeta: un fichero
@@ -123,20 +124,20 @@ def save_upload(excel_dir: Path, filename: str, content: bytes, profiles: list |
         except HeaderError as e:  # las columnas que faltan solo le sirven a quien configura los perfiles
             logging.getLogger(__name__).warning("%s: %s", filename, e)
             if conn is None:
-                return UploadResult(filename, message="no parece un extracto de un banco que conozca")
+                return UploadResult(filename, message=_("no parece un extracto de un banco que conozca"))
             dudoso = True
         except (Mezcla, MonedaDudosa) as e:
             if conn is None:
                 return UploadResult(filename, message=str(e))
             dudoso = True
         except ParseError as e:
-            return UploadResult(filename, message=f"no lo puedo leer: {e}")
+            return UploadResult(filename, message=_("no lo puedo leer: {motivo}", motivo=e))
         if dudoso and conn is not None and not _importado(conn, content):
             try:
                 busca_cabecera(lee_tabla(content)[1])
             except ParseError:
-                return UploadResult(filename, message="no parece un extracto: no encuentro ninguna tabla con fechas e importes")
-            return UploadResult(filename, message="de un banco que aún no conozco", revisar=_aparta(excel_dir, name, content))
+                return UploadResult(filename, message=_("no parece un extracto: no encuentro ninguna tabla con fechas e importes"))
+            return UploadResult(filename, message=_("de un banco que aún no conozco"), revisar=_aparta(excel_dir, name, content))
     return _guarda(excel_dir, filename, name, content)
 
 
@@ -184,7 +185,7 @@ def _guarda(excel_dir: Path, filename: str, name: str, content: bytes) -> Upload
     digest = hashlib.sha256(content).hexdigest()
     for existing in list_excel_files(excel_dir):
         if existing.stat().st_size == len(content) and sha256_file(existing) == digest:
-            return UploadResult(filename, saved_as=existing.name, message=f"ya estaba en la carpeta como {existing.name}")
+            return UploadResult(filename, saved_as=existing.name, message=_("ya estaba en la carpeta como {fichero}", fichero=existing.name))
 
     target = excel_dir / name
     n = 2
@@ -195,4 +196,4 @@ def _guarda(excel_dir: Path, filename: str, name: str, content: bytes) -> Upload
     partial = target.with_name(target.name + ".part")
     partial.write_bytes(content)
     partial.replace(target)
-    return UploadResult(filename, saved_as=target.name, message="guardado")
+    return UploadResult(filename, saved_as=target.name, message=_("guardado"))

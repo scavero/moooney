@@ -17,15 +17,16 @@ from itertools import count
 from moooney.analytics import periods
 from moooney.categorize.normalize import operation_type
 from moooney.db import repo
+from moooney.idioma import N_
 
 # (etiqueta, mínimo, máximo) en días para el intervalo mediano entre apariciones.
 PERIODS: list[tuple[str, int, int]] = [
-    ("semanal", 5, 9),
-    ("quincenal", 12, 17),
-    ("mensual", 26, 35),
-    ("bimestral", 55, 66),
-    ("trimestral", 83, 97),
-    ("anual", 345, 385),
+    (N_("semanal"), 5, 9),
+    (N_("quincenal"), 12, 17),
+    (N_("mensual"), 26, 35),
+    (N_("bimestral"), 55, 66),
+    (N_("trimestral"), 83, 97),
+    (N_("anual"), 345, 385),
 ]
 # los que van con el calendario son estos al año, aunque entre dos pasen 30 o 31 días; los demás, los que quepan
 # shortcut: lo que se cobra cada 28 días justos entra como mensual y son 13 al año; si aparece una tarifa así, etiqueta propia arriba

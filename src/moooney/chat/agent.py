@@ -12,6 +12,7 @@ from datetime import datetime
 
 from moooney.chat import tools as tools_mod
 from moooney.dinero import eur
+from moooney.idioma import escribe_en
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
 from moooney.llm.ocultos import para_modelo
@@ -79,6 +80,7 @@ _SUGERENCIAS = [
 ]
 
 
+@escribe_en("es")
 def sugerencias() -> list[str]:
     return [s.format(cien=eur(umbral(100)).replace("\u00a0", " ")) for s in _SUGERENCIAS]
 
@@ -135,6 +137,7 @@ def run_tool(ctx: tools_mod.Context, name: str, raw_args: str | dict | None) -> 
         return json.dumps({"error": "el resultado contenía algo que no puede salir de la máquina"})
 
 
+@escribe_en("es")
 def ask(client: LLMClient, settings: LLMSettings, ctx: tools_mod.Context, question: str,
         history: list[dict] | None = None) -> Answer:
     q = check_question(question)

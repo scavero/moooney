@@ -14,6 +14,7 @@ import time
 from datetime import date
 from pathlib import Path
 
+from moooney import idioma
 from moooney.db import repo
 
 AJUSTES = ("MOOONEY_DEBTS_COMPLETE", "MOOONEY_CARD_LIMIT")  # los que lee analytics/
@@ -74,7 +75,7 @@ def recuerda(fn):
         if not isinstance(conn, Conexion) or not conn.al_dia():
             return fn(conn, *args, **kwargs)
         memoria = conn.memoria
-        clave = (fn.__module__, fn.__name__, args, tuple(sorted(kwargs.items())))
+        clave = (idioma.actual(), fn.__module__, fn.__name__, args, tuple(sorted(kwargs.items())))
         try:
             guardado = memoria.get(clave)
         except TypeError:  # algún argumento no vale de clave (una lista, un informe ya hecho)

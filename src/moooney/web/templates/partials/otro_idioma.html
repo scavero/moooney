@@ -1,0 +1,2 @@
+{# Quien no lee castellano tiene que encontrar su idioma sin leerlo: el nombre de cada uno, escrito en él. #}
+{% for codigo, nombre in idioma.disponibles().items() if codigo != idioma.actual() %}<form method="post" action="/settings/idioma" hx-boost="false"><input type="hidden" name="codigo" value="{{ codigo }}"><button class="link-btn" type="submit" lang="{{ codigo }}">{{ nombre }}</button></form>{% endfor %}

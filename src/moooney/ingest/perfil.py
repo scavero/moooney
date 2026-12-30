@@ -15,6 +15,7 @@ import pandas as pd
 import yaml
 from pydantic import BaseModel, Field
 
+from moooney.idioma import _
 from moooney.ingest.columnas import ALIAS, NETOS, RESTA, SUMA
 from moooney.ingest.operaciones import forma_interna
 from moooney.ingest.parse_santander import (
@@ -55,7 +56,7 @@ class Mezcla(ParseError):
     """El extracto dice la moneda fila a fila y trae varias: hay que elegir cuál se carga. `monedas`, la que más sale primero."""
 
     def __init__(self, monedas: list[str]):
-        super().__init__(f"trae importes en {' y '.join(monedas)}: súbelo en «Importar» para elegir cuál se carga")
+        super().__init__(_("trae importes en {monedas}: súbelo en «Importar» para elegir cuál se carga", monedas=_(" y ").join(monedas)))
         self.monedas = monedas
 
 
@@ -126,7 +127,7 @@ def busca_cabecera(filas: list[tuple]) -> tuple[int, int | None]:
                 es_fecha(c) or es_importe(c) for c in filas[previas[-1]] if not vacia(c)):
             return i, previas[-1]
         return i, None
-    raise ParseError("no encuentro ninguna fila con una fecha y un importe")
+    raise ParseError(_("no encuentro ninguna fila con una fecha y un importe"))
 
 
 def _columna(filas: list[tuple], i: int) -> list:
@@ -348,14 +349,14 @@ def localiza(filas: list[tuple], perfil: Perfil) -> int:
     for i, f in enumerate(filas[:MAX_CABECERA]):
         if firma(f) == perfil.cabecera:
             return i + 1
-    raise ParseError("la cabecera no es la de este banco")
+    raise ParseError(_("la cabecera no es la de este banco"))
 
 
 def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "") -> InspectResult:
     """Lee los movimientos. `cuenta` manda sobre la del perfil y esta, sobre la del fichero."""
     inicio, col = localiza(filas, perfil), perfil.columnas
     if "fecha" not in col or not ("importe" in col or {"cargo", "abono"} <= col.keys()) or not col.keys() & {"concepto", "nombre", "tipo"}:
-        raise ParseError("falta decir cuál es la columna de la fecha, la del importe o la del concepto")
+        raise ParseError(_("falta decir cuál es la columna de la fecha, la del importe o la del concepto"))
     antes, cuerpo = filas[:inicio], _movimientos(filas, inicio)
     titulos = filas[inicio - 1] if perfil.cabecera else ()
 
@@ -375,7 +376,7 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
         monedas.add(una := _moneda_por_filas([f for f in cuerpo if not descartada(f) and not es_otra_cosa(f)], col["moneda"], perfil.moneda))
     cuenta = cuenta or perfil.cuenta or cuenta_del_fichero(antes, cuerpo, perfil.tarjeta)
     if not cuenta:
-        raise ParseError("no dice de qué cuenta es")
+        raise ParseError(_("no dice de qué cuenta es"))
 
     cargos = [v for f in cuerpo if (v := celda(f, "cargo")) is not None and es_importe(v)]
     # hay bancos que ya escriben los cargos en negativo
@@ -416,7 +417,7 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
                 if s := celda(f, "sentido"):
                     s = normalize_name(s).upper()
                     if s not in RESTA | SUMA:
-                        raise ParseError("no entiendo si suma o resta")
+                        raise ParseError(_("no entiendo si suma o resta"))
                     importe = -abs(importe) if s in RESTA else abs(importe)
             else:
                 cargo, abono = (lee_importe(p, perfil.decimal) if p is not None else 0.0 for p in partes)
@@ -432,9 +433,9 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
                                          tarjeta=perfil.tarjeta) or "SIN CONCEPTO",
                 "amount": round(importe, 2), "balance": None if s is None else lee_importe(s, perfil.decimal), "account": cuenta})
         except ParseError as e:
-            raise ParseError(f"{e} (fila {n})") from None
+            raise ParseError(_("{motivo} (fila {n})", motivo=e, n=n)) from None
     if not movs:
-        raise ParseError("no trae ningún movimiento")
+        raise ParseError(_("no trae ningún movimiento"))
     df = pd.DataFrame(movs, columns=TARGET_COLUMNS_FULL)
     df["balance"] = df["balance"].astype(float)
     return InspectResult(sheet_name=hoja, header_row=inicio, bank=perfil.banco or "otro banco", account_found=not perfil.cuenta,

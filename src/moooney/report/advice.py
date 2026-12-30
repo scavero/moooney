@@ -15,6 +15,7 @@ from moooney.analytics.metrics import ahorro_movido
 from moooney.analytics.period_summary import top_merchants_between
 from moooney.analytics.trends import en_markdown, nombre_mes
 from moooney.dinero import eur, redondea
+from moooney.idioma import escribe_en
 from moooney.nombres import legible, legible_al_principio
 from moooney.web.queries import cambio_del_mes, gasto_proximos_meses
 
@@ -114,6 +115,7 @@ def frases(p: dict) -> dict[str, list[str]]:
             "Qué haría yo": [hallazgo(h) for h in acciones[:5] or mejorables[:3]] or ["Nada que recortar a la vista."], "Vigilar": vigilar}
 
 
+@escribe_en("es")
 def informe(conn: sqlite3.Connection, month: str | None = None) -> str:
     """El informe del mes, en Markdown."""
     return en_markdown(frases(build_payload(conn, month)))

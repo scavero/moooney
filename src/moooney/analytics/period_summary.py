@@ -17,7 +17,6 @@ from moooney.analytics import periods
 from moooney.analytics.metrics import COMERCIO, EXPENSE_FLOWS
 from moooney.analytics.periods import Period
 from moooney.analytics.yearly import (
-    MESES,
     CategoryYear,
     MonthYear,
     YearTotals,
@@ -26,6 +25,7 @@ from moooney.analytics.yearly import (
     _totals,
     compare_categories,
 )
+from moooney.idioma import nombre_mes
 
 
 @dataclass
@@ -111,7 +111,7 @@ def period_summary(conn: sqlite3.Connection, p: Period, *, merchants: int = 8) -
         if p.kind == "year":  # solo el año compara cada mes con el mismo mes del año anterior
             pa, pb = periods.add_months(a, -12), periods.add_months(b, -12)
             prev_exp = _totals(conn, pa, pb).expenses if _has_data(conn, pa, pb) else None
-        months.append(MonthYear(month, MESES[int(month[5:7]) - 1], t.expenses, t.income, prev_exp,
+        months.append(MonthYear(month, nombre_mes(int(month[5:7]), corto=True), t.expenses, t.income, prev_exp,
                                 _has_data(conn, a, b), whole and month in completos))
 
     n_tx = int(conn.execute("SELECT COUNT(*) AS n FROM transactions WHERE date BETWEEN ? AND ?",

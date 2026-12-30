@@ -10,6 +10,7 @@ from html.parser import HTMLParser
 from statistics import mode
 
 from moooney.config import ParserSettings
+from moooney.idioma import _
 from moooney.ingest.columnas import TODOS
 from moooney.ingest.parse_santander import OLE_MAGIC, ParseError, _read_rows, normalize_name
 
@@ -38,7 +39,7 @@ def texto(content: bytes) -> str:
             continue
         if "\0" not in t:
             return t
-    raise ParseError("el fichero no es de texto o está dañado")
+    raise ParseError(_("el fichero no es de texto o está dañado"))
 
 
 def _csv(t: str) -> list[tuple]:
@@ -56,7 +57,7 @@ def _csv(t: str) -> list[tuple]:
         if anchos and (nota := (nombres, anchos.count(ancho := mode(anchos)), ancho)) > mejor:
             mejor, filas = nota, leidas
     if not filas:
-        raise ParseError("no encuentro columnas en el fichero")
+        raise ParseError(_("no encuentro columnas en el fichero"))
     return [tuple(f) for f in filas]
 
 
@@ -109,7 +110,7 @@ def _qif(t: str) -> list[tuple]:
         elif linea:
             mov.setdefault(linea[0], linea[1:].strip())  # la primera: las S, E y $ de detrás son el reparto
     if len(filas) == 1:
-        raise ParseError("el QIF no trae movimientos de una cuenta ni de una tarjeta")
+        raise ParseError(_("el QIF no trae movimientos de una cuenta ni de una tarjeta"))
     return filas
 
 
@@ -123,6 +124,6 @@ def lee_tabla(content: bytes) -> tuple[str, list[tuple]]:
         return "QIF", _qif(t)
     if inicio.startswith("<"):
         if "<table" not in t.lower():
-            raise ParseError("no reconozco este formato")
+            raise ParseError(_("no reconozco este formato"))
         return "HTML", _html(t)
     return "CSV", _csv(t)

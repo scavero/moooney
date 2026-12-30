@@ -2,19 +2,19 @@
    encima, en HTML, para que la letra no se deforme. Leer un punto con el dedo o el ratón lo añade summary.js (#saldo-data). #}
 {% if curva %}
 <section class="saldo section" aria-labelledby="saldo-h">
-  <h2 id="saldo-h">Tu saldo</h2>
+  <h2 id="saldo-h">{{ _('Tu saldo') }}</h2>
   <p class="saldo-frase">{{ frase_saldo }}</p>
   <div class="saldo-lienzo{{ ' con-prevision' if curva.prevista }}" style="height:{{ curva.alto }}px">
     {% for e in curva.eje %}<span aria-hidden="true" class="eje{{ ' cero' if e.valor == 0 }}" style="top:{{ e.y }}px"><b>{{ e.valor|eur }}</b></span>{% endfor %}
     {# un deslizador de solo lectura: con el teclado, las flechas pasan de día y el lector de pantalla dice el saldo #}
-    <div class="saldo-plano" role="slider" tabindex="0" aria-label="Saldo de cada día" aria-valuemin="0" aria-valuemax="{{ curva.datos.dias|length - 1 }}"
+    <div class="saldo-plano" role="slider" tabindex="0" aria-label="{{ _('Saldo de cada día') }}" aria-valuemin="0" aria-valuemax="{{ curva.datos.dias|length - 1 }}"
          aria-valuenow="{{ curva.datos.hoy }}" aria-valuetext="{{ curva.hoy.dia|fecha(false) }}, {{ curva.datos.saldos[curva.datos.hoy]|eur }}">
       <svg viewBox="0 0 100 {{ curva.alto }}" preserveAspectRatio="none" aria-hidden="true">
         {% if curva.area %}<path class="area" d="{{ curva.area }}"/>{% endif %}
         <path class="real" d="{{ curva.linea }}"/>
         {% if curva.prevista %}<path class="prevista" d="{{ curva.prevista }}"/>{% endif %}
       </svg>
-      {% for d in curva.dias %}<span class="dia" style="left:{{ d.x }}%">{{ d.dia[:4] if curva.salto == 12 else d.dia|mes(true) if curva.salto > 1 else (d.dia|mes)[:3] if curva.dias|length > 5 and curva.salto else d.dia|fecha(false) }}</span>{% endfor %}
+      {% for d in curva.dias %}<span class="dia" style="left:{{ d.x }}%">{{ d.dia[:4] if curva.salto == 12 else d.dia|mes(true) if curva.salto > 1 else idioma.nombre_mes(d.dia[5:7]|int, true) if curva.dias|length > 5 and curva.salto else d.dia|fecha(false) }}</span>{% endfor %}
       {% if curva.prevista %}<span class="hoy" style="left:{{ curva.hoy.x }}%"></span>{% endif %}
       <i class="punto" style="left:{{ curva.hoy.x }}%;top:{{ curva.hoy.y }}px"></i>
       {% for h in curva.hitos %}<span class="hito {{ 'entra' if h.entra else 'sale' }}{{ ' menor' if loop.index > 1 }}" style="left:{{ h.x }}%;top:{{ h.y }}px"><span>{{ h.nombre|nombre }}</span> <b>{{ '+' if h.entra }}{{ h.importe|eur }}</b></span>{% endfor %}

@@ -211,6 +211,7 @@ def presupuestos(ctx: Context, args: dict) -> dict:
 
 
 def alertas(ctx: Context, args: dict) -> dict:
+    # shortcut: lo guardado va en el idioma de la página, con sus cifras; hacer que Pregunta hable ese idioma al traducirla
     rows = alerts_mod.pending_alerts(ctx.conn)
     return {"pendientes": len(rows), "alertas": [
         {"mes": a["date"][:7], "nivel": a["severity"], "mensaje": alerts_mod.mensaje_para_modelo(a)}

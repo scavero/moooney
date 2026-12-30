@@ -26,9 +26,11 @@ from dataclasses import dataclass, field
 from statistics import fmean as mean
 from statistics import median
 
+from moooney import idioma
 from moooney.analytics.periods import meses_entre
 from moooney.categorize.taxonomy import con_tildes
 from moooney.dinero import MAX_PCT, eur, redondea
+from moooney.idioma import MESES, _, escribe_en, mes_y_anio, por_ciento
 from moooney.monedas import umbral
 
 MIN_MONTHS = 6     # con menos meses completos no se dice nada
@@ -37,8 +39,6 @@ T80 = {3: 1.64, 4: 1.53, 5: 1.48, 6: 1.44, 12: 1.36}  # t de Student del 80 % se
 STEP_MIN_PCT, STEP_MIN_EUR = 0.20, 15.0   # un escalón más pequeño no se cuenta
 ODD_MIN_PCT, ODD_MIN_EUR = 0.30, 30.0     # ni un mes raro
 SIN_CATEGORIA = "(sin categoría)"
-MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
-         "noviembre", "diciembre")
 
 
 @dataclass
@@ -218,31 +218,35 @@ def analyze(name: str, xs: list[float], months: list[str], ahead: list[str]) -> 
 
 def nombre_mes(m: str) -> str:
     """«2026-10» → «octubre de 2026»."""
-    return f"{MESES[int(m[5:7]) - 1]} de {m[:4]}"
+    return mes_y_anio(m, de=True)
 
 
 def describe(t: Trend) -> str:
     """Una frase con lo que le pasa a la serie, para la página y para el modelo."""
     parts = []
     if t.change is None:
-        parts.append(f"sin gasto en los últimos {24 if t.yearly else 6} meses" if not t.change_eur
-                     else f"sin gasto en los últimos {12 if t.yearly else 3} meses" if t.level <= 0
-                     else f"vuelve a haber gasto después de {t.vuelve} meses sin él" if t.vuelve
-                     else "gasto nuevo, sin periodo anterior con el que comparar")
+        parts.append(_("sin gasto en los últimos {n} meses", n=24 if t.yearly else 6) if not t.change_eur
+                     else _("sin gasto en los últimos {n} meses", n=12 if t.yearly else 3) if t.level <= 0
+                     else _("vuelve a haber gasto después de {n} meses sin él", n=t.vuelve) if t.vuelve
+                     else _("gasto nuevo, sin periodo anterior con el que comparar"))
     elif t.estable:
         if not t.step:  # «estable; subió de escalón en julio» se contradice
-            parts.append("estable")
+            parts.append(_("estable"))
     else:
-        base = "en un año" if t.yearly else "en 3 meses (provisional)"
-        cuanto = f" un {abs(t.change) * 100:.0f} %" if -100 <= t.change * 100 < MAX_PCT else ""
-        parts.append(f"{'sube' if t.change > 0 else 'baja'}{cuanto} {base}, "
-                     f"{'+' if t.change_eur > 0 else ''}{eur(t.change_eur)} al mes")
+        datos = {"plazo": _("en un año") if t.yearly else _("en 3 meses (provisional)"), "pct": por_ciento(abs(t.change) * 100),
+                 "importe": ("+" if t.change_eur > 0 else "") + eur(t.change_eur)}
+        if -100 <= t.change * 100 < MAX_PCT:
+            parts.append(_("sube un {pct} {plazo}, {importe} al mes", **datos) if t.change > 0 else _("baja un {pct} {plazo}, {importe} al mes", **datos))
+        else:
+            parts.append(_("sube {plazo}, {importe} al mes", **datos) if t.change > 0 else _("baja {plazo}, {importe} al mes", **datos))
     if t.peaks:
-        parts.append("pico en " + " y ".join(f"{MESES[c - 1]} (+{p * 100:.0f} %)" for c, p in t.peaks))
+        parts.append(_("pico en {meses}", meses=_(" y ").join(f"{idioma.nombre_mes(c)} (+{por_ciento(p * 100)})" for c, p in t.peaks)))
     if t.step and (t.change is not None or redondea(t.step[1])):  # «gasto nuevo» ya dice que antes eran 0 €
-        parts.append(f"{'subió' if t.step[2] > t.step[1] else 'bajó'} de escalón en {nombre_mes(t.step[0])}: de {eur(t.step[1])} a {eur(t.step[2])} al mes")
+        datos = {"mes": nombre_mes(t.step[0]), "antes": eur(t.step[1]), "ahora": eur(t.step[2])}
+        parts.append(_("subió de escalón en {mes}: de {antes} a {ahora} al mes", **datos) if t.step[2] > t.step[1]
+                     else _("bajó de escalón en {mes}: de {antes} a {ahora} al mes", **datos))
     if t.odd:
-        parts.append(f"{nombre_mes(t.odd[0])} fue un mes raro: {eur(t.odd[1])} por encima de lo normal")
+        parts.append(_("{mes} fue un mes raro: {importe} por encima de lo normal", mes=nombre_mes(t.odd[0]), importe=eur(t.odd[1])))
     return "; ".join(parts)
 
 
@@ -256,6 +260,7 @@ def cambian(trends: list[Trend]) -> list[Trend]:
     return [t for t in con_categoria(trends) if not t.estable]
 
 
+@escribe_en("es")
 def frase_ahorro(track: dict) -> str:
     """Lo ahorrado y lo aportado a inversión desde el primer dato y en el último año (`track`: forecast.savings_track), hasta el
     último mes completo: a mitad de mes falta la nómina y parece que no se ahorra. Vacía si no hay ninguno. La escribe la app:
@@ -283,6 +288,7 @@ def frase_ahorro(track: dict) -> str:
     return ". ".join(out) + "."
 
 
+@escribe_en("es")
 def frases(total: Trend, trends: list[Trend]) -> dict[str, list[str]]:
     """La lectura de las tendencias: cada frase, con sus cifras puestas. `trends`, por euros de cambio."""
     def cambio(t: Trend) -> str:

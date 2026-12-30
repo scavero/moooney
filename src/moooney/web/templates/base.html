@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" translate="no">
+<html lang="{{ idioma.actual() }}" translate="no">
 <head>
   <meta charset="utf-8">
   <meta name="google" content="notranslate">{# sin esto Chrome ofrece traducir, y al aceptar la página puede ir a Google #}
@@ -15,9 +15,9 @@
         var p = window.themePref();
         document.documentElement.dataset.theme = (p === 'dark' || (p === 'auto' && media.matches)) ? 'dark' : 'light';
         var b = document.getElementById('theme-toggle');
-        if (b) { var t = { auto: ['◐', 'Tema automático'], dark: ['☾', 'Tema oscuro'], light: ['☀', 'Tema claro'] }[p];
+        if (b) { var t = { auto: ['◐', {{ _('Tema automático')|tojson }}], dark: ['☾', {{ _('Tema oscuro')|tojson }}], light: ['☀', {{ _('Tema claro')|tojson }}] }[p];
                  b.innerHTML = '<span aria-hidden="true">' + t[0] + '</span> <span class="tt-label">' + t[1] + '</span>';
-                 b.setAttribute('aria-label', t[1] + '. Cambiar tema'); b.title = 'Cambiar tema (automático sigue al sistema)'; }
+                 b.setAttribute('aria-label', t[1] + {{ _('. Cambiar tema')|tojson }}); b.title = {{ _('Cambiar tema (automático sigue al sistema)')|tojson }}; }
         // barras del sistema (estado y navegación) del color de la cabecera y la barra inferior
         var bg = getComputedStyle(document.documentElement).getPropertyValue('--side-bg').trim(), m = document.getElementById('theme-color');
         if (bg && m) m.content = bg;
@@ -47,7 +47,7 @@
         if (mini === undefined) try { mini = localStorage.getItem('moooney-side') === 'mini'; } catch (e) {}
         document.documentElement.classList.toggle('side-mini', !!mini);
         var b = document.getElementById('side-toggle');
-        if (b) { b.title = mini ? 'Mostrar el panel' : 'Reducir el panel a iconos'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', mini ? 'false' : 'true'); }
+        if (b) { b.title = mini ? {{ _('Mostrar el panel')|tojson }} : {{ _('Reducir el panel a iconos')|tojson }}; b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', mini ? 'false' : 'true'); }
       };
       window.toggleSide = function () {
         var mini = !document.documentElement.classList.contains('side-mini');
@@ -66,12 +66,13 @@
   {% if not snapshot %}<link rel="manifest" href="/static/manifest.webmanifest">{% endif %}
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/vendor/fonts/fonts.css?v=2">
-  <link rel="stylesheet" href="/static/app.css?v=123">
+  <link rel="stylesheet" href="/static/app.css?v=124">
   <link rel="stylesheet" href="/static/solvency.css?v=5">
   <script>{% if not snapshot %}if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('/sw.js').catch(function () {}); {% endif %}window.addEventListener('beforeinstallprompt', function (e) { window.moooneyInstall = e; });</script>
   <script src="/static/vendor/htmx.min.js" defer></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
-  <script src="/static/summary.js?v=28"></script>
+  <script>window.TEXTOS = {{ idioma.para_js()|tojson }};</script>
+  <script src="/static/summary.js?v=29"></script>
   {# Sin caché de historial en localStorage: guardaría el HTML con importes de las últimas páginas; al volver atrás se pide al servidor. #}
   <meta name="htmx-config" content='{"historyCacheSize":0}'>
   <script>
@@ -101,63 +102,63 @@
   'Datos': '<path d="M12 15V4M8 8l4-4 4 4M4 14v6h16v-6"/>',
 }[name]|safe }}</svg>{% endmacro %}
 <body hx-boost="{{ 'false' if snapshot else 'true' }}">
-<a class="skip-link" href="#contenido">Saltar al contenido</a>
+<a class="skip-link" href="#contenido">{{ _('Saltar al contenido') }}</a>
 <div class="layout">
   <aside class="sidebar">
     <div class="side-head">
       <a class="brand" href="/" aria-label="moooney"><span class="solo-panel">m</span>oo<b>o</b><span class="solo-panel">ney</span></a>
-      <button type="button" id="side-toggle" onclick="toggleSide()" aria-controls="side-nav" aria-expanded="true" aria-label="Reducir el panel a iconos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14"/></svg></button>
+      <button type="button" id="side-toggle" onclick="toggleSide()" aria-controls="side-nav" aria-expanded="true" aria-label="{{ _('Reducir el panel a iconos') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14"/></svg></button>
     </div>
-    <nav id="side-nav" aria-label="Secciones">
+    <nav id="side-nav" aria-label="{{ _('Secciones') }}">
       {# Cinco secciones y «Datos» aparte (SECTIONS en app.py); las páginas que comparten sección son pestañas dentro. #}
       {% for name, href, tabs in SECTIONS %}
-      <a href="{{ href }}" class="{{ 'active' if section == name else '' }}{{ ' in-tabbar' if name in ('Resumen', 'Tendencias', 'Movimientos', 'Pregunta') else '' }}{{ ' apart' if name == 'Datos' else '' }}"{% if section == name %} aria-current="page"{% endif %} title="{{ name }}">
-        {{ icono(name) }}<span class="nav-label">{{ name }}</span>
-        {% if name == 'Resumen' and alerts_counts.total %}<span class="pill {{ 'crit' if alerts_counts.critical else 'soft' }}" title="avisos pendientes">{{ alerts_counts.total }}</span>{% endif %}
-        {% if name == 'Datos' %}{% if merchants_counts.dudosas %}<span class="pill soft" title="comercios por revisar">{{ merchants_counts.dudosas }}</span>{% endif %}
+      <a href="{{ href }}" class="{{ 'active' if section == name else '' }}{{ ' in-tabbar' if name in ('Resumen', 'Tendencias', 'Movimientos', 'Pregunta') else '' }}{{ ' apart' if name == 'Datos' else '' }}"{% if section == name %} aria-current="page"{% endif %} title="{{ _(name) }}">
+        {{ icono(name) }}<span class="nav-label">{{ _(name) }}</span>
+        {% if name == 'Resumen' and alerts_counts.total %}<span class="pill {{ 'crit' if alerts_counts.critical else 'soft' }}" title="{{ _('avisos pendientes') }}">{{ alerts_counts.total }}</span>{% endif %}
+        {% if name == 'Datos' %}{% if merchants_counts.dudosas %}<span class="pill soft" title="{{ _('comercios por revisar') }}">{{ merchants_counts.dudosas }}</span>{% endif %}
         {% if not snapshot %}{% with job=job_latest %}{% include "partials/job_indicator.html" %}{% endwith %}{% endif %}{% endif %}
       </a>
       {% endfor %}
     </nav>
     <div class="sidebar-foot">
-      {% if as_of %}<div><span class="asof-label">datos hasta</span> <strong title="{{ as_of }}">{{ as_of|fecha(true) }}</strong></div>{% endif %}
+      {% if as_of %}<div><span class="asof-label">{{ _('datos hasta') }}</span> <strong title="{{ as_of }}">{{ as_of|fecha(true) }}</strong></div>{% endif %}
       <div class="foot-tags">
-        {% if offline and not snapshot %}<span class="tag warn">offline</span>{% endif %}
-        {% if demo_mode %}<span class="tag crit">demo</span>{% endif %}
-        {% if snapshot %}<span class="muted">demo estática</span>{% endif %}
+        {% if offline and not snapshot %}<span class="tag warn">{{ _('offline') }}</span>{% endif %}
+        {% if demo_mode %}<span class="tag crit">{{ _('demo') }}</span>{% endif %}
+        {% if snapshot %}<span class="muted">{{ _('demo estática') }}</span>{% endif %}
       </div>
-      <button type="button" class="theme-toggle" onclick="location.reload()" title="Vuelve a pedir esta página (por si hay datos nuevos)"><span aria-hidden="true">⟳</span> <span class="tt-label">Actualizar</span></button>
-      <button type="button" id="theme-toggle" class="theme-toggle" onclick="cycleTheme()"><span aria-hidden="true">◐</span> <span class="tt-label">Tema automático</span></button>
-      {% if auth_on %}<form class="logout-form" method="post" action="/logout" hx-boost="false"><button type="submit" class="theme-toggle" title="Salir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg><span class="nav-label">Salir</span></button></form>{% endif %}
+      <button type="button" class="theme-toggle" onclick="location.reload()" title="{{ _('Vuelve a pedir esta página (por si hay datos nuevos)') }}"><span aria-hidden="true">⟳</span> <span class="tt-label">{{ _('Actualizar') }}</span></button>
+      <button type="button" id="theme-toggle" class="theme-toggle" onclick="cycleTheme()"><span aria-hidden="true">◐</span> <span class="tt-label">{{ _('Tema automático') }}</span></button>
+      {% if auth_on %}<form class="logout-form" method="post" action="/logout" hx-boost="false"><button type="submit" class="theme-toggle" title="{{ _('Salir') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg><span class="nav-label">{{ _('Salir') }}</span></button></form>{% endif %}
     </div>
   </aside>
   {# Móvil: cuatro accesos fijos abajo y «Más», que abre el menú completo (el mismo #side-nav). #}
-  <nav class="tabbar" aria-label="Accesos principales">
+  <nav class="tabbar" aria-label="{{ _('Accesos principales') }}">
     <a href="/" class="{{ 'active' if section == 'Resumen' else '' }}" {% if section == 'Resumen' %}aria-current="page"{% endif %}>
-      {{ icono('Resumen') }}Resumen</a>
+      {{ icono('Resumen') }}{{ _('Resumen') }}</a>
     <a href="/transactions" class="{{ 'active' if section == 'Movimientos' else '' }}" {% if section == 'Movimientos' %}aria-current="page"{% endif %}>
-      {{ icono('Movimientos') }}Movimientos</a>
+      {{ icono('Movimientos') }}{{ _('Movimientos') }}</a>
     <a href="/trends" class="{{ 'active' if section == 'Tendencias' else '' }}" {% if section == 'Tendencias' %}aria-current="page"{% endif %}>
-      {{ icono('Tendencias') }}Tendencias</a>
+      {{ icono('Tendencias') }}{{ _('Tendencias') }}</a>
     <a href="/chat" class="{{ 'active' if section == 'Pregunta' else '' }}" {% if section == 'Pregunta' %}aria-current="page"{% endif %}>
-      {{ icono('Pregunta') }}Pregunta</a>
+      {{ icono('Pregunta') }}{{ _('Pregunta') }}</a>
     <button type="button" id="more-btn" class="{{ '' if section in ('Resumen', 'Tendencias', 'Movimientos', 'Pregunta') else 'active' }}" aria-expanded="false" aria-controls="side-nav" onclick="toggleNav()">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Más{% if merchants_counts.dudosas or alerts_counts.total %}<span class="dot" title="hay comercios o avisos por revisar"></span>{% endif %}</button>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>{{ _('Más') }}{% if merchants_counts.dudosas or alerts_counts.total %}<span class="dot" title="{{ _('hay comercios o avisos por revisar') }}"></span>{% endif %}</button>
   </nav>
-  <main class="content" id="contenido" data-simbolo="{{ moneda().simbolo }}" data-decimales="{{ moneda().decimales }}" tabindex="-1">
+  <main class="content" id="contenido" data-simbolo="{{ moneda().simbolo }}" data-decimales="{{ moneda().decimales }}"{% if idioma.moneda_delante() %} data-delante{% endif %} tabindex="-1">
     {% if snapshot %}
-    <div class="demo-bar"><span><strong>Demo de solo lectura.</strong> Dos años de movimientos inventados; los cambios no se guardan.</span><a href="https://github.com/scavero/moooney">Úsalo con tus datos</a></div>
+    <div class="demo-bar"><span>{{ _('<strong>Demo de solo lectura.</strong> Dos años de movimientos inventados; los cambios no se guardan.') }}</span><a href="https://github.com/scavero/moooney">{{ _('Úsalo con tus datos') }}</a></div>
     {% elif demo_mode %}
-    <div class="demo-bar"><span><strong>Datos de demostración.</strong> Dos años de movimientos inventados; nada sale de tu equipo.</span><a href="/pipeline">Importar mis movimientos</a></div>
+    <div class="demo-bar"><span>{{ _('<strong>Datos de demostración.</strong> Dos años de movimientos inventados; nada sale de tu equipo.') }}</span><span class="demo-enlaces">{% include "partials/otro_idioma.html" %}<a href="/pipeline">{{ _('Importar mis movimientos') }}</a></span></div>
     {% endif %}
     <div class="page">
     {% if section_tabs %}
-    <nav class="section-tabs" id="section-tabs" aria-label="{{ section }}">
+    <nav class="section-tabs" id="section-tabs" aria-label="{{ _(section) }}">
       {% for label, href in section_tabs %}
       {% set here = path == href if href == '/' else path.startswith(href) %}
-      <a href="{{ href }}" class="{{ 'on' if here else '' }}"{% if here %} aria-current="page"{% endif %}>{{ label }}
+      <a href="{{ href }}" class="{{ 'on' if here else '' }}"{% if here %} aria-current="page"{% endif %}>{{ _(label) }}
         {%- if href == '/alerts' and alerts_counts.total %} <span class="pill {{ 'crit' if alerts_counts.critical else 'soft' }}">{{ alerts_counts.total }}</span>{% endif %}
-        {%- if href == '/merchants' and merchants_counts.dudosas %} <span class="pill soft" title="comercios por revisar">{{ merchants_counts.dudosas }}</span>{% endif %}</a>
+        {%- if href == '/merchants' and merchants_counts.dudosas %} <span class="pill soft" title="{{ _('comercios por revisar') }}">{{ merchants_counts.dudosas }}</span>{% endif %}</a>
       {% endfor %}
     </nav>
     {% endif %}
@@ -235,7 +236,7 @@
     const running = !!document.querySelector('.job[data-job-status="running"], #job-ind .pill.run');
     document.querySelectorAll('[hx-post^="/pipeline/jobs/"]').forEach(b => {
       if (!('t' in b.dataset)) b.dataset.t = b.title || '';
-      b.disabled = running; b.title = running ? 'Hay un trabajo en marcha; espera a que termine' : b.dataset.t;
+      b.disabled = running; b.title = running ? {{ _('Hay un trabajo en marcha; espera a que termine')|tojson }} : b.dataset.t;
     });
     const up = document.getElementById('upload-form'); if (up) up.classList.toggle('busy', running);
   };
@@ -251,7 +252,7 @@
       const extra = items.slice(+el.dataset.more);
       if (extra.length < 3) return;  // por una o dos filas no merece botón
       const b = document.createElement('button'); b.type = 'button'; b.className = 'link-btn show-more';
-      const set = (hide) => { extra.forEach(i => { i.hidden = hide; }); b.textContent = hide ? 'Mostrar ' + extra.length + ' más' : 'Mostrar menos'; b.setAttribute('aria-expanded', !hide); };
+      const set = (hide) => { extra.forEach(i => { i.hidden = hide; }); b.textContent = hide ? {{ _('Mostrar {n} más')|tojson }}.replace('{n}', extra.length) : {{ _('Mostrar menos')|tojson }}; b.setAttribute('aria-expanded', !hide); };
       b.onclick = () => set(!extra[0].hidden); set(true); (el.parentElement.classList.contains('scroll-x') ? el.parentElement : el).after(b);
     });
   };
@@ -332,7 +333,8 @@
     const pide = e.detail.requestConfig, cuando = pide.elt.getAttribute('hx-trigger') || '';
     if (/every|load/.test(cuando)) return;  // lo que pregunta sola la página no es un fallo de quien la usa
     const motivo = ev === 'htmx:responseError' && e.detail.xhr.getResponseHeader('X-Toast');  // ese ya se enseña arriba
-    if (!motivo) window.showToast(ev === 'htmx:responseError' ? 'No se ha podido completar. Vuelve a intentarlo.' : 'Sin conexión con moooney' + (pide.verb === 'get' ? '' : ': no se ha guardado nada') + '. Vuelve a intentarlo.', 8000);
+    if (!motivo) window.showToast(ev === 'htmx:responseError' ? {{ _('No se ha podido completar. Vuelve a intentarlo.')|tojson }}
+      : pide.verb === 'get' ? {{ _('Sin conexión con moooney. Vuelve a intentarlo.')|tojson }} : {{ _('Sin conexión con moooney: no se ha guardado nada. Vuelve a intentarlo.')|tojson }}, 8000);
     if (pide.verb !== 'get' && /change/.test(cuando) && pide.elt.closest('form')) pide.elt.closest('form').reset();
   }));
 })();

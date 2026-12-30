@@ -5,18 +5,26 @@
   'use strict';
   var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var selected = {};  // categoría elegida por página (clave del periodo): sobrevive al cambio de tema
+  var idioma = document.documentElement.lang, es = idioma === 'es';
+  // como `_` en idioma.py: el castellano es la clave, y base.html trae en TEXTOS lo que haya traducido
+  function _(texto, huecos) {
+    return ((window.TEXTOS || {})[texto] || texto).replace(/\{([^}]+)\}/g, function (todo, k) { return huecos && k in huecos ? huecos[k] : todo; });
+  }
+  function fecha(iso, partes) { return new Intl.DateTimeFormat(idioma, partes).format(new Date(+iso.slice(0, 4), iso.slice(5, 7) - 1, +iso.slice(8) || 1)); }
   var $ = function (id) { return document.getElementById(id); };
   var sum = function (a) { return cents(a.reduce(function (x, y) { return x + y; }, 0)); };
 
   // Lo que comparten todas las gráficas de Chart.js: colores del tema, rejilla, leyenda y ficha al pasar por encima.
   var Graf = window.Graf = {
     eur: function (v, d) {
-      // como `eur` en dinero.py: el mismo símbolo, detrás, y los decimales que tenga la moneda
+      // como `eur` en dinero.py: el mismo símbolo, delante o detrás, y los decimales que tenga la moneda
       var m = document.querySelector('[data-simbolo]').dataset; d = Math.min(d || 0, m.decimales);
-      return new Intl.NumberFormat('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' }).format(v).replace('-', '−') + '\u00a0' + m.simbolo;
+      var n = new Intl.NumberFormat(es ? 'es-ES' : idioma, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' }).format(v).replace('-', '−');
+      if (!('delante' in m)) return n + '\u00a0' + m.simbolo;
+      return n.replace(/^−?/, '$&' + m.simbolo.replace('$', '$$$$') + (/\p{L}$/u.test(m.simbolo) ? '\u00a0' : ''));
     },
     color: function (n) { return getComputedStyle(document.documentElement).getPropertyValue(typeof n === 'number' ? '--chart-' + n : '--' + n).trim(); },
-    mes: function (m) { return MESES[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4); },
+    mes: function (m) { return !es ? fecha(m, { month: 'short', year: 'numeric' }) : MESES[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4); },
     ejeEur: function () { return { beginAtZero: true, ticks: { maxTicksLimit: 5, callback: function (v) { return Graf.eur(v); } }, grid: { color: Graf.color('chart-grid') }, border: { display: false } }; },
     ejeX: function (n) { return { grid: { display: false }, ticks: { maxTicksLimit: n || 12, maxRotation: 0 }, border: { color: Graf.color('line-soft') } }; },
     mk: function (id, cfg) {
@@ -105,18 +113,21 @@
       var cur = cumulative(total(d.daily, cat, d.cutoff));
       var before = d.prev ? cumulative(total(d.prev, cat, d.prev_days)) : null;
       var now = cur.length ? cur[cur.length - 1] : 0;
-      var text = (d.partial ? 'A día ' + d.cutoff + ' llevas ' : 'Gastaste ') + eur(now) + (cat ? ' en ' + tl(cat) : '') + '.';
+      var datos = { n: d.cutoff, importe: eur(now), categoría: cat && tl(cat) };
+      var text = d.partial ? (cat ? _('A día {n} llevas {importe} en {categoría}.', datos) : _('A día {n} llevas {importe}.', datos))
+        : cat ? _('Gastaste {importe} en {categoría}.', datos) : _('Gastaste {importe}.', datos);
       if (before && before.length && (!d.partial || d.comparable)) {
         // con el mes a medias, hasta el mismo día, el último que se conoce de todas las cuentas; ya cerrado, los dos enteros aunque uno tenga más días
         var then = before[(d.partial ? Math.min(d.comparable, before.length) : before.length) - 1];
         var corto = d.partial && d.comparable < d.cutoff;
-        if (corto) {
-          now = cur[d.comparable - 1];
-          text += ' A día ' + d.comparable + ', hasta donde llegan todos tus extractos, llevabas ' + eur(now) + ':';
-        }
+        if (corto) now = cur[d.comparable - 1];
         var diff = Math.round(now) - Math.round(then);  // la resta de lo que se ve
-        text += !diff ? (corto ? ' igual' : ' Igual') + ' que en ' + d.prev_label + (d.partial ? ' a estas alturas.' : '.')
-          : ' ' + eur(Math.abs(diff)) + (diff > 0 ? ' más' : ' menos') + ' que en ' + d.prev_label + (d.partial ? ' a estas alturas' : '') + ' (' + eur(then) + ').';
+        var frente = { dif: eur(Math.abs(diff)), mes: d.prev_label, antes: eur(then) };
+        frente = d.partial ? (!diff ? _('igual que en {mes} a estas alturas', frente)
+            : diff > 0 ? _('{dif} más que en {mes} a estas alturas ({antes})', frente) : _('{dif} menos que en {mes} a estas alturas ({antes})', frente))
+          : !diff ? _('igual que en {mes}', frente) : diff > 0 ? _('{dif} más que en {mes} ({antes})', frente) : _('{dif} menos que en {mes} ({antes})', frente);
+        text += ' ' + (corto ? _('A día {n}, hasta donde llegan todos tus extractos, llevabas {importe}: {comparación}.', { n: d.comparable, importe: eur(now), comparación: frente })
+          : frente[0].toUpperCase() + frente.slice(1) + '.');
       }
       $('pace-text').textContent = text;
       var sale = Graf.color('sale');
@@ -125,13 +136,13 @@
       mk('chart-pace', { type: 'line', data: { labels: days, datasets: sets }, plugins: [alFinal],
         options: { layout: { padding: { top: 20 } }, scales: { x: Graf.ejeX(8), y: Graf.ejeEur() },
           plugins: { legend: { display: false },
-            tooltip: { callbacks: { title: function (c) { return 'Día ' + c[0].label; }, label: function (c) { return c.dataset.label + ': ' + eur(c.raw); } } } } } });
+            tooltip: { callbacks: { title: function (c) { return _('Día {n}', { n: c[0].label }); }, label: function (c) { return c.dataset.label + ': ' + eur(c.raw); } } } } } });
     }
 
     // Trimestre, año o rango: gasto de cada mes (y lo que entró, si no hay categoría elegida).
     function monthly(cat) {
-      var sets = [{ label: cat ? tl(cat) : 'Gastos', data: total(d.by_month, cat, d.months.length), backgroundColor: Graf.color('sale') }];
-      if (!cat) sets.unshift({ label: 'Ingresos', data: d.income, backgroundColor: Graf.color('entra') });
+      var sets = [{ label: cat ? tl(cat) : _('Gastos'), data: total(d.by_month, cat, d.months.length), backgroundColor: Graf.color('sale') }];
+      if (!cat) sets.unshift({ label: _('Ingresos'), data: d.income, backgroundColor: Graf.color('entra') });
       mk('chart-months', { type: 'bar', data: { labels: d.months.map(Graf.mes), datasets: sets },
         options: { scales: { x: Graf.ejeX(), y: Graf.ejeEur() },
           plugins: { tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + eur(c.raw); } } } },
@@ -162,7 +173,7 @@
   // Resumen: Ingresos / Gastos (conmutables: tocar el activo vuelve a «ambos») y la ficha de Inversión.
   // El modo vive en <html data-flow> (hx-boost no lo sustituye) y en sessionStorage; el CSS oculta lo que
   // no toca. Sin JS no hay atributo y se ve todo.
-  var FLOW_TEXT = { in: 'Viendo ingresos', out: 'Viendo gastos', both: 'Viendo ingresos y gastos' };
+  var FLOW_TEXT = { in: _('Viendo ingresos'), out: _('Viendo gastos'), both: _('Viendo ingresos y gastos') };
   function syncFlow() {
     var f = document.documentElement.dataset.flow || 'both';
     document.querySelectorAll('.flow-pick[data-flow]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.flow === f ? 'true' : 'false'); });
@@ -251,13 +262,14 @@
     if (!plano) return;
     var d = JSON.parse($('saldo-data').textContent), n = d.dias.length - 1;
     i = Math.max(0, Math.min(n, Math.round(i(n))));
-    var f = d.dias[i], dia = +f.slice(8) + ' ' + MESES[+f.slice(5, 7) - 1] + (n > 366 ? ' ' + f.slice(0, 4) : '');
+    var f = d.dias[i], dia = !es ? fecha(f, n > 366 ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' })
+      : +f.slice(8) + ' ' + MESES[+f.slice(5, 7) - 1] + (n > 366 ? ' ' + f.slice(0, 4) : '');
     plano.setAttribute('aria-valuenow', i);
-    plano.setAttribute('aria-valuetext', dia + ', ' + eur(d.saldos[i]) + (i > d.hoy ? ' previstos' : ''));
+    plano.setAttribute('aria-valuetext', dia + ', ' + eur(d.saldos[i]) + (i > d.hoy ? ' ' + _('previstos') : ''));
     lee.style.left = i / n * 100 + '%';
     lee.classList.toggle('der', i > n / 2);
     lee.innerHTML = '<span>' + dia + '<br><b>' + eur(d.saldos[i]) + '</b>'
-      + (i > d.hoy ? ' si todo sigue como siempre<br><b>' + eur(d.cobros[i - d.hoy - 1]) + '</b> contando solo lo fijo' : '') + '</span>';
+      + (i > d.hoy ? ' ' + _('si todo sigue como siempre') + '<br><b>' + eur(d.cobros[i - d.hoy - 1]) + '</b> ' + _('contando solo lo fijo') : '') + '</span>';
   }
   function apunta(e) {
     var plano = e.target.closest && e.target.closest('.saldo-plano'), r = plano && plano.getBoundingClientRect();

@@ -9,10 +9,11 @@ import re
 import unicodedata
 from datetime import date, datetime, timedelta
 
+from moooney.idioma import N_, _
 from moooney.ingest.parse_santander import ParseError
 from moooney.monedas import AMBIGUOS, MONEDAS
 
-ORDENES = {"dmy": "día/mes/año", "mdy": "mes/día/año", "ymd": "año/mes/día"}
+ORDENES = {"dmy": N_("día/mes/año"), "mdy": N_("mes/día/año"), "ymd": N_("año/mes/día")}
 
 # Tres letras bastan para los meses en español, inglés, francés, alemán, portugués, italiano y neerlandés, polaco, turco y los nórdicos,
 # salvo en francés (juin, juillet), que se miran con cuatro.
@@ -29,7 +30,7 @@ def _mes(nombre: str) -> int:
     n = "".join(c for c in unicodedata.normalize("NFD", nombre.lower()) if not unicodedata.combining(c))
     if m := _MESES.get(n[:4]) or _MESES.get(n[:3]):
         return m
-    raise ParseError("fecha con formato no reconocido")
+    raise ParseError(_("fecha con formato no reconocido"))
 
 
 def lee_fecha(valor: object, orden: str) -> str:
@@ -46,7 +47,7 @@ def lee_fecha(valor: object, orden: str) -> str:
         if len(m[1]) == 4 or (orden == "ymd" and len(m[3]) == 2):
             a, me, d = x, y, z
         elif len(m[1]) == 3 or len(m[3]) == 3:
-            raise ParseError("fecha con formato no reconocido")
+            raise ParseError(_("fecha con formato no reconocido"))
         else:
             a, me, d = (z, x, y) if orden == "mdy" else (z, y, x)
     elif m := _CON_MES.fullmatch(s):
@@ -54,14 +55,14 @@ def lee_fecha(valor: object, orden: str) -> str:
     elif m := _MES_DELANTE.fullmatch(s):
         me, d, a = _mes(m[1]), int(m[2]), int(m[3])
     else:
-        raise ParseError("fecha con formato no reconocido")
+        raise ParseError(_("fecha con formato no reconocido"))
     a += 2000 if a < 100 else 0
     try:
         f = date(a, me, d)
     except ValueError:
-        raise ParseError("fecha no válida") from None
+        raise ParseError(_("fecha no válida")) from None
     if not 1970 <= a <= date.today().year + 1:
-        raise ParseError("fecha fuera de lo razonable")
+        raise ParseError(_("fecha fuera de lo razonable"))
     return f.isoformat()
 
 
@@ -125,7 +126,7 @@ def codigo_de(valor: object) -> str | None:
     """Lo que hay en un campo que solo lleva la moneda. Una que no llevamos es un error: sus importes no valdrían."""
     v = str(valor or "").strip()
     if v and (m := moneda_escrita(v)) is None:
-        raise ParseError(f"trae movimientos en {v[:3].upper()}, una moneda que moooney todavía no lleva")
+        raise ParseError(_("trae movimientos en {moneda}, una moneda que moooney todavía no lleva", moneda=v[:3].upper()))
     return m if v else None
 
 
@@ -137,7 +138,7 @@ def una_moneda(escritas: set[str | None], elegida: str = "") -> str | None:
     simbolos = escritas - codigos
     posibles = codigos or ({elegida} if elegida else set())
     if len(codigos) > 1 or len(simbolos) > 1 or codigos and any(not codigos <= AMBIGUOS[s] for s in simbolos):
-        raise ParseError(f"mezcla importes en {' y '.join(sorted(escritas))}: descarga un extracto por moneda")
+        raise ParseError(_("mezcla importes en {monedas}: descarga un extracto por moneda", monedas=_(" y ").join(sorted(escritas))))
     if simbolos and not (posibles and posibles <= AMBIGUOS[next(iter(simbolos))]):
         return next(iter(simbolos))
     return next(iter(posibles), None)
@@ -168,18 +169,18 @@ def _limpio(valor: object) -> tuple[str, int]:
 
 def lee_importe(valor: object, decimal: str) -> float:
     if isinstance(valor, bool):
-        raise ParseError("importe no válido")
+        raise ParseError(_("importe no válido"))
     if isinstance(valor, (int, float)):
         if valor != valor or abs(valor) > 1e12:
-            raise ParseError("importe no válido")
+            raise ParseError(_("importe no válido"))
         return round(float(valor), 2)
     s, signo = _limpio(valor)
     if not s:
-        raise ParseError("importe vacío")
+        raise ParseError(_("importe vacío"))
     miles = "." if decimal == "," else ","
     # los miles, de tres en tres: «12,50» leído con punto decimal es un error, no 1250
     if not re.fullmatch(rf"(?:\d+|\d{{1,3}}(?:{re.escape(miles)}\d{{3}})+)?(?:{re.escape(decimal)}\d*)?", s) or not re.search(r"\d", s):
-        raise ParseError("no entiendo el importe")
+        raise ParseError(_("no entiendo el importe"))
     return round(signo * float(s.replace(miles, "").replace(decimal, ".")), 2)
 
 

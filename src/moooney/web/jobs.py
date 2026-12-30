@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 from moooney.db.lock import Busy, pipeline_lock
+from moooney.idioma import _
 
 Logger = Callable[[str], None]
 
@@ -52,7 +53,7 @@ class Job:
     current: str = ""  # qué está haciendo ahora, en palabras
     done: int | None = None
     total: int | None = None
-    fin: str = "Las cifras de esta página ya están al día."  # lo que se dice al terminar bien
+    fin: str = field(default_factory=lambda: _("Las cifras de esta página ya están al día."))  # lo que se dice al terminar bien
     seguir: tuple[str, str] | None = None  # (texto, enlace) de lo que toca después
     _t0: float = field(default_factory=time.monotonic, repr=False)
     _t1: float | None = field(default=None, repr=False)
@@ -134,7 +135,7 @@ class JobRegistry:
         """Lanza `fn(job)` en un hilo. Si ya hay uno corriendo, lanza RuntimeError."""
         with self._lock:
             if self.current() is not None:
-                raise RuntimeError(f"ya hay un trabajo en marcha: {self._current.name}")
+                raise RuntimeError(_("ya hay un trabajo en marcha: {trabajo}", trabajo=_(self._current.name)))
             job = Job(id=uuid.uuid4().hex[:8], name=name, stages=list(stages), seguir=seguir)
             self._jobs[job.id] = job
             self._current = job
@@ -147,7 +148,7 @@ class JobRegistry:
                     return fn(job)
             except Busy:
                 pass
-            job.log("esperando a que la vigilancia de la carpeta termine con la base…")
+            job.log(_("esperando a que la vigilancia de la carpeta termine con la base…"))
             with pipeline_lock(self._lock_db):
                 return fn(job)
 

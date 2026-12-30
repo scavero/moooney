@@ -5,6 +5,8 @@ y en la demo estática. Aquí va la geometría; el color lo pone el CSS, y el na
 
 from math import ceil, floor, log10
 
+from moooney.idioma import _
+
 ALTO = 260  # lo que mide, en px, todo lo que entra
 FILA, FUENTE = 40, 52  # alto mínimo de una fila de gasto y de un ingreso: lo que pide su texto
 MAX_GASTOS, MAX_INGRESOS = 8, 5  # los demás van juntos en una fila
@@ -20,7 +22,7 @@ def _juntar(nodos: list[dict], cuantos: int, nombre: str, tipo: str) -> list[dic
     if len(nodos) <= cuantos + 1:
         return nodos
     resto = nodos[cuantos:]
-    return [*nodos[:cuantos], {"tipo": tipo, "nombre": nombre.format(len(resto)), "cts": sum(n["cts"] for n in resto), "resto": resto}]
+    return [*nodos[:cuantos], {"tipo": tipo, "nombre": nombre.format(n=len(resto)), "cts": sum(n["cts"] for n in resto), "resto": resto}]
 
 
 def _filas(nodos: list[dict], minimo: int, k: float) -> int:
@@ -46,21 +48,21 @@ def flujo(ingresos: list[dict], gastos: list[dict], apartado: float) -> dict | N
     entra = [{"tipo": "ingreso", "nombre": i["sub"], "cts": _cts(i["total"]), "categoria": i["category"]} for i in ingresos]
     sale = [{**g, "tipo": "gasto", "cts": _cts(g["importe"])} for g in gastos]
     devuelto = [{"tipo": "devuelto", "nombre": g["nombre"], "cts": -g["cts"]} for g in sale if g["cts"] < 0]
-    quitado = [{**i, "tipo": "quitado", "nombre": f"{i['nombre']}, devuelto", "cts": -i["cts"], "importe": -i["cts"] / 100} for i in entra if i["cts"] < 0]
+    quitado = [{**i, "tipo": "quitado", "nombre": _("{nombre}, devuelto", nombre=i["nombre"]), "cts": -i["cts"], "importe": -i["cts"] / 100} for i in entra if i["cts"] < 0]
     entra = sorted([*(i for i in entra if i["cts"] > 0), *devuelto], key=lambda e: -e["cts"])
     sale = sorted([*(g for g in sale if g["cts"] > 0), *quitado], key=lambda g: -g["cts"])
     aparta = _cts(apartado)
     queda = sum(e["cts"] for e in entra) - sum(s["cts"] for s in sale) - aparta
     # lo que no es ingreso va aparte, detrás: juntarlo con «Otras entradas» lo escondería
-    entra = _juntar(entra, MAX_INGRESOS, "Otras {} entradas", "ingreso")
-    entra += [{"tipo": "ahorro", "nombre": "De tus ahorros", "cts": -aparta}] * (aparta < 0)
-    entra += [{"tipo": "saldo", "nombre": "De lo que ya tenías", "cts": -queda}] * (queda < 0)
+    entra = _juntar(entra, MAX_INGRESOS, _("Otras {n} entradas"), "ingreso")
+    entra += [{"tipo": "ahorro", "nombre": _("De tus ahorros"), "cts": -aparta}] * (aparta < 0)
+    entra += [{"tipo": "saldo", "nombre": _("De lo que ya tenías"), "cts": -queda}] * (queda < 0)
     total = sum(e["cts"] for e in entra)
     if total <= 0:
         return None
-    guardado = [{"tipo": "queda", "nombre": "Te queda", "cts": queda}] * (queda > 0)
-    guardado += [{"tipo": "ahorro", "nombre": "Apartado", "cts": aparta}] * (aparta > 0)
-    sale = [*guardado, *_juntar(sale, MAX_GASTOS, "Otras {} categorías", "gasto")]
+    guardado = [{"tipo": "queda", "nombre": _("Te queda"), "cts": queda}] * (queda > 0)
+    guardado += [{"tipo": "ahorro", "nombre": _("Apartado"), "cts": aparta}] * (aparta > 0)
+    sale = [*guardado, *_juntar(sale, MAX_GASTOS, _("Otras {n} categorías"), "gasto")]
 
     k = ALTO / total
     altos = _filas(entra, FUENTE, k), _filas(sale, FILA, k)
@@ -94,7 +96,7 @@ def saldo(real: list[tuple[str, float]], previsto: list[dict] = (), proximos: li
     puntos = [*real, *((p["date"], p["saldo"]) for p in previsto)]
     if len(real) < 2:
         return None
-    lo, hi = min(v for _, v in puntos), max(v for _, v in puntos)
+    lo, hi = min(v for _d, v in puntos), max(v for _d, v in puntos)
     lo, hi = (min(lo, 0.0), max(hi, 0.0)) if lo < hi / 2 else (lo, hi)  # con el saldo siempre alto, desde cero sería una raya plana
     alto = ALTO_SALDO - sum(AIRE)
 
@@ -105,9 +107,9 @@ def saldo(real: list[tuple[str, float]], previsto: list[dict] = (), proximos: li
         return round(AIRE[0] + (hi - v) / ((hi - lo) or 1.0) * alto, 1)
 
     hoy = len(real) - 1
-    linea = f"M0 {y(real[0][1])}" + "".join(f"H{x(i)}V{y(v)}" for i, (_, v) in enumerate(real) if i)
+    linea = f"M0 {y(real[0][1])}" + "".join(f"H{x(i)}V{y(v)}" for i, (_d, v) in enumerate(real) if i)
     bajo = min(range(hoy if previsto else 0, len(puntos)), key=lambda i: puntos[i][1])
-    dia = {d: i for i, (d, _) in enumerate(puntos)}
+    dia = {d: i for i, (d, _v) in enumerate(puntos)}
     hitos: list[dict] = []
     for r in sorted(proximos, key=lambda r: -abs(r["amount_avg"])):
         i = dia.get(r["next_expected"], 0)
@@ -117,10 +119,10 @@ def saldo(real: list[tuple[str, float]], previsto: list[dict] = (), proximos: li
             hitos.append({"i": i, "x": x(i), "y": y(puntos[i][1]) if entra else y(puntos[i - 1][1]), "entra": entra,
                           "nombre": r["key"], "importe": r["amount_avg"]})
     # fechas en el eje: una por semana, por mes, por trimestre… las que caben también en un móvil
-    dias = [(i, d) for i, (d, _) in enumerate(puntos)][::7]
+    dias = [(i, d) for i, (d, _v) in enumerate(puntos)][::7]
     salto = 0
     if len(puntos) > 35:
-        meses = [(i, d) for i, (d, _) in enumerate(puntos) if d[8:] == "01"]
+        meses = [(i, d) for i, (d, _v) in enumerate(puntos) if d[8:] == "01"]
         salto = 1 if len(meses) <= 12 else 3 if len(meses) <= 18 else 6 if len(meses) <= 36 else 12
         dias = [(i, d) for i, d in meses if (int(d[5:7]) - 1) % salto == 0]
     return {
@@ -131,7 +133,7 @@ def saldo(real: list[tuple[str, float]], previsto: list[dict] = (), proximos: li
         "eje": [{"y": y(v), "valor": v} for v in marcas(lo, hi)],
         "dias": [{"x": x(i), "dia": d} for i, d in dias], "salto": salto,
         "hitos": hitos,
-        "datos": {"dias": [d for d, _ in puntos], "saldos": [v for _, v in puntos], "hoy": hoy, "cobros": [p["cobros"] for p in previsto]},
+        "datos": {"dias": [d for d, _v in puntos], "saldos": [v for _d, v in puntos], "hoy": hoy, "cobros": [p["cobros"] for p in previsto]},
     }
 
 

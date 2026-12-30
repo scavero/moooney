@@ -89,7 +89,7 @@ def test_se_lee_entero_y_con_sus_saldos(settings, sueltos):
 @pytest.mark.parametrize("cambia,dice", [
     (lambda h: [[x for x in h[0] if "NOMINA" not in x], h[1]], "no cuadran en la página 2"),  # falta un movimiento
     (lambda h: [[x.replace("5,40 D", "5,41 D") for x in h[0]], h[1]], "no cuadran en la página 1"),
-    (lambda h: [h[0], [x for x in h[1] if "F I N A L" not in x]], "los últimos 1 movimientos"),
+    (lambda h: [h[0], [x for x in h[1] if "F I N A L" not in x]], "el último movimiento"),
     (lambda h: [[x for x in h[0] if "I N I C I A L" not in x], h[1]], "antes del saldo inicial"),
     (lambda h: [[x.replace("6,35 D", "") for x in h[0]], h[1]], "sin importe"),
     (lambda h: [[x for x in p if "CUENTA  " not in x] for p in h], "número de la cuenta"),

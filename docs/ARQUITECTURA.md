@@ -161,7 +161,25 @@ La demo pública de GitHub Pages no cruza ninguna de estas fronteras: la genera 
 GitHub Actions a partir de la base sintética de `demo.py`, con solo los YAML versionados y sin claves
 ni servidor de modelos en el entorno. Ningún dato de esta máquina entra en ella.
 
-## 4. Módulos y tablas
+## 4. Idiomas
+
+El castellano del código es la clave de cada traducción. `idioma.py` elige el idioma (`MOOONEY_IDIOMA`, en *Ajustes*), lee el catálogo
+`src/moooney/idiomas/<código>/LC_MESSAGES/moooney.po` y escribe cifras y fechas con Babel. Las plantillas usan `_()` y `ngettext()`;
+`summary.js` lleva su propia `_()` con las frases que la página le pasa. Lo que lee un modelo se escribe siempre en castellano
+(`escribe_en("es")`).
+
+Hoy, en inglés: Resumen, Movimientos, Importar y Ajustes. `test_idioma.py` dibuja esas páginas y falla si queda texto sin traducir.
+
+Al añadir o cambiar una frase, se sacan todas y se traducen las nuevas (`msgstr ""`):
+
+```bash
+uv run pybabel extract -F babel.cfg --sort-by-file --no-wrap --add-location=file -o data/moooney.pot src/moooney
+uv run pybabel update -i data/moooney.pot -d src/moooney/idiomas -D moooney --no-wrap --no-fuzzy-matching --ignore-obsolete
+```
+
+Un idioma nuevo empieza igual, con `pybabel init -l <código>` en lugar de `update`, y no pide tocar código.
+
+## 5. Módulos y tablas
 
 ```mermaid
 flowchart TB

@@ -2,11 +2,11 @@
    `viene` sale de lo_que_viene() en app.py; el detalle está en Tendencias. #}
 <section class="card section viene" aria-labelledby="viene-h">
   <div class="mbars-head">
-    <h2 id="viene-h">Lo que viene</h2>
-    <a href="/trends" class="viene-more">Análisis completo</a>
+    <h2 id="viene-h">{{ _('Lo que viene') }}</h2>
+    <a href="/trends" class="viene-more">{{ _('Análisis completo') }}</a>
   </div>
   {% if viene.cols %}
-  <p class="concept viene-sub">Gasto previsto{% if viene.cols|length > 1 %}, con el rango probable{% endif %}{% if viene.avg_pct is not none %}, frente a {% if viene.avg_n > 1 %}tu media de {{ viene.avg_n }} meses, {{ viene.avg|eur }}{% else %}los {{ viene.avg|eur }} del último mes completo{% endif %}{% endif %}</p>
+  <p class="concept viene-sub">{{ _('Gasto previsto, con el rango probable') if viene.cols|length > 1 else _('Gasto previsto') }}{% if viene.avg_pct is not none %}{{ ngettext(', frente a los {importe} del último mes completo', ', frente a tu media de {n} meses, {importe}', viene.avg_n, importe=viene.avg|eur) }}{% endif %}</p>
   <ul class="fcast"{% if viene.avg_pct is not none %} style="--media:{{ viene.avg_pct }}%"{% endif %}>
     {% for c in viene.cols %}
     <li class="{{ 'now' if c.now else '' }}" aria-label="{{ c.aria }}">

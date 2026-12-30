@@ -1,6 +1,6 @@
 [project]
 name = "moooney"
-version = "2.5.0"
+version = "2.6.0"
 description = "Pipeline local de finanzas personales sobre los extractos de tu banco"
 readme = "README.md"
 authors = [
@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "babel>=2.19.0",
     "cryptography>=50.0.2",
     "ddgs>=9.16.0",
     "fastapi>=0.143.0",

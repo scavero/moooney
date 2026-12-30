@@ -1,146 +1,153 @@
 {% extends "base.html" %}
-{% block title %}Ajustes{% endblock %}
+{% block title %}{{ _('Ajustes') }}{% endblock %}
 {% block content %}
 <div class="topbar">
-  <div><h1>Ajustes</h1><div class="subtitle">Modelos de IA, modo offline y límite de la tarjeta.</div></div>
+  <div><h1>{{ _('Ajustes') }}</h1><div class="subtitle">{{ _('Idioma, modelos de IA, modo offline y límite de la tarjeta.') }}</div></div>
 </div>
 
 {% if notice %}<div class="notice {{ notice_kind or 'ok' }}">{{ notice }}</div>{% endif %}
-{% if offline %}<div class="notice warn">Modo offline: no se llama a ningún modelo ni proveedor externo. Los movimientos se siguen clasificando con tus reglas y lo ya aprendido.</div>{% endif %}
+{% if offline %}<div class="notice warn">{{ _('Modo offline: no se llama a ningún modelo ni proveedor externo. Los movimientos se siguen clasificando con tus reglas y lo ya aprendido.') }}</div>{% endif %}
+
+<div class="card section" id="idioma">
+  <h2 style="margin-bottom:4px">{{ _('Idioma') }}</h2>
+  <form method="post" action="/settings/idioma" class="actions" style="align-items:center" hx-boost="false">
+    <label for="idioma-codigo" class="sr-only">{{ _('Idioma') }}</label>
+    <select id="idioma-codigo" name="codigo" onchange="this.form.requestSubmit()" {% if idioma_fijo %}disabled{% endif %}>
+      {% for codigo, nombre in idioma.disponibles().items() %}<option value="{{ codigo }}" lang="{{ codigo }}" {{ 'selected' if codigo == idioma.actual() }}>{{ nombre }}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn" type="submit">{{ _('Guardar') }}</button></noscript>
+  </form>
+  <p class="concept" style="margin:8px 0 0">{% if idioma_fijo %}{{ _('Lo fija la variable de entorno {variable}.', variable='MOOONEY_IDIOMA') }}{% else %}{{ _('En inglés están el Resumen, Movimientos, Importar y Ajustes; lo demás, aún en castellano.') }}{% endif %}</p>
+</div>
 
 <div class="grid two section">
   <div class="card">
-    <h2 style="margin-bottom:4px">Modelos de IA <span class="concept" style="font-size:14px">opcional</span></h2>
-    <div class="concept" style="margin-bottom:12px">Vale cualquier servidor compatible con la API de OpenAI: uno en tu equipo, como Ollama, o un servicio de pago. Clasifica los comercios nuevos y responde en Pregunta.</div>
+    <h2 style="margin-bottom:4px">{{ _('Modelos de IA') }} <span class="concept" style="font-size:14px">{{ _('opcional') }}</span></h2>
+    <div class="concept" style="margin-bottom:12px">{{ _('Vale cualquier servidor compatible con la API de OpenAI: uno en tu equipo, como Ollama, o un servicio de pago. Clasifica los comercios nuevos y responde en Pregunta.') }}</div>
     {% set k = keys.LITELLM_API_KEY %}
     {% macro campo(nombre, rotulo, env, valor, ayuda='', ejemplo='', lista='modelos') %}
       <label>{{ rotulo }}
         <input type="text" name="{{ nombre }}" value="{{ valor or '' }}" placeholder="{{ ejemplo }}" autocomplete="off" autocapitalize="off" spellcheck="false" {% if lista %}list="{{ lista }}"{% else %}inputmode="url"{% endif %} {% if env in llm_fijos %}disabled{% endif %}>
-        {% if env in llm_fijos %}<span class="concept">Lo fija la variable de entorno {{ env }}.</span>{% elif ayuda %}<span class="concept">{{ ayuda }}</span>{% endif %}
+        {% if env in llm_fijos %}<span class="concept">{{ _('Lo fija la variable de entorno {variable}.', variable=env) }}</span>{% elif ayuda %}<span class="concept">{{ ayuda }}</span>{% endif %}
       </label>
     {% endmacro %}
     <form method="post" action="/settings/llm" class="campos">
-      {{ campo('url', 'Dirección del servidor', 'LITELLM_BASE_URL', llm.base_url, ejemplo='http://localhost:11434/v1', lista='') }}
-      <label>Clave
-        <input type="password" name="key" placeholder="{{ 'Guardada ' ~ k.hint if k.set else 'Vacía si tu servidor no la pide' }}" autocomplete="off" spellcheck="false">
-        {% if k.set %}<span class="concept">{{ 'Escribe otra solo para cambiarla.' if k.removable else k.source_label }}</span>{% endif %}
+      {{ campo('url', _('Dirección del servidor'), 'LITELLM_BASE_URL', llm.base_url, ejemplo='http://localhost:11434/v1', lista='') }}
+      <label>{{ _('Clave') }}
+        <input type="password" name="key" placeholder="{{ _('Guardada {pista}', pista=k.hint) if k.set else _('Vacía si tu servidor no la pide') }}" autocomplete="off" spellcheck="false">
+        {% if k.set %}<span class="concept">{{ _('Escribe otra solo para cambiarla.') if k.removable else k.source_label }}</span>{% endif %}
       </label>
-      {{ campo('redaccion', 'Modelo principal', 'MOOONEY_LLM_MODEL', llm.models.redaccion, 'Prueba la conexión y te propone los que ofrece el servidor.') }}
+      {{ campo('redaccion', _('Modelo principal'), 'MOOONEY_LLM_MODEL', llm.models.redaccion, _('Prueba la conexión y te propone los que ofrece el servidor.')) }}
       <details class="mini-fold" {% if llm.models.embeddings or llm.models.sugerencias or llm.models.clef %}open{% endif %}>
-        <summary>Más modelos, opcionales</summary>
+        <summary>{{ _('Más modelos, opcionales') }}</summary>
         <div class="campos">
-          {{ campo('embeddings', 'Parecidos', 'MOOONEY_LLM_EMBEDDINGS', llm.models.embeddings, 'Uno de embeddings: reconoce variantes del nombre de un comercio.') }}
-          {{ campo('sugerencias', 'Sugerencias', 'MOOONEY_LLM_FAST', llm.models.sugerencias, 'Uno pequeño y rápido: termina tus frases en Pregunta.') }}
-          {{ campo('clef', 'Decisión', 'MOOONEY_LLM_CLEF', llm.models.clef, 'Solo si tienes uno tipo Clef-Flash. Si no, clasifica el principal.') }}
+          {{ campo('embeddings', _('Parecidos'), 'MOOONEY_LLM_EMBEDDINGS', llm.models.embeddings, _('Uno de embeddings: reconoce variantes del nombre de un comercio.')) }}
+          {{ campo('sugerencias', _('Sugerencias'), 'MOOONEY_LLM_FAST', llm.models.sugerencias, _('Uno pequeño y rápido: termina tus frases en Pregunta.')) }}
+          {{ campo('clef', _('Decisión'), 'MOOONEY_LLM_CLEF', llm.models.clef, _('Solo si tienes uno tipo Clef-Flash. Si no, clasifica el principal.')) }}
         </div>
       </details>
       <datalist id="modelos"></datalist>
       <div class="actions">
-        <button class="btn primary" type="submit">Guardar</button>
-        <button class="btn ghost" type="button" hx-post="/settings/test" hx-target="#llm-test" hx-swap="innerHTML" {% if not llm.base_url %}disabled{% endif %}>Probar conexión</button>
+        <button class="btn primary" type="submit">{{ _('Guardar') }}</button>
+        <button class="btn ghost" type="button" hx-post="/settings/test" hx-target="#llm-test" hx-swap="innerHTML" {% if not llm.base_url %}disabled{% endif %}>{{ _('Probar conexión') }}</button>
       </div>
     </form>
     {% if k.set and k.removable %}
-    <form method="post" action="/settings/key/remove" style="margin-top:8px"><input type="hidden" name="name" value="LITELLM_API_KEY"><button class="btn danger" type="submit">Quitar la clave</button></form>
+    <form method="post" action="/settings/key/remove" style="margin-top:8px"><input type="hidden" name="name" value="LITELLM_API_KEY"><button class="btn danger" type="submit">{{ _('Quitar la clave') }}</button></form>
     {% endif %}
     <div id="llm-test" role="status" style="margin-top:12px" {% if llm.base_url and not llm.listo and not offline %}hx-post="/settings/test" hx-trigger="load"{% endif %}></div>
-    <p class="concept" style="margin:12px 0 0">A ese servidor le llegan los nombres de comercio nuevos con su importe redondeado, los cargos que puedan estar repetidos y, si usas Pregunta, tus preguntas y totales. Nunca tu saldo ni tu cuenta.</p>
+    <p class="concept" style="margin:12px 0 0">{{ _('A ese servidor le llegan los nombres de comercio nuevos con su importe redondeado, los cargos que puedan estar repetidos y, si usas Pregunta, tus preguntas y totales. Nunca tu saldo ni tu cuenta.') }}</p>
   </div>
 
   <div class="card">
-    <h2 style="margin-bottom:4px">Modo offline</h2>
-    <div class="concept" style="margin-bottom:12px">Bloquea toda llamada a modelos y a Internet. Útil para probar o si el servidor no está a mano.</div>
+    <h2 style="margin-bottom:4px">{{ _('Modo offline') }}</h2>
+    <div class="concept" style="margin-bottom:12px">{{ _('Bloquea toda llamada a modelos y a Internet. Útil para probar o si el servidor no está a mano.') }}</div>
     <dl class="kv" style="margin-bottom:16px">
-      <dt>Estado</dt><dd>{% if offline %}<span class="tag warn">activado</span>{% else %}<span class="tag ok">desactivado</span>{% endif %}</dd>
-      <dt>Origen</dt><dd style="color:var(--ink-2)">{{ offline_source_label }}</dd>
+      <dt>{{ _('Estado') }}</dt><dd>{% if offline %}<span class="tag warn">{{ _('activado') }}</span>{% else %}<span class="tag ok">{{ _('desactivado') }}</span>{% endif %}</dd>
+      <dt>{{ _('Origen') }}</dt><dd style="color:var(--ink-2)">{{ offline_source_label }}</dd>
     </dl>
     <form method="post" action="/settings/offline" class="actions">
       <input type="hidden" name="enabled" value="{{ 0 if offline else 1 }}">
-      <button class="btn {{ 'primary' if offline else 'ghost' }}" type="submit">{{ 'Volver a usar los modelos' if offline else 'Activar modo offline' }}</button>
+      <button class="btn {{ 'primary' if offline else 'ghost' }}" type="submit">{{ _('Volver a usar los modelos') if offline else _('Activar modo offline') }}</button>
     </form>
 
-    <h2 style="margin:32px 0 4px">Google Places <span class="concept" style="font-size:14px">opcional</span></h2>
-    <div class="concept" style="margin-bottom:12px">Solo para consultar en Internet los comercios dudosos, si en Importar eliges Google.</div>
+    <h2 style="margin:32px 0 4px">{{ _('Google Places') }} <span class="concept" style="font-size:14px">{{ _('opcional') }}</span></h2>
+    <div class="concept" style="margin-bottom:12px">{{ _('Solo para consultar en Internet los comercios dudosos, si en Importar eliges Google.') }}</div>
     {% set g = keys.GOOGLE_PLACES_API_KEY %}
     <dl class="kv" style="margin-bottom:12px">
-      <dt>Estado</dt><dd>{% if g.set %}<span class="tag ok">configurada</span> <span class="muted">{{ g.hint }} · {{ g.source_label }}</span>{% else %}<span class="tag info">sin configurar</span>{% endif %}</dd>
+      <dt>{{ _('Estado') }}</dt><dd>{% if g.set %}<span class="tag ok">{{ _('configurada') }}</span> <span class="muted">{{ g.hint }} · {{ g.source_label }}</span>{% else %}<span class="tag info">{{ _('sin configurar') }}</span>{% endif %}</dd>
     </dl>
     <div class="actions">
     <form method="post" action="/settings/key" class="actions">
       <input type="hidden" name="name" value="GOOGLE_PLACES_API_KEY">
-      <label for="key-google" style="position:absolute;left:-9999px">Clave de Google Places</label>
-      <input id="key-google" type="password" name="value" placeholder="Clave de Google Places" autocomplete="off" spellcheck="false" style="min-width:220px">
-      <button class="btn ghost" type="submit">Guardar</button>
+      <label for="key-google" style="position:absolute;left:-9999px">{{ _('Clave de Google Places') }}</label>
+      <input id="key-google" type="password" name="value" placeholder="{{ _('Clave de Google Places') }}" autocomplete="off" spellcheck="false" style="min-width:220px">
+      <button class="btn ghost" type="submit">{{ _('Guardar') }}</button>
     </form>
-    {% if g.set and g.removable %}<form method="post" action="/settings/key/remove"><input type="hidden" name="name" value="GOOGLE_PLACES_API_KEY"><button class="btn danger" type="submit">Quitar</button></form>{% endif %}
+    {% if g.set and g.removable %}<form method="post" action="/settings/key/remove"><input type="hidden" name="name" value="GOOGLE_PLACES_API_KEY"><button class="btn danger" type="submit">{{ _('Quitar') }}</button></form>{% endif %}
     </div>
   </div>
 </div>
 
 <div class="card section" id="deuda">
-  <h2 style="margin-bottom:4px">Deuda y tarjeta de crédito</h2>
-  <div class="concept" style="margin-bottom:12px">Para la <a href="/trends#solvencia">solvencia estimada</a>. La deuda solo puntúa si marcas la casilla; el límite sirve para medir cuánto usas la tarjeta.</div>
+  <h2 style="margin-bottom:4px">{{ _('Deuda y tarjeta de crédito') }}</h2>
+  <div class="concept" style="margin-bottom:12px">{{ _('Para la <a href="/trends#solvencia">solvencia estimada</a>. La deuda solo puntúa si marcas la casilla; el límite sirve para medir cuánto usas la tarjeta.') }}</div>
   <form method="post" action="/settings/debt">
-    <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" name="complete" value="1" {% if debts_complete %}checked{% endif %}> Pago todas mis deudas desde cuentas que importo en moooney</label>
+    <label style="display:flex;gap:8px;align-items:center;min-height:40px"><input type="checkbox" name="complete" value="1" {% if debts_complete %}checked{% endif %}> {{ _('Pago todas mis deudas desde cuentas que importo en moooney') }}</label>
     <div class="actions" style="align-items:center;margin-top:8px">
-      <label for="card-limit">Límite de la tarjeta ({{ moneda().simbolo }})</label>
+      <label for="card-limit">{{ _('Límite de la tarjeta ({símbolo})', símbolo=moneda().simbolo) }}</label>
       <input id="card-limit" type="number" name="limit" min="1" step="any" value="{{ '%.10g'|format(card_limit) if card_limit else '' }}" placeholder="{{ umbral(3000) }}" style="width:120px">
-      <button class="btn primary" type="submit">Guardar</button>
+      <button class="btn primary" type="submit">{{ _('Guardar') }}</button>
     </div>
-    <p class="concept" style="margin:8px 0 0">Si tienes varias tarjetas, pon la suma. Vacío: no se mide el uso.</p>
+    <p class="concept" style="margin:8px 0 0">{{ _('Si tienes varias tarjetas, pon la suma. Vacío: no se mide el uso.') }}</p>
   </form>
 </div>
 
 <div class="card section">
-  <h2 style="margin-bottom:4px">Qué ha salido de aquí</h2>
-  <div class="concept" style="margin-bottom:8px">Llamadas a modelos y consultas a Internet, registradas una a una.</div>
-  <div class="scroll-x" tabindex="0" role="region" aria-label="Llamadas registradas">
+  <h2 style="margin-bottom:4px">{{ _('Qué ha salido de aquí') }}</h2>
+  <div class="concept" style="margin-bottom:8px">{{ _('Llamadas a modelos y consultas a Internet, registradas una a una.') }}</div>
+  <div class="scroll-x" tabindex="0" role="region" aria-label="{{ _('Llamadas registradas') }}">
   <table class="keys-table" data-more="8">
-    <tr><th>Destino</th><th>Para qué</th><th class="num">Veces</th><th>Última</th></tr>
-    {% for r in egress.llm %}<tr><td><span style="font-weight:500">{{ r.model }}</span><div class="concept">modelo, en tu servidor</div></td><td style="color:var(--ink-2)">{{ PURPOSE_LABEL.get(r.purpose, r.purpose) }} · {{ r.tokens|cuantos('token') }}</td><td class="num">{{ r.n|miles }}</td><td style="color:var(--ink-2)" title="{{ r.last }}">{{ r.last|fecha_hora }}</td></tr>{% endfor %}
-    {% for r in egress.web %}{% set destino, para = WEB_LABEL.get(r.provider, (r.provider, 'comercios dudosos')) %}<tr><td><span style="font-weight:500">{{ destino }}</span><div class="concept">Internet</div></td><td style="color:var(--ink-2)">{{ para }} · <span class="tag {{ 'ok' if r.status == 'hit' else 'crit' if r.status == 'error' else 'info' }}">{{ WEB_STATUS_LABEL.get(r.status, r.status) }}</span></td><td class="num">{{ r.n|miles }}</td><td style="color:var(--ink-2)" title="{{ r.last }}">{{ r.last|fecha_hora }}</td></tr>{% endfor %}
-    {% if not egress.llm and not egress.web %}<tr><td colspan="4" class="muted">Nada ha salido todavía.</td></tr>{% endif %}
+    <tr><th>{{ _('Destino') }}</th><th>{{ _('Para qué') }}</th><th class="num">{{ _('Veces') }}</th><th>{{ _('Última') }}</th></tr>
+    {% for r in egress.llm %}<tr><td><span style="font-weight:500">{{ r.model }}</span><div class="concept">{{ _('modelo, en tu servidor') }}</div></td><td style="color:var(--ink-2)">{{ _(PURPOSE_LABEL.get(r.purpose, r.purpose)) }} · {{ ngettext('{n} token', '{n} tokens', r.tokens) }}</td><td class="num">{{ r.n|miles }}</td><td style="color:var(--ink-2)" title="{{ r.last }}">{{ r.last|fecha_hora }}</td></tr>{% endfor %}
+    {% for r in egress.web %}{% set destino, para = WEB_LABEL.get(r.provider, (r.provider, _('comercios dudosos'))) %}<tr><td><span style="font-weight:500">{{ destino }}</span><div class="concept">{{ _('Internet') }}</div></td><td style="color:var(--ink-2)">{{ _(para) }} · <span class="tag {{ 'ok' if r.status == 'hit' else 'crit' if r.status == 'error' else 'info' }}">{{ _(WEB_STATUS_LABEL.get(r.status, r.status)) }}</span></td><td class="num">{{ r.n|miles }}</td><td style="color:var(--ink-2)" title="{{ r.last }}">{{ r.last|fecha_hora }}</td></tr>{% endfor %}
+    {% if not egress.llm and not egress.web %}<tr><td colspan="4" class="muted">{{ _('Nada ha salido todavía.') }}</td></tr>{% endif %}
   </table>
   </div>
 </div>
 
 <div class="section">
-  <h2 style="margin-bottom:8px">Dónde se guarda y qué manda</h2>
+  <h2 style="margin-bottom:8px">{{ _('Dónde se guarda y qué manda') }}</h2>
   <p style="max-width:68ch;color:var(--ink-2);margin:0">
-    Lo que guardas aquí va a <code>{{ env_path }}</code>, en la carpeta de datos, fuera de git y de la imagen Docker.
-    Si la misma variable ya existe en el entorno del proceso (variable de usuario de Windows o <code>.env</code> de docker compose),
-    esa manda y aquí aparece como «variable de entorno»: para cambiarla hay que tocarla donde está. Un <code>.env</code> en la
-    raíz del proyecto también se lee, por detrás de los dos anteriores. Los valores nunca se enseñan enteros ni se escriben en
-    el registro de llamadas.
+    {{ _('Lo que guardas aquí va a <code>{ruta}</code>, en la carpeta de datos, fuera de git y de la imagen Docker. Si la misma variable ya existe en el entorno del proceso (variable de usuario de Windows o <code>.env</code> de docker compose), esa manda y aquí aparece como «variable de entorno»: para cambiarla hay que tocarla donde está. Un <code>.env</code> en la raíz del proyecto también se lee, por detrás de los dos anteriores. Los valores nunca se enseñan enteros ni se escriben en el registro de llamadas.', ruta=env_path) }}
   </p>
 </div>
 
 <div class="section">
-  <h2 style="margin-bottom:8px">Vibración al tocar</h2>
-  <p style="max-width:68ch;color:var(--ink-2);margin:0 0 8px">En el móvil, cada toque en un botón o enlace da una vibración breve. Si no la notas, prueba aquí.</p>
-  <button type="button" class="btn" onclick="probarVibracion()">Probar vibración</button>
+  <h2 style="margin-bottom:8px">{{ _('Vibración al tocar') }}</h2>
+  <p style="max-width:68ch;color:var(--ink-2);margin:0 0 8px">{{ _('En el móvil, cada toque en un botón o enlace da una vibración breve. Si no la notas, prueba aquí.') }}</p>
+  <button type="button" class="btn" onclick="probarVibracion()">{{ _('Probar vibración') }}</button>
   <p id="vibra-res" class="concept" role="status" style="margin-top:8px"></p>
   <script>
     window.probarVibracion = function () {
       const out = document.getElementById('vibra-res');
-      if (!('vibrate' in navigator)) { out.textContent = 'Este navegador no ofrece vibración a las webs.'; return; }
+      if (!('vibrate' in navigator)) { out.textContent = {{ _('Este navegador no ofrece vibración a las webs.')|tojson }}; return; }
       const ok = navigator.vibrate([200, 100, 200]);
-      out.textContent = (ok ? 'El navegador ha aceptado vibrar.' : 'El navegador ha rechazado vibrar.')
-        + ' Pantalla táctil: ' + (matchMedia('(pointer: coarse)').matches ? 'sí' : 'no') + '.'
-        + (ok ? ' Si no ha vibrado, Android lo está silenciando: mira Ajustes → Sonido y vibración → Vibración y respuesta háptica.' : '');
+      out.textContent = ok ? {{ _('El navegador ha aceptado vibrar. Si no ha vibrado, Android lo está silenciando: mira Ajustes → Sonido y vibración → Vibración y respuesta háptica.')|tojson }}
+        : matchMedia('(pointer: coarse)').matches ? {{ _('El navegador ha rechazado vibrar.')|tojson }} : {{ _('El navegador ha rechazado vibrar: esta pantalla no es táctil.')|tojson }};
     };
   </script>
 </div>
 
 <div class="section">
-  <h2 style="margin-bottom:8px">Colores de las gráficas</h2>
-  <p style="max-width:68ch;color:var(--ink-2);margin:0 0 8px">Las gráficas usan los verdes y el coral de moooney. Si prefieres una paleta hecha para distinguirse con cualquier tipo de visión del color, elige Okabe–Ito. Se guarda en este navegador y se aplica cuando abras una gráfica.</p>
+  <h2 style="margin-bottom:8px">{{ _('Colores de las gráficas') }}</h2>
+  <p style="max-width:68ch;color:var(--ink-2);margin:0 0 8px">{{ _('Las gráficas usan los verdes y el coral de moooney. Si prefieres una paleta hecha para distinguirse con cualquier tipo de visión del color, elige Okabe–Ito. Se guarda en este navegador y se aplica cuando abras una gráfica.') }}</p>
   <div class="actions">
     <button type="button" class="chip ghost" data-palette-btn="moooney" onclick="setPalette('moooney')" aria-pressed="false">
-      <span style="display:inline-flex;gap:3px;margin-right:8px" aria-hidden="true"><i style="width:12px;height:12px;border-radius:3px;background:#0e3b2e;box-shadow:0 0 0 1px currentColor"></i><i style="width:12px;height:12px;border-radius:3px;background:#5f8f7c"></i><i style="width:12px;height:12px;border-radius:3px;background:#ef4b28"></i></span>Verdes moooney
+      <span style="display:inline-flex;gap:3px;margin-right:8px" aria-hidden="true"><i style="width:12px;height:12px;border-radius:3px;background:#0e3b2e;box-shadow:0 0 0 1px currentColor"></i><i style="width:12px;height:12px;border-radius:3px;background:#5f8f7c"></i><i style="width:12px;height:12px;border-radius:3px;background:#ef4b28"></i></span>{{ _('Verdes moooney') }}
     </button>
     <button type="button" class="chip ghost" data-palette-btn="okabe" onclick="setPalette('okabe')" aria-pressed="false">
-      <span style="display:inline-flex;gap:3px;margin-right:8px" aria-hidden="true"><i style="width:12px;height:12px;border-radius:3px;background:#0072B2"></i><i style="width:12px;height:12px;border-radius:3px;background:#D55E00"></i><i style="width:12px;height:12px;border-radius:3px;background:#009E73"></i><i style="width:12px;height:12px;border-radius:3px;background:#CC79A7"></i></span>Okabe–Ito
+      <span style="display:inline-flex;gap:3px;margin-right:8px" aria-hidden="true"><i style="width:12px;height:12px;border-radius:3px;background:#0072B2"></i><i style="width:12px;height:12px;border-radius:3px;background:#D55E00"></i><i style="width:12px;height:12px;border-radius:3px;background:#009E73"></i><i style="width:12px;height:12px;border-radius:3px;background:#CC79A7"></i></span>{{ _('Okabe–Ito') }}
     </button>
   </div>
   <p id="palette-res" class="concept" role="status" style="margin-top:8px"></p>
@@ -155,8 +162,8 @@
       document.documentElement.dataset.palette = p;
       marcaPaleta(p);
       document.getElementById('palette-res').textContent = p === 'okabe'
-        ? 'Okabe–Ito activada: las gráficas la usarán la próxima vez que se pinten.'
-        : 'Verdes y coral de moooney activados.';
+        ? {{ _('Okabe–Ito activada: las gráficas la usarán la próxima vez que se pinten.')|tojson }}
+        : {{ _('Verdes y coral de moooney activados.')|tojson }};
     };
     // Con hx-boost no hay DOMContentLoaded en cada navegación: el script corre al intercambiarse el
     // contenido, ya con los botones en el DOM, así que la marca del botón activo se pone aquí mismo.

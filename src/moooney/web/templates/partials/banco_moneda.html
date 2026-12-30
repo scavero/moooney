@@ -1,4 +1,4 @@
 {# La pregunta de la moneda. Va también con cada vista previa: al cambiar de columna puede hacer falta, sobrar u ofrecer otras. #}
 <label id="campo-moneda"{% if suelta %} hx-swap-oob="true"{% endif %}{% if not pide_moneda %} style="display:none"{% endif %}>
-  {%- if pide_moneda %}{{ 'Qué moneda se carga' if varias else 'Moneda' }}<select name="moneda" id="moneda">{% for m in monedas %}<option value="{{ m.codigo }}" {{ 'selected' if m.codigo == moneda_leida }}>{{ m.nombre|mayuscula }} ({{ m.codigo }})</option>{% endfor %}</select>{% endif -%}
+  {%- if pide_moneda %}{{ _('Qué moneda se carga') if varias else _('Moneda') }}<select name="moneda" id="moneda">{% for m in monedas %}<option value="{{ m.codigo }}" {{ 'selected' if m.codigo == moneda_leida }}>{{ nombre_moneda(m)|mayuscula }} ({{ m.codigo }})</option>{% endfor %}</select>{% endif -%}
 </label>

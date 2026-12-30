@@ -14,7 +14,7 @@ def _s(**kw):
 
 
 def test_veredicto_ahorro_y_su_causa():
-    assert build_verdict(_s(), ("Alimentacion", 120)) == "Has ahorrado el 33 % de lo que entró; gastaste 120\u00a0€ más de lo normal en Alimentacion."
+    assert build_verdict(_s(), ("Alimentacion", 120)) == "Has ahorrado el 33\u00a0% de lo que entró; gastaste 120\u00a0€ más de lo normal en Alimentacion."
     a_medias = build_verdict(_s(ongoing=True), ("Ocio", 90), day=10, forecast=SimpleNamespace(net=47.0))
     assert a_medias == "Vas camino de ahorrar 47\u00a0€ este mes; llevas 90\u00a0€ más de lo normal en Ocio."
 

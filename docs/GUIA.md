@@ -134,6 +134,12 @@ sin tilde y se enseñan con ella.
 - **Ajustes**: el servidor de modelos (y la clave de Google Places, opcional) sin tocar ficheros, con prueba de
   conexión, el interruptor de modo offline y la auditoría de lo que ha salido a modelos e Internet. Las claves nunca se muestran enteras.
 
+## Idioma
+
+En *Ajustes*, «Idioma»: castellano o inglés. En inglés están el Resumen, Movimientos, Importar y Ajustes; lo demás y los nombres de las
+categorías siguen en castellano. Las cifras y las fechas cambian en todas las páginas. Vale para toda la instalación; también se puede fijar con
+`MOOONEY_IDIOMA=en`.
+
 ## Privacidad
 
 - `data/`, `reports/`, `config/budgets.yaml` y `.env` están ignorados por git y fuera de la imagen Docker.

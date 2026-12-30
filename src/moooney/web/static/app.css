@@ -281,6 +281,8 @@ details > summary::-webkit-details-marker { display: none; }
 .demo-bar { background: var(--accent-soft); font-size: 14px; padding: var(--s1) var(--s6); display: flex; gap: var(--s2);
   align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--hair-soft); }
 .demo-bar a { font-weight: 800; margin-left: auto; }
+.demo-enlaces { display: flex; align-items: center; gap: var(--s2); margin-left: auto; flex: none; }
+.demo-enlaces form { margin: 0; }
 .layout > main.content { padding: 0; max-width: none; min-width: 0; } /* min-width: las tablas anchas no estiran la página */
 .content > .page { padding: var(--s5) var(--s6) var(--s8); max-width: 1440px; }
 

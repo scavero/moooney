@@ -153,6 +153,13 @@ de los fondos que confirmas y el IPC del INE. Nunca salen importes ni fechas de 
 - **Seguridad.** Escucha en `127.0.0.1`. Sin usuario ni contraseña solo responde por IP o `localhost`. Rechaza formularios de
   otro origen, y la política de contenido impide cargar o enviar nada fuera. Lo que escribe un modelo se enseña como texto.
 
+### Idioma
+
+- **Uno por instalación**, como la moneda: vale igual para la página, los trabajos y los avisos que se guardan, sin pasar el idioma de función en función.
+- **El castellano es la clave.** Una frase sin traducir sale en castellano, nunca un código. Con el castellano puesto no se carga nada más.
+- **Las categorías no cambian en la base**: son datos, y las reglas y los presupuestos las nombran.
+- **El catálogo se lee del `.po`**, sin compilarlo antes: un paso menos para quien traduzca.
+
 ## Fuera, a propósito
 
 - **Conexión directa al banco.** Exige ser o contratar un agregador regulado y que un tercero vea los movimientos.

@@ -19,6 +19,7 @@ from moooney.categorize.taxonomy import Taxonomy
 from moooney.db import repo
 from moooney.dinero import cuantos
 from moooney.enrich.query import sanitize_summary
+from moooney.idioma import escribe_en
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
 from moooney.monedas import actual
@@ -79,6 +80,7 @@ def _web_summaries(conn: sqlite3.Connection, keys: list[str], max_chars: int = 1
     return {k: v for k, v in out.items() if v}
 
 
+@escribe_en("es")
 def build_batch_prompt(jobs: list[KeyJob], taxonomy: Taxonomy, web: dict[str, str]) -> str:
     """Contenido de usuario: criterios de la taxonomía y las claves del lote, en JSON."""
     items = []

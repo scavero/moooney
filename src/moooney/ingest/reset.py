@@ -18,6 +18,7 @@ from pathlib import Path
 
 from moooney.config import Settings
 from moooney.db.backup import make_backup
+from moooney.idioma import N_
 from moooney.ingest.detect import list_excel_files
 from moooney.ingest.upload import POR_REVISAR
 
@@ -25,7 +26,7 @@ from moooney.ingest.upload import POR_REVISAR
 TABLES = ["alerts", "transactions",
           "transactions_removed", "duplicate_reviews", "import_profiles", "imports", "recurring",
           "reports", "chat_messages"]
-CONFIRM_WORD = "BORRAR"
+CONFIRM_WORD = N_("BORRAR")
 
 
 @dataclass

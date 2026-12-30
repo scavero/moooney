@@ -119,7 +119,8 @@ More in the [guide](docs/GUIA.md#privacidad), in Spanish.
 
 ## Limits
 
-- The interface and the categories are in Spanish and designed around Spanish accounts.
+- English is under way: the summary, transactions, import and settings pages are translated (switch in *Ajustes*, settings).
+  The other pages and the category names are still in Spanish.
 - Santander and BBVA (Spain) are tested with real statements. Any other bank is read and checked when you import it: the
   first time, look at it before you accept.
 - One currency per installation, set by your first statement. A statement in another one is rejected rather than added up

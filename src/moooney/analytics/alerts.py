@@ -26,9 +26,10 @@ from moooney.analytics.duplicates import WINDOW_DAYS as DIAS_DUPLICADO
 from moooney.analytics.metrics import EXPENSE_FLOWS
 from moooney.analytics.price_changes import detect_price_changes
 from moooney.analytics.recurring import RETRASO, load_recurring
-from moooney.analytics.trends import MESES
 from moooney.categorize.normalize import PEAJE
 from moooney.dinero import eur, redondea
+from moooney.idioma import _, nombre_mes, por_ciento
+from moooney.idioma import dia_y_mes as _dia
 from moooney.monedas import umbral
 
 WINDOW_DAYS = 30
@@ -49,14 +50,6 @@ class Alert:
     message: str
     dedup_key: str
     transaction_id: int | None = None
-
-
-_MES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
-
-
-def _dia(iso: str) -> str:
-    """'2026-10-08' → «8 oct»."""
-    return f"{int(iso[8:10])} {_MES[int(iso[5:7]) - 1]}"
 
 
 def _window(as_of: str, days: int = WINDOW_DAYS) -> str:
@@ -86,7 +79,8 @@ def budget_alerts(status: list[BudgetRow], month: str) -> list[Alert]:
     for row in status:
         if row.limit <= 0:
             continue
-        texto = f"{row.category}: {eur(row.spent, 0)} de {eur(row.limit, 0)} de límite en {MESES[int(month[5:7]) - 1]}"
+        texto = _("{categoría}: {gastado} de {límite} de límite en {mes}", categoría=row.category, gastado=eur(row.spent, 0),
+                  límite=eur(row.limit, 0), mes=nombre_mes(int(month[5:7])))
         if row.tone == "crit":
             out.append(Alert(
                 type="budget_100", severity="critical", date=f"{month}-01",
@@ -96,7 +90,7 @@ def budget_alerts(status: list[BudgetRow], month: str) -> list[Alert]:
         elif row.tone:
             out.append(Alert(
                 type="budget_80", severity="warning", date=f"{month}-01",
-                message=f"{texto} ({row.pct:.0f}\u00a0%)",
+                message=f"{texto} ({por_ciento(row.pct)})",
                 dedup_key=f"budget_80|{row.category}|{month}",
             ))
     return out
@@ -132,7 +126,7 @@ def anomalous_amount_alerts(conn: sqlite3.Connection, as_of: str) -> list[Alert]
         if amount - med > ANOMALY_SIGMAS * sigma and amount - med > umbral(ANOMALY_MIN_EUROS):
             out.append(Alert(
                 type="anomalous_amount", severity="warning", date=t["date"],
-                message=f"{key}: {eur(amount, 2)} frente a los {eur(med, 2)} habituales",
+                message=_("{comercio}: {importe} frente a los {normal} habituales", comercio=key, importe=eur(amount, 2), normal=eur(med, 2)),
                 dedup_key=f"anomalous_amount|{t['id']}", transaction_id=int(t["id"]),
             ))
     return out
@@ -157,11 +151,11 @@ def duplicate_charge_alerts(conn: sqlite3.Connection, as_of: str) -> list[Alert]
     ).fetchall()
     out: list[Alert] = []
     for r in rows:
+        datos = {"comercio": r["k"], "importe": eur(abs(float(r["amount"])), 2), "día": _dia(min(r["d_a"], r["d_b"]))}
         out.append(Alert(
             type="duplicate_charge", severity="warning", date=max(r["d_a"], r["d_b"]),
-            message=f"{r['k']}: {eur(abs(float(r['amount'])), 2)} cobrado dos veces "
-                    + (f"el {_dia(r['d_a'])}" if r["d_a"] == r["d_b"]
-                       else f"el {_dia(min(r['d_a'], r['d_b']))} y el {_dia(max(r['d_a'], r['d_b']))}"),
+            message=_("{comercio}: {importe} cobrado dos veces el {día}", **datos) if r["d_a"] == r["d_b"]
+            else _("{comercio}: {importe} cobrado dos veces el {día} y el {otro}", **datos, otro=_dia(max(r["d_a"], r["d_b"]))),
             dedup_key=f"duplicate_charge|{r['id_a']}|{r['id_b']}", transaction_id=int(r["id_b"]),
         ))
     return out
@@ -184,7 +178,8 @@ def recurring_alerts(conn: sqlite3.Connection, as_of: str) -> list[Alert]:
             if recent and (visto - expected).days > RETRASO:
                 out.append(Alert(
                     type="missing_income", severity="critical", date=r["next_expected"],
-                    message=f"{r['key']}: ingreso {r['period_label']} esperado el {_dia(r['next_expected'])} y no ha llegado",
+                    message=_("{comercio}: ingreso {cada_cuánto} esperado el {día} y no ha llegado", comercio=r["key"], cada_cuánto=_(r["period_label"]),
+                              día=_dia(r["next_expected"])),
                     dedup_key=f"missing_income|{r['key']}|{r['next_expected']}",
                 ))
             continue
@@ -193,7 +188,8 @@ def recurring_alerts(conn: sqlite3.Connection, as_of: str) -> list[Alert]:
         if r["flow_type"] in EXPENSE_FLOWS and (ref - first_seen).days <= NEW_RECURRING_DAYS:
             out.append(Alert(
                 type="new_recurring", severity="info", date=r["last_seen"],
-                message=f"{r['key']}: nuevo cargo {r['period_label']} de {eur(abs(avg), 2)} desde el {_dia(r['first_seen'])}",
+                message=_("{comercio}: nuevo cargo {cada_cuánto} de {importe} desde el {día}", comercio=r["key"], cada_cuánto=_(r["period_label"]),
+                          importe=eur(abs(avg), 2), día=_dia(r["first_seen"])),
                 dedup_key=f"new_recurring|{r['key']}",
             ))
     out.extend(price_change_alerts(conn))
@@ -204,18 +200,18 @@ def price_change_alerts(conn: sqlite3.Connection) -> list[Alert]:
     """Una alerta por cada subida (no por cada cargo): la clave lleva la fecha del cambio."""
     out: list[Alert] = []
     for p in detect_price_changes(conn):
+        datos = {"comercio": p.key, "antes": eur(p.old, 2), "ahora": eur(p.new, 2), "pct": por_ciento(p.pct), "año": eur(p.delta_year, 0)}
         if p.kind == "step":
             out.append(Alert(
                 type="price_increase", severity="warning", date=p.since,
-                message=(f"{p.key}: sube de {eur(p.old, 2)} a {eur(p.new, 2)} desde el {_dia(p.since)} {p.since[:4]} "
-                         f"(+{p.pct:.0f}\u00a0%, unos {eur(p.delta_year, 0)} más al año)"),
+                message=_("{comercio}: sube de {antes} a {ahora} desde el {día} (+{pct}, unos {año} más al año)", **datos, día=_dia(p.since, True)),
                 dedup_key=f"price_increase|{p.key}|{p.since}",
             ))
         else:
             out.append(Alert(
                 type="bill_rising", severity="warning", date=p.since,
-                message=(f"{p.key}: los {p.n_since} últimos recibos rondan {eur(p.new, 2)}, un {p.pct:.0f}\u00a0% más "
-                         f"que antes ({eur(p.old, 2)}); a este ritmo, unos {eur(p.delta_year, 0)} más al año"),
+                message=_("{comercio}: los {n} últimos recibos rondan {ahora}, un {pct} más que antes ({antes}); a este ritmo, unos {año} más al año",
+                          **datos, n=p.n_since),
                 dedup_key=f"bill_rising|{p.key}|{p.since[:7]}",
             ))
     return out
@@ -231,10 +227,11 @@ def negative_balance_alert(conn: sqlite3.Connection, as_of: str) -> list[Alert]:
     peor = min(bajo, key=lambda r: r["queda"])
     cargos = -sum(r["amount_avg"] for r in filas[:filas.index(peor) + 1] if r["amount_avg"] < 0)
     dia, primero = peor["next_expected"], bajo[0]["next_expected"]
+    datos = {"saldo": eur(peor["queda"], 0), "día": _dia(dia), "cargos": eur(cargos, 0)}
     return [Alert(
         type="negative_balance", severity="critical", date=as_of,
-        message=f"Saldo previsto de {eur(peor['queda'], 0)} el {_dia(dia)}, con {eur(cargos, 0)} de cargos hasta ese día"
-                + (f"; bajaría de cero el {_dia(primero)}" if primero != dia else ""),
+        message=_("Saldo previsto de {saldo} el {día}, con {cargos} de cargos hasta ese día", **datos) if primero == dia
+        else _("Saldo previsto de {saldo} el {día}, con {cargos} de cargos hasta ese día; bajaría de cero el {primero}", **datos, primero=_dia(primero)),
         dedup_key=f"negative_balance|{primero}",
     )]
 
@@ -249,7 +246,7 @@ def bank_fee_alerts(conn: sqlite3.Connection, as_of: str) -> list[Alert]:
     return [
         Alert(
             type="bank_fee", severity="info", date=r["date"],
-            message=f"{r['k']}: {eur(abs(float(r['amount'])), 2)} de comisión",
+            message=_("{comercio}: {importe} de comisión", comercio=r["k"], importe=eur(abs(float(r["amount"])), 2)),
             dedup_key=f"bank_fee|{r['id']}", transaction_id=int(r["id"]),
         )
         for r in rows

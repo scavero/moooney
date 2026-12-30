@@ -12,6 +12,7 @@ from moooney.categorize.web_rules import normalize_text
 from moooney.db import repo
 from moooney.db.memoria import recuerda
 from moooney.dinero import redondea
+from moooney.idioma import _
 from moooney.ingest.detect import list_excel_files, sha256_file
 from moooney.monedas import umbral
 
@@ -434,7 +435,7 @@ def cambio_del_mes(conn: sqlite3.Connection, report) -> tuple[dict[str, int], st
     diez días frente a un mes entero dirían siempre que gastas menos."""
     if not report.summary.ongoing:
         cambios = {c.category: redondea(c.delta_avg) for c in report.categories if c.delta_avg is not None}
-        return cambios, "media" if cambios else ""
+        return cambios, _("media") if cambios else ""
     dia = periods.conocido(conn, report.as_of)  # con un extracto atrasado, solo hasta donde llegan todos
     meses = {m for c in report.categories for m in c.prev_months} if dia[:7] == report.month else set()
     if not meses:
@@ -446,7 +447,7 @@ def cambio_del_mes(conn: sqlite3.Connection, report) -> tuple[dict[str, int], st
 
     ahora, antes = hasta(report.month), {m: hasta(m) for m in meses}
     return ({c.category: redondea(ahora.get(c.category, 0.0) - sum(antes[m].get(c.category, 0.0) for m in c.prev_months) / len(c.prev_months))
-             for c in report.categories if c.prev_months}, f"media a día {int(dia[8:])}")
+             for c in report.categories if c.prev_months}, _("media a día {n}", n=int(dia[8:])))
 
 
 def spend_by_day(conn: sqlite3.Connection, first: str, last: str) -> dict[str, dict[str, float]]:
