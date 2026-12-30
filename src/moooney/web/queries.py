@@ -162,6 +162,13 @@ def gasto_proximos_meses(conn: sqlite3.Connection, as_of: str, first: str | None
             for m, v, lo, hi in (total.forecast if total else [])]
 
 
+# Los comercios de la memoria y, detrás, los que aún no tienen categoría: esos solo están en los movimientos.
+COMERCIOS_TODOS = """(SELECT key, category, subcategory, flow_type, source, confidence FROM merchants UNION ALL
+    SELECT concept_clean, NULL, NULL, MIN(flow_type), NULL, NULL FROM transactions WHERE category IS NULL AND concept_clean IS NOT NULL
+    AND concept_clean NOT IN (SELECT key FROM merchants) GROUP BY concept_clean)"""
+POR_REVISAR = "(m.category IS NULL OR ((m.confidence < ? OR m.category = 'Otros') AND m.source != 'user'))"
+
+
 def merchants_page(
     conn: sqlite3.Connection,
     *,
@@ -175,7 +182,7 @@ def merchants_page(
     where: list[str] = []
     params: list = []
     if mode == "dudosas":
-        where.append("(m.confidence < ? OR m.category = 'Otros') AND m.source != 'user'")
+        where.append(POR_REVISAR)
         params.append(threshold)
     elif mode == "otros":
         where.append("m.category = 'Otros'")
@@ -189,7 +196,7 @@ def merchants_page(
         params.append(normalize_text(q))
     sql_where = ("WHERE " + " AND ".join(where)) if where else ""
     base = f"""
-        FROM merchants m LEFT JOIN transactions t ON t.concept_clean = m.key
+        FROM {COMERCIOS_TODOS} m LEFT JOIN transactions t ON t.concept_clean = m.key
         {sql_where}
         GROUP BY m.key
     """
@@ -200,7 +207,7 @@ def merchants_page(
         SELECT m.key, m.category, m.subcategory, m.flow_type, m.source, m.confidence,
                COUNT(t.id) AS n, COALESCE(SUM(t.amount), 0) AS total, MAX(t.date) AS last_date,
                e.summary AS web_summary, e.provider AS web_provider
-        {base.replace("FROM merchants m", "FROM merchants m LEFT JOIN merchant_enrichment e ON e.key = m.key")}
+        {base.replace(" m LEFT JOIN", " m LEFT JOIN merchant_enrichment e ON e.key = m.key LEFT JOIN", 1)}
         ORDER BY ABS(COALESCE(SUM(t.amount), 0)) DESC
         LIMIT ? OFFSET ?
         """,
@@ -230,11 +237,11 @@ def recent_for_key(conn: sqlite3.Connection, key: str, *, limit: int = 3) -> lis
 
 def merchant_row(conn: sqlite3.Connection, key: str) -> sqlite3.Row | None:
     return conn.execute(
-        """
+        f"""
         SELECT m.key, m.category, m.subcategory, m.flow_type, m.source, m.confidence,
                COUNT(t.id) AS n, COALESCE(SUM(t.amount), 0) AS total, MAX(t.date) AS last_date,
                e.summary AS web_summary, e.provider AS web_provider
-        FROM merchants m
+        FROM {COMERCIOS_TODOS} m
         LEFT JOIN transactions t ON t.concept_clean = m.key
         LEFT JOIN merchant_enrichment e ON e.key = m.key
         WHERE m.key = ?
@@ -246,12 +253,12 @@ def merchant_row(conn: sqlite3.Connection, key: str) -> sqlite3.Row | None:
 
 def merchants_summary(conn: sqlite3.Connection, threshold: float = 0.7) -> dict:
     row = conn.execute(
-        """
+        f"""
         SELECT COUNT(*) AS total,
-               COALESCE(SUM(CASE WHEN (confidence < ? OR category = 'Otros') AND source != 'user' THEN 1 ELSE 0 END), 0) AS dudosas,
+               COALESCE(SUM(CASE WHEN {POR_REVISAR} THEN 1 ELSE 0 END), 0) AS dudosas,
                COALESCE(SUM(CASE WHEN category = 'Otros' THEN 1 ELSE 0 END), 0) AS otros,
                COALESCE(SUM(CASE WHEN source = 'user' THEN 1 ELSE 0 END), 0) AS user
-        FROM merchants
+        FROM {COMERCIOS_TODOS} m
         """,
         (threshold,),
     ).fetchone()

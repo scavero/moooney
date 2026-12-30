@@ -8,18 +8,18 @@
      hx-select="#com-head" hx-target="#com-head" hx-swap="outerHTML" hx-select-oob="#com-tabs,#section-tabs,#side-nav"></div>
 <div id="com-head">
 <div class="topbar">
-  <div><h1>Comercios</h1><div class="subtitle">{{ summary.total|cuantos('comercio') }} · <strong>{{ summary.dudosas|cuantos('dudoso') }}</strong> · {{ summary.otros|miles }} en Otros · {{ summary.user|cuantos('corregido') }} por ti</div></div>
+  <div><h1>Comercios</h1><div class="subtitle">{{ summary.total|cuantos('comercio') }} · <strong>{{ summary.dudosas|miles }} por revisar</strong> · {{ summary.otros|miles }} en Otros · {{ summary.user|cuantos('corregido') }} por ti</div></div>
 </div>
 
 {% if sin_cat %}
-<div class="notice"><strong>{{ sin_cat|cuantos('movimiento') }} sin categoría</strong>: sus comercios no salen aquí hasta que la tengan. <a href="/pipeline">Categorizar en Importar</a></div>
+<div class="notice"><strong>{{ sin_cat|cuantos('movimiento') }} sin categoría</strong>: mientras, {{ 'cuenta' if sin_cat == 1 else 'cuentan' }} como gasto o ingreso por su signo. {% if queue_current %}Empieza por los comercios que más dinero mueven.{% endif %}</div>
 {% endif %}
 {% if queue_current %}
 {% set qc = queue_current %}
 {% set qconf = qc.confidence or 0 %}
 <div class="queue" id="queue">
   <div class="queue-head">
-    <div class="queue-progress">Revisar dudosos · <strong>{{ queue_pos|miles }} de {{ queue_total|miles }}</strong>{% if queue_mode != 'all' and tail_n %} · los que importan{% endif %}</div>
+    <div class="queue-progress">Por revisar · <strong>{{ queue_pos|miles }} de {{ queue_total|miles }}</strong>{% if queue_mode != 'all' and tail_n %} · los que importan{% endif %}</div>
     <div class="progress" aria-hidden="true"><i style="width:{{ ((queue_pos - 1) * 100 / queue_total)|round|int if queue_total else 0 }}%"></i></div>
   </div>
   <h2 class="key">{{ qc.key|nombre }}</h2>
@@ -35,8 +35,8 @@
     </div>
     <div>
       <h3>Categoría actual</h3>
-      <div class="queue-cat">{{ qc.category }}</div>
-      <div class="doubt {{ 'low' if qconf < 0.5 else '' }}">Dudoso: {{ SOURCE_LABEL.get(qc.source, qc.source) }}, confianza {{ '%.2f'|format(qconf)|replace('.', ',') }}</div>
+      <div class="queue-cat">{{ qc.category or 'Sin categoría' }}</div>
+      {% if qc.category %}<div class="doubt {{ 'low' if qconf < 0.5 else '' }}">Dudoso: {{ SOURCE_LABEL.get(qc.source, qc.source) }}, confianza {{ '%.2f'|format(qconf)|replace('.', ',') }}</div>{% endif %}
       {% if qc.web_summary %}<div class="concept" style="margin-top:12px">La web dice:<br><em style="color:var(--ink);font-size:14px">{{ qc.web_summary }}</em></div>{% endif %}
     </div>
   </div>
@@ -53,7 +53,7 @@
       <option value="">Otra categoría…</option>
       {% for c in taxonomy.categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
     </select>
-    <button class="btn primary confirm" type="submit" name="category" value="{{ qc.category }}" title="Enter">Confirmar {{ qc.category }} <kbd>↵</kbd></button>
+    {% if qc.category %}<button class="btn primary confirm" type="submit" name="category" value="{{ qc.category }}" title="Enter">Confirmar {{ qc.category }} <kbd>↵</kbd></button>{% endif %}
     <a class="btn ghost skip" hx-boost="false" href="/merchants?mode={{ mode }}&queue={{ queue_mode }}&skip={{ (skip ~ '|' ~ qc.key)|urlencode }}" accesskey="s">Saltar <kbd>S</kbd></a>
   </form>
   <div class="concept" style="margin-top:12px">Una corrección se aplica a todos los movimientos del comercio y no se vuelve a tocar.</div>
@@ -67,18 +67,18 @@
       const tag = (e.target.tagName || '').toLowerCase(); if (['input', 'select', 'textarea'].includes(tag)) return;
       const form = document.getElementById('queue-form'); if (!form) return;
       if (['1', '2', '3'].includes(e.key)) { const b = form.querySelectorAll('button.sug')[+e.key - 1]; if (b) b.click(); }
-      else if (e.key === 'Enter') { if (!e.target.closest('a, button, summary')) form.querySelector('.confirm').click(); }  // con el foco en un control, Enter es suyo
+      else if (e.key === 'Enter') { if (!e.target.closest('a, button, summary')) form.querySelector('.confirm')?.click(); }  // con el foco en un control, Enter es suyo
       else if (e.key.toLowerCase() === 's') { form.querySelector('.skip').click(); }
     });
   }
 </script>
 {% elif queue_total %}
-<div class="notice">{{ 'Has saltado el dudoso que quedaba.' if queue_total == 1 else 'Has saltado los ' ~ queue_total|cuantos('dudoso') ~ ' que quedaban.' }} <a href="/merchants?mode={{ mode }}&queue={{ queue_mode }}">Empezar otra vez</a></div>
-{% elif not tail_n and not sin_cat %}
-<div class="notice ok"><strong>Sin dudosos.</strong> Todos los comercios tienen una categoría segura o los has corregido tú.</div>
+<div class="notice">{{ 'Has saltado el comercio que quedaba.' if queue_total == 1 else 'Has saltado los ' ~ queue_total|cuantos('comercio') ~ ' que quedaban.' }} <a href="/merchants?mode={{ mode }}&queue={{ queue_mode }}">Empezar otra vez</a></div>
+{% elif not tail_n %}
+<div class="notice ok"><strong>Nada por revisar.</strong> Todos los comercios tienen una categoría segura o los has corregido tú.</div>
 {% endif %}
 {% if tail_n and queue_mode != 'all' %}
-<div class="notice" style="margin-top:-16px">{{ 'Fuera de la cola:' if queue_total else 'Queda' if tail_n == 1 else 'Quedan' }} <strong>{{ tail_n|cuantos('comercio pequeño', 'comercios pequeños') }}</strong> (un solo movimiento y menos de {{ umbral(30)|eur }}){{ ', ' ~ tail_total|eur if tail_n == 1 else ' que suman ' ~ tail_total|eur ~ ' en total' }}. No {{ 'merece revisión' if tail_n == 1 else 'merecen revisión uno a uno' }}; si quieres, <a href="/merchants?mode={{ mode }}&queue=all">{{ 'inclúyelo' if tail_n == 1 else 'inclúyelos' }} en la cola</a>. Para bajar los dudosos sin revisar a mano: <a href="/pipeline">Importar → Avanzado → Reintentar dudosos / Segunda opinión</a>.</div>
+<div class="notice" style="margin-top:-16px">{{ 'Fuera de la cola:' if queue_total else 'Queda' if tail_n == 1 else 'Quedan' }} <strong>{{ tail_n|cuantos('comercio pequeño', 'comercios pequeños') }}</strong> (un solo movimiento y menos de {{ umbral(30)|eur }}){{ ', ' ~ tail_total|eur if tail_n == 1 else ' que suman ' ~ tail_total|eur ~ ' en total' }}. No {{ 'merece revisión' if tail_n == 1 else 'merecen revisión uno a uno' }}; si quieres, <a href="/merchants?mode={{ mode }}&queue=all">{{ 'inclúyelo' if tail_n == 1 else 'inclúyelos' }} en la cola</a>.{% if llm and not offline %} Para bajar los dudosos sin revisar a mano: <a href="/pipeline">Importar → Avanzado → Reintentar dudosos / Segunda opinión</a>.{% endif %}</div>
 {% endif %}
 </div>{# /com-head #}
 
@@ -87,7 +87,7 @@
 <div class="card">
   <div class="filters">
     <div class="segmented" id="com-tabs" role="group" aria-label="Qué comercios ver">
-      <a class="{{ 'on' if mode == 'dudosas' else '' }}"{% if mode == 'dudosas' %} aria-current="true"{% endif %} href="/merchants?mode=dudosas">Dudosos <span>{{ summary.dudosas|miles }}</span></a>
+      <a class="{{ 'on' if mode == 'dudosas' else '' }}"{% if mode == 'dudosas' %} aria-current="true"{% endif %} href="/merchants?mode=dudosas">Por revisar <span>{{ summary.dudosas|miles }}</span></a>
       <a class="{{ 'on' if mode == 'otros' else '' }}"{% if mode == 'otros' %} aria-current="true"{% endif %} href="/merchants?mode=otros">En Otros <span>{{ summary.otros|miles }}</span></a>
       <a class="{{ 'on' if mode == 'user' else '' }}"{% if mode == 'user' %} aria-current="true"{% endif %} href="/merchants?mode=user">Corregidos <span>{{ summary.user|miles }}</span></a>
       <a class="{{ 'on' if mode == 'all' else '' }}"{% if mode == 'all' %} aria-current="true"{% endif %} href="/merchants?mode=all">Todos <span>{{ summary.total|miles }}</span></a>

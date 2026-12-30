@@ -247,9 +247,9 @@ def test_buscar_sin_resultados_dice_que_hacer(tmp_path, red):
             return r.text
         h = espera(c.post("/investments/discover"))
         assert "pon su código en la lista" in h and 'href="/investments#inv-list"' in h
-        assert "Revisar dudosos" not in h and "ya están al día" not in h
-        assert "Revisar dudosos" in espera(c.post("/pipeline/jobs/categorize"))
-        assert "Revisar dudosos" not in espera(c.post("/pipeline/jobs/alerts"))
+        assert "Revisar comercios" not in h and "ya están al día" not in h
+        assert "Revisar comercios" in espera(c.post("/pipeline/jobs/categorize"))
+        assert "Revisar comercios" not in espera(c.post("/pipeline/jobs/alerts"))
     conn.close()
 
 

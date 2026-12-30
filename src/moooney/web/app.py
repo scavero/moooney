@@ -1461,11 +1461,14 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             # la categoría actual (si no es Otros) y después las más frecuentes en tu memoria de comercios
             base = [current["category"]] if current["category"] != "Otros" else []
             frecuentes = [r["category"] for r in queries.frequent_categories(conn, limit=6)]
+            if current["category"] is None:  # sin nada que confirmar: las de su signo, con las tuyas delante
+                suyas = [c for c, spec in tx.categories.items() if spec.flow_type == current["flow_type"]]
+                base, frecuentes = [c for c in frecuentes if c in suyas], suyas
             suggestions = [c for c in [*base, *frecuentes] if c in tx.categories and c != "Otros"]
             suggestions = list(dict.fromkeys(suggestions))[:3]
         return render(
             request, conn, "merchants.html", page=pg, mode=mode, q=q or "", category=category or "",
-            summary=queries.merchants_summary(conn), taxonomy=tx,
+            summary=queries.merchants_summary(conn), taxonomy=tx, llm=service.llm_settings_or_none(active().paths),
             recent=queries.recent_for_key(conn, current["key"], limit=3) if current else [],
             open_table=bool(mode != "dudosas" or q or category or page > 1 or current is None),
             queue_current=current, queue_pos=len(queue_rows) - len(pending) + 1, queue_total=len(queue_rows),
@@ -1551,7 +1554,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             request, "partials/merchant_row.html",
             {"request": request, "m": row, "taxonomy": taxonomy(), "saved": 0},
         )
-        resp.headers["X-Toast"] = f"{html.escape(key)}: corrección deshecha"
+        resp.headers["X-Toast"] = cabecera(f"{html.escape(key)}: corrección deshecha")
         return resp
 
     # ---------- asistente ----------
@@ -1873,7 +1876,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         "backup": "Copia de seguridad",
     }
 
-    DUDOSOS = ("Revisar dudosos", "/merchants?mode=dudosas")  # a dónde seguir tras un trabajo que clasifica comercios
+    DUDOSOS = ("Revisar comercios", "/merchants?mode=dudosas")  # a dónde seguir tras un trabajo que clasifica comercios
     CLASIFICAN = {"categorize", "categorize-refresh", "categorize-rebuild", "categorize-retry", "second-opinion", "enrich"}
 
     def job_panel(request: Request, job, *, started: bool = False) -> HTMLResponse:

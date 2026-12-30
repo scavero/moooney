@@ -7,7 +7,7 @@
     <div class="concept" style="margin-top:2px">
       {% if saved %}<span style="color:var(--dominant);font-weight:800">✓ corregido por ti · {{ saved|miles }} mov.</span>
       {% elif mdoubt %}<span class="doubt {{ 'low' if mconf < 0.5 else '' }}">Dudoso ({{ SOURCE_LABEL.get(m.source, m.source) }}, {{ '%.2f'|format(mconf)|replace('.', ',') }})</span>
-      {% else %}{{ SOURCE_LABEL.get(m.source, m.source) }}{% endif %}
+      {% else %}{{ SOURCE_LABEL.get(m.source, m.source) if m.category else 'Sin categoría' }}{% endif %}
       · último <span title="{{ m.last_date }}">{{ m.last_date|fecha if m.last_date else '—' }}</span>
       {% if m.web_summary %} · web ({{ m.web_provider }}): {{ m.web_summary }}{% endif %}
     </div>
@@ -24,12 +24,13 @@
     </form>
   </td>
   <td>
+    {% if not m.category %}<span class="muted">{{ FLOW_LABEL.get(m.flow_type, m.flow_type) }}</span>{% else %}
     <form class="inline-form" hx-post="/merchants/{{ m.key|urlencode }}/category" hx-trigger="change" hx-target="closest tr" hx-swap="outerHTML" style="display:block">
       <input type="hidden" name="category" value="{{ m.category }}">
       <label for="mf-{{ loop.index if loop is defined else m.key|replace(' ', '_') }}" style="position:absolute;left:-9999px">Flujo de {{ m.key|nombre }}</label>
       <select id="mf-{{ loop.index if loop is defined else m.key|replace(' ', '_') }}" name="flow_type" class="quiet muted" title="normalmente lo decide la categoría" style="max-width:none">
         {% for f in taxonomy.flow_types %}<option value="{{ f }}" {{ 'selected' if f == m.flow_type else '' }}>{{ FLOW_LABEL.get(f, f) }}</option>{% endfor %}
       </select>
-    </form>
+    </form>{% endif %}
   </td>
 </tr>

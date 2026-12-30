@@ -22,9 +22,8 @@
 <div class="notice"><strong>{{ pending_files|cuantos('extracto') }}</strong> en la carpeta sin importar. <button class="btn small" hx-post="/pipeline/jobs/ingest" hx-target="#job-panel" hx-swap="innerHTML">Importar</button></div>
 {% endif %}
 {% if status.uncategorized %}
-<div class="notice"><strong>{{ status.uncategorized|cuantos('movimiento') }}</strong> sin categoría. <button class="btn small" hx-post="/pipeline/jobs/categorize" hx-target="#job-panel" hx-swap="innerHTML">Categorizar</button></div>
-{% endif %}
-{% if merchants.dudosas %}
+<div class="notice"><strong>{{ status.uncategorized|cuantos('movimiento') }}</strong> sin categoría. {% if llm and not offline %}<button class="btn small" hx-post="/pipeline/jobs/categorize" hx-target="#job-panel" hx-swap="innerHTML">Categorizar</button>{% else %}<a href="/merchants">Ponérsela por comercio</a>{% endif %}</div>
+{% elif merchants.dudosas %}
 <div class="notice"><strong>{{ merchants.dudosas|cuantos('comercio') }}</strong> sin una categoría clara. <a href="/merchants?mode=dudosas">Revisar</a></div>
 {% endif %}
 

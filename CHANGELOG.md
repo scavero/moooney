@@ -1,5 +1,11 @@
 # Cambios
 
+## Sin publicar
+
+- **Sin categoría también cuenta.** Un movimiento sin categoría suma como gasto o ingreso por su signo hasta que la tenga; en una tarjeta, siempre
+  como gasto. Antes no sumaba, y sin un modelo configurado el Resumen decía que habías gastado 0.
+- *Comercios* enseña también los que no tienen categoría, empezando por los que más dinero mueven, para ponérsela a mano sin modelo.
+
 ## 2.4.0 · 2026-12-30
 
 - **Cuentas en 67 monedas, no solo en euros.** La fija tu primer extracto, y toda la app pasa a usarla: símbolo, decimales y a partir

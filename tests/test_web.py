@@ -357,7 +357,7 @@ def test_lo_que_necesita_quien_navega_con_teclado_o_lector(client):
 
 def test_cola_de_dudosas_y_saltar(client):
     r = client.get("/merchants")
-    assert r.status_code == 200 and "Revisar dudosos" in r.text and "Últimos movimientos" in r.text
+    assert r.status_code == 200 and "Por revisar" in r.text and "Últimos movimientos" in r.text
     assert 'id="todos" >' in r.text  # la tabla, plegada
     assert 'id="todos" open>' in client.get("/merchants?mode=all").text
     first = _dudoso(r.text)
@@ -373,7 +373,7 @@ def test_cola_de_dudosas_y_saltar(client):
         if '<h2 class="key">' not in r.text:
             break
         skip += "|" + _dudoso(r.text)
-    assert "Has saltado" in r.text and "Empezar otra vez" in r.text and "Sin dudosos" not in r.text
+    assert "Has saltado" in r.text and "Empezar otra vez" in r.text and "Nada por revisar" not in r.text
     # etiquetas humanas, nunca identificadores internos
     r = client.get("/transactions")
     # (solo pueden aparecer como value= de un formulario, nunca como texto visible)
@@ -761,7 +761,7 @@ def test_lo_que_no_tiene_categoria_se_avisa(client):
     assert "1 sin categoría, −1.234,50 €, que cuenta por su signo<" in page
     assert "<dt>Concepto</dt><dd>TIENDA INVENTADA</dd>" in page  # entero, para quien no puede ver el `title`
     page = _html(client, "/merchants")
-    assert "1 movimiento sin categoría" in page and "Sin dudosos" not in page
+    assert "1 movimiento sin categoría" in page and "Nada por revisar" not in page
 
 
 def test_busqueda_sin_resultados_lo_dice(client):

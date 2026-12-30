@@ -50,3 +50,33 @@ def test_una_base_de_antes_se_pone_al_dia_al_abrirla(tmp_path):
     c = repo.connect(tmp_path / "x.db")
     assert _flujos(c) == ["expense"]
     c.close()
+
+
+def test_sin_modelo_se_ponen_a_mano_empezando_por_los_que_mas_pesan(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from moooney.config import load_settings
+    from moooney.demo import build_demo
+    from moooney.web.app import create_app
+    from tests.test_periods import REPO_CONFIG
+
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    ajustes = build_demo(tmp_path / "demo", source_config=REPO_CONFIG, months=2)
+    c = repo.connect(load_settings(ajustes).paths.db_path)
+    with c:
+        c.execute("DELETE FROM transactions")
+        c.execute("DELETE FROM merchants")
+    for i, importe in enumerate([-40, -900, 2000]):
+        _mete(c, i, importe)
+    web = TestClient(create_app(ajustes), headers={"Origin": "http://testserver"})
+    assert "Ponérsela por comercio" in web.get("/pipeline").text  # y no un botón que sin modelo no hace nada
+    t = web.get("/merchants").text
+    assert "1 de 3" in t and '<h2 class="key">Tienda 2</h2>' in t and "Confirmar" not in t
+    assert 'name="category" value="Ingresos"' in t and 'name="category" value="Vivienda"' not in t  # se sugiere según su signo
+    assert web.post("/merchants/TIENDA 2/category", data={"category": ["", "Ingresos"]}).status_code == 200
+    t = web.get("/merchants").text
+    assert "1 de 2" in t and '<h2 class="key">Tienda 1</h2>' in t and 'name="category" value="Vivienda"' in t
+    # al deshacerlo vuelve a la cola
+    assert web.post("/merchants/TIENDA 2/category/undo").status_code == 200
+    assert "1 de 3" in web.get("/merchants").text
+    c.close()
