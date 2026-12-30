@@ -39,6 +39,9 @@ def test_payload_con_las_cifras_de_la_app(demo):
     assert all(x["entre"][0] <= x["gasto_previsto"] <= x["entre"][1] for x in nxt)
     for c in payload["categorias"]:  # el comercio que más pesa es de esa misma categoría
         top = c["comercio_principal"]
+        if top is None:  # solo si han devuelto más de lo gastado
+            assert c["importe"] < 0
+            continue
         del_mes = conn.execute("SELECT DISTINCT concept_clean FROM transactions WHERE category = ? AND substr(date, 1, 7) = '2026-10'",
                                (c["categoria"],)).fetchall()
         assert top["comercio"] in {legible(r[0]) for r in del_mes}

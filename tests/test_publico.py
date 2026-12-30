@@ -28,7 +28,7 @@ def test_reglas_locales_van_antes_que_las_generales(tmp_path):
         encoding="utf-8",
     )
     con_local = load_rules(tmp_path / "rules.yaml")
-    assert len(con_local) == 2 and con_local[0].pattern == "GIMNASIO CENTRAL"
+    assert len(con_local) == len(sin_local) + 1 and con_local[0].pattern == "GIMNASIO CENTRAL"
     assert match_rules("GIMNASIO CENTRAL", con_local).category == "Salud"
 
 

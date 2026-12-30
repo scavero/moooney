@@ -71,7 +71,7 @@ Casi todo Bizum recibido devuelve un gasto compartido. Contarlo como ingreso inf
 - **Ante la duda, sin tema.** Se quedan fuera las palabras con varios sentidos («casa», «gas», «coche»), las notas con dos temas y las que pueden ser un
   ingreso o algo compartido («clases de pádel»). La cena de un viaje es del viaje.
 - **Lo compartido es `expense` con importe positivo**, como la devolución de una tienda: resta de su categoría y el ahorro no cambia. Transferencias
-  puede salir en negativo. La previsión lo repite solo si es lo normal de los últimos meses (la mediana), no por una devolución suelta.
+  puede salir en negativo. La previsión no repite la devolución de una tienda, pero sí los Bizum, si son lo normal de los últimos meses (la mediana).
 - **Las reglas están en `categorize/bizum.yaml`**, dentro del paquete, y no en `config/rules.yaml`: quien tiene su copia no las habría recibido. Mandan
   antes las reglas propias.
 - **Al actualizar**, los que ganan tema se vuelven a decidir aunque la clave vieja estuviera corregida a mano: entonces no se podían distinguir. Los que

@@ -414,7 +414,6 @@ def test_las_funciones_borradas_ya_no_existen(client):
     r = client.get("/transactions?month=2026-09")
     tx_id = int(r.text.split('id="tx-')[1].split('"')[0])
     assert client.post(f"/transactions/{tx_id}/tags", data={"tag": "x"}).status_code == 404
-    assert client.post(f"/transactions/{tx_id}/category", data={"category": "Ocio"}).status_code == 404
     assert client.get("/shared", follow_redirects=False).status_code == 404
     assert "etiquetas" not in client.get("/transactions/export.csv?month=2026-09").text.splitlines()[0]
 

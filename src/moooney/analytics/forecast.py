@@ -106,28 +106,31 @@ def recurrentes_por_ver(conn: sqlite3.Connection, as_of: str, flows: tuple[str, 
 
 def variable_al_dia(conn: sqlite3.Connection, history: list[str], keys: set[str], aparte: set[str]) -> dict[tuple[str, str], float]:
     """{(cuenta, categoría): euros al día} de lo que se gasta de media en los meses `history`, sin lo fijo (`keys`) ni las cuentas
-    `aparte` (`en_el_cobro`). Si en una categoría han devuelto más de lo gastado, la mediana de los meses, y solo si también lo dice ella: los
-    Bizum que te devuelven cada mes se repiten; una devolución suelta, no."""
+    `aparte` (`en_el_cobro`). Si en una categoría han devuelto más de lo gastado, nada: una devolución no se repite cada mes. Salvo los
+    Bizum, si es lo normal: quien adelanta las cenas lo hace todos los meses, y sin eso la previsión solo contaría lo que paga."""
     flujos, fijas = (",".join("?" for _ in xs) for xs in (EXPENSE_FLOWS, keys))
     out: dict[tuple[str, str], float] = {}
-    por_mes: dict[str, dict[str, float]] = {}
+    bizum: dict[tuple[str, str], float] = {}
+    bizum_mes: dict[str, dict[str, float]] = {}
     for m in history:
         for r in conn.execute(
-                "SELECT account, COALESCE(category, '(sin categoría)') AS c, -SUM(amount) AS gasto FROM transactions"
+                "SELECT account, COALESCE(category, '(sin categoría)') AS c, -SUM(amount) AS gasto,"
+                " -SUM(CASE WHEN concept_clean LIKE 'BIZUM %' THEN amount ELSE 0 END) AS bizum FROM transactions"
                 f" WHERE date BETWEEN ? AND ? AND flow_type IN ({flujos}) AND COALESCE(concept_clean, '') NOT IN ({fijas}) GROUP BY 1, 2",
                 (*periods.month_bounds(m), *EXPENSE_FLOWS, *keys)):
             if r["account"] not in aparte:
-                k = r["account"], r["c"]
-                al_dia = r["gasto"] / periods.days_in_month(m)
-                out[k] = out.get(k, 0.0) + al_dia / len(history)
-                suyo = por_mes.setdefault(r["c"], dict.fromkeys(history, 0.0))
-                suyo[m] += al_dia
-    parte: dict[str, float] = {}
-    for c, meses in por_mes.items():
-        media, normal = sum(meses.values()) / len(history), median(meses.values())
-        # con uno o dos meses no se sabe qué es lo normal
-        parte[c] = 1.0 if media > 0 else normal / media if len(history) > 2 and normal < 0 and media < 0 else 0.0
-    return {k: v * parte[k[1]] for k, v in out.items() if parte[k[1]]}
+                k, dias = (r["account"], r["c"]), periods.days_in_month(m)
+                out[k] = out.get(k, 0.0) + r["gasto"] / dias / len(history)
+                bizum[k] = bizum.get(k, 0.0) + r["bizum"] / dias / len(history)
+                meses = bizum_mes.setdefault(r["c"], dict.fromkeys(history, 0.0))
+                meses[m] += r["bizum"] / dias
+    total: dict[str, float] = {}
+    for (_c, c), v in out.items():
+        total[c] = total.get(c, 0.0) + v
+    # la mediana, no la media, para que uno suelto y grande no se repita; con uno o dos meses no se sabe qué es lo normal
+    vuelve = {c: normal / (sum(meses.values()) / len(history)) for c, meses in bizum_mes.items()
+              if len(history) > 2 and (normal := median(meses.values())) < 0 and sum(meses.values()) < 0}
+    return {k: v if total[k[1]] > 0 else bizum[k] * vuelve[k[1]] for k, v in out.items() if total[k[1]] > 0 or k[1] in vuelve}
 
 
 def ingreso_al_dia(conn: sqlite3.Connection, history: list[str]) -> dict[str, float]:

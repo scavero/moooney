@@ -23,7 +23,7 @@ def test_constructor_de_concepto_bbva():
     assert bbva("Abono de nómina", "Empresa SL") == "NOMINA EMPRESA SL"
     # y la normalización del Santander los entiende tal cual
     assert clean_concept(bbva("Mercado Ficticio   villaficticia   es", "Pago con tarjeta")) == "MERCADO FICTICIO VILLAFICTICIA ES"
-    assert clean_concept(bbva("Bizum", "Enviado: cena")) == "BIZUM ENVIADO"
+    assert clean_concept(bbva("Bizum", "Enviado: cena")) == "BIZUM ENVIADO RESTAURANTES"
     assert clean_concept(bbva("Adeudo seguros ficticios", "Adeudo nº 1")) == "SEGUROS FICTICIOS"
     assert operation_type(bbva("Adeudo seguros ficticios", "Adeudo nº 1")) == "recibo domiciliado"
     assert operation_type(bbva("X", "Pago con tarjeta")) == "compra con tarjeta"
