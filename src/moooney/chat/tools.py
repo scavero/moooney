@@ -136,7 +136,7 @@ def comercios_top(ctx: Context, args: dict) -> dict:
            f" -SUM(amount) AS t FROM transactions WHERE date BETWEEN ? AND ? AND flow_type IN ({ph})")
     params: list = [first, last, *EXPENSE_FLOWS]
     if cat:
-        sql += " AND lower(category) = lower(?)"
+        sql += " AND lower(COALESCE(category, '(sin categoría)')) = lower(?)"
         params.append(cat)
     sql += f" GROUP BY {COMERCIO} HAVING SUM(amount) < 0 ORDER BY t DESC LIMIT ?"
     params.append(limit)
@@ -353,7 +353,7 @@ def metas(ctx: Context, args: dict) -> dict:
 
 def _categories(conn: sqlite3.Connection) -> list[str]:
     return [r["c"] for r in conn.execute(
-        "SELECT DISTINCT category AS c FROM transactions WHERE category IS NOT NULL ORDER BY c")]
+        "SELECT DISTINCT COALESCE(category, '(sin categoría)') AS c FROM transactions ORDER BY c")]
 
 
 def _category_by_month(conn: sqlite3.Connection, category: str, months: list[str]) -> list[dict]:
@@ -362,7 +362,7 @@ def _category_by_month(conn: sqlite3.Connection, category: str, months: list[str
     ph = ",".join("?" for _ in EXPENSE_FLOWS)
     got = {r["m"]: float(r["g"]) for r in conn.execute(
         f"SELECT substr(date, 1, 7) AS m, -SUM(amount) AS g FROM transactions"
-        f" WHERE date BETWEEN ? AND ? AND flow_type IN ({ph}) AND category = ? GROUP BY m",
+        f" WHERE date BETWEEN ? AND ? AND flow_type IN ({ph}) AND COALESCE(category, '(sin categoría)') = ? GROUP BY m",
         (first, last, *EXPENSE_FLOWS, category))}
     return [{"mes": m, "gasto": _r(got.get(m, 0.0))} for m in months]
 

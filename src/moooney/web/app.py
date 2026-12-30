@@ -1649,7 +1649,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         planned = [(g, goals_mod.plan(g, net, today)) for g in goals]
         sim = {"net": round(net, 2), "month": today[:7],
                "goals": [{"name": g.name, "missing": round(g.missing, 2)} for g in goals]}
-        cut = [c for c in (base.categories if base else []) if c.variable >= monedas.umbral(5)]
+        cut = [c for c in (base.categories if base else []) if c.category != trends_mod.SIN_CATEGORIA and c.variable >= monedas.umbral(5)]
         return dict(base=base, base_net=net, goals=planned, sim=sim, cut_categories=cut, this_month=f"{date.today():%Y-%m}", max_amount=monedas.umbral(goals_mod.MAX_AMOUNT),
                     goal_error=request.query_params.get("error", ""))
 
@@ -1771,8 +1771,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     @app.post("/budgets/propose")
     def budgets_propose(conn: DB, months: Annotated[int, Form()] = 6, cut: Annotated[float, Form()] = 10.0):
         # el formulario pide el recorte en % (10); la analítica lo quiere en tanto por uno (0.10)
-        service.propose_and_save_budgets(conn, active().paths, months=months, cut=cut / 100.0)
-        return RedirectResponse("/budgets", status_code=303)
+        hay = service.propose_and_save_budgets(conn, active().paths, months=months, cut=cut / 100.0)
+        return RedirectResponse("/budgets" if hay else "/budgets?sin_propuesta=1", status_code=303)
 
     @app.post("/budgets/{category}", response_class=HTMLResponse)
     def budget_set(request: Request, conn: DB, category: str, amount: Annotated[str, Form()] = "", month: Annotated[str, Form()] = ""):
@@ -1960,20 +1960,18 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             return save_upload(real.paths.excel_dir, nombre, content, real.profiles, conn)
 
     def importa_subidos(lines: list[str]):
-        a = active()
-        s, p = a.settings, a.paths
-        stages = ["Subir", "Importar movimientos"] + ([] if a.demo else ["Categorizar", "Recalcular avisos"])
+        s, p = state.settings, state.paths  # siempre los del usuario: con su base aún vacía, los activos son los de la demo
+        stages = ["Subir", "Importar movimientos", "Categorizar", "Recalcular avisos"]
 
         def run(log):
             for line in lines:
                 log(line)
             stage(log, "Importar movimientos")
-            service.job_ingest(state.settings, log)
-            if not a.demo:  # en la demo se importa a tu base, pero no se categoriza la de la demo
-                stage(log, "Categorizar")
-                service.job_categorize(s, p, log)
-                stage(log, "Recalcular avisos")
-                service.job_alerts(s, p, log)
+            service.job_ingest(s, log)
+            stage(log, "Categorizar")
+            service.job_categorize(s, p, log)
+            stage(log, "Recalcular avisos")
+            service.job_alerts(s, p, log)
 
         return state.jobs.start("Importar extractos subidos", run, stages=stages, seguir=DUDOSOS)
 

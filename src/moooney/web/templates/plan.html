@@ -17,6 +17,7 @@
   </div>
 </div>
 
+{% if request.query_params.get("sin_propuesta") %}<div class="notice warn section">No hay bastante gasto con categoría para proponerte límites. <a href="/merchants">Pon categoría a tus comercios</a> y vuelve a pedirlo.</div>{% endif %}
 {% include "partials/budgets.html" %}
 
 {# Plegado mientras no se use: con metas guardadas, un error del formulario o al llegar por #metas se abre solo. #}
@@ -84,6 +85,7 @@
     <div>
       <h3 style="margin-bottom:8px">Recortar</h3>
       {% if cut_categories|length > 8 %}<div class="concept" style="margin-bottom:8px">Las 8 mayores de {{ cut_categories|length }} categorías.</div>{% endif %}
+      {% if not cut_categories %}<p class="muted">No hay gasto variable con categoría que recortar. Se la pones en <a href="/merchants">Comercios</a>.</p>{% else %}
       <table data-more="8">
         <tr><th>Categoría</th><th class="num">Al mes</th><th class="num" style="width:120px">Recorte</th></tr>
         {% for c in cut_categories[:8] %}
@@ -97,6 +99,7 @@
         </tr>
         {% endfor %}
       </table>
+      {% endif %}
     </div>
     <div>
       <h3 style="margin-bottom:8px">Dar de baja</h3>

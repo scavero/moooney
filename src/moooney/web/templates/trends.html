@@ -13,8 +13,9 @@
 <details class="card jump" id="trend-reading">
   <summary>
     <span class="jlabel">Lectura</span>
-    {% set suben = tr.trends|rejectattr('estable')|selectattr('change_eur', 'gt', 0)|list|length if tr.total else 0 %}
-    {% set bajan = tr.trends|rejectattr('estable')|selectattr('change_eur', 'lt', 0)|list|length if tr.total else 0 %}
+    {% set con_cat = tr.trends|rejectattr('name', 'equalto', '(sin categoría)')|list if tr.total else [] %}
+    {% set suben = con_cat|rejectattr('estable')|selectattr('change_eur', 'gt', 0)|list|length if tr.total else 0 %}
+    {% set bajan = con_cat|rejectattr('estable')|selectattr('change_eur', 'lt', 0)|list|length if tr.total else 0 %}
     <strong class="jvalue">{{ suben }} {{ 'sube' if suben == 1 else 'suben' }}</strong>
     <span class="concept">y {{ bajan }} {{ 'baja' if bajan == 1 else 'bajan' }}: qué viene y dónde mirar</span>
   </summary>

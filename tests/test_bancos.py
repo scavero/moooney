@@ -454,3 +454,13 @@ def test_al_azar_o_se_lee_bien_o_se_avisa(semilla):
         elif not dudas and not c["descuadres"]:
             assert indetectable, (fichero.decode(), leido)  # signo al revés sin saldo: la página pide mirarlo
     assert bien >= 45
+
+
+def test_web_el_primer_extracto_ya_se_categoriza(web):
+    """Con la base vacía se enseña la demo, y el primer extracto se quedaba sin categorizar ni avisos hasta pulsar un botón."""
+    c, s = web
+    destino = c.post("/pipeline/upload", files=[("files", ("a.csv", IRLANDES.replace(b"INVENTED GROCER", b"MERCADONA"), "text/csv"))]).headers["HX-Redirect"]
+    c.post(destino, data={**_formulario(c.get(destino).text), "cuenta": "Irlanda"})
+    _espera(c)
+    with repo.connect(s.paths.db_path) as conn:
+        assert "Alimentacion" in {cat for (cat,) in conn.execute("SELECT category FROM transactions")}

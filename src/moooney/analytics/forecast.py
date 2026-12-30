@@ -130,7 +130,7 @@ def ingreso_al_dia(conn: sqlite3.Connection, history: list[str]) -> dict[str, fl
     for m in history:
         for r in conn.execute(
                 "SELECT account, SUM(amount) AS entra FROM transactions WHERE date BETWEEN ? AND ? AND flow_type = 'income'"
-                " AND COALESCE(subcategory, '') != 'nomina'"
+                " AND COALESCE(subcategory, '') != 'nomina' AND category IS NOT NULL"  # sin categoría puede ser la nómina, y contaría dos veces
                 " AND COALESCE(concept_clean, '') NOT IN (SELECT key FROM recurring WHERE flow_type = 'income') GROUP BY 1",
                 periods.month_bounds(m)):
             out.setdefault(r["account"], {})[m] = r["entra"] / periods.days_in_month(m)

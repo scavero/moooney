@@ -68,6 +68,13 @@ Cada movimiento lleva un `flow_type`, que decide cómo cuenta:
 | `investment` | aportación a un fondo | Ahorro, no gasto |
 | `card_settlement` | cobro mensual de la tarjeta | Gasto, salvo si has importado las compras de esa tarjeta |
 
+Mientras un movimiento no tiene categoría, cuenta por su signo: `income` si entra en una cuenta, `expense` si sale o si es de una
+tarjeta. Lo pone la propia base (disparadores de `db/schema.sql`), entre por donde entre.
+
+Después, `repo.flujos_sin_categoria` aparta lo que los demás movimientos dejan claro que no es gasto ni ingreso: el mismo importe que sale de
+una cuenta y entra en otra en tres días (traspaso) y lo que entra en una tarjeta sin ser de un comercio donde has comprado (su pago). «DEVOLUCION X»
+resta del gasto si hay compras en X.
+
 ## Cálculos
 
 - **Mes en curso y meses completos.** Las medias y comparaciones usan solo meses completos. Lo que es de hoy (saldo, previsión)

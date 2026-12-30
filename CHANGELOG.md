@@ -1,10 +1,17 @@
 # Cambios
 
-## Sin publicar
+## 2.5.0 · 2026-12-30
 
-- **Sin categoría también cuenta.** Un movimiento sin categoría suma como gasto o ingreso por su signo hasta que la tenga; en una tarjeta, siempre
-  como gasto. Antes no sumaba, y sin un modelo configurado el Resumen decía que habías gastado 0.
+- **Sin categoría también cuenta.** Un movimiento sin categoría suma como gasto o ingreso por su signo hasta que la tenga. Antes no sumaba, y sin
+  un modelo configurado el Resumen decía que habías gastado 0.
+- No cuentan dos veces, aunque no tengan categoría: un traspaso entre dos cuentas tuyas, el pago de la tarjeta y su cobro en el banco. Lo devuelto
+  por un comercio resta del gasto.
 - *Comercios* enseña también los que no tienen categoría, empezando por los que más dinero mueven, para ponérsela a mano sin modelo.
+- El primer extracto ya se categoriza solo; antes había que pulsar un botón.
+- «Pago con tarjeta en X» y «Compra tarj. 1234 X» se reconocen como X. Antes todas esas compras quedaban en un mismo comercio, «Con».
+- Las devoluciones en inglés, francés, alemán e italiano van con su comercio.
+- Con más de una cuarta parte del dinero sin categoría no hay nota de solvencia: se dice qué falta.
+- *Plan* avisa cuando no puede proponer límites, en vez de volver a la misma página.
 
 ## 2.4.0 · 2026-12-30
 

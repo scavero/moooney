@@ -51,10 +51,9 @@ def apply_merchant_memory(conn: sqlite3.Connection) -> int:
               AND transactions.category IS NULL AND m.category IS NOT NULL
             """
         )
-    if cur.rowcount:
-        from moooney.db import repo
+    from moooney.db import repo
 
-        repo.mark_card_settlements(conn)  # puede haber entrado una liquidación de tarjeta
+    repo.mark_card_settlements(conn)  # puede haber entrado una liquidación de tarjeta, y lo que sigue sin categoría ya tiene su clave
     return cur.rowcount
 
 

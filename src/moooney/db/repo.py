@@ -57,6 +57,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     # los que entraron antes de contar por su signo: al vaciarles otra vez el flujo, lo rellena el disparador
     if conn.execute("SELECT 1 FROM transactions WHERE flow_type IS NULL LIMIT 1").fetchone():
         conn.execute("UPDATE transactions SET flow_type = NULL WHERE flow_type IS NULL")
+        flujos_sin_categoria(conn)
 
 
 # ---------- imports ----------
@@ -354,6 +355,50 @@ def cobros_sin_detalle(conn: sqlite3.Connection) -> list[tuple[str, str, set[str
             for f, suyas, _ in _cobros(conn) if f["flow_type"] != COVERED_FLOW and suyas]
 
 
+DIAS_TRASPASO = 3  # lo que tarda una transferencia entre dos bancos con un fin de semana por medio
+
+
+def flujos_sin_categoria(conn: sqlite3.Connection) -> None:
+    """Cómo cuenta lo que aún no tiene categoría. La base ya le ha puesto el flujo de su signo (schema.sql); aquí se corrige lo que el
+    resto de movimientos deja claro que no es gasto ni ingreso, y se recalcula entero cada vez:
+
+    - un importe que sale de una cuenta y entra igual en otra a los pocos días es un traspaso;
+    - «DEVOLUCION X» resta del gasto si hay compras en X; en una tarjeta, también lo que abona el propio X;
+    - lo demás que entra en una tarjeta es su pago: ni ingreso ni gasto. Restarlo dejaría la tarjeta a cero cada mes.
+
+    shortcut: dos movimientos ajenos entre sí del mismo importe, en dos cuentas y en tres días, se toman por un traspaso; el ahorro no
+    cambia, y se corrige al ponerles categoría."""
+    from moooney.categorize.normalize import operation_type
+
+    filas = conn.execute(
+        "SELECT id, date, amount, account, concept, concept_clean AS k, flow_type, category FROM transactions"
+        " WHERE flow_type = 'transfer_internal' OR (category IS NULL AND flow_type IN ('expense', 'income')) ORDER BY category IS NULL, date, id").fetchall()
+    if not any(f["category"] is None for f in filas):
+        return
+    con_compras = {k for k, in conn.execute("SELECT DISTINCT concept_clean FROM transactions WHERE amount < 0 AND concept_clean IS NOT NULL")}
+    quiero: dict[int, str] = {}
+    entradas: dict[int, list[sqlite3.Row]] = {}
+    for f in filas:
+        tarjeta, base = f["account"].startswith(CARD_ACCOUNT_PREFIX), (f["k"] or "").removeprefix("DEVOLUCION ")
+        devuelto = f["amount"] > 0 and base in con_compras and (tarjeta or base != f["k"])
+        if f["category"] is None:
+            quiero[f["id"]] = "expense" if f["amount"] < 0 or devuelto else "transfer_internal" if tarjeta else "income"
+        if f["amount"] > 0 and not devuelto:
+            entradas.setdefault(round(f["amount"] * 100), []).append(f)
+    for f in filas:
+        if f["amount"] >= 0 or operation_type(f["concept"]) in ("compra con tarjeta", "bizum"):
+            continue
+        dia, posibles = date.fromisoformat(f["date"]), entradas.get(round(-f["amount"] * 100), [])
+        cerca = [(abs((date.fromisoformat(e["date"]) - dia).days), i) for i, e in enumerate(posibles) if e["account"] != f["account"]]
+        if cerca and min(cerca)[0] <= DIAS_TRASPASO:
+            for x in (f, posibles.pop(min(cerca)[1])):
+                if x["category"] is None:
+                    quiero[x["id"]] = "transfer_internal"
+    if cambios := [(quiero[f["id"]], f["id"]) for f in filas if f["category"] is None and quiero[f["id"]] != f["flow_type"]]:
+        with conn:
+            conn.executemany("UPDATE transactions SET flow_type = ? WHERE id = ?", cambios)
+
+
 def mark_card_settlements(conn: sqlite3.Connection) -> int:
     """Las liquidaciones de tarjeta cuyas compras ya están importadas dejan de ser gasto.
 
@@ -365,7 +410,10 @@ def mark_card_settlements(conn: sqlite3.Connection) -> int:
     """
     from moooney.analytics.periods import add_days
 
-    cambios = []
+    flujos_sin_categoria(conn)
+    # el mismo pago, visto desde el extracto de la tarjeta: entra en ella y no resta de lo comprado
+    cambios = [(COVERED_FLOW, i) for i, in conn.execute(
+        "SELECT id FROM transactions WHERE flow_type = 'card_settlement' AND amount > 0 AND account LIKE ?", (CARD_ACCOUNT_PREFIX + "%",))]
     for f, suyas, cuadra in _cobros(conn):
         desde, hasta = add_days(f["date"], -30), add_days(f["date"], -3)
         quiero = COVERED_FLOW if cuadra or any(r["lo"] <= desde and r["hi"] >= hasta for r in suyas) else "card_settlement"

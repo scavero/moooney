@@ -106,10 +106,11 @@ sin tilde y se enseñan con ella.
 - **Movimientos**: filtros por periodo (mes, trimestre, año o un rango de fechas), categoría, flujo, cuenta y texto, totales del filtro; la
   categoría se corrige en la propia fila; **Exportar CSV** descarga el filtro completo listo
   para Excel. Con varios bancos, el saldo del resumen es la suma del último saldo de cada cuenta.
-- **Comercios**: la **cola de revisión** es la página. Cada clave dudosa (las que importan primero: dos o más
-  movimientos o 30 € o más) aparece como titular con su evidencia (los últimos movimientos, la categoría actual
+- **Comercios**: la **cola de revisión** es la página. Cada clave dudosa o sin categoría (las que importan primero: dos o más
+  movimientos o 30 € o más; dentro de ellas, de más a menos dinero) aparece como titular con su evidencia (los últimos movimientos, la categoría actual
   con su confianza y lo que dice la web), tres sugerencias con tecla (1-3), Enter para confirmar y S para
-  saltar. Una corrección se aplica a todos los movimientos del comercio para siempre. La tabla completa de
+  saltar. Una corrección se aplica a todos los movimientos del comercio para siempre. **Sin modelo**, así se
+  le pone categoría a todo; mientras tanto, lo que sale cuenta como gasto y lo que entra como ingreso. La tabla completa de
   claves, con fuente, confianza y filtros, queda plegada debajo. Antes de revisar a mano, *Importar* ofrece
   **Reintentar dudosas** (se vuelve a preguntar al modelo con el tipo de operación y el resumen web) y
   **Segunda opinión** (el modelo de texto revisa por lotes y solo sustituye si está seguro). En **Tus reglas**

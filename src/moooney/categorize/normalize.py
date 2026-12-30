@@ -17,7 +17,7 @@ import re
 import unicodedata
 
 # Sube cuando cambia la forma de las claves: las bases ya cargadas se recalculan solas (keys.py).
-KEYS_VERSION = 8
+KEYS_VERSION = 9
 SALT_ENV = "MOOONEY_PARTY_SALT"
 
 # Prefijos de operación que no identifican al comercio. Se prueban en orden
@@ -66,7 +66,10 @@ FALLBACK_KEY = "SIN CLAVE"
 PEAJE = "PEAJE DE AUTOPISTA"  # todos los tramos: dos iguales el mismo día suelen ser la ida y la vuelta
 
 # Lo que el banco antepone al concepto original cuando devuelve el dinero: la clave es «DEVOLUCION <comercio>».
-_DEVOLUCION = ("DEVOLUCION DE ", "DEVOLUCION ", "ANULACION DE ", "ANULACION ")
+# «REEMBOLSO» no está: suele ser el rescate de un fondo. Va aquí y no en ingest/operaciones.py porque cambiar el concepto guardado
+# cambia su huella, y al volver a subir un extracto saldría repetido.
+_DEVOLUCION = ("DEVOLUCION DE ", "DEVOLUCION ", "ANULACION DE ", "ANULACION ",
+               "REFUND FROM ", "REFUND ", "REMBOURSEMENT ", "ERSTATTUNG ", "RIMBORSO ")
 
 # Tipo de operación según el prefijo del concepto. Se pierde al construir la clave,
 # pero es una pista fuerte para el modelo: un recibo domiciliado rara vez es ocio.
@@ -102,7 +105,15 @@ def _upper_sin_acentos(texto: str) -> str:
     return "".join(c for c in nfkd if not unicodedata.combining(c))
 
 
+# «PAGO CON TARJETA EN X», «COMPRA TARJ. 1234 X»: la tarjeta va delante del comercio, no detrás, y no lo corta (`_CUT_MARKERS`).
+_CON_TARJETA = re.compile(r"^(?:COMPRA|PAGO)(?: CON)?(?: LA)? TARJ(?:ETA)?\b(?:[ .:]*[\d*X]*\d[\d*X]*)?[ .:]*(?:EN )?(?=[A-Z\d])")
+# El cobro mensual de la tarjeta, sin nada detrás que sea un comercio: «CARGO TARJETA VISA 1234», «CREDIT CARD PAYMENT».
+_LIQUIDACION = re.compile(r"^(?:(?=.*\b(?:TARJETAS?|VISA|MASTERCARD)\b)(?:CARGO|LIQUIDACION|RECIBO|ADEUDO|PAGO)(?: MENSUAL)?(?: DE)?(?: LAS?)?(?: (?:TARJETAS?|VISA|MASTERCARD|DE|CREDITO))+[ \d*.X/-]*$"
+                          r"|CREDIT ?CARD (?:PAYMENT|BILL|AUTOPAY)\b|KREDITKARTENABRECHNUNG\b)")
+
+
 def _strip_prefixes(texto: str) -> str:
+    texto = _CON_TARJETA.sub("", texto)
     changed = True
     while changed:
         changed = False
@@ -268,6 +279,8 @@ def _family_key(texto: str, original: str) -> str | None:
     if texto.startswith("LIQUIDACION") and "TARJETAS DE CREDITO" in texto:
         # el Santander liquida la tarjeta del Vía-T igual que las demás; su contrato es del producto 532
         return "LIQUIDACION DE TELEPEAJE" if re.search(r"CONTRATO \d{4} \d{4} 532 ", texto) else "LIQUIDACION DE TARJETAS DE CREDITO"
+    if _LIQUIDACION.match(original):
+        return "LIQUIDACION DE TARJETAS DE CREDITO"
     if texto.startswith("RETIRADA DE EFECTIVO") or texto.startswith("REINTEGRO"):
         return "RETIRADA DE EFECTIVO EN CAJERO"
     if texto.startswith("INGRESO EN CAJERO"):

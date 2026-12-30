@@ -32,6 +32,7 @@ CURVAS: dict[str, list[tuple[float, float]]] = {
 }
 UMBRALES = {
     "min_meses": 3,  # meses completos sin hueco para dar nota
+    "max_sin_categoria": 0.25,  # parte del dinero movido: con más, un traspaso o una inversión sin categoría falsean la nota
     "max_peso_faltante": 30,  # si faltan factores que pesan más, no hay nota
     "tope_colchon": 64,  # saldo < 1 mes de gasto
     "tope_incidencia": 59,  # cierre negativo o comisión de penalización en los 6 últimos meses
@@ -467,9 +468,17 @@ def _entradas(conn: sqlite3.Connection, as_of: str, first: str | None) -> tuple[
     }
 
 
+def _sin_categoria(conn: sqlite3.Connection, ms: list[MonthSummary]) -> float:
+    """Qué parte del dinero que entra y sale en esos meses no tiene categoría."""
+    return conn.execute(
+        "SELECT COALESCE(SUM(CASE WHEN category IS NULL THEN ABS(amount) END) / SUM(ABS(amount)), 0) FROM transactions"
+        " WHERE flow_type != 'transfer_internal' AND date BETWEEN ? AND ?",
+        (periods.month_bounds(ms[0].month)[0], periods.month_bounds(ms[-1].month)[1])).fetchone()[0]
+
+
 def _score(conn: sqlite3.Connection, as_of: str, first: str | None) -> Solvencia | None:
     ms, kw = _entradas(conn, as_of, first)
-    return score_from(ms, **kw) if kw else None
+    return score_from(ms, **kw) if kw and _sin_categoria(conn, ms) <= UMBRALES["max_sin_categoria"] else None
 
 
 def _fin_mes_anterior(month: str) -> str:
@@ -492,6 +501,8 @@ def faltan(conn: sqlite3.Connection, as_of: str, first: str | None) -> list[str]
     ms, kw = _entradas(conn, as_of, first)
     if not kw:
         return [f"Faltan datos: hacen falta al menos {UMBRALES['min_meses']} meses completos (hay {len(ms)})"]
+    if (parte := _sin_categoria(conn, ms)) > UMBRALES["max_sin_categoria"]:
+        return [f"El {_pct(parte)} del dinero que has movido no tiene categoría: pónsela en Comercios para ver la nota"]
     factores, _ = _factores(ms, kw["balance"], kw["neg_close_months"], kw["penalty_fee_months"],
                             kw["nomina_by_month"], kw["has_balance_accounts"], kw["bizum_by_month"], {}, kw["deuda"])
     return ["Datos insuficientes", *[f"{f.label}: {f.detail}" for f in factores if f.points is None]]

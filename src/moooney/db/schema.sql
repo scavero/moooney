@@ -91,7 +91,8 @@ CREATE TABLE IF NOT EXISTS llm_calls (
 );
 
 -- Un movimiento sin categoría cuenta por su signo hasta que la tenga. Está aquí, y no en cada sentencia que deja el flujo vacío, para que
--- ninguna suma pueda perderlo. En una tarjeta lo que entra es una devolución o su pago: resta gasto, no es un ingreso.
+-- ninguna suma pueda perderlo. En una tarjeta nada es un ingreso. Los traspasos y los pagos de tarjeta los aparta después
+-- `repo.flujos_sin_categoria`, que necesita ver los demás movimientos.
 CREATE TRIGGER IF NOT EXISTS flujo_al_entrar AFTER INSERT ON transactions WHEN NEW.flow_type IS NULL BEGIN
     UPDATE transactions SET flow_type = CASE WHEN amount > 0 AND account NOT LIKE 'tarjeta%' THEN 'income' ELSE 'expense' END WHERE id = NEW.id;
 END;

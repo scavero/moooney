@@ -270,7 +270,7 @@ def top_merchant_insight(conn: sqlite3.Connection, month: str, report: MetricsRe
     row = conn.execute(
         f"SELECT {COMERCIO} AS k, SUM(amount < 0) AS n, -SUM(amount) AS t FROM transactions"
         f" WHERE date BETWEEN ? AND ? AND flow_type IN ({ph})"
-        f" AND category NOT IN ('Vivienda', 'Tarjeta de credito', 'Transferencias')"
+        f" AND COALESCE(category, '') NOT IN ('Vivienda', 'Tarjeta de credito', 'Transferencias')"
         f" GROUP BY {COMERCIO} HAVING SUM(amount) < 0 ORDER BY t DESC LIMIT 1",
         (first, last, *EXPENSE_FLOWS),
     ).fetchone()

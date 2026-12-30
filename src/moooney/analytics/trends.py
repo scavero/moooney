@@ -36,6 +36,7 @@ BACKTEST = 6       # meses que se predicen para medir el error; con dos años de
 T80 = {3: 1.64, 4: 1.53, 5: 1.48, 6: 1.44, 12: 1.36}  # t de Student del 80 % según cuántos errores se han medido: con pocos, más margen
 STEP_MIN_PCT, STEP_MIN_EUR = 0.20, 15.0   # un escalón más pequeño no se cuenta
 ODD_MIN_PCT, ODD_MIN_EUR = 0.30, 30.0     # ni un mes raro
+SIN_CATEGORIA = "(sin categoría)"
 MESES = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
          "noviembre", "diciembre")
 
@@ -245,9 +246,14 @@ def describe(t: Trend) -> str:
     return "; ".join(parts)
 
 
+def con_categoria(trends: list[Trend]) -> list[Trend]:
+    """Lo que está sin categoría cuenta en el total, pero no es un gasto del que se pueda decir que sube o que hay que mirarlo."""
+    return [t for t in trends if t.name != SIN_CATEGORIA]
+
+
 def cambian(trends: list[Trend]) -> list[Trend]:
     """Las que no están estables, en el orden que traen (queries.trends_analysis: por euros de cambio)."""
-    return [t for t in trends if not t.estable]
+    return [t for t in con_categoria(trends) if not t.estable]
 
 
 def frase_ahorro(track: dict) -> str:
@@ -285,6 +291,7 @@ def frases(total: Trend, trends: list[Trend]) -> dict[str, list[str]]:
             " Es tan irregular que no se puede prever." if error >= 1
             else f" Es un gasto muy irregular: al preverlo, el error habitual es del {error * 100:.0f} %." if error > 0.30 else "")
 
+    trends = con_categoria(trends)
     cambian = [t for t in trends if t.step or not t.estable][:4]
     meses = {int(m[5:7]) for m, *_ in total.forecast}
     picos = [f"**{t.name}**: suele tener pico en {MESES[c - 1]}, un {p * 100:.0f} % por encima de su media."
@@ -295,7 +302,8 @@ def frases(total: Trend, trends: list[Trend]) -> dict[str, list[str]]:
         "Lo que está cambiando": [cambio(total), *(cambio(t) for t in cambian)],
         "Lo que viene": [f"**Gasto total previsto**: {previsto}.", *(picos or ["Ninguna categoría tiene un pico de temporada en esos meses."])],
         "Dónde mirar": [f"**{t.name}**: {eur(t.level)} al mes en los {12 if t.yearly else 3} últimos meses. El {t.core * 100:.0f} % va a comercios a los que "
-                        "vuelves casi todos los meses; el resto son compras puntuales." for t in puntual] or ["Todo tu gasto va a comercios a los que vuelves casi todos los meses."],
+                        "vuelves casi todos los meses; el resto son compras puntuales." for t in puntual] or ["Todo tu gasto va a comercios a los que vuelves casi todos los meses." if trends
+                                            else "Pon categoría a tus comercios para ver en qué se te va."],
     }
 
 

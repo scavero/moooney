@@ -31,7 +31,7 @@ def build_payload(conn: sqlite3.Connection, month: str | None = None) -> dict:
     s, (cambios, frente_a) = report.summary, cambio_del_mes(conn, report)  # la misma comparación que el Resumen
     principal: dict[str, dict] = {}
     for r in top_merchants_between(conn, *periods.month_bounds(m), limit=-1):  # -1: sin límite
-        principal.setdefault(r["category"], {"comercio": legible(r["key"]), "importe": redondea(r["total"])})
+        principal.setdefault(r["category"] or "(sin categoría)", {"comercio": legible(r["key"]), "importe": redondea(r["total"])})
     payload: dict = {
         "mes": m,
         "datos_hasta": as_of,

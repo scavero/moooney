@@ -191,6 +191,9 @@ def detect_recurring(conn: sqlite3.Connection, as_of: str) -> list[RecurringItem
     series: dict[str, list[sqlite3.Row]] = {}
     for r in rows:
         series.setdefault(r["k"], []).append(r)
+    for k, txs in series.items():  # sin categoría, un mismo nombre puede tener cargos y abonos: la serie es la de lo más frecuente
+        if len(flujos := Counter(t["flow_type"] for t in txs if t["category"] is None)) > 1:
+            series[k] = [t for t in txs if t["category"] is not None or t["flow_type"] == flujos.most_common(1)[0][0]]
 
     # si su último cobro ya se cuenta compra a compra (hay extracto de la tarjeta), esperarlo sería contarlas dos veces
     cubiertas = {k for k, flujo, _ in conn.execute(

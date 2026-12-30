@@ -414,8 +414,8 @@ def transactions_totals(conn: sqlite3.Connection, *, month=None, category=None, 
         f"""
         SELECT COALESCE(SUM(CASE WHEN t.flow_type = 'income' THEN t.amount END), 0) AS income,
                COALESCE(-SUM(CASE WHEN t.flow_type IN ({ph}) THEN t.amount END), 0) AS expenses,
-               COUNT(*) AS n, COUNT(*) - COUNT(t.category) AS sin_n,
-               COALESCE(SUM(CASE WHEN t.category IS NULL THEN t.amount END), 0) AS sin_total,
+               COUNT(*) AS n, COUNT(CASE WHEN t.category IS NULL AND t.flow_type IN ('expense', 'income') THEN 1 END) AS sin_n,
+               COALESCE(SUM(CASE WHEN t.category IS NULL AND t.flow_type IN ('expense', 'income') THEN t.amount END), 0) AS sin_total,
                COUNT(CASE WHEN t.flow_type NOT IN ('income', {ph}) THEN 1 END) AS fuera_n,
                COALESCE(SUM(CASE WHEN t.flow_type NOT IN ('income', {ph}) THEN t.amount END), 0) AS fuera_total,
                COUNT(CASE WHEN t.flow_type = 'card_settlement_covered' THEN 1 END) AS fuera_tarjeta
@@ -471,7 +471,8 @@ def income_sources(conn: sqlite3.Connection, first: str, last: str) -> list[dict
     """Ingresos entre dos fechas por categoría y subcategoría, de mayor a menor."""
     return [dict(r) for r in conn.execute(
         """
-        SELECT COALESCE(category, '(sin categoría)') AS category, COALESCE(subcategory, 'sin detalle') AS sub, SUM(amount) AS total
+        SELECT COALESCE(category, '(sin categoría)') AS category, 
+               CASE WHEN category IS NULL THEN '(sin categoría)' ELSE COALESCE(subcategory, 'sin detalle') END AS sub, SUM(amount) AS total
         FROM transactions
         WHERE date BETWEEN ? AND ? AND flow_type = 'income'
         GROUP BY 1, 2 HAVING ROUND(total, 2) != 0

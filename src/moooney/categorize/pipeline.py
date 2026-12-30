@@ -285,6 +285,7 @@ def apply_refunds(conn: sqlite3.Connection) -> int:
             repo.propagate_to_transactions(conn, key=r["key"], category=r["category"], subcategory=r["subcategory"],
                                            flow_type=r["flow_type"], confidence=1.0)
     conn.commit()
+    repo.flujos_sin_categoria(conn)  # ponerle categoría a uno cambia cómo cuentan su devolución o la otra mitad del traspaso
     return len(rows)
 
 
