@@ -28,8 +28,7 @@ month will end and which bills have gone up. Nothing leaves your computer unless
 made-up data.
 
 > [!NOTE]
-> **English is nearly there.** Once installed, press *English* at the top: every page is ready. The category names and the
-> online demo are still in Spanish.
+> moooney starts in Spanish: once installed, press *English* at the top. The online demo is still in Spanish.
 
 <img src="docs/img/tira-saldo.svg" width="100%" alt="">
 
@@ -138,8 +137,6 @@ More in the [guide](docs/GUIA.md#privacidad), in Spanish.
 
 ## Limits
 
-- English is nearly there: every page is translated (switch in *Ajustes*, settings), but the category names are still in
-  Spanish.
 - Santander and BBVA (Spain) are tested with real statements. Any other bank is read and checked when you import it: the
   first time, look at it before you accept.
 - One currency per installation, set by your first statement. A statement in another one is rejected rather than added up

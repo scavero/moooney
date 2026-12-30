@@ -136,8 +136,9 @@ sin tilde y se enseñan con ella.
 
 ## Idioma
 
-En *Ajustes*, «Idioma»: castellano o inglés. En inglés están todas las páginas, con sus cifras y fechas, y *Pregunta*
-responde también en inglés; los nombres de las categorías siguen en castellano. Vale para toda la instalación; también se puede fijar con
+En *Ajustes*, «Idioma»: castellano o inglés. Cambian las páginas, las cifras, las fechas y los nombres de
+las categorías, y *Pregunta* responde en ese idioma. Las categorías que añadas tú se ven como las escribas. En los ficheros que descargas
+(CSV, QIF) las categorías van siempre en castellano, para que otros programas las reconozcan aunque cambies de idioma. Vale para toda la instalación; también se puede fijar con
 `MOOONEY_IDIOMA=en`.
 
 ## Privacidad

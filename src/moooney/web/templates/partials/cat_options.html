@@ -4,13 +4,13 @@
    veces más y el móvil tardaba el triple en ponerla. #}
 {% macro cat_actual(taxonomy, category, subcategory) %}
 {% if not category %}<option value="" selected disabled>{{ _('Sin categoría…') }}</option>
-{% elif category in taxonomy.categories and subcategory in taxonomy.categories[category].subcategories %}<option value="{{ category }}|{{ subcategory }}" selected>{{ category }} → {{ subcategory }}</option>
-{% else %}<option value="{{ category }}" selected>{{ _('{categoría} (sin subcategoría)', categoría=category) }}</option>{% endif %}
+{% elif category in taxonomy.categories and subcategory in taxonomy.categories[category].subcategories %}<option value="{{ category }}|{{ subcategory }}" selected>{{ category|categoria }} → {{ subcategory|categoria }}</option>
+{% else %}<option value="{{ category }}" selected>{{ _('{categoría} (sin subcategoría)', categoría=category|categoria) }}</option>{% endif %}
 {% endmacro %}
 {% macro cat_plantilla(taxonomy) %}
 <template id="cat-lista">
 {% for c, spec in taxonomy.categories.items() %}
-<optgroup label="{{ c }}" data-cat="{{ c }}">{% for s in spec.subcategories %}<option value="{{ c }}|{{ s }}">{{ c }} → {{ s }}</option>{% endfor %}</optgroup>
+<optgroup label="{{ c|categoria }}" data-cat="{{ c }}">{% for s in spec.subcategories %}<option value="{{ c }}|{{ s }}">{{ c|categoria }} → {{ s|categoria }}</option>{% endfor %}</optgroup>
 {% endfor %}
 </template>
 {% endmacro %}

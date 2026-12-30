@@ -35,7 +35,7 @@
     </div>
     <div>
       <h3>{{ _('Categoría actual') }}</h3>
-      <div class="queue-cat">{{ qc.category or _('Sin categoría') }}</div>
+      <div class="queue-cat">{{ qc.category|categoria or _('Sin categoría') }}</div>
       {% if qc.category %}<div class="doubt {{ 'low' if qconf < 0.5 else '' }}">{{ _('Dudoso: {origen}, confianza {n}', origen=_(SOURCE_LABEL.get(qc.source, qc.source)), n=qconf|numero(2)) }}</div>{% endif %}
       {% if qc.web_summary %}<div class="concept" style="margin-top:12px">{{ _('La web dice:') }}<br><em style="color:var(--ink);font-size:14px">{{ qc.web_summary }}</em></div>{% endif %}
     </div>
@@ -46,14 +46,14 @@
     {# hidden primero: el botón pulsado (o el select) va después y es el valor que se queda #}
     <input type="hidden" name="category" value="">
     {% for c in queue_suggestions %}
-    <button class="btn sug {{ 'on' if c == qc.category else '' }}" type="submit" name="category" value="{{ c }}" accesskey="{{ loop.index }}"><kbd>{{ loop.index }}</kbd>{{ c }}</button>
+    <button class="btn sug {{ 'on' if c == qc.category else '' }}" type="submit" name="category" value="{{ c }}" accesskey="{{ loop.index }}"><kbd>{{ loop.index }}</kbd>{{ c|categoria }}</button>
     {% endfor %}
     <label for="queue-other" style="position:absolute;left:-9999px">{{ _('Otra categoría') }}</label>
     <select id="queue-other" onchange="this.form.querySelector('input[type=hidden][name=category]').value = this.value; this.form.requestSubmit()">
       <option value="">{{ _('Otra categoría…') }}</option>
-      {% for c in taxonomy.categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+      {% for c in taxonomy.categories %}<option value="{{ c }}">{{ c|categoria }}</option>{% endfor %}
     </select>
-    {% if qc.category %}<button class="btn primary confirm" type="submit" name="category" value="{{ qc.category }}" title="{{ _('Enter') }}">{{ _('Confirmar {categoría}', categoría=qc.category) }} <kbd>↵</kbd></button>{% endif %}
+    {% if qc.category %}<button class="btn primary confirm" type="submit" name="category" value="{{ qc.category }}" title="{{ _('Enter') }}">{{ _('Confirmar {categoría}', categoría=qc.category|categoria) }} <kbd>↵</kbd></button>{% endif %}
     <a class="btn ghost skip" hx-boost="false" href="/merchants?mode={{ mode }}&queue={{ queue_mode }}&skip={{ (skip ~ '|' ~ qc.key)|urlencode }}" accesskey="s">{{ _('Saltar') }} <kbd>S</kbd></a>
   </form>
   <div class="concept" style="margin-top:12px">{{ _('Una corrección se aplica a todos los movimientos del comercio y no se vuelve a tocar.') }}</div>
@@ -96,7 +96,7 @@
       <input type="hidden" name="mode" value="{{ mode }}">
       <label for="m-cat" style="position:absolute;left:-9999px">{{ _('Categoría') }}</label>
       <select id="m-cat" name="category"><option value="">{{ _('Todas las categorías') }}</option>
-        {% for c in taxonomy.categories %}<option value="{{ c }}" {{ 'selected' if c == category else '' }}>{{ c }}</option>{% endfor %}</select>
+        {% for c in taxonomy.categories %}<option value="{{ c }}" {{ 'selected' if c == category else '' }}>{{ c|categoria }}</option>{% endfor %}</select>
       <label for="m-q" style="position:absolute;left:-9999px">{{ _('Buscar comercio') }}</label>
       <input id="m-q" type="search" name="q" value="{{ q }}" placeholder="{{ _('Buscar comercio') }}">
     </form>
@@ -145,7 +145,7 @@
     <label for="r-target" style="position:absolute;left:-9999px">{{ _('Categoría') }}</label>
     <select id="r-target" name="target" required>
       {% for c, spec in taxonomy.categories.items() %}
-      <optgroup label="{{ c }}">{% for s in spec.subcategories %}<option value="{{ c }}|{{ s }}">{{ c }} → {{ s }}</option>{% endfor %}</optgroup>
+      <optgroup label="{{ c|categoria }}">{% for s in spec.subcategories %}<option value="{{ c }}|{{ s }}">{{ c|categoria }} → {{ s|categoria }}</option>{% endfor %}</optgroup>
       {% endfor %}
     </select>
     <button class="btn primary" type="submit" {% if snapshot %}disabled{% endif %}>{{ _('Guardar regla') }}</button>
@@ -157,7 +157,7 @@
     {% for r in web_rules %}
     <tr>
       <td>{{ r.how }} <strong>{{ r.text }}</strong></td>
-      <td>{{ r.rule.category }} → {{ r.rule.subcategory }}</td>
+      <td>{{ r.rule.category|categoria }} → {{ r.rule.subcategory|categoria }}</td>
       <td class="num">
         <form method="post" action="/merchants/rules/delete" style="display:inline">
           <input type="hidden" name="pattern" value="{{ r.rule.pattern }}">

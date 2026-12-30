@@ -136,8 +136,6 @@ El detalle, en la [guía](docs/GUIA.md#privacidad).
   míralo antes de aceptar.
 - Una moneda por instalación: la fija tu primer extracto, y otro en una distinta se rechaza en vez de sumarse mal. El IPC y el precio de
   los fondos, solo en euros.
-- El inglés no está del todo: ya están todas las páginas (se cambia en *Ajustes*), pero los nombres de las categorías siguen en
-  castellano.
 - Es para una persona y un ordenador: no hay cuentas de usuario ni sincronización.
 
 ## Desarrollo

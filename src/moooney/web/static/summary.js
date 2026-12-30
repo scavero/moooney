@@ -87,11 +87,16 @@
   }
   function cumulative(a) { var s = 0; return a.map(function (x) { s += x; return cents(s); }); }
 
+  // El nombre de una categoría como lo escribe el servidor en su fila: aquí solo viaja la clave.
+  function nombre(cat) {
+    var fila = [].filter.call(document.querySelectorAll('[data-cat-row]'), function (tr) { return tr.dataset.catRow === cat; })[0];
+    return fila ? fila.querySelector('.cat-pick').textContent : cat;
+  }
+
   window.renderSummary = function () {
     var node = $('explorer-data');
     if (!node || !window.Chart) return;
     var d = JSON.parse(node.textContent);
-    var tl = window.tildes || function (s) { return s; };
 
     function draw() {
       var cat = selected[d.id] && d.cats.indexOf(selected[d.id]) >= 0 ? selected[d.id] : null;
@@ -105,7 +110,7 @@
       var bar = $('sel-bar');
       if (bar) {
         bar.hidden = !cat;
-        if (cat) { $('sel-name').textContent = tl(cat); $('sel-link').dataset.url = '/transactions?' + d.tx + '&category=' + encodeURIComponent(cat); }
+        if (cat) { $('sel-name').textContent = nombre(cat); $('sel-link').dataset.url = '/transactions?' + d.tx + '&category=' + encodeURIComponent(cat); }
       }
       if (cat) document.querySelectorAll('details[data-fold]').forEach(function (x) { x.open = true; });
       if (d.kind === 'month') pace(cat); else monthly(cat);
@@ -117,7 +122,7 @@
       var cur = cumulative(total(d.daily, cat, d.cutoff));
       var before = d.prev ? cumulative(total(d.prev, cat, d.prev_days)) : null;
       var now = cur.length ? cur[cur.length - 1] : 0;
-      var datos = { n: d.cutoff, importe: eur(now), categoría: cat && tl(cat) };
+      var datos = { n: d.cutoff, importe: eur(now), categoría: cat && nombre(cat) };
       var text = d.partial ? (cat ? _('A día {n} llevas {importe} en {categoría}.', datos) : _('A día {n} llevas {importe}.', datos))
         : cat ? _('Gastaste {importe} en {categoría}.', datos) : _('Gastaste {importe}.', datos);
       if (before && before.length && (!d.partial || d.comparable)) {
@@ -145,7 +150,7 @@
 
     // Trimestre, año o rango: gasto de cada mes (y lo que entró, si no hay categoría elegida).
     function monthly(cat) {
-      var sets = [{ label: cat ? tl(cat) : _('Gastos'), data: total(d.by_month, cat, d.months.length), backgroundColor: Graf.color('sale') }];
+      var sets = [{ label: cat ? nombre(cat) : _('Gastos'), data: total(d.by_month, cat, d.months.length), backgroundColor: Graf.color('sale') }];
       if (!cat) sets.unshift({ label: _('Ingresos'), data: d.income, backgroundColor: Graf.color('entra') });
       mk('chart-months', { type: 'bar', data: { labels: d.months.map(Graf.mes), datasets: sets },
         options: { scales: { x: Graf.ejeX(), y: Graf.ejeEur() },

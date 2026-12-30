@@ -44,7 +44,7 @@
       <label class="date-field extra">{{ _('Hasta') }} <input type="date" name="end" value="{{ end }}" onchange="this.form.month.value = ''"></label>
       <label for="f-cat" style="position:absolute;left:-9999px">{{ _('Categoría') }}</label>
       <select id="f-cat" name="category"><option value="">{{ _('Todas las categorías') }}</option>
-        {% for c in taxonomy.categories %}<option value="{{ c }}" {{ 'selected' if c == category else '' }}>{{ c }}</option>{% endfor %}
+        {% for c in taxonomy.categories %}<option value="{{ c }}" {{ 'selected' if c == category else '' }}>{{ c|categoria }}</option>{% endfor %}
         <option value="(sin categoría)" {{ 'selected' if category == '(sin categoría)' else '' }}>{{ _('(sin categoría)') }}</option></select>
       <label for="f-flow" style="position:absolute;left:-9999px">{{ _('Flujo') }}</label>
       <select id="f-flow" name="flow" class="extra"><option value="">{{ _('Todos los flujos') }}</option>
@@ -60,7 +60,7 @@
   <div class="chips">
     {% if account %}<a class="chip" href="{{ tx_url(account='') }}" title="{{ _('quitar filtro') }}">{{ _('cuenta {cuenta}', cuenta=account) }} ×</a>{% endif %}
     {% if period %}<a class="chip" href="{{ tx_url(month='', start='', end='') }}" title="{{ _('quitar filtro') }}">{{ period|periodo|mayuscula }} ×</a>{% endif %}
-    {% if category %}<a class="chip" href="{{ tx_url(category='') }}" title="{{ _('quitar filtro') }}">{{ category }} ×</a>{% endif %}
+    {% if category %}<a class="chip" href="{{ tx_url(category='') }}" title="{{ _('quitar filtro') }}">{{ category|categoria }} ×</a>{% endif %}
     {% if flow %}<a class="chip" href="{{ tx_url(flow='') }}" title="{{ _('quitar filtro') }}">{{ _(FLOW_LABEL.get(flow, flow)) }} ×</a>{% endif %}
     {% if key %}<a class="chip" href="{{ tx_url(key='') }}" title="{{ _('quitar filtro') }}">{{ _('comercio: {comercio}', comercio=key) }} ×</a>{% endif %}
     {% if q %}<a class="chip" href="{{ tx_url(q='') }}" title="{{ _('quitar filtro') }}">“{{ q }}” ×</a>{% endif %}
@@ -86,7 +86,7 @@
     {% if g.cat %}
     {# cabecera de categoría: su color, el total del grupo entero y el enlace a sus movimientos #}
     <tr class="day-row"><td colspan="2">
-      <span class="day-name"><i class="cat-dot" style="--c:{% if g.color %}var(--cat-{{ g.color }}){% else %}var(--ink-3){% endif %}"></i>{{ g.cat }}</span>
+      <span class="day-name"><i class="cat-dot" style="--c:{% if g.color %}var(--cat-{{ g.color }}){% else %}var(--ink-3){% endif %}"></i>{{ g.cat|categoria }}</span>
       <a class="link-btn" style="margin-left:12px" href="{{ tx_url(category=g.cat, group='') }}">{{ ngettext('Ver el movimiento', 'Ver los {n}', g.count) }}</a>
     </td><td class="num">{{ g.total|eur(2) }}</td><td colspan="2"></td></tr>
     {% else %}

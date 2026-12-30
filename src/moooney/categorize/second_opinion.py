@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from moooney.categorize.pipeline import KeyJob, dudosa_jobs, importe_medio
-from moooney.categorize.taxonomy import Taxonomy
+from moooney.categorize.taxonomy import Taxonomy, nombre_categoria
 from moooney.db import repo
 from moooney.dinero import cuantos
 from moooney.enrich.query import sanitize_summary
@@ -205,6 +205,6 @@ def run_second_opinion(
             result = apply_opinion(conn, job, op, taxonomy, min_confidence=threshold)
             setattr(summary, result, getattr(summary, result) + 1)
             if on_progress and result != "kept":
-                on_progress(op.key, f"{op.category} · {op.why}")
+                on_progress(op.key, f"{nombre_categoria(op.category)} · {op.why}")
         summary.kept += len(lote) - len(seen)  # claves que el modelo no devolvió
     return summary

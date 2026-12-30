@@ -54,7 +54,7 @@ from moooney.analytics.yearly import _totals as period_totals
 from moooney.categorize import web_rules
 from moooney.categorize.normalize import repite
 from moooney.categorize.rules import Rule
-from moooney.categorize.taxonomy import TILDES, con_tildes
+from moooney.categorize.taxonomy import con_tildes, nombre_categoria
 from moooney.chat import agent as chat_agent
 from moooney.chat import followups as chat_followups
 from moooney.config import Settings, load_settings
@@ -525,7 +525,7 @@ def lo_que_viene(conn: sqlite3.Connection, as_of: str, fme, first: str | None) -
         "aria": _("{mes}: previsto a fin de mes {importe}", mes=mes(m), importe=eur(mid)) if now
                 else _("{mes}: previsto {importe}, entre {mínimo} y {máximo}", mes=mes(m), importe=eur(mid), mínimo=eur(lo), máximo=eur(hi)),
     } for m, mid, lo, hi, now in pts]
-    cambios = [{"name": con_tildes(t.name), "text": trends_mod.describe(t), "url": f"/trends?category={quote(t.name)}"}
+    cambios = [{"name": con_tildes(nombre_categoria(t.name)), "text": trends_mod.describe(t), "url": f"/trends?category={quote(t.name)}"}
                for t in trends_mod.cambian(tr["trends"])[:2]]
     if not cols and not cambios:
         return None
@@ -618,7 +618,7 @@ def build_verdict(summary, sube: tuple[str, int] | None = None, *, day: int | No
     frase = _("A día {n}, {frase}", n=day, frase=base) if day and summary.ongoing and forecast is None else mayuscula(base)
     if sube:
         frase += (_("; llevas {importe} más de lo normal en {categoría}") if summary.ongoing
-                  else _("; gastaste {importe} más de lo normal en {categoría}")).format(importe=eur(sube[1]), categoría=sube[0])
+                  else _("; gastaste {importe} más de lo normal en {categoría}")).format(importe=eur(sube[1]), categoría=nombre_categoria(sube[0]))
     return frase + "."
 
 
@@ -793,7 +793,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     templates = Jinja2Templates(directory=HERE / "templates")
     templates.env.template_class = _ConTildes  # toda página y parcial sale con las tildes de las categorías
     templates.env.filters["tildes"] = con_tildes  # para lo que pinta el JavaScript (rótulos de los gráficos)
-    templates.env.globals["TILDES"] = TILDES
+    templates.env.filters["categoria"] = nombre_categoria
     templates.env.globals["APP_VERSION"] = APP_VERSION
     templates.env.filters["eur"] = eur
     templates.env.filters["eur_cts"] = eur_cts
@@ -1524,7 +1524,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         regla = " ".join(web_rules.describe(rule.pattern))
         msg = ngettext("Regla guardada: {regla} → {categoría}. {n} comercio actualizado al repasar todas tus reglas; los nuevos se categorizarán así al importar.",
                        "Regla guardada: {regla} → {categoría}. {n} comercios actualizados al repasar todas tus reglas; los nuevos se categorizarán así al importar.",
-                       n, regla=regla, categoría=category)
+                       n, regla=regla, categoría=nombre_categoria(category))
         return RedirectResponse(f"/merchants?regla_ok={quote(msg)}#tus-reglas", status_code=303)
 
     @app.post("/merchants/rules/delete")

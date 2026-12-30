@@ -6,7 +6,7 @@
   {% for i in items %}
   <tr class="{{ '' if i.query else 'muted' }}">
     <td style="font-weight:500">{{ i.key|nombre }}</td>
-    <td style="color:var(--ink-2)">{{ i.category }} ({{ i.confidence|numero(2) }})</td>
+    <td style="color:var(--ink-2)">{{ i.category|categoria }} ({{ i.confidence|numero(2) }})</td>
     <td>{% if i.query %}<code>{{ i.query }}</code>{% else %}<span class="tag info">{{ _('vetada') }}</span>{% endif %}</td>
   </tr>
   {% endfor %}

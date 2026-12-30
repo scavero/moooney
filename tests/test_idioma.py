@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from moooney import idioma, monedas
 from moooney.analytics.forecast import last_balance
-from moooney.categorize.taxonomy import con_tildes, load_taxonomy
+from moooney.categorize.taxonomy import load_taxonomy, nombre_categoria
 from moooney.chat import agent, tools
 from moooney.db.repo import connect
 from moooney.demo import build_demo
@@ -94,14 +94,12 @@ FIJO = {"moooney", "ney", "OFX", "QIF", "English", "Español", "modelo-de-ejempl
 
 
 def _de_los_datos(demo: Path) -> set[str]:
-    """Lo que no se traduce porque es del usuario: sus comercios, conceptos, ficheros, metas y fondos, y las categorías (de momento)."""
+    """Lo que no se traduce porque es del usuario: sus comercios, conceptos, ficheros, metas y fondos."""
     with sqlite3.connect(demo / "moooney.db") as conn:
         conceptos = {x for fila in conn.execute("SELECT DISTINCT concept, concept_clean FROM transactions") for x in fila}
         ficheros = {f for tabla, campo in (("imports", "filename"), ("goals", "name"), ("investments", "name"))
                     for f, in conn.execute(f"SELECT {campo} FROM {tabla}")}
-    tax = load_taxonomy(demo / "config" / "categories.yaml").categories
-    categorias = {con_tildes(c) for c in tax} | {f"{con_tildes(c)} → {con_tildes(s)}" for c, t in tax.items() for s in t.subcategories}
-    return conceptos | {legible(c) for c in conceptos} | ficheros | categorias | FIJO
+    return conceptos | {legible(c) for c in conceptos} | ficheros | FIJO
 
 
 def _suelto(pagina: str, datos: set[str]) -> set[str]:
@@ -157,6 +155,61 @@ def test_ajustes_cambia_el_idioma_y_se_queda(client):
     assert '"Gastos": "Spending"' in r.text  # lo que escribe summary.js
     client.post("/settings/idioma", data={"codigo": "es"})
     assert "Previsión a fin de mes" in client.get("/").text
+
+
+# ---------- las categorías ----------
+
+
+def test_todas_las_categorias_que_trae_moooney_tienen_nombre(ingles, monkeypatch):
+    tax = load_taxonomy(RAIZ.parent.parent / "config" / "categories.yaml").categories
+    claves = {*tax, *(s for spec in tax.values() for s in spec.subcategories)}
+    monkeypatch.setattr("moooney.categorize.taxonomy._", lambda t: f"⟦{t}⟧")
+    assert not {c for c in claves if not nombre_categoria(c).startswith("⟦")}
+    assert nombre_categoria("Mis perros") == "Mis perros" and nombre_categoria(None) is None
+    monkeypatch.setenv(idioma.VARIABLE, "es")
+    assert {nombre_categoria(c) for c in claves} == claves
+
+
+def test_se_traduce_el_nombre_y_no_la_clave(client, ingles, tmp_path):
+    """Un comercio que se llama como una categoría sigue igual; formularios, enlaces y filtros mandan la clave."""
+    demo = tmp_path / "demo"
+    with sqlite3.connect(demo / "moooney.db") as conn:
+        for de, a in (("NETFLIX", "Ocio"), ("SPOTIFY", "Salud")):
+            conn.execute("UPDATE transactions SET concept = ?, concept_clean = ? WHERE concept_clean = ?", (a, a, de))
+            conn.execute("UPDATE merchants SET key = ? WHERE key = ?", (a, de))
+        conn.execute("UPDATE transactions SET category = 'Mis perros' WHERE concept_clean = 'AMAZON'")
+    movs = client.get("/transactions?q=ocio").text
+    assert re.search(r">\s*Ocio\s*<", movs) and "Category and subcategory of Ocio" in movs  # el comercio
+    assert '<option value="Ocio" >Leisure</option>' in movs and 'value="Suscripciones|streaming" selected>Subscriptions → streaming<' in movs
+    assert '<optgroup label="Food" data-cat="Alimentacion"><option value="Alimentacion|supermercado">Food → groceries<' in movs
+    assert "Mis perros" in client.get("/transactions?group=cat").text
+    filtro = client.get("/transactions?category=Alimentacion&month=2026-09").text
+    assert "Food ×" in filtro and "Tesco" not in filtro and "Mercadona" in filtro
+    resumen = client.get("/?month=2026-09").text
+    assert 'data-cat-row="Alimentacion"' in resumen and "category=Alimentacion" in resumen and ">Food</button>" in resumen and "category=Food" not in resumen
+    plan = client.get("/budgets").text
+    assert 'hx-post="/budgets/Alimentacion"' in plan and "Limit for Food" in plan
+    avisos = client.get("/alerts").text
+    assert re.search(r'">Food</span>: €[^<]*<a href="/transactions\?month=2026-10&category=Alimentacion"', re.sub(r"\s+<a", "<a", avisos))
+    # corregir un comercio desde la página inglesa guarda la clave
+    assert client.post("/merchants/Salud/category", data={"category": "Ocio|cultura"}).status_code == 200
+    with sqlite3.connect(demo / "moooney.db") as conn:
+        assert conn.execute("SELECT category, subcategory FROM merchants WHERE key = 'Salud'").fetchone() == ("Ocio", "cultura")
+    csv = client.get("/transactions/export.csv?category=Alimentacion").text
+    assert ";Alimentacion;supermercado;" in csv  # lo leen otros programas: no depende del idioma de la página
+
+
+def test_pregunta_entiende_el_nombre_traducido(client, ingles, tmp_path):
+    conn = connect(tmp_path / "demo" / "moooney.db")
+    ctx = tools.Context(conn)
+    prompt = agent._instrucciones(ctx)
+    assert '"Alimentacion": "Food"' in prompt and '"categorias": ["Ahorro e inversion", "Alimentacion"' in prompt
+    por_nombre, por_clave = (agent.run_tool(ctx, "gasto_por_categoria", {"categoria": c}) for c in ("food", "Alimentacion"))
+    assert por_nombre == por_clave and '"categoria":"Alimentacion"' in por_clave
+    client.get("/")  # guarda los avisos en inglés: el modelo lee la clave
+    conn.execute("INSERT INTO alerts (type, severity, date, message, dedup_key) VALUES ('budget_100', 'critical', '2026-10-01',"
+                 " 'Leisure: €130 of the €120 limit in October', 'budget_100|Ocio|2026-10|x')")
+    assert "Ocio: 130 €" in agent.a_castellano(agent.run_tool(ctx, "alertas", {}))
 
 
 def test_los_avisos_se_reescriben_en_el_idioma_de_la_pagina(client, tmp_path):

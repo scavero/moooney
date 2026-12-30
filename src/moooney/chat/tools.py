@@ -41,6 +41,7 @@ class Context:
     conn: sqlite3.Connection
     budgets_path: Path | None = None
     ocultos: Ocultos = field(default_factory=Ocultos)  # cifras que la respuesta lleva y el modelo no ve
+    claves: dict[str, str] = field(default_factory=dict)  # {categoría como la ve el usuario, en minúsculas: su clave}, en otro idioma
 
 
 @dataclass
@@ -77,6 +78,11 @@ def _month(ctx: Context, args: dict) -> str:
     return m
 
 
+def _categoria(ctx: Context, args: dict) -> str:
+    cat = (args.get("categoria") or "").strip()
+    return ctx.claves.get(cat.lower(), cat)
+
+
 _MES = {"type": "string", "description": "Mes AAAA-MM. Si se omite, el mes de los últimos datos."}
 
 
@@ -103,7 +109,7 @@ def resumen_mes(ctx: Context, args: dict) -> dict:
 
 def gasto_por_categoria(ctx: Context, args: dict) -> dict:
     m = _month(ctx, args)
-    cat = (args.get("categoria") or "").strip()
+    cat = _categoria(ctx, args)
     rep = build_report(ctx.conn, m)
     rows = [
         {"categoria": c.category, "importe": _r(c.amount), "pct_del_gasto": _r(c.pct),
@@ -128,7 +134,7 @@ def gasto_por_categoria(ctx: Context, args: dict) -> dict:
 
 def comercios_top(ctx: Context, args: dict) -> dict:
     m = _month(ctx, args)
-    cat = (args.get("categoria") or "").strip()
+    cat = _categoria(ctx, args)
     limit = max(1, min(int(args.get("limite") or 10), 25))
     first, last = periods.month_bounds(m)
     ph = ",".join("?" for _ in EXPENSE_FLOWS)

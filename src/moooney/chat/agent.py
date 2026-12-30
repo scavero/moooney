@@ -10,6 +10,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from moooney.categorize.taxonomy import nombre_categoria
 from moooney.chat import tools as tools_mod
 from moooney.dinero import eur
 from moooney.idioma import CASTELLANO, N_, _, actual, escribe_en, para_un_modelo
@@ -141,12 +142,17 @@ def run_tool(ctx: tools_mod.Context, name: str, raw_args: str | dict | None) -> 
 def _instrucciones(ctx: tools_mod.Context) -> str:
     """Van en castellano, con sus cifras; solo la respuesta va en el idioma de la página."""
     lengua, prompt = para_un_modelo(), en_su_moneda(SYSTEM_PROMPT)
+    with escribe_en(CASTELLANO):
+        datos = tools_mod.overview(ctx)
     if actual() != CASTELLANO:
+        nombres = {k: nombre_categoria(k) for k in datos["categorias"]}
+        ctx.claves = {n.lower(): k for k, n in nombres.items()}
         prompt = prompt.replace("Respondes en español", f"Respondes en {lengua}") + (
             f"\n\nEscribe toda la respuesta en {lengua}, aunque estas instrucciones y los datos estén en español, y deja tal cual los nombres de "
-            "categorías y comercios. Los importes, en cambio, siempre como te los dan: 1.234,56 €. La aplicación los pasa a su idioma.").replace("€", moneda().simbolo)
-    with escribe_en(CASTELLANO):
-        return prompt + "\n\nDatos disponibles (JSON):\n" + json.dumps(tools_mod.overview(ctx), ensure_ascii=False)
+            "comercios. Los importes, en cambio, siempre como te los dan: 1.234,56 €. La aplicación los pasa a su idioma.").replace("€", moneda().simbolo) + (
+            "\n\nEl usuario ve las categorías con otro nombre. En las herramientas usa el de los datos; en la respuesta, siempre el que ve él: "
+            + json.dumps(nombres, ensure_ascii=False))
+    return prompt + "\n\nDatos disponibles (JSON):\n" + json.dumps(datos, ensure_ascii=False)
 
 
 def ask(client: LLMClient, settings: LLMSettings, ctx: tools_mod.Context, question: str,

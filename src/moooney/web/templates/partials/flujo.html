@@ -9,12 +9,12 @@
 <tr class="{{ g.tipo }}"{% if not oculta %} style="height:calc({{ g.fila / 16 }}rem * var(--k))"{% endif %}{% if g.tipo == 'gasto' and not g.resto %} data-cat-row="{{ g.nombre }}"{% endif %}>
   <td class="nodo" aria-hidden="true">{% if not oculta %}<i style="height:calc({{ g.h / 16 }}rem * var(--k))"></i>{% endif %}</td>
   <td class="quien">{% if g.resto %}<button class="cat-pick" type="button" aria-expanded="false" data-flujo-resto="gastos">{{ g.nombre }}</button>
-    {%- elif g.tipo == 'gasto' %}<button class="cat-pick" type="button" aria-pressed="false" title="{{ _('Ver solo {categoría}', categoría=g.nombre) }}">{{ g.nombre }}</button>{% if g.fijo %}<span class="concept only-wide">{{ _('{importe} fijos', importe=g.fijo|eur) }}</span>{% endif %}
+    {%- elif g.tipo == 'gasto' %}<button class="cat-pick" type="button" aria-pressed="false" title="{{ _('Ver solo {categoría}', categoría=g.nombre|categoria) }}">{{ g.nombre|categoria }}</button>{% if g.fijo %}<span class="concept only-wide">{{ _('{importe} fijos', importe=g.fijo|eur) }}</span>{% endif %}
     {%- else %}{% if g.tipo == 'ahorro' %}<a href="/investments#ahorro">{{ g.nombre }}</a>{% elif g.tipo == 'quitado' %}<a href="/transactions?{{ tx_filter }}&flow=income&category={{ g.categoria|urlencode }}">{{ g.nombre|mayuscula }}</a>{% else %}<span>{{ g.nombre }}</span>{% endif %}{% endif %}</td>
   <td class="num">{{ g.importe|eur }}</td>
   <td class="num pct">{% if g.tipo == 'gasto' and gasto_total > 0 %}{{ (g.importe / gasto_total)|pct }}{% endif %}</td>
   {% if frente_a %}<td class="num cambio {{ '' if not nota else 'neg' if g.cambio > 0 else 'pos' }}"{% if g.antes is not none and g.antes is defined %} title="{{ _('antes, {importe}', importe=g.antes|eur) }}"{% endif %}>{% if g.tipo == 'gasto' and not g.resto %}{% if g.cambio is none %}<span class="muted">—</span>{% else %}{{ '+' if g.cambio > 0 }}{{ g.cambio|eur }}{% endif %}{% endif %}</td>{% endif %}
-  <td class="num only-wide">{% if g.tipo == 'gasto' and not g.resto %}<a class="ir" href="/transactions?{{ tx_filter }}&category={{ g.nombre|urlencode }}" aria-label="{{ _('movimientos de {categoría}', categoría=g.nombre) }}" title="{{ _('Ver movimientos') }}">→</a>{% endif %}</td>
+  <td class="num only-wide">{% if g.tipo == 'gasto' and not g.resto %}<a class="ir" href="/transactions?{{ tx_filter }}&category={{ g.nombre|urlencode }}" aria-label="{{ _('movimientos de {categoría}', categoría=g.nombre|categoria) }}" title="{{ _('Ver movimientos') }}">→</a>{% endif %}</td>
 </tr>
 {% endmacro %}
 {% if flujo %}
@@ -25,8 +25,8 @@
     {% macro fuente(e, oculta=false) %}
       <li class="{{ e.tipo }}"{% if not oculta %} style="height:calc({{ e.fila / 16 }}rem * var(--k))"{% endif %}><span>
         {%- if e.resto %}<button class="cat-pick" type="button" aria-expanded="false" data-flujo-resto="ingresos">{{ e.nombre }}</button>
-        {%- elif e.categoria is defined %}<a href="/transactions?{{ tx_filter }}&flow=income&category={{ e.categoria|urlencode }}">{{ e.nombre|mayuscula }}</a>
-        {%- elif e.tipo == 'devuelto' %}<a href="/transactions?{{ tx_filter }}&category={{ e.nombre|urlencode }}">{{ _('{categoría}, devuelto', categoría=e.nombre) }}</a>
+        {%- elif e.categoria is defined %}<a href="/transactions?{{ tx_filter }}&flow=income&category={{ e.categoria|urlencode }}">{{ e.nombre|categoria|mayuscula }}</a>
+        {%- elif e.tipo == 'devuelto' %}<a href="/transactions?{{ tx_filter }}&category={{ e.nombre|urlencode }}">{{ _('{categoría}, devuelto', categoría=e.nombre|categoria) }}</a>
         {%- else %}{{ e.nombre }}{% endif %}</span>
         <strong>{{ (e.cts / 100)|eur }}</strong>{% if not oculta %}<i class="nodo" style="height:calc({{ e.h / 16 }}rem * var(--k))" aria-hidden="true"></i>{% endif %}</li>
     {% endmacro %}

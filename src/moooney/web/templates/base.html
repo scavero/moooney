@@ -72,7 +72,7 @@
   <script src="/static/vendor/htmx.min.js" defer></script>
   <script src="/static/vendor/chart.umd.min.js"></script>
   <script>window.TEXTOS = {{ idioma.para_js()|tojson }};</script>
-  <script src="/static/summary.js?v=30"></script>
+  <script src="/static/summary.js?v=31"></script>
   {# Sin caché de historial en localStorage: guardaría el HTML con importes de las últimas páginas; al volver atrás se pide al servidor. #}
   <meta name="htmx-config" content='{"historyCacheSize":0}'>
   <script>
@@ -241,9 +241,6 @@
     const up = document.getElementById('upload-form'); if (up) up.classList.toggle('busy', running);
   };
   window.addEventListener('DOMContentLoaded', () => window.syncJobButtons());
-  // Tildes de las categorías para lo que pinta el JavaScript (el HTML ya sale con ellas del servidor).
-  window.TILDES = {{ TILDES|tojson }};
-  window.tildes = s => String(s).replace(/[A-Za-zñ]+/g, w => window.TILDES[w] || w);
   // «Mostrar más»: data-more="N" deja a la vista N filas (o hijos) de una tabla o lista y pliega el resto tras un botón.
   window.clampLists = function () {
     document.querySelectorAll('[data-more]:not([data-more-done])').forEach(el => {

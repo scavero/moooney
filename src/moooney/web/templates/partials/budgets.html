@@ -36,7 +36,7 @@
             hx-on::config-request="event.detail.path = '/budgets/' + encodeURIComponent(this.querySelector('[name=category]').value)">
         <input type="hidden" name="month" value="{{ month }}">
         <label for="new-cat" style="position:absolute;left:-9999px">{{ _('Categoría') }}</label>
-        <select id="new-cat" name="category" required style="min-width:180px"><option value="">{{ _('Categoría…') }}</option>{% for c in sin_limite %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+        <select id="new-cat" name="category" required style="min-width:180px"><option value="">{{ _('Categoría…') }}</option>{% for c in sin_limite %}<option value="{{ c }}">{{ c|categoria }}</option>{% endfor %}</select>
         <label for="new-amount" style="position:absolute;left:-9999px">{{ _('Límite mensual') }}</label>
         <input id="new-amount" type="number" name="amount" placeholder="{{ _('{moneda} al mes', moneda=moneda().simbolo) }}" min="1" step="1" required style="width:110px">
         <button id="new-limit" class="btn primary" type="submit">{{ _('Añadir') }}</button>

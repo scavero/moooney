@@ -90,9 +90,9 @@
         <tr><th>{{ _('Categoría') }}</th><th class="num">{{ _('Al mes') }}</th><th class="num" style="width:120px">{{ _('Recorte') }}</th></tr>
         {% for c in cut_categories[:8] %}
         <tr>
-          <td>{{ c.category }}</td>
+          <td>{{ c.category|categoria }}</td>
           <td class="num">{{ c.variable|eur }}</td>
-          <td class="num"><label for="cut-{{ loop.index }}" style="position:absolute;left:-9999px">{{ _('Recorte de {categoría}', categoría=c.category) }}</label>
+          <td class="num"><label for="cut-{{ loop.index }}" style="position:absolute;left:-9999px">{{ _('Recorte de {categoría}', categoría=c.category|categoria) }}</label>
             <select id="cut-{{ loop.index }}" class="sim-cut" data-amount="{{ '%.2f'|format(c.variable) }}">
               {% for p in [0, 10, 20, 30, 50] %}<option value="{{ p }}">{{ p|por_ciento }}</option>{% endfor %}
             </select></td>

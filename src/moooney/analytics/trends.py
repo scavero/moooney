@@ -28,7 +28,7 @@ from statistics import median
 
 from moooney import idioma
 from moooney.analytics.periods import meses_entre
-from moooney.categorize.taxonomy import con_tildes
+from moooney.categorize.taxonomy import con_tildes, nombre_categoria
 from moooney.dinero import MAX_PCT, eur, redondea
 from moooney.idioma import _, mes_y_anio, por_ciento
 from moooney.monedas import umbral
@@ -293,14 +293,14 @@ def frases(total: Trend, trends: list[Trend]) -> dict[str, list[str]]:
     """La lectura de las tendencias: cada frase, con sus cifras puestas. `trends`, por euros de cambio."""
     def cambio(t: Trend) -> str:
         error = t.error or 0 if t.change is not None else 0  # de un gasto nuevo, el error es el de cuando no existía
-        return f"**{t.name}**: {describe(t)}." + (
+        return f"**{nombre_categoria(t.name)}**: {describe(t)}." + (
             _(" Es tan irregular que no se puede prever.") if error >= 1
             else _(" Es un gasto muy irregular: al preverlo, el error habitual es del {pct}.", pct=por_ciento(error * 100)) if error > 0.30 else "")
 
     trends = con_categoria(trends)
     cambian = [t for t in trends if t.step or not t.estable][:4]
     meses = {int(m[5:7]) for m, *_ in total.forecast}
-    picos = [_("**{categoría}**: suele tener pico en {mes}, un {pct} por encima de su media.", categoría=t.name, mes=idioma.nombre_mes(c), pct=por_ciento(p * 100))
+    picos = [_("**{categoría}**: suele tener pico en {mes}, un {pct} por encima de su media.", categoría=nombre_categoria(t.name), mes=idioma.nombre_mes(c), pct=por_ciento(p * 100))
              for t in trends for c, p in t.peaks if c in meses][:3]
     previsto = "; ".join(_("{importe} en {mes} (entre {mínimo} y {máximo})", importe=eur(v), mes=nombre_mes(m), mínimo=eur(lo), máximo=eur(hi)) for m, v, lo, hi in total.forecast)
     puntual = sorted((t for t in trends if t.core is not None and t.core < 0.995 and t.level > 0), key=lambda t: t.level * (t.core - 1))[:3]
@@ -308,7 +308,7 @@ def frases(total: Trend, trends: list[Trend]) -> dict[str, list[str]]:
         _("Lo que está cambiando"): [cambio(total), *(cambio(t) for t in cambian)],
         _("Lo que viene"): [_("**Gasto total previsto**: {previsto}.", previsto=previsto), *(picos or [_("Ninguna categoría tiene un pico de temporada en esos meses.")])],
         _("Dónde mirar"): [_("**{categoría}**: {importe} al mes en los {n} últimos meses. El {pct} va a comercios a los que vuelves casi todos los meses; "
-                             "el resto son compras puntuales.", categoría=t.name, importe=eur(t.level), n=12 if t.yearly else 3, pct=por_ciento(t.core * 100))
+                             "el resto son compras puntuales.", categoría=nombre_categoria(t.name), importe=eur(t.level), n=12 if t.yearly else 3, pct=por_ciento(t.core * 100))
                            for t in puntual] or [_("Todo tu gasto va a comercios a los que vuelves casi todos los meses.") if trends
                                                  else _("Pon categoría a tus comercios para ver en qué se te va.")],
     }

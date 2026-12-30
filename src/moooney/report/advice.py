@@ -14,6 +14,7 @@ from moooney.analytics.insights import build_insights
 from moooney.analytics.metrics import ahorro_movido
 from moooney.analytics.period_summary import top_merchants_between
 from moooney.analytics.trends import en_markdown, nombre_mes
+from moooney.categorize.taxonomy import nombre_categoria
 from moooney.dinero import eur, redondea
 from moooney.idioma import _, por_ciento
 from moooney.nombres import legible, legible_al_principio
@@ -94,10 +95,10 @@ def frases(p: dict) -> dict[str, list[str]]:
 
     def gasto(c: dict) -> str:
         if c["importe"] < 0:
-            return _("**{categoría}**: te han devuelto {importe} más de lo que has gastado.", categoría=c["categoria"], importe=eur(-c["importe"]))
+            return _("**{categoría}**: te han devuelto {importe} más de lo que has gastado.", categoría=nombre_categoria(c["categoria"]), importe=eur(-c["importe"]))
         vs, top = c["vs_media"], c["comercio_principal"]
         datos = {"importe": eur(abs(vs or 0)), "referencia": p["frente_a"]}
-        return (_("**{categoría}**: {importe}, el {pct} del gasto", categoría=c["categoria"], importe=eur(c["importe"]), pct=por_ciento(c["pct"]))
+        return (_("**{categoría}**: {importe}, el {pct} del gasto", categoría=nombre_categoria(c["categoria"]), importe=eur(c["importe"]), pct=por_ciento(c["pct"]))
                 + ("" if vs is None else _("; igual que su {referencia}", referencia=p["frente_a"]) if vs == 0
                    else _("; {importe} más que su {referencia}", **datos) if vs > 0 else _("; {importe} menos que su {referencia}", **datos))
                 + (_(". Lo que más pesa es {comercio}, con {importe}.", comercio=top["comercio"], importe=eur(top["importe"])) if top else "."))

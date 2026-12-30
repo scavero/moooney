@@ -20,7 +20,7 @@ from moooney.categorize.pipeline import (
     questions_for,
     subcategory_of,
 )
-from moooney.categorize.taxonomy import Taxonomy
+from moooney.categorize.taxonomy import Taxonomy, nombre_categoria
 from moooney.db import repo
 from moooney.enrich.providers import Enrichment
 from moooney.enrich.runner import SOURCE_WEB, build_enriched_state
@@ -116,5 +116,5 @@ def reask_dudosas(
             if category.choice != existing["category"]:
                 summary.changed += 1
             if on_progress:
-                on_progress(job.key, f"{existing['category']} → {category.choice}")
+                on_progress(job.key, f"{nombre_categoria(existing['category'])} → {nombre_categoria(category.choice)}")
     return summary

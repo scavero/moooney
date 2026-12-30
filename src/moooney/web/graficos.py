@@ -5,6 +5,7 @@ y en la demo estática. Aquí va la geometría; el color lo pone el CSS, y el na
 
 from math import ceil, floor, log10
 
+from moooney.categorize.taxonomy import nombre_categoria
 from moooney.idioma import _
 
 ALTO = 260  # lo que mide, en px, todo lo que entra
@@ -48,7 +49,7 @@ def flujo(ingresos: list[dict], gastos: list[dict], apartado: float) -> dict | N
     entra = [{"tipo": "ingreso", "nombre": i["sub"], "cts": _cts(i["total"]), "categoria": i["category"]} for i in ingresos]
     sale = [{**g, "tipo": "gasto", "cts": _cts(g["importe"])} for g in gastos]
     devuelto = [{"tipo": "devuelto", "nombre": g["nombre"], "cts": -g["cts"]} for g in sale if g["cts"] < 0]
-    quitado = [{**i, "tipo": "quitado", "nombre": _("{nombre}, devuelto", nombre=i["nombre"]), "cts": -i["cts"], "importe": -i["cts"] / 100} for i in entra if i["cts"] < 0]
+    quitado = [{**i, "tipo": "quitado", "nombre": _("{nombre}, devuelto", nombre=nombre_categoria(i["nombre"])), "cts": -i["cts"], "importe": -i["cts"] / 100} for i in entra if i["cts"] < 0]
     entra = sorted([*(i for i in entra if i["cts"] > 0), *devuelto], key=lambda e: -e["cts"])
     sale = sorted([*(g for g in sale if g["cts"] > 0), *quitado], key=lambda g: -g["cts"])
     aparta = _cts(apartado)

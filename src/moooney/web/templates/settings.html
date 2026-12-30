@@ -17,7 +17,7 @@
     </select>
     <noscript><button class="btn" type="submit">{{ _('Guardar') }}</button></noscript>
   </form>
-  <p class="concept" style="margin:8px 0 0">{% if idioma_fijo %}{{ _('Lo fija la variable de entorno {variable}.', variable='MOOONEY_IDIOMA') }}{% else %}{{ _('En inglés están todas las páginas; los nombres de las categorías, aún en castellano.') }}{% endif %}</p>
+  {% if idioma_fijo %}<p class="concept" style="margin:8px 0 0">{{ _('Lo fija la variable de entorno {variable}.', variable='MOOONEY_IDIOMA') }}</p>{% endif %}
 </div>
 
 <div class="grid two section">

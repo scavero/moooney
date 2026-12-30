@@ -168,8 +168,13 @@ El castellano del código es la clave de cada traducción. `idioma.py` elige el 
 `summary.js` lleva su propia `_()` con las frases que la página le pasa. Lo que lee un modelo se escribe siempre en castellano
 (`escribe_en("es")`).
 
-Hoy, en inglés: todas las páginas; no los nombres de las categorías. `test_idioma.py` las dibuja y falla si queda texto sin traducir, también si
-lo escribe la hoja de estilos (`content:`).
+Todas las páginas están en inglés. `test_idioma.py` las dibuja y falla si queda texto sin traducir, también si lo escribe la hoja de estilos
+(`content:`).
+
+**Categorías.** Una categoría es una clave en castellano (`Alimentacion`) y no cambia nunca: va así en la base, las reglas, los presupuestos, los
+formularios, las direcciones, los ficheros exportados y lo que lee un modelo. `nombre_categoria` (`categorize/taxonomy.py`), que en las plantillas
+es el filtro `categoria`, la traduce allí donde se pinta. No se cambian palabras en el HTML ya escrito: un comercio puede llamarse «Ocio». Una
+categoría que añada el usuario se enseña tal cual. A *Pregunta* se le da la lista de claves con el nombre que ve el usuario.
 
 A un modelo se le habla siempre en castellano y con cifras «1.234,56 €», que es como se comprueban; solo se le pide la respuesta en el idioma de la
 página. Las cifras se cambian de formato después de comprobarlas (`a_castellano` y `al_idioma`, en `llm/ocultos.py`).

@@ -12,6 +12,7 @@ import unicodedata
 
 from moooney.analytics import periods
 from moooney.analytics.metrics import build_report
+from moooney.categorize.taxonomy import nombre_categoria
 from moooney.chat.agent import check_question, sugerencias
 from moooney.idioma import N_, _, para_un_modelo
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
@@ -65,7 +66,7 @@ def followups(conn: sqlite3.Connection, tools_used: list[str], asked: list[str],
     def add(template: str) -> None:
         if "{cat}" in template and not cat:
             return
-        q = _(template, cat=cat)
+        q = _(template, cat=nombre_categoria(cat))
         if _norm(q) not in seen and len(out) < limit:
             seen.add(_norm(q))
             out.append(q)

@@ -71,7 +71,7 @@
 {% include "partials/saldo.html" %}
 {% set hi, lo = ps.costliest, ps.cheapest %}
 {% if hi %}
-<div class="notice section">{% if encarece %}{{ _('El mes más caro fue <strong>{mes}</strong>, con {importe}: {más} más de lo normal en {categoría}.', mes=hi.month|mes, importe=hi.expenses|eur, más=encarece[1]|eur, categoría=encarece[0]) }}{% else %}{{ _('El mes más caro fue <strong>{mes}</strong>, con {importe}.', mes=hi.month|mes, importe=hi.expenses|eur) }}{% endif %}{% if lo and lo.month != hi.month %} {{ _('El más barato, <strong>{mes}</strong>, con {importe}.', mes=lo.month|mes, importe=lo.expenses|eur) }}{% endif %}</div>
+<div class="notice section">{% if encarece %}{{ _('El mes más caro fue <strong>{mes}</strong>, con {importe}: {más} más de lo normal en {categoría}.', mes=hi.month|mes, importe=hi.expenses|eur, más=encarece[1]|eur, categoría=encarece[0]|categoria) }}{% else %}{{ _('El mes más caro fue <strong>{mes}</strong>, con {importe}.', mes=hi.month|mes, importe=hi.expenses|eur) }}{% endif %}{% if lo and lo.month != hi.month %} {{ _('El más barato, <strong>{mes}</strong>, con {importe}.', mes=lo.month|mes, importe=lo.expenses|eur) }}{% endif %}</div>
 {% endif %}
 
 {% with frente_a = prev_name, gasto_total = t.expenses %}{% include "partials/flujo.html" %}{% endwith %}

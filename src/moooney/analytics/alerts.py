@@ -27,6 +27,7 @@ from moooney.analytics.metrics import EXPENSE_FLOWS
 from moooney.analytics.price_changes import detect_price_changes
 from moooney.analytics.recurring import RETRASO, load_recurring
 from moooney.categorize.normalize import PEAJE
+from moooney.categorize.taxonomy import nombre_categoria
 from moooney.dinero import eur, redondea
 from moooney.idioma import _, nombre_mes, por_ciento
 from moooney.idioma import dia_y_mes as _dia
@@ -79,7 +80,7 @@ def budget_alerts(status: list[BudgetRow], month: str) -> list[Alert]:
     for row in status:
         if row.limit <= 0:
             continue
-        texto = _("{categoría}: {gastado} de {límite} de límite en {mes}", categoría=row.category, gastado=eur(row.spent, 0),
+        texto = _("{categoría}: {gastado} de {límite} de límite en {mes}", categoría=nombre_categoria(row.category), gastado=eur(row.spent, 0),
                   límite=eur(row.limit, 0), mes=nombre_mes(int(month[5:7])))
         if row.tone == "crit":
             out.append(Alert(
@@ -317,6 +318,8 @@ def mensaje_para_modelo(a: sqlite3.Row) -> str:
         return "saldo previsto negativo en los próximos días"
     if a["type"] in DE_UN_CARGO:
         return f"{a['message'].split(': ')[0]}: {DE_UN_CARGO[a['type']]} (el importe y el día, en Avisos)"
+    if a["type"].startswith("budget"):  # el aviso guardado lleva el nombre en el idioma de la página
+        return f"{a['dedup_key'].split('|')[1]}: {a['message'].rsplit(': ', 1)[-1]}"
     return a["message"]
 
 

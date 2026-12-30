@@ -23,6 +23,7 @@ from moooney.analytics.metrics import (
     build_report,
 )
 from moooney.analytics.recurring import gastos_fijos
+from moooney.categorize.taxonomy import nombre_categoria
 from moooney.dinero import eur as _eur
 from moooney.dinero import redondea
 from moooney.idioma import _, dia_y_mes, mes_y_anio, ngettext, nombre_mes, numero, por_ciento
@@ -90,7 +91,7 @@ def category_insights(conn: sqlite3.Connection, report: MetricsReport, month: st
         if delta > umbral(MIN_IMPACT_EUR) and pct > MIN_PCT_CHANGE:
             comercios, puntual = _puntuales(conn, c.category, month, c.prev_months, delta)
             # sin porcentaje: ya están las dos cifras, y con una media de casi nada salía «+68.000 %»
-            datos = {"categoría": c.category, "importe": _eur(c.amount), "media": _eur(base)}
+            datos = {"categoría": nombre_categoria(c.category), "importe": _eur(c.amount), "media": _eur(base)}
             if not en_curso:
                 title = (_("{categoría} se dispara: {importe} frente a {media} habituales", **datos) if redondea(base)
                          else _("{categoría} se dispara: {importe}, cuando de media no gastas en eso", **datos))
@@ -113,7 +114,7 @@ def category_insights(conn: sqlite3.Connection, report: MetricsReport, month: st
         elif full and delta < -umbral(MIN_IMPACT_EUR) and pct < -MIN_PCT_CHANGE and base > 0:
             out.append(Insight(
                 kind="category_down", severity="good",
-                title=_("{categoría} baja: {importe} frente a {media} habituales", categoría=c.category, importe=_eur(c.amount), media=_eur(base)),
+                title=_("{categoría} baja: {importe} frente a {media} habituales", categoría=nombre_categoria(c.category), importe=_eur(c.amount), media=_eur(base)),
                 detail=_("{pct} respecto a los últimos {n} meses. Si se mantiene, son {importe} menos al mes.",
                          pct=_pct(pct), n=c.n_prev_months, importe=_eur(-delta))
                 if c.amount >= 0 else _("Te han devuelto más de lo que has gastado ese mes: no es un ahorro que se repita."),
