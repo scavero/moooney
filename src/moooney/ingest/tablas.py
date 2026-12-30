@@ -10,18 +10,27 @@ from html.parser import HTMLParser
 from statistics import mode
 
 from moooney.config import ParserSettings
-from moooney.ingest.parse_santander import OLE_MAGIC, ParseError, _read_rows
+from moooney.ingest.columnas import TODOS
+from moooney.ingest.parse_santander import OLE_MAGIC, ParseError, _read_rows, normalize_name
 
 ZIP_MAGIC = b"PK\x03\x04"
 EXCEL_MAGIC = (OLE_MAGIC, ZIP_MAGIC)
 
 
+def _columnas(content: bytes, codificacion: str) -> int:
+    """Cuántos nombres de columna conocidos se leen con esa codificación. Las que no saben un byte lo dejan en �."""
+    t = content[:8000].decode(codificacion, "replace")
+    return sum(normalize_name(c.strip(' "')) in TODOS for c in re.split(r"[;,\t|\r\n]", t))
+
+
 def texto(content: bytes) -> str:
-    """El texto de un fichero: UTF-8, UTF-16 con marca o, si no, el de Windows occidental, que es lo que usan los bancos."""
+    """El texto de un fichero: UTF-8, UTF-16 con marca o, si no, el de Windows de su idioma: el que deja leer más nombres de columna."""
     if content.startswith((b"\xff\xfe", b"\xfe\xff")):
         codificaciones = ["utf-16"]
     else:
-        codificaciones = ["utf-8-sig", "cp1252", "latin-1"]
+        # occidental el primero: a igualdad, gana
+        codificaciones = ["utf-8-sig", *sorted(("cp1252", "cp1250", "cp1251", "cp1253", "cp1257", "cp1254"), key=lambda c: -_columnas(content, c)),
+                          "latin-1"]
     for c in codificaciones:
         try:
             t = content.decode(c)
@@ -58,6 +67,7 @@ class _TablaHTML(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag == "tr":
             self.filas.append([])
+            self.en_celda = False  # una tabla dentro de una celda: sus filas son las que valen
         elif tag in ("td", "th") and self.filas:
             self.filas[-1].append("")
             self.en_celda = True
@@ -107,7 +117,7 @@ def lee_tabla(content: bytes) -> tuple[str, list[tuple]]:
         return _read_rows(content, ParserSettings(columns={c: [] for c in ("date", "value_date", "concept", "amount", "balance")}))
     t = texto(content)
     inicio = t.lstrip()[:2000].lower()
-    if inicio.startswith("!type:") or inicio.startswith("!account") or inicio.startswith("!option"):
+    if re.match(r"(?:#.*\s+)*!(?:type|account|option|clear)", inicio):
         return "QIF", _qif(t)
     if inicio.startswith("<"):
         if "<table" not in t.lower():

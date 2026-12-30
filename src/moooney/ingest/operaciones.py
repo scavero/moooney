@@ -12,11 +12,11 @@ from moooney.categorize.normalize import operation_type
 from moooney.ingest.banks import _sin_acentos, clean_concept
 
 _OPERACIONES = [(op, re.compile(rf"\b(?:{palabras})\b")) for op, palabras in (
-    ("cajero", r"CAJERO|REINTEGRO|RETIRADA|EFECTIVO|ATM|CASH ?WITHDRAWAL|CASH|GELDAUTOMAT|BARGELD\w*|AUSZAHLUNG|RETRAIT(?: DAB)?|"
+    ("cajero", r"CAJERO|REINTEGRO|RETIRADA|EFECTIVO|ATM|CASH ?WITHDRAWAL|GELDAUTOMAT|BARGELD\w*|AUSZAHLUNG|RETRAIT(?: DAB)?|"
                r"PRELIEVO|LEVANTAMENTO|GELDAUTOMAAT|GELDOPNAME"),
     ("recibo", r"RECIBO|ADEUDO|DOMICILIA\w+|DIRECT ?DEBIT|(?:\w+)?LASTSCHRIFT|PRELEVEMENT|PRLV|ADDEBITO DIRETTO|SDD|DEBITO DIRE[TC]T?O|"
                r"INCASSO"),
-    ("compra", r"PAGO CON TARJETA|TARJETA|COMPRA|CARD ?PAYMENT|CARD ?PURCHASE|CARD|POS|(?:PAIEMENT |ACHAT )?(?:PAR )?CARTE|CB|"
+    ("compra", r"PAGO CON TARJETA|TARJETA|COMPRA|CARD ?PAYMENT|CARD ?PURCHASE|CARD|POS(?:\d\d[A-Z]{3})?|(?:PAIEMENT |ACHAT )?(?:PAR )?CARTE|CB|"
                r"KARTENZAHLUNG|KARTENUMSATZ|GIROCARD|PAGOBANCOMAT|BETAALAUTOMAAT|PAGAMENTO POS|CARTA"),
     ("transferencia", r"TRANSFERENCIA|TRANSFER|(?:BANK|SEPA) TRANSFER|CREDIT TRANSFER|(?:\w+)?UE?BERWEISUNG|DAUERAUFTRAG|GUTSCHRIFT|"
                       r"VIREMENT|VIR|BONIFICO|OVERSCHRIJVING|OVERBOEKING"),
@@ -34,12 +34,19 @@ def forma_interna(concepto: object, nombre: object = None, tipo: object = None, 
                   tarjeta: bool = False) -> str:
     """`nombre` es la otra parte, si el banco la da en su propia columna; `tipo`, la de clase de movimiento."""
     c, n, t = _limpia(concepto), _limpia(nombre).replace(",", " "), _limpia(tipo).replace("_", " ")
+    if n and (m := next((m for _, r in _OPERACIONES if (m := r.match(_RELLENO.sub("", re.sub(r"^\d{4,}\s*", "", n))))), None)):
+        resto = m.string[m.end():].strip(" :,.-")
+        if resto.startswith("SEPA ") or not re.search(r"[^\W\d]", resto):
+            # «130722 CB****1234», «PRLV SEPA EMPRESA»: en el sitio del nombre va la operación, con la otra parte detrás o en el concepto
+            t, n = t or m[0], re.sub(r"[\d*/.\s]+$", "", resto.removeprefix("SEPA").strip())
+    if n and c.startswith(n):  # el concepto repite el nombre, a veces porque el campo del nombre se queda corto
+        c, n = (c, "") if c[len(n):len(n) + 1].isalnum() else (c[len(n):].strip(" :,.-"), n)
     if c and not n and (operation_type(c) or c.startswith("DEVOLUCION")):
         return c  # ya viene con esa forma
     op = next((o for o, regex in _OPERACIONES if regex.search(t)), None)
-    if op is None:
+    if op in (None, "recibo"):  # en Alemania un pago con tarjeta viene como adeudo y lo aclara el concepto
         for o, regex in _OPERACIONES:
-            if m := regex.match(_RELLENO.sub("", c)):
+            if (op is None or o == "compra") and (m := regex.match(_RELLENO.sub("", c))):
                 op, c = o, _RELLENO.sub("", c).removeprefix(m[0]).strip(" :,.-")
                 c = _RELLENO.sub("", c)
                 break

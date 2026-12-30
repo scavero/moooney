@@ -3,7 +3,7 @@
 {% elif mal_leido %}
 <div class="notice crit" role="alert"><strong>Los saldos no cuadran:</strong> fallan {{ r.descuadres }} de {{ r.con_saldo }}. Alguna columna, el signo o los céntimos no son los que digo. Corrígelo abajo o, si el saldo de este banco no sirve, ponlo como «no viene».</div>
 {% elif r.con_saldo > 1 and not r.descuadres %}
-<div class="notice ok" role="status"><strong>Los saldos cuadran</strong> en los {{ r.con_saldo|cuantos('movimiento') }}.</div>
+<div class="notice ok" role="status"><strong>Los saldos cuadran</strong>: {{ r.con_saldo }} saldos comprobados en {{ r.n|cuantos("movimiento") }}.</div>
 {% elif r.con_saldo > 1 %}
 <div class="notice warn" role="status"><strong>Los saldos no encajan en {{ r.descuadres|cuantos('sitio') }}</strong> de {{ r.con_saldo }}. Puede faltar algún movimiento en el fichero.</div>
 {% else %}

@@ -1,5 +1,18 @@
 # Cambios
 
+## 2.2.0 · 2026-12-30
+
+El lector de extractos, contrastado con muestras públicas de decenas de bancos.
+
+- **MT940** (`.sta`, `.940`, `.txt`), el formato de muchos bancos de Alemania, Países Bajos y Polonia. Se comprueba con sus saldos.
+- Nombres de columna en más de veinte idiomas, y ficheros con letras checas, polacas, búlgaras, griegas o bálticas.
+- Si el signo va en otra columna (debe/haber, D/C, Af/Bij…), se encuentra aunque no tenga un nombre conocido.
+- El saldo también sirve de prueba cuando el banco solo lo da al acabar el día.
+- El concepto partido en dos líneas se lee entero, y ya no se confunde con un IBAN o una referencia.
+- Las filas de saldo inicial, saldo final y totales no entran como movimientos.
+- Una comisión que el banco ya ha descontado del importe no se resta dos veces.
+- Si un fichero no vale, se dice por qué: cuenta de inversión, aviso de abonos (CAMT.054) u otra moneda.
+
 ## 2.1.0 · 2026-12-30
 
 - **Extractos de cualquier banco de la zona euro.** Excel, CSV, OFX, QIF y CAMT.053. La primera vez que ve uno, moooney enseña cómo lo

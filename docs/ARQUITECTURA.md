@@ -11,7 +11,7 @@ Qué entra, por qué etapas pasa y dónde se guarda cada cosa.
 ```mermaid
 flowchart LR
     subgraph entrada["Entrada manual"]
-        XLSX[("data/excel/<br/>Excel, CSV, OFX, QIF, CAMT.053 o PDF,<br/>copiada a mano o subida en Importar")]
+        XLSX[("data/excel/<br/>Excel, CSV, OFX, QIF, CAMT.053, MT940 o PDF,<br/>copiada a mano o subida en Importar")]
     end
 
     subgraph f1["Ingesta (sin IA)"]

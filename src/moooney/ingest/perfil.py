@@ -15,7 +15,7 @@ import pandas as pd
 import yaml
 from pydantic import BaseModel, Field
 
-from moooney.ingest.formatos import solo_euros
+from moooney.ingest.columnas import ALIAS, NETOS, RESTA, SUMA
 from moooney.ingest.operaciones import forma_interna
 from moooney.ingest.parse_santander import (
     IBAN_RE,
@@ -27,48 +27,25 @@ from moooney.ingest.parse_santander import (
     normalize_name,
 )
 from moooney.ingest.valores import (
+    MONEDAS,
     decimal_de,
     es_fecha,
     es_importe,
     lee_fecha,
     lee_importe,
+    moneda_ajena,
     orden_de_fechas,
+    solo_euros,
 )
 
 MAX_CABECERA = 60
 MUESTRA = 200
 
-# Nombres de columna, del más al menos concreto: gana el primero que aparezca y que contenga lo que dice.
-ALIAS: dict[str, tuple[str, ...]] = {k: tuple(v.split("|")) for k, v in {
-    "fecha": "fecha operacion|fecha de operacion|f.operacion|f. operacion|fecha contable|fecha movimiento|fecha|completed date|"
-             "booking date|transaction date|posting date|posted date|date|date operation|date de l'operation|date de comptabilisation|"
-             "date comptable|buchungstag|buchungsdatum|datum|data operazione|data contabile|data movimento|data mov.|data lancamento|"
-             "data|boekdatum|transactiedatum|started date",
-    "fecha_valor": "fecha valor|f.valor|f. valor|value date|date valeur|date de valeur|valutadatum|valuta|wertstellung|data valuta|"
-                   "data valor|rentedatum",
-    "concepto": "concepto|descripcion|detalle|description|transaction description|details|narrative|verwendungszweck|buchungsdetails|"
-                "libelle|libelle operation|libelle de l'operation|descrizione|descrizione operazione|causale|descricao|descritivo|"
-                "omschrijving|mededelingen|memo|observaciones|payment reference|reference|referencia|text",
-    "nombre": "beneficiario|comercio|contraparte|payee|merchant|counterparty|counterparty name|partner name|name|"
-              "beguenstigter/zahlungspflichtiger|begunstigter/zahlungspflichtiger|auftraggeber/empfanger|zahlungsempfanger*in|"
-              "zahlungsempfanger|empfanger|contrepartie|naam / omschrijving|naam tegenpartij|naam",
-    "tipo": "movimiento|tipo de movimiento|tipo movimiento|tipo|transaction type|type|buchungstext|umsatztyp|type d'operation|"
-            "tipo operazione|mutatiesoort",
-    "importe": "importe|cantidad|monto|amount|transaction amount|betrag|umsatz|montant|importo|montante|valor|bedrag|value",
-    "cargo": "cargo|cargos|debe|debito|debitos|gastos|salidas|adeudos|debit|debit amount|paid out|money out|withdrawals|withdrawal|soll|"
-             "uscite|dare|addebiti|sorties",
-    "abono": "abono|abonos|haber|credito|creditos|ingresos|entradas|credit|credit amount|paid in|money in|deposits|deposit|haben|"
-             "entrate|avere|accrediti|entrees",
-    "saldo": "saldo|saldo disponible|disponible|balance|running balance|account balance|solde|kontostand|saldo nach buchung|"
-             "saldo contabile|saldo contabilistico|saldo na mutatie",
-    "sentido": "debit/credit|credit/debit|dr/cr|cr/dr|debe/haber|d/h|soll/haben|af bij|af/bij|sens|signo",
-    "comision": "fee|comision|commission|gebuhr",
-    "moneda": "divisa|moneda|currency|devise|wahrung|waehrung|moeda|divisa importe",
-    "estado": "state|status|estado|etat|stato",
-}.items()}
 _DESCARTA = re.compile(r"PEND|DECLIN|REVERT|FAIL|CANCEL|RECHAZ|DENEG|REJECT|VORGEMERKT|ANNUL|EN ATTENTE")
-_RESTA = {"D", "DR", "DB", "DEBIT", "DBIT", "DEBITO", "DEBE", "CARGO", "AF", "S", "SOLL", "OUT", "-"}
-_SUMA = {"C", "CR", "CREDIT", "CRDT", "CREDITO", "H", "HABER", "ABONO", "BIJ", "HABEN", "IN", "+"}
+# Filas que solo dicen un saldo o un total, aunque lleven fecha e importe
+_NO_ES_MOVIMIENTO = re.compile(r"(?:OPENING|CLOSING|INITIAL|FINAL|PREVIOUS) BALANCE|BALANCE (?:BROUGHT|CARRIED) FORWARD|TURNOVER|"
+                               r"SALDO (?:INICIAL|FINAL|ANTERIOR|INIZIALE|FINALE|PRECEDENTE)|(?:ANCIEN|NOUVEAU) SOLDE|"
+                               r"(?:ALTER|NEUER|ANFANGS|END)\s?SALDO|ALGSALDO|LOPPSALDO|KAIVE")
 
 
 class Perfil(BaseModel):
@@ -96,7 +73,7 @@ def _recorta(fila: tuple) -> list:
 def _titulo(v: object) -> str:
     """«Betrag (EUR)», «Importe EUR» y «Importe (€)» son el mismo nombre de columna."""
     n = normalize_name("" if v is None else v)
-    return re.sub(r"\s*(?:\([^)]*\)|\ben euros?\b|\beur\b|€)\s*$", "", n).strip(" :.*") or n
+    return re.sub(rf"\s*(?:\([^)]*\)|\[[^]]*\]|\ben euros?\b|\b(?:eur|{MONEDAS.lower()})\b|€)\s*$", "", n).strip(" :.*") or n
 
 
 def firma(fila: tuple | list) -> list[str]:
@@ -107,9 +84,18 @@ def _es_movimiento(fila: tuple) -> bool:
     return any(es_fecha(c) for c in fila if not vacia(c)) and any(es_importe(c) for c in fila if not vacia(c))
 
 
-def busca_cabecera(filas: list[tuple]) -> tuple[int, bool]:
-    """(índice del primer movimiento, si la fila de encima es la cabecera)."""
-    for i, fila in enumerate(filas[:MAX_CABECERA]):
+def _nombrada(fila: tuple) -> bool:
+    """¿Es una fila de títulos con nombres conocidos, uno al menos de fecha y otro de dinero?"""
+    titulos = {_titulo(c) for c in fila if isinstance(c, str)}
+    return bool(titulos & {*ALIAS["fecha"]}) and bool(titulos & {*ALIAS["importe"], *ALIAS["cargo"], *ALIAS["abono"]})
+
+
+def busca_cabecera(filas: list[tuple]) -> tuple[int, int | None]:
+    """(índice del primer movimiento, índice de la cabecera o None). ParseError si no hay movimientos."""
+    for j, fila in enumerate(filas[:MAX_CABECERA]):
+        if _nombrada(fila) and (i := next((i for i in range(j + 1, len(filas)) if _es_movimiento(filas[i])), None)) is not None:
+            return i, j
+    for i, fila in enumerate(filas[:MAX_CABECERA]):  # sin nombres conocidos: por lo que hay en las celdas
         if not _es_movimiento(fila):
             continue
         siguiente = next((f for f in filas[i + 1:] if _recorta(f)), None)
@@ -118,8 +104,8 @@ def busca_cabecera(filas: list[tuple]) -> tuple[int, bool]:
         previas = [j for j in range(i) if _recorta(filas[j])]
         if previas and len([c for c in filas[previas[-1]] if not vacia(c)]) >= 2 and not any(
                 es_fecha(c) or es_importe(c) for c in filas[previas[-1]] if not vacia(c)):
-            return i, True
-        return i, False
+            return i, previas[-1]
+        return i, None
     raise ParseError("no encuentro ninguna fila con una fecha y un importe")
 
 
@@ -136,7 +122,7 @@ def _vale(objetivo: str, valores: list) -> bool:
         # un cargo o un abono pueden estar enteros en blanco en un extracto corto
         return sum(map(es_importe, valores)) >= 0.9 * len(valores) and (bool(valores) or objetivo not in ("importe", "saldo"))
     if objetivo == "sentido":
-        return bool(valores) and all(t in _RESTA | _SUMA for t in textos)
+        return bool(valores) and all(t in RESTA | SUMA for t in textos)
     if objetivo == "moneda":
         return bool(valores) and all(re.fullmatch(r"[A-Z]{3}|€|\$|£", t) for t in textos)
     return bool(valores)
@@ -153,9 +139,31 @@ def _por_nombre(cabecera: list, filas: list[tuple]) -> dict[str, int]:
             if i is not None:
                 out[objetivo] = i
                 break
+    if "importe" in out and titulos[out["importe"]] in NETOS:
+        out.pop("comision", None)
     if ("cargo" in out) != ("abono" in out):  # una sola de las dos no dice los ingresos o no dice los gastos
         out.pop("cargo", out.pop("abono", None))
     return out
+
+
+def _identificadores(valores: list) -> bool:
+    """IBAN, números de cuenta, referencias: una sola palabra, larga y con cifras. No le dicen nada a nadie."""
+    return bool(valores) and all(re.fullmatch(r"(?=.*\d.*\d.*\d)[\w.\-/*]{8,}|[A-Z]{2}\d{2}[A-Z0-9 ]{10,40}", str(v).strip()) for v in valores)
+
+
+def _sentido(columnas: dict[str, int], filas: list[tuple], ancho: int) -> None:
+    """La columna que dice si suma o resta, se llame como se llame: solo tiene esas palabras, y de las dos clases."""
+    if "importe" not in columnas or "sentido" in columnas:
+        return
+    if any(str(v).strip().startswith(("-", "\u2212", "(")) or isinstance(v, (int, float)) and v < 0 for v in _columna(filas, columnas["importe"])):
+        return  # el signo ya está en el importe
+    for i in range(ancho):
+        suyos = {normalize_name(v).upper() for v in _columna(filas, i)}
+        if i not in {columnas.get(c) for c in columnas if c != "tipo"} and suyos <= RESTA | SUMA and suyos & RESTA and suyos & SUMA:
+            columnas["sentido"] = i
+            if columnas.get("tipo") == i:
+                del columnas["tipo"]
+            return
 
 
 def _por_contenido(out: dict[str, int], filas: list[tuple], ancho: int) -> None:
@@ -179,28 +187,38 @@ def _por_contenido(out: dict[str, int], filas: list[tuple], ancho: int) -> None:
             out["importe"] = dinero[0]
         libres = [i for i in libres if i not in out.values()]
     if "concepto" not in out and "nombre" not in out:
-        largo = {i: sum(len(str(v)) for v in _columna(filas, i) if isinstance(v, str)) for i in libres
-                 if not _vale("importe", _columna(filas, i)) and not _vale("fecha", _columna(filas, i))}
+        largo = {i: sum(len(v) for v in c if isinstance(v, str)) for i in libres
+                 if not _vale("importe", c := _columna(filas, i)) and not _vale("fecha", c) and not _identificadores(c)}
         if largo and max(largo.values()):
             out["concepto"] = max(largo, key=largo.get)
 
 
 def _cuadra_crudo(filas: list[tuple], imp: int, sal: int) -> bool:
-    utiles = [f for f in filas if max(imp, sal) < len(f) and not vacia(f[imp]) and not vacia(f[sal])]
-    dec = decimal_de([f[imp] for f in utiles] + [f[sal] for f in utiles])[0]
+    utiles = [(f[imp], f[sal] if sal < len(f) and not vacia(f[sal]) else None) for f in filas if imp < len(f) and not vacia(f[imp])]
+    dec = decimal_de([v for par in utiles for v in par if v is not None])[0]
     try:
-        pares = [(lee_importe(f[imp], dec), lee_importe(f[sal], dec)) for f in utiles]
+        pares = [(lee_importe(i, dec), None if s is None else lee_importe(s, dec)) for i, s in utiles]
     except ParseError:
         return False
-    return len(pares) >= 3 and descuadres(pares) == 0
+    return sum(s is not None for _, s in pares) >= 3 and descuadres(pares) == 0
 
 
-def descuadres(pares: list[tuple[float, float]]) -> int:
-    """Movimientos (importe, saldo) cuyo saldo de partida no es el final de ningún otro, sin contar el primero del extracto. No depende
-    del orden de las filas: cada banco las pone a su manera."""
-    finales = Counter(round(s * 100) for _, s in pares)
-    partidas = Counter(round(s * 100) - round(i * 100) for i, s in pares)
-    return max(0, sum((partidas - finales).values()) - 1)
+def descuadres(movs: list[tuple[float, float | None]]) -> int:
+    """Saldos que no salen de ningún otro sumando lo que hay entre los dos, sin contar el primero del extracto.
+
+    Si todos los movimientos (importe, saldo) llevan el suyo no depende del orden de las filas: cada banco las pone a su manera. Hay
+    bancos que solo lo dan al acabar el día: entonces se suma lo que hay de uno al siguiente, y el orden es el del fichero o su contrario.
+    """
+    def mal(filas: list[tuple[float, float | None]]) -> int:
+        tramos, suma = [], 0
+        for i, s in filas:
+            suma += round(i * 100)
+            if s is not None:
+                tramos.append((suma, round(s * 100)))
+                suma = 0
+        return max(0, sum((Counter(s - i for i, s in tramos) - Counter(s for _, s in tramos)).values()) - 1)
+
+    return min(mal(movs), mal(movs[::-1])) if any(s is None for _, s in movs) else mal(movs)
 
 
 def _iban_de(filas: list[tuple]) -> str:
@@ -225,9 +243,8 @@ def cuenta_del_fichero(antes: list[tuple], filas: list[tuple], tarjeta: bool) ->
 def _moneda_ajena(cabecera: list, columnas: dict[str, int]) -> None:
     for objetivo in ("importe", "cargo", "saldo"):
         i = columnas.get(objetivo)
-        if i is not None and i < len(cabecera) and (m := re.search(r"\b(USD|GBP|CHF|SEK|NOK|DKK|PLN|CZK|HUF|RON|MXN|ARS|COP|CLP|BRL)\b|([$£])",
-                                                                    str(cabecera[i]).upper())):
-            solo_euros(m[1] or {"$": "USD", "£": "GBP"}[m[2]])
+        if i is not None and i < len(cabecera):
+            solo_euros(moneda_ajena(str(cabecera[i])))
 
 
 def _movimientos(filas: list[tuple], desde: int) -> list[tuple]:
@@ -236,12 +253,13 @@ def _movimientos(filas: list[tuple], desde: int) -> list[tuple]:
 
 def propone(filas: list[tuple]) -> tuple[Perfil, list[str]]:
     """(perfil, qué no está claro: «fecha», «decimal», «signo»). ParseError si no hay por dónde cogerlo."""
-    inicio, hay = busca_cabecera(filas)
-    cab = next(j for j in range(inicio - 1, -1, -1) if _recorta(filas[j])) if hay else inicio
-    cabecera = _recorta(filas[cab]) if hay else []
+    inicio, cab = busca_cabecera(filas)
+    cabecera = _recorta(filas[cab]) if cab is not None else []
     muestra = [f for f in _movimientos(filas, inicio) if _es_movimiento(f)][:MUESTRA]  # sin títulos ni totales
     columnas = _por_nombre(cabecera, muestra)
-    _por_contenido(columnas, muestra, max(len(f) for f in muestra))
+    ancho = max(len(f) for f in muestra)
+    _por_contenido(columnas, muestra, ancho)
+    _sentido(columnas, muestra, ancho)
     _moneda_ajena(cabecera, columnas)
     dudas = []
     todas = _movimientos(filas, inicio)
@@ -257,10 +275,14 @@ def propone(filas: list[tuple]) -> tuple[Perfil, list[str]]:
         return perfil, dudas
     if "saldo" in columnas:
         try:
-            if (malo := comprueba(aplica(filas, perfil, "x").df)["descuadres"]) and "sentido" not in columnas:
-                al_reves = perfil.model_copy(update={"invertir": True})
-                if comprueba(aplica(filas, al_reves, "x").df)["descuadres"] < malo / 2:
-                    perfil = al_reves
+            malo = comprueba(aplica(filas, perfil, "x").df)["descuadres"]
+            otros = [perfil.model_copy(update={"invertir": True})] if "sentido" not in columnas else []
+            if "comision" in columnas:  # hay bancos que ya la llevan descontada en el importe
+                otros.append(perfil.model_copy(update={"columnas": {k: i for k, i in columnas.items() if k != "comision"}}))
+            for otro in otros if malo else []:
+                if comprueba(aplica(filas, otro, "x").df)["descuadres"] < malo / 2:
+                    perfil = otro
+                    break
         except ParseError:
             pass  # lo dirá la vista previa, con su fila
     elif columnas.keys() & {"importe"} and "sentido" not in columnas:
@@ -300,11 +322,23 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
     # hay bancos que ya escriben los cargos en negativo
     resta = -1 if any(lee_importe(v, perfil.decimal) > 0 for v in cargos) else 1
     movs, incompletas, descartadas = [], 0, 0
+
+    def sigue(desde: int) -> list:
+        """El resto del concepto, si el banco lo parte en varias líneas: filas en las que no hay nada más."""
+        i, texto = col.get("concepto"), []
+        for f in filas[desde:]:
+            if i is None or i >= len(f) or [k for k, c in enumerate(f) if not vacia(c)] != [i]:
+                break
+            texto.append(str(f[i]))
+        return texto
+
     for n, f in enumerate(filas[inicio:], start=inicio + 1):
         if not _recorta(f):
             continue
         if (e := celda(f, "estado")) and _DESCARTA.search(normalize_name(e).upper()):
             descartadas += 1
+            continue
+        if any(_NO_ES_MOVIMIENTO.fullmatch(normalize_name(v).upper()) for c in ("concepto", "nombre", "tipo") if (v := celda(f, c)) is not None):
             continue
         dia = celda(f, "fecha")
         partes = [celda(f, c) for c in (("importe",) if "importe" in col else ("cargo", "abono"))]
@@ -319,9 +353,9 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
                 importe = lee_importe(partes[0], perfil.decimal)
                 if s := celda(f, "sentido"):
                     s = normalize_name(s).upper()
-                    if s not in _RESTA | _SUMA:
+                    if s not in RESTA | SUMA:
                         raise ParseError("no entiendo si suma o resta")
-                    importe = -abs(importe) if s in _RESTA else abs(importe)
+                    importe = -abs(importe) if s in RESTA else abs(importe)
             else:
                 cargo, abono = (lee_importe(p, perfil.decimal) if p is not None else 0.0 for p in partes)
                 importe = abono + resta * cargo
@@ -332,7 +366,7 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
             v, s = celda(f, "fecha_valor"), celda(f, "saldo")
             movs.append({
                 "date": fecha, "value_date": lee_fecha(v, perfil.fecha) if v is not None and es_fecha(v) else None,
-                "concept": forma_interna(celda(f, "concepto"), celda(f, "nombre"), celda(f, "tipo"), importe,
+                "concept": forma_interna(" ".join([str(celda(f, "concepto") or ""), *sigue(n)]), celda(f, "nombre"), celda(f, "tipo"), importe,
                                          tarjeta=perfil.tarjeta) or "SIN CONCEPTO",
                 "amount": round(importe, 2), "balance": None if s is None else lee_importe(s, perfil.decimal), "account": cuenta})
         except ParseError as e:
@@ -354,7 +388,8 @@ def comprueba(df: pd.DataFrame) -> dict:
         "ingresos": round(float(df.loc[df["amount"] > 0, "amount"].sum()), 2),
         "gastos": round(float(-df.loc[df["amount"] < 0, "amount"].sum()), 2),
         "con_saldo": len(con),
-        "descuadres": sum(descuadres(list(zip(g["amount"], g["balance"], strict=True))) for _, g in con.groupby("account")),
+        "descuadres": sum(min(descuadres([(i, None if pd.isna(s) else s) for i, s in zip(d["amount"], d["balance"], strict=True)])
+                              for d in (g, g.sort_values("date", kind="stable"))) for _, g in df.groupby("account")),
     }
 
 

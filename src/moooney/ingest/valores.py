@@ -13,12 +13,13 @@ from moooney.ingest.parse_santander import ParseError
 
 ORDENES = {"dmy": "día/mes/año", "mdy": "mes/día/año", "ymd": "año/mes/día"}
 
-# Tres letras bastan para los meses en español, inglés, francés, alemán, portugués, italiano y neerlandés, salvo en francés
-# (juin, juillet), que se miran con cuatro.
+# Tres letras bastan para los meses en español, inglés, francés, alemán, portugués, italiano y neerlandés, polaco, turco y los nórdicos,
+# salvo en francés (juin, juillet), que se miran con cuatro.
 _MESES = {m: n for n, ms in enumerate((
-    "ene jan gen", "feb fev", "mar mrz maa", "abr apr avr", "may mai mag mei", "jun juin giu", "jul juil lug",
-    "ago aug aou", "sep set", "oct okt ott out", "nov", "dic dec dez"), start=1) for m in ms.split()}
-_NUM = re.compile(r"(\d{1,4})[./\- ](\d{1,2})[./\- ](\d{2,4})(?:[ T,].*)?")
+    "ene jan gen sty oca", "feb fev lut sub", "mar mrz maa", "abr apr avr kwi nis", "may mai mag mei maj", "jun juin giu cze haz",
+    "jul juil lug lip tem", "ago aug aou sie agu", "sep set wrz eyl", "oct okt ott out paz eki", "nov lis kas", "dic dec dez des gru ara"),
+    start=1) for m in ms.split()}
+_NUM = re.compile(r"(\d{1,4})[./\- ](\d{1,2})[./\- ](\d{2,4})\.?(?:[ T,].*)?")
 _CON_MES = re.compile(r"(\d{1,2})(?:st|nd|rd|th|\.)?[ ./\-]*(?:de )?([^\W\d]{3,})\.?[ ./\-,]*(?:de )?(\d{2,4})(?:[ T,].*)?")
 _MES_DELANTE = re.compile(r"([^\W\d]{3,})\.? (\d{1,2}),? (\d{4})(?:[ T,].*)?")
 
@@ -37,7 +38,7 @@ def lee_fecha(valor: object, orden: str) -> str:
     if isinstance(valor, date):
         return valor.isoformat()
     s = re.sub(r"\s+", " ", str(valor)).strip()
-    if m := re.fullmatch(r"(\d{4})(\d{2})(\d{2})(?:\d{6}.*)?", s):
+    if m := re.fullmatch(r"(\d{4})(\d{2})(\d{2})(?:\d{6}(?:\.\d+)?(?:\[.*\])?)?", s):
         a, me, d = (int(g) for g in m.groups())
     elif m := _NUM.fullmatch(s):
         x, y, z = (int(g) for g in m.groups())
@@ -96,6 +97,27 @@ def orden_de_fechas(valores: list) -> tuple[str, bool]:
 
 # ---------- importes ----------
 
+# La moneda, escrita junto al importe o en el título de la columna. «€» y «EUR» no cuentan: es la de la aplicación.
+_SIMBOLOS = {"$": "USD", "£": "GBP", "¥": "JPY", "₽": "RUB", "₺": "TRY", "₴": "UAH", "₹": "INR", "ZŁ": "PLN", "KČ": "CZK", "FT": "HUF", "R$": "BRL",
+             "ЛВ": "BGN", "KR": "SEK"}
+MONEDAS = ("USD|GBP|CHF|SEK|NOK|DKK|ISK|PLN|CZK|HUF|RON|BGN|TRY|UAH|RUB|RSD|MXN|ARS|COP|CLP|PEN|UYU|BRL|CAD|AUD|NZD|JPY|CNY|INR|SGD|HKD|"
+           "ZAR|ILS|AED")
+_AJENA = re.compile(rf"(?i)(?<![^\W\d_])(?:({MONEDAS})|(ZŁ|KČ|FT|ЛВ|KR))(?![^\W\d_])|(R\$|[$£¥₽₺₴₹])")
+
+
+def moneda_ajena(valor: object) -> str | None:
+    """La moneda que lleva escrita, si no es el euro."""
+    if isinstance(valor, str) and (m := _AJENA.search(valor)):
+        return (m[1] or _SIMBOLOS[(m[2] or m[3]).upper()]).upper()
+    return None
+
+
+def solo_euros(moneda: str | None) -> None:
+    """Sumar monedas distintas como si fueran la misma daría cifras falsas en toda la aplicación."""
+    if moneda and moneda.strip().upper() not in ("EUR", "€"):
+        raise ParseError(f"trae movimientos en {moneda.strip().upper()[:3]} y moooney todavía solo lleva cuentas en euros")
+
+
 _NEGATIVO = re.compile(r"(?i)(?<=\d)(?:DR|DB|D|S)\.?$")  # debe, debit, Soll
 _POSITIVO = re.compile(r"(?i)(?<=\d)(?:CR|C|H)\.?$")  # haber, credit, Haben
 
@@ -103,7 +125,7 @@ _POSITIVO = re.compile(r"(?i)(?<=\d)(?:CR|C|H)\.?$")  # haber, credit, Haben
 def _limpio(valor: object) -> tuple[str, int]:
     """(solo cifras y separadores, signo)."""
     s = str(valor).replace("\u2212", "-").replace("\u2013", "-")
-    s = re.sub(r"(?i)€|\beur(?:os?)?\b|(?<=\d)eur\b", "", s)
+    s = _AJENA.sub("", re.sub(r"(?i)€|\beur(?:os?)?\b|(?<=\d)eur\b", "", s))
     s = re.sub(r"\s+", "", s.replace("\u00a0", " ").replace("\u202f", " ").strip())
     signo = 1
     if m := _NEGATIVO.search(s):
@@ -120,6 +142,11 @@ def _limpio(valor: object) -> tuple[str, int]:
 
 
 def lee_importe(valor: object, decimal: str) -> float:
+    solo_euros(moneda_ajena(valor))
+    return _numero(valor, decimal)
+
+
+def _numero(valor: object, decimal: str) -> float:
     if isinstance(valor, bool):
         raise ParseError("importe no válido")
     if isinstance(valor, (int, float)):
@@ -141,7 +168,7 @@ def es_importe(valor: object) -> bool:
         return False
     for d in ",.":
         try:
-            lee_importe(valor, d)
+            _numero(valor, d)
             return True
         except ParseError:
             pass

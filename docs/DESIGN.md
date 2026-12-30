@@ -16,10 +16,13 @@ Qué decide cada parte y por qué. Los diagramas están en [ARQUITECTURA.md](ARQ
 ## Importar
 
 - Todo se lee por una sola puerta, `ingest/leer.py`. El Excel del Santander y del BBVA se reconoce por la cabecera, con los
-  perfiles de `config/settings.yaml`. OFX y CAMT.053 ya dicen qué es cada dato. Lo demás necesita un perfil aprendido.
+  perfiles de `config/settings.yaml`. OFX, CAMT.053 y MT940 ya dicen qué es cada dato. Lo demás necesita un perfil aprendido.
 - **Un banco nuevo se propone y lo confirma la persona.** `ingest/perfil.py` deduce columnas, fechas, decimales y signo mirando la
   columna entera, no celda a celda. Nada entra en la base antes de confirmarlo.
-- **El saldo es la prueba.** El saldo de partida de cada movimiento tiene que ser el final de otro, en cualquier orden. Si falla más
+- **Cada idioma, en un solo sitio.** Los nombres de las columnas están en `ingest/columnas.py`; con ellos se elige también la codificación del
+  fichero. Un banco nuevo se añade con un ejemplo inventado en `tests/test_catalogo_bancos.py`.
+- **El saldo es la prueba.** El saldo de partida de cada movimiento tiene que ser el final de otro, en cualquier orden. Si
+  el banco solo lo da al acabar el día, se suma lo que hay entre un saldo y el siguiente. Si falla más
   de la mitad, no se deja importar. Sin saldo no hay prueba, y la página lo dice y pide mirar lo que no esté claro.
 - **Leer es estricto.** Una celda que no encaja en el perfil es un error con su fila, nunca una cifra aproximada. Lo pendiente o rechazado
   por el banco no se carga.

@@ -56,10 +56,10 @@ def test_web_sube_e_importa(tmp_path, monkeypatch):
     with TestClient(create_app(settings_path)) as c:
         r = c.get("/pipeline")
         assert 'hx-post="/pipeline/upload"' in r.text and 'id="dropzone"' in r.text
-        r = c.post("/pipeline/upload", files=[("files", ("notas.txt", b"hola", "text/plain"))])
+        r = c.post("/pipeline/upload", files=[("files", ("notas.docx", b"hola", "text/plain"))])
         assert "No se ha guardado nada" in r.text and "no es un Excel" in r.text
         r = c.post("/pipeline/upload", files=[("files", ("mi extracto.xlsx", contenido, "application/octet-stream")),
-                                                 ("files", ("<notas>.txt", b"hola", "text/plain"))])
+                                                 ("files", ("<notas>.docx", b"hola", "text/plain"))])
         assert r.status_code == 200 and "Importar extractos subidos" in r.text
         assert (excel_dir / "mi extracto.xlsx").exists()
         job_id = r.text.split('id="job-', 1)[1].split('"', 1)[0]
@@ -69,7 +69,7 @@ def test_web_sube_e_importa(tmp_path, monkeypatch):
                 break
             time.sleep(0.1)
         assert "terminado" in r.text, r.text
-        assert "Un fichero no se ha guardado:</strong><ul><li>&lt;notas&gt;.txt: no es un Excel" in r.text  # no solo en el registro
+        assert "Un fichero no se ha guardado:</strong><ul><li>&lt;notas&gt;.docx: no es un Excel" in r.text  # no solo en el registro
         assert "mi extracto.xlsx: 3 filas, 3 nuevas" in r.text
         assert "importado" in c.get("/pipeline").text
 
