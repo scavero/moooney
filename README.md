@@ -96,7 +96,8 @@ ordinary code, not from a model, and the tests check them like this:
   to three years long, check that this holds on average for each of the three months ahead. For the hardest kind of
   spending, the kind that drifts, it is right 73 times in 100 ([`test_trends.py`](tests/test_trends.py)).
 - **The reader is measured on other people's files.** Of 145 public files it had never seen, it read 114 correctly first
-  time, and 140 after we fixed it ([changes in 2.3.0](CHANGELOG.md)).
+  time, and 140 after we fixed it ([changes in 2.3.0](CHANGELOG.md)). Those files are not in the repository, so you cannot
+  repeat this one; [what you can repeat](docs/RELIABILITY.md).
 - **Two currencies are never added up.** It handles 67, and asks you when the file does not make clear which one it is
   ([`test_monedas.py`](tests/test_monedas.py)).
 - **The flow balances.** What comes in equals what goes out, even with refunds or when you spend from savings
@@ -156,8 +157,15 @@ uv run moooney web --reload
 Every push runs ruff, the tests and the image build, and publishes the demo. Changes in each version are in
 [CHANGELOG.md](CHANGELOG.md) and the code rules in [AGENTS.md](AGENTS.md), both in Spanish.
 
-Issues and pull requests are welcome, in English or Spanish. Never attach real statements or screenshots: to reproduce a
-bug, use `uv run moooney demo` or a made-up file.
+## Community
+
+- [Add your bank](docs/ADD_YOUR_BANK.md) and [how to contribute](CONTRIBUTING.md). Issues and pull requests are welcome,
+  in English or Spanish. **Never attach real statements or screenshots.**
+- [Roadmap](docs/ROADMAP.md), [how reliable it is](docs/RELIABILITY.md) and
+  [when another tool suits you better](docs/COMPARISON.md).
+- [Security](SECURITY.md) and [code of conduct](CODE_OF_CONDUCT.md).
+
+moooney is built with help from AI. A human owner decides what goes in, and the tests run on every change.
 
 ## License
 

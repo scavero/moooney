@@ -91,7 +91,8 @@ de código normal, no de un modelo, y las pruebas los comprueban así:
   a tres años, comprueban que así es de media en cada uno de los tres meses previstos. En la clase de gasto más difícil,
   el que va a la deriva, acierta 73 de cada 100 ([`test_trends.py`](tests/test_trends.py)).
 - **El lector se mide con extractos ajenos.** De 145 ficheros públicos que no había visto, leía bien 114 a la primera y 140
-  después de corregirlo ([cambios de la 2.3.0](CHANGELOG.md)).
+  después de corregirlo ([cambios de la 2.3.0](CHANGELOG.md)). Esos ficheros no están en el repositorio, así que esta no se
+  puede repetir; [las que sí](docs/RELIABILITY.md) (en inglés).
 - **Dos monedas nunca se suman.** Lleva 67; si el fichero no deja claro cuál es, te lo pregunta
   ([`test_monedas.py`](tests/test_monedas.py)).
 - **El flujo cuadra.** Lo que entra es igual a lo que sale, también cuando hay devoluciones o gastas de lo ahorrado
@@ -150,8 +151,17 @@ uv run moooney web --reload
 Cada push pasa ruff, las pruebas y la construcción de la imagen, y publica la demo. Los cambios de cada versión están en
 [CHANGELOG.md](CHANGELOG.md) y las normas del código, en [AGENTS.md](AGENTS.md).
 
-Los issues y pull requests son bienvenidos. No adjuntes nunca extractos ni capturas reales: para reproducir un fallo
-usa `uv run moooney demo` o un Excel inventado.
+## Comunidad
+
+Estos documentos están en inglés; puedes escribir en castellano.
+
+- [Añade tu banco](docs/ADD_YOUR_BANK.md) y [cómo colaborar](CONTRIBUTING.md). Los issues y pull requests son bienvenidos.
+  **No adjuntes nunca extractos ni capturas reales.**
+- [Hoja de ruta](docs/ROADMAP.md), [qué tan fiable es](docs/RELIABILITY.md) y
+  [cuándo te conviene otra herramienta](docs/COMPARISON.md).
+- [Seguridad](SECURITY.md) y [código de conducta](CODE_OF_CONDUCT.md).
+
+moooney se ha hecho con ayuda de IA. Un dueño humano decide qué entra y las pruebas se pasan en cada cambio.
 
 ## Licencia
 
