@@ -145,7 +145,7 @@
 
   <section class="ancho instala" id="install" aria-labelledby="instala">
     <h2 id="instala">{{ _('Instálala con una orden') }}</h2>
-    <p>{{ _('En Windows, Linux o macOS, con <a href="https://docs.astral.sh/uv/">uv</a> y <a href="https://git-scm.com/">git</a>.') }}</p>
+    <p>{{ _('En Windows, Linux o macOS, con <a href="https://docs.astral.sh/uv/">uv</a> al día y <a href="https://git-scm.com/">git</a>. En un Mac con Intel, usa Docker.') }}</p>
     <div class="orden"><code id="orden">{{ orden }}</code><button type="button" id="copiar" data-hecho="{{ _('Copiada') }}" hidden>{{ _('Copiar') }}</button></div>
     <p class="nota">{{ _('Se abre en tu navegador: sube tu primer extracto o mira antes la demo.') }} <a href="{{ repo }}/blob/main/{{ 'README.es.md#empezar' if idioma == 'es' else 'README.md#get-started' }}">{{ _('Con Docker o desde el código') }}</a></p>
   </section>

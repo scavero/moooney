@@ -11,7 +11,9 @@ To find your way around the code, read [the architecture](docs/ARCHITECTURE.md),
 
 How the app is used is in the [user guide](docs/GUIDE.md).
 
-You need [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), which installs Python for you.
+You need [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), which installs Python for you. Keep uv up to date
+(`uv self update`, or your package manager): an old one cannot download the Python moooney uses. On a Mac with an Intel
+processor there is no ready-built `cryptography`: use Docker to run the app.
 
 ```bash
 git clone https://github.com/scavero/moooney.git   # or your fork

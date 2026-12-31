@@ -8497,8 +8497,8 @@ msgid "Instálala con una orden"
 msgstr "One command to install"
 
 #: src/moooney/web/templates/presentacion.html
-msgid "En Windows, Linux o macOS, con <a href=\"https://docs.astral.sh/uv/\">uv</a> y <a href=\"https://git-scm.com/\">git</a>."
-msgstr "On Windows, Linux or macOS, with <a href=\"https://docs.astral.sh/uv/\">uv</a> and <a href=\"https://git-scm.com/\">git</a>."
+msgid "En Windows, Linux o macOS, con <a href=\"https://docs.astral.sh/uv/\">uv</a> al día y <a href=\"https://git-scm.com/\">git</a>. En un Mac con Intel, usa Docker."
+msgstr "On Windows, Linux or macOS, with an up-to-date <a href=\"https://docs.astral.sh/uv/\">uv</a> and <a href=\"https://git-scm.com/\">git</a>. On a Mac with an Intel processor, use Docker."
 
 #: src/moooney/web/templates/presentacion.html
 msgid "Copiada"
