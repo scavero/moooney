@@ -7,8 +7,8 @@
 
 ## Una sola vez
 
-1. **PyPI, quién puede publicar.** En [pypi.org/manage/account/publishing](https://pypi.org/manage/account/publishing/), *Add a new pending publisher*,
-   pestaña GitHub:
+1. **PyPI, quién puede publicar.** Con la [cuenta creada](https://pypi.org/account/register/), el correo confirmado y el segundo factor puesto, en
+   [pypi.org/manage/account/publishing](https://pypi.org/manage/account/publishing/), *Add a new pending publisher*, pestaña GitHub:
 
    | Campo | Valor |
    |---|---|
