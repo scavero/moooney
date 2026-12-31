@@ -291,3 +291,9 @@ def test_las_cifras_de_un_modelo_van_y_vuelven(ingles, monkeypatch):
     assert al_idioma("entre 1.200 y 1.400 €, 5,2 %, el 2026-10-06, 1,234 y 5.2%") == "entre 1,200 y €1,400, 5.2 %, el 2026-10-06, 1,234 y 5.2%"
     monkeypatch.setenv(idioma.VARIABLE, "es")
     assert a_castellano("€1,234.50") == "€1,234.50" and al_idioma("1.400 €") == "1.400 €"
+
+
+def test_lo_que_se_traduce_con_html_va_marcado():
+    """El extractor no conoce `_html`: sin `N_` la frase no llega al catálogo y sale en castellano."""
+    fuente = (Path(__file__).parents[1] / "src/moooney/web/app.py").read_text("utf-8")
+    assert not re.findall(r"\b_html(?:_n)?\(\s*f?[\"'].*", fuente)

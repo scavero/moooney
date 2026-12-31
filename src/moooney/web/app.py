@@ -2156,7 +2156,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             if r.ok:
                 guardados.setdefault(c, []).append(f"{r.filename}: {r.message}")
         aviso = "".join(
-            f'<div class="notice">{_html("<strong>{fichero}</strong> es de un banco que aún no conozco.", fichero=r.filename)} '
+            f'<div class="notice">{_html(N_("<strong>{fichero}</strong> es de un banco que aún no conozco."), fichero=r.filename)} '
             f'<a class="btn small" href="{revisar(c, r.revisar)}">{_("Ver cómo lo leo")}</a></div>' for c, r in results if r.revisar and not r.otra)
         aviso += "".join(templates.get_template("partials/otra_moneda.html").render(fichero=r.filename, digest=r.revisar, otra=monedas.MONEDAS[r.otra], abierta=False, suelto=True)
                          for _c, r in results if r.otra)
@@ -2341,7 +2341,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             try:
                 importa_subidos({_clave.get(): [f"{r.filename}: {r.message}"]})
             except RuntimeError as e:
-                aviso = _html("Extracto guardado, pero {motivo}. Cuando termine, pulsa «Importar».", motivo=e)
+                aviso = _html(N_("Extracto guardado, pero {motivo}. Cuando termine, pulsa «Importar»."), motivo=e)
                 state.compartido = f'<div class="notice warn">{aviso}</div>'
             return None
 
