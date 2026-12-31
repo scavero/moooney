@@ -87,7 +87,7 @@ def build_batch_prompt(jobs: list[KeyJob], taxonomy: Taxonomy, web: dict[str, st
     items = []
     for j in jobs:
         item: dict = {
-            "key": j.key,
+            "key": j.publica,
             "tipo_operacion": j.op_type or "desconocido",
             f"importe_medio_{actual().codigo.lower()}": importe_medio(j),
             "apariciones": j.n,
@@ -190,7 +190,7 @@ def run_second_opinion(
     plain = [j for j in jobs if j.key not in web]
     lotes = [[j] for j in jobs if j.key in web] + [plain[i:i + batch] for i in range(0, len(plain), batch)]
     for lote in lotes:
-        by_key = {j.key: j for j in lote}  # solo se aceptan opiniones sobre claves de este lote
+        by_key = {j.publica: j for j in lote}  # solo se aceptan opiniones sobre claves de este lote
         try:
             opinions = ask_batch(client, llm, lote, taxonomy, web)
         except (LLMError, ValueError) as e:
@@ -207,6 +207,6 @@ def run_second_opinion(
             result = apply_opinion(conn, job, op, taxonomy, min_confidence=threshold)
             setattr(summary, result, getattr(summary, result) + 1)
             if on_progress and result != "kept":
-                on_progress(op.key, f"{nombre_categoria(op.category)} · {op.why}")
+                on_progress(job.key, f"{nombre_categoria(op.category)} · {op.why}")
         summary.kept += len(lote) - len(seen)  # claves que el modelo no devolvió
     return summary

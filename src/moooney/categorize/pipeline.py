@@ -17,6 +17,7 @@ from moooney.categorize.taxonomy import Taxonomy
 from moooney.db import repo
 from moooney.llm.client import LLMError
 from moooney.llm.decide import Answer, Decider
+from moooney.llm.tapados import tapada
 from moooney.monedas import actual, umbral
 
 
@@ -33,6 +34,11 @@ class KeyJob:
     avg_amount: float
     gap_days: float | None
     op_type: str | None = None  # recibo domiciliado, compra con tarjeta… (ver normalize)
+
+    @property
+    def publica(self) -> str:
+        """La clave como la ve un modelo: sin lo que pueda ser el nombre de una persona."""
+        return tapada(self.key, self.op_type)
 
 
 def pending_jobs(conn: sqlite3.Connection) -> list[KeyJob]:
@@ -151,7 +157,7 @@ def build_state(job: KeyJob) -> str:
     gap = f", intervalo medio entre apariciones {round(job.gap_days)} dias" if job.gap_days else ""
     op = f" Tipo de operacion: {job.op_type}." if job.op_type else ""
     return (
-        f"Concepto de un apunte: {job.key}. "
+        f"Concepto de un apunte: {job.publica}. "
         f"Importe medio: {media:+.0f} {actual().codigo} ({tipo}) en {job.n} apariciones{gap}.{op}"
     )
 
@@ -179,8 +185,10 @@ def build_questions(taxonomy: Taxonomy) -> dict:
 
 
 def questions_for(job: KeyJob, questions: dict) -> dict:
-    """Las preguntas de una clave: una compra con tarjeta nunca es un traspaso, aunque el comercio se llame como una persona."""
-    if job.op_type != "compra con tarjeta" or "PARTICULAR" in job.key.split():
+    """Las preguntas de una clave: una compra con tarjeta nunca es un traspaso, aunque el comercio se llame como una persona. Un recibo
+    con el nombre tapado tampoco: sin verlo, el modelo lo tomaría por dinero entre particulares y dejaría de contar como gasto."""
+    if not (job.op_type == "compra con tarjeta" and "PARTICULAR" not in job.key.split()
+            or job.op_type == "recibo domiciliado" and job.publica != job.key):
         return questions
     fuera = {"Transferencias", "transfer_internal"}
     return {q: {**d, "criteria": {k: v for k, v in d["criteria"].items() if k not in fuera}} if "criteria" in d else d
@@ -373,9 +381,11 @@ def apply_embeddings(
     """Hereda categorías de claves user/rule parecidas (>0.92). Sin cliente (None) salta."""
     if client is None:
         return 0, jobs
-    vectors = embed.embed_keys(client, model, [j.key for j in jobs])
+    # dos nombres tapados se parecen entre sí sin tener nada que ver: esos van directos al modelo
+    restantes = [j for j in jobs if j.publica != j.key]
+    jobs = [j for j in jobs if j.publica == j.key]
+    vectors = embed.embed_keys(client, model, [j.key for j in jobs]) if jobs else {}
     resueltas = 0
-    restantes: list[KeyJob] = []
     for job in jobs:
         vector = vectors[job.key]
         if not dry_run:

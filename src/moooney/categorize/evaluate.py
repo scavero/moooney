@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
+from moooney.categorize.normalize import operation_type
 from moooney.categorize.pipeline import KeyJob, build_state
 from moooney.categorize.taxonomy import Taxonomy
 from moooney.idioma import _
@@ -83,7 +84,7 @@ def job_for_key(conn: sqlite3.Connection, key: str) -> KeyJob | None:
     """Agregados de una clave etiquetada, o None si ya no está en la base de datos."""
     row = conn.execute(
         "SELECT COUNT(*) AS n, AVG(amount) AS avg_amount, MIN(date) AS dmin,"
-        " MAX(date) AS dmax FROM transactions WHERE concept_clean = ?",
+        " MAX(date) AS dmax, MIN(concept) AS concept FROM transactions WHERE concept_clean = ?",
         (key,),
     ).fetchone()
     if row is None or not row["n"]:
@@ -93,7 +94,8 @@ def job_for_key(conn: sqlite3.Connection, key: str) -> KeyJob | None:
         gap = (date.fromisoformat(row["dmax"]) - date.fromisoformat(row["dmin"])).days / (
             row["n"] - 1
         )
-    return KeyJob(key=key, n=int(row["n"]), avg_amount=float(row["avg_amount"]), gap_days=gap)
+    return KeyJob(key=key, n=int(row["n"]), avg_amount=float(row["avg_amount"]), gap_days=gap,
+                  op_type=operation_type(row["concept"]))
 
 
 def _bin_of(confidence: float) -> str:

@@ -11,6 +11,7 @@ import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
+from functools import cached_property
 from pathlib import Path
 
 from moooney.analytics import alerts as alerts_mod
@@ -25,6 +26,7 @@ from moooney.analytics.price_changes import detect_price_changes
 from moooney.analytics.recurring import al_anio, gastos_fijos, load_recurring
 from moooney.dinero import redondea
 from moooney.llm.ocultos import Ocultos
+from moooney.llm.tapados import Nombres
 from moooney.monedas import actual
 from moooney.report.advice import colchon_tramo
 from moooney.web.queries import gasto_proximos_meses
@@ -42,6 +44,11 @@ class Context:
     budgets_path: Path | None = None
     ocultos: Ocultos = field(default_factory=Ocultos)  # cifras que la respuesta lleva y el modelo no ve
     claves: dict[str, str] = field(default_factory=dict)  # {categoría como la ve el usuario, en minúsculas: su clave}, en otro idioma
+
+    @cached_property
+    def nombres(self) -> Nombres:
+        """Quienes pueden ser personas: el modelo ve un código y la respuesta lleva el nombre."""
+        return Nombres(self.conn)
 
 
 @dataclass
@@ -309,12 +316,16 @@ def resumen_periodo(ctx: Context, args: dict) -> dict:
     p = periods.range_period(desde, hasta) if desde and hasta else periods.parse_period(text)
     if p is None:
         raise ToolError("indica «periodo» (AAAA-Q1 a AAAA-Q4, AAAA o AAAA-MM) o «desde» y «hasta» (AAAA-MM-DD)")
+    if p.days < 7:
+        raise ToolError("en menos de una semana se verían movimientos sueltos, y esos no salen de la aplicación: pide al menos 7 días o di que se mire en la página Movimientos")
+    corto = p.days < 28  # en pocos días, el total de un comercio suele ser un cargo suelto: sin comercios y sin céntimos
+    cts = 0 if corto else 2
     ps = period_mod.period_summary(ctx.conn, p, merchants=10)
     if ps is None:
         raise ToolError(f"no hay datos en ese periodo; los hay del {periods.first_date(ctx.conn)} al {_as_of(ctx)}")
 
     def tot(t):
-        return None if t is None else {"ingresos": _r(t.income, 2), "gastos": _r(t.expenses, 2), "ahorro": _r(t.net, 2),
+        return None if t is None else {"ingresos": _r(t.income, cts), "gastos": _r(t.expenses, cts), "ahorro": _r(t.net, cts),
                                        **ahorro_movido(t.investment)}
 
     out: dict = {"periodo": p.key, "desde": ps.start, "hasta": ps.cutoff, "en_curso": ps.partial,
@@ -327,10 +338,10 @@ def resumen_periodo(ctx: Context, args: dict) -> dict:
         "categorias": [{"categoria": c.category, "importe": _r(c.amount), "periodo_anterior": _r(c.prev),
                         "diferencia": _r(c.delta)} for c in ps.categories],
         **_sin_comparar(ps.categories),
-        "meses": [{"mes": x.month, "gastos": _r(x.expenses, 2), "ingresos": _r(x.income, 2), "completo": x.full}
+        "meses": [{"mes": x.month, "gastos": _r(x.expenses, cts), "ingresos": _r(x.income, cts), "completo": x.full}
                   for x in ps.months if x.has_data],
-        "comercios": [{"comercio": r["key"], "categoria": r["category"], "cargos": r["n"],
-                       "total": _r(float(r["total"]), 2)} for r in ps.merchants],
+        "comercios": "solo a partir de 28 días" if corto else [
+            {"comercio": r["key"], "categoria": r["category"], "cargos": r["n"], "total": _r(float(r["total"]), 2)} for r in ps.merchants],
     }
 
 

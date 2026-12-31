@@ -89,7 +89,8 @@ def test_el_colchon_va_por_tramos():
 
 class _Job:
     def __init__(self, key):
-        self.key, self.op_type, self.avg_amount, self.n, self.gap_days = key, None, -20.0, 3, None
+        self.key = self.publica = key
+        self.op_type, self.avg_amount, self.n, self.gap_days = None, -20.0, 3, None
 
 
 def test_texto_web_va_solo_y_no_decide_por_otras_claves(monkeypatch):

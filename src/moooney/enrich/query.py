@@ -11,6 +11,7 @@ import re
 
 from moooney.categorize.normalize import looks_like_person
 from moooney.llm.anonymize import assert_safe_state
+from moooney.llm.tapados import nombre_tapado
 
 # Palabras de la operación bancaria o del procesador de pago que no identifican al comercio.
 _GENERIC_TOKENS = {
@@ -65,7 +66,7 @@ def build_fund_query(key: str) -> str | None:
     tokens = [t for t in _NON_LETTERS.sub(" ", key.upper()).split() if len(t) > 1 and t not in _FUND_TOKENS]
     if len(tokens) > MIN_TOKENS and len(tokens[-1]) <= MAX_TRAILING_FRAGMENT:
         tokens = tokens[:-1]
-    if len(tokens) < MIN_TOKENS or "PARTICULAR" in key.split() or looks_like_person(tokens):
+    if len(tokens) < MIN_TOKENS or "PARTICULAR" in key.split() or looks_like_person(tokens) or nombre_tapado(" ".join(tokens), None):
         return None
     return assert_safe_state(" ".join(tokens))
 

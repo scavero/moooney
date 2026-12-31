@@ -96,14 +96,16 @@ def test_segundo_factor(tmp_path, monkeypatch):
                     follow_redirects=False) as c:
         assert "Código de la app" in c.get("/login").text
         assert c.post("/login", data={"user": "ana", "password": "clave", "code": "12"}).status_code == 401
-        r = c.post("/login", data={"user": "ana", "password": "clave", "code": auth.totp_code(secreto)})
+        codigo = auth.totp_code(secreto)
+        r = c.post("/login", data={"user": "ana", "password": "clave", "code": codigo})
         assert r.status_code == 303
+        assert c.post("/login", data={"user": "ana", "password": "clave", "code": codigo}).status_code == 401  # quien lo viera no puede repetirlo
 
 
 def test_inicio_de_sesion_por_proxy(tmp_path, monkeypatch):
     monkeypatch.setenv("MOOONEY_OFFLINE", "1")
     monkeypatch.setenv("MOOONEY_AUTH_HEADER", "Remote-User")
-    monkeypatch.setenv("MOOONEY_TRUSTED_PROXIES", "testclient")  # no es una IP: nunca confía
+    monkeypatch.setenv("MOOONEY_TRUSTED_PROXIES", "10.9.9.9")  # la petición no viene de ahí: no confía
     app = create_app(build_demo(tmp_path / "d", source_config=REPO_CONFIG, months=3))
     with TestClient(app, follow_redirects=False) as c:
         assert c.get("/", headers={"Remote-User": "ana"}).status_code == 401
@@ -111,6 +113,9 @@ def test_inicio_de_sesion_por_proxy(tmp_path, monkeypatch):
     monkeypatch.setenv("MOOONEY_TRUSTED_PROXIES", "10.0.0.0/24")
     assert auth.forwarded_user({"Remote-User": "ana"}, "10.0.0.5") == "ana"
     assert auth.forwarded_user({"Remote-User": "ana"}, "192.168.1.9") is None
+    monkeypatch.setenv("MOOONEY_USER", "ana")  # el proxy tiene más usuarios, pero el dueño es uno
+    assert auth.forwarded_user({"Remote-User": "ana"}, "10.0.0.5") == "ana"
+    assert auth.forwarded_user({"Remote-User": "invitado"}, "10.0.0.5") is None
 
 
 def test_api_para_home_assistant_y_pwa(tmp_path, monkeypatch):

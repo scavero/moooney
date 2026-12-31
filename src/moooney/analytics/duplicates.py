@@ -20,6 +20,7 @@ from moooney.categorize.normalize import PEAJE, operation_type
 from moooney.llm.anonymize import AnonymizeError
 from moooney.llm.client import LLMError
 from moooney.llm.decide import Decider
+from moooney.llm.tapados import tapada
 from moooney.monedas import actual
 
 WINDOW_DAYS = 3
@@ -80,7 +81,8 @@ def _state(conn: sqlite3.Connection, g: Group) -> str:
         " FROM transactions WHERE concept_clean = ?", (g.amount, g.key)).fetchone()
     meses = max(1.0, _days(tot["a"], tot["b"]) / 30.4)
     rec = conn.execute("SELECT period_days FROM recurring WHERE key = ? AND active = 1", (g.key,)).fetchone()
-    return describe(g.key, operation_type(g.rows[0]["concept"]), len(g.ids), g.amount, g.span_days,
+    op = operation_type(g.rows[0]["concept"])
+    return describe(tapada(g.key, op), op, len(g.ids), g.amount, g.span_days,
                     tot["n"], tot["n"] / meses, tot["iguales"], rec["period_days"] if rec else None)
 
 

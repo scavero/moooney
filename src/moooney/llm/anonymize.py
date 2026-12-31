@@ -16,7 +16,8 @@ class AnonymizeError(ValueError):
 
 
 # IBAN con o sin espacios o guiones (ES66 0081 5700 23 4567890123 / ES66-0081-...).
-_IBAN = re.compile(r"\b[A-Z]{2}\d{2}[ -]?(?:[0-9A-Z][ -]?){14,24}\b")
+# Los hay más cortos (Noruega, Bélgica, Dinamarca), todos de cifras: con letras, 11 casarían con «EN24 SUPERMERCADO».
+_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ -]?(?:[0-9A-Z][ -]?){14,24}|(?:[ -]?\d){11,13})\b")
 # Cualquier secuencia de 8+ dígitos seguidos (PANS, contratos, cuentas, DNI).
 _LONG_DIGITS = re.compile(r"\d{8,}")
 # Grupos de 4 dígitos repetidos (números de tarjeta separados por espacios, puntos o guiones) y los 4-6-5 de American Express.
@@ -25,7 +26,10 @@ _DIGIT_GROUPS = re.compile(r"(?:\d{4}[ ._-]){3,}|\b3[47]\d{2}[ ._-]\d{6}[ ._-]\d
 # teléfonos con separadores (600 123 456, 600 12 34 56, +34 600-123-456) y correos.
 _NIE = re.compile(r"\b[XYZxyz][ -]?\d{7}[ -]?[A-Za-z]\b")
 _DNI = re.compile(r"\b\d{1,2}[ .]\d{3}[ .]\d{3}(?:-?[A-Za-z]| [A-Z])\b")
-_PHONE = re.compile(r"(?:\+34[ .-]?)?\b[6-9]\d{2}(?:[ .-]\d{3}[ .-]\d{3}|(?:[ .-]\d{2}){3})\b")
+_PHONE = re.compile(r"(?:\+34[ .-]?)?\b[6-9]\d{2}(?:[ .-]\d{3}[ .-]\d{3}|(?:[ .-]\d{2}){3})\b"
+                    r"|\+\d{1,3}(?:[ ()-]{0,2}\d){7,12}\b"  # con prefijo de cualquier país
+                    r"|\b0[1-9](?:[ .-]\d{2}){4}\b|\b07\d{3}[ -]\d{3}[ -]?\d{3}\b")  # Francia y móviles del Reino Unido
+_SSN = re.compile(r"\b\d{3}-\d{2}-\d{4}\b")  # seguridad social de Estados Unidos
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 # Importes con más de dos decimales: saldos o calculos crudos colados.
 _MANY_DECIMALS = re.compile(r"\d+\.\d{3,}")
@@ -39,6 +43,7 @@ _CHECKS = [
     (_NIE, N_("algo con forma de NIE")),
     (_DNI, N_("algo con forma de DNI")),
     (_PHONE, N_("algo con forma de telefono")),
+    (_SSN, N_("algo con forma de número de la seguridad social")),
     (_EMAIL, N_("algo con forma de correo")),
 ]
 

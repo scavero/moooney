@@ -17,6 +17,7 @@ from moooney.idioma import CASTELLANO, N_, _, actual, escribe_en, para_un_modelo
 from moooney.llm.anonymize import AnonymizeError, assert_safe_text
 from moooney.llm.client import LLMClient, LLMError, LLMSettings
 from moooney.llm.ocultos import a_castellano, al_idioma, para_modelo
+from moooney.llm.tapados import Nombres
 from moooney.monedas import actual as moneda
 from moooney.monedas import con_unidad, en_su_moneda, umbral
 
@@ -46,6 +47,8 @@ Cómo trabajas:
   sí: la aplicación la pone al enseñar tu respuesta. Escribe el hueco tal cual, con sus llaves, donde iría la
   cifra y sin «€» detrás. Usa solo huecos que te haya devuelto una herramienta en esta pregunta. No los sumes ni
   los compares, no digas si son altos, bajos o negativos y no digas que falta el dato.
+- «NOMBRE OCULTO» y cuatro letras es alguien o un comercio cuyo nombre tú no ves y el usuario sí: la aplicación lo pone. Escríbelo tal cual,
+  no supongas quién es ni digas que está oculto.
 - Quitando esos huecos, no escribas nombres de campos ni de herramientas: di con palabras lo que significan.
 - Si preguntan si pueden permitirse un gasto, llama a ahorro con «gasto» y di lo que hay y lo que quedaría con sus
   huecos. No digas si llega o no: eso lo ve el usuario en la cifra. Añade cómo viene el mes, con prevision.
@@ -123,12 +126,14 @@ def run_tool(ctx: tools_mod.Context, name: str, raw_args: str | dict | None) -> 
         return json.dumps({"error": f"no existe la herramienta {name}"}, ensure_ascii=False)
     try:
         args = json.loads(raw_args) if isinstance(raw_args, str) and raw_args.strip() else (raw_args or {})
+        if isinstance(args, dict):
+            args = {k: ctx.nombres.destapa(v, como_clave=True) if isinstance(v, str) else v for k, v in args.items()}
         if not isinstance(args, dict):
             raise tools_mod.ToolError("los argumentos deben ser un objeto JSON")
         result = tool.run(ctx, args)
     except (tools_mod.ToolError, ValueError, TypeError) as e:
         result = {"error": str(e)}
-    text = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+    text = ctx.nombres.tapa(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
     if len(text) > MAX_TOOL_CHARS:
         text = json.dumps({"error": "resultado demasiado largo; acota la consulta (un mes, una categoría)"},
                           ensure_ascii=False)
@@ -161,7 +166,7 @@ def ask(client: LLMClient, settings: LLMSettings, ctx: tools_mod.Context, questi
     messages: list[dict] = [{"role": "system", "content": _instrucciones(ctx)}]
     for h in (history or [])[-HISTORY_TURNS * 2:]:
         messages.append({"role": h["role"], "content": a_castellano(h["content"])})
-    messages.append({"role": "user", "content": a_castellano(q)})
+    messages.append({"role": "user", "content": ctx.nombres.tapa(a_castellano(q))})
     schemas = [t.schema() for t in tools_mod.TOOLS]
     used: list[str] = []
     model = _model(settings)
@@ -198,7 +203,7 @@ def ask(client: LLMClient, settings: LLMSettings, ctx: tools_mod.Context, questi
                 raise LLMError(_("ha dado cifras sin consultar tus datos. Vuelve a preguntarlo"))
             if inventados:
                 raise LLMError(_("ha escrito importes que no salen de tus datos. Vuelve a preguntarlo de otra forma"))
-            return Answer(content=al_idioma(ctx.ocultos.rellena(content)), tools_used=used)
+            return Answer(content=ctx.nombres.destapa(al_idioma(ctx.ocultos.rellena(content))), tools_used=used)
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": calls})
         for call in calls:
             fn = call.get("function") or {}
@@ -221,7 +226,8 @@ def history(conn: sqlite3.Connection, limit: int = 40) -> list[sqlite3.Row]:
 def history_for_model(conn: sqlite3.Connection) -> list[dict]:
     # las respuestas de antes de ocultar estas cifras pueden llevarlas escritas: se ven en la página, pero no se reenvían
     desde = conn.execute("SELECT value FROM meta WHERE key = 'cifras_ocultas_desde'").fetchone()["value"]
-    return [{"role": r["role"], "content": para_modelo(r["content"])} for r in history(conn, HISTORY_TURNS * 2)
+    nombres = Nombres(conn)
+    return [{"role": r["role"], "content": nombres.tapa(para_modelo(r["content"]))} for r in history(conn, HISTORY_TURNS * 2)
             if r["role"] in ("user", "assistant") and not r["error"] and r["created_at"] >= desde]
 
 

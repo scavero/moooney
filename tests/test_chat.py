@@ -329,7 +329,7 @@ def test_sugerencias_del_modelo_ligero(demo, monkeypatch):
     conn.close()
     monkeypatch.setenv("MOOONEY_OFFLINE", "1")
     with TestClient(create_app(settings_path)) as c:  # offline: /chat/next cae en las deterministas
-        r = c.get("/chat/next")
+        r = c.post("/chat/next")
         assert r.status_code == 200 and "<html" not in r.text
 
 
@@ -369,8 +369,8 @@ def test_autocompletado_del_modelo_ligero(demo, monkeypatch):
     monkeypatch.setattr(service, "chat_suggest", lambda conn, paths: calls.append(1) or ["Sugerencia del modelo"])
     with TestClient(create_app(settings_path)) as c:
         assert "Sugerencia del modelo" not in c.get("/chat").text  # aún no se ha pedido: salen las fijas
-        assert "Sugerencia del modelo" in c.get("/chat/next").text
-        assert "Sugerencia del modelo" in c.get("/chat").text and "Sugerencia del modelo" in c.get("/chat/next").text
+        assert "Sugerencia del modelo" in c.post("/chat/next").text
+        assert "Sugerencia del modelo" in c.get("/chat").text and "Sugerencia del modelo" in c.post("/chat/next").text
         r = c.post("/chat/complete", data={"question": ""})
         assert "Sugerencia del modelo" in r.text and "Puedes seguir con:" in r.text and len(calls) == 1
 
