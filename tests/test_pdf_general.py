@@ -491,14 +491,19 @@ def test_web_si_no_cuadra_no_se_puede_importar_y_sin_saldos_se_avisa(web):  # no
     sin_saldos = [[*tabla(80, [40, 110, -550], [["Date", "Description", "Amount"], ["13/01/2026", "Shop of Nothing", "-10.00"], ["19/01/2026", "Bar of Nothing", "-4.00"]])]]
     destino = _sube(c, dibuja(sin_saldos)).headers["HX-Redirect"]
     pagina = c.get(destino).text
-    assert "no trae saldo" in pagina and "Si es de una tarjeta" not in pagina and re.search(r"<strong>entran 0,00.{1,8} y salen 14,00", pagina) and not _movs(s)
+    assert "no trae saldo" in pagina and "si es de una tarjeta" not in pagina and re.search(r"<strong>entran 0,00.{1,8} y salen 14,00", pagina) and not _movs(s)
 
 
 def test_web_si_puede_ser_una_tarjeta_pregunta_por_los_signos(web):  # noqa: F811
-    c, _s = web
+    c, s = web
     saldos = [(40, 40, "Previous balance"), (200, 40, "250.00"), (40, 52, "New balance"), (200, 52, "94.49")]
-    pagina = c.get(_sube(c, dibuja([[*saldos, *tabla(100, [40, 110, -550], COMPRAS)]])).headers["HX-Redirect"]).text
-    assert "Si es de una tarjeta" in pagina
+    destino = _sube(c, dibuja([[*saldos, *tabla(100, [40, 110, -550], COMPRAS)]])).headers["HX-Redirect"]
+    pagina = c.get(destino).text
+    assert "si es de una tarjeta" in pagina
+    datos = {**_formulario(pagina), "cuenta": "Tarjeta inventada", "tarjeta": "1", "invertir": "1"}  # lo que dice el aviso
+    assert c.post(destino, data=datos).status_code == 303
+    _espera(c)
+    assert [a for _d, a in _movs(s)] == [-20, 250, -71.49, -3]
 
 
 def test_web_sin_anio_lo_pregunta_y_cada_fichero_lleva_el_suyo(web):  # noqa: F811

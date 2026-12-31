@@ -8032,3 +8032,7 @@ msgstr "<strong>Check the year:</strong> the PDF doesn't say it. I've set the la
 msgid "<strong>Mira los signos:</strong> en una tarjeta los saldos cuadran igual con los signos al revés. Si es de una tarjeta, dilo abajo."
 msgstr "<strong>Check the signs:</strong> on a card, the balances add up just as well with the signs swapped. If this is a card, say so below."
 
+#: src/moooney/web/templates/partials/banco_vista.html
+msgid "<strong>Mira los signos:</strong> si es de una tarjeta, los saldos cuadran igual con los signos al revés. En ese caso, elige abajo «una tarjeta de crédito» y que los gastos vienen «en positivo»."
+msgstr "<strong>Check the signs:</strong> if this is a card, the balances add up just as well with the signs swapped. In that case, choose “a credit card” below and say that spending comes “as positives”."
+

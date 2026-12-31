@@ -18,7 +18,7 @@
       <label>{{ _('Es de') }}<select name="tarjeta"><option value="0">{{ _('una cuenta') }}</option><option value="1" {{ 'selected' if perfil.tarjeta }}>{{ _('una tarjeta de crédito') }}</option></select></label>
     </div>
     <p class="concept">{{ _('Si ya tienes esta cuenta en moooney, elige el mismo nombre: así no se repiten los movimientos.') }}</p>
-    <details class="mini-fold" {{ 'open' if error or dudas or mal_leido }}>
+    <details class="mini-fold" {{ 'open' if error or dudas or mal_leido or r.al_reves }}>
       <summary>{{ _('No lo lee bien: cambiar el formato o las columnas') }}</summary>
       <div class="campos dos">
         <label>{{ _('Los gastos vienen') }}<select name="invertir"><option value="0">{{ _('en negativo o en su columna') }}</option><option value="1" {{ 'selected' if perfil.invertir }}>{{ _('en positivo') }}</option></select></label>
