@@ -1,5 +1,10 @@
 # Cambios
 
+## Sin publicar
+
+- Instalar ya no pide git: los README lo explican paso a paso, con `uvx` y el ZIP del código.
+- Con esa orden las versiones nuevas llegan solas; sin Internet hay que añadir `--offline`.
+
 ## 2.10.3 · 2026-12-31
 
 **Las primeras contribuciones de fuera**, las dos de [GodBoii](https://github.com/GodBoii). ¡Gracias!

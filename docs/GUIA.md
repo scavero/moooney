@@ -275,11 +275,14 @@ sistemas: solo con Docker y sus mismas opciones.
 
 ## Actualizar
 
-Desde un clon, `git pull` (y `docker compose up -d --build` si usas Docker). Con uv sin clonar,
-`uvx --refresh --from git+https://github.com/scavero/moooney moooney web`. Con la imagen publicada ([compose.yml](compose.yml)),
-`docker compose pull` y `docker compose up -d`. Tu base se pone al día sola al arrancar. Antes de cambiarle nada se guarda una copia en `data/backups/`, y el sitio exacto sale en el
-registro y en *Importar → Avanzado → Copias de seguridad*. Para volver a ella, `moooney backup --restore <fichero>`. Una base que ya haya abierto una
-versión más nueva no se abre con una anterior: lo dice y no toca nada (desde la primera versión posterior a la 2.7.0; las de antes no lo miran).
+Desde un clon, `git pull` (y `docker compose up -d --build` si usas Docker). Con uv sin clonar, la orden de siempre,
+`uvx --from https://github.com/scavero/moooney/archive/refs/heads/main.zip moooney web`, mira cada vez si hay versión
+nueva y la baja sola. Sin Internet esa orden falla: con `uvx --offline --from …` (el resto igual) arranca la última que
+bajaste. Con la imagen publicada ([compose.yml](compose.yml)), `docker compose pull` y `docker compose up -d`. Tu base
+se pone al día sola al arrancar. Antes de cambiarle nada se guarda una copia en `data/backups/`, y el sitio exacto sale
+en el registro y en *Importar → Avanzado → Copias de seguridad*. Para volver a ella, `moooney backup --restore
+<fichero>`. Una base que ya haya abierto una versión más nueva no se abre con una anterior: lo dice y no toca nada
+(desde la primera versión posterior a la 2.7.0; las de antes no lo miran).
 
 ## Automatizar en Windows
 
