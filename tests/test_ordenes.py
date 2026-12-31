@@ -25,6 +25,7 @@ def casa(tmp_path, monkeypatch):
     monkeypatch.setattr(envfile, "_de_fichero", {})
     monkeypatch.setattr(cli, "console", Console(width=400))  # sin partir líneas
     monkeypatch.setattr("typer.rich_utils.MAX_WIDTH", 400)
+    monkeypatch.setattr("typer.rich_utils.FORCE_TERMINAL", False)  # en GitHub Actions, Typer pone colores aunque nadie los vea
 
 
 @pytest.fixture
