@@ -20,7 +20,8 @@ data/excel/*
 exports/
 backups/
 informes/
-reports/
+**/reports/*
+!/reports/.gitkeep
 
 # Presupuestos del usuario (importes personales)
 config/budgets.yaml
