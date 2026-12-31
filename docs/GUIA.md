@@ -239,13 +239,26 @@ siguientes extractos van solos a la suya. Con una sola moneda no verás nada de 
 
 ## Docker
 
+### Con la imagen publicada
+
+La del [README](../README.es.md#empezar): guardas [compose.yml](compose.yml) y ejecutas `docker compose up -d`, sin clonar ni
+construir nada. Después abre http://127.0.0.1:8765 y sube tus extractos en *Importar*. Tus datos, ajustes e informes no están
+en una carpeta tuya sino en un volumen de Docker (`datos`): `docker compose down` lo conserva y `docker compose down -v` lo
+borra. Las variables como `MOOONEY_USER` van en ese fichero, bajo `environment:`. No vigila ninguna carpeta en busca de
+extractos nuevos.
+
+### Desde un clon
+
+En la carpeta del repositorio:
+
 ```powershell
 docker compose up -d
 ```
 
 La primera vez construye la imagen. Después abre http://127.0.0.1:8765 y configura los modelos en *Ajustes*, o
 copia `.env.example` a `.env` antes de arrancar. `./data`, `./config` y `./reports` se montan como volúmenes:
-la imagen no contiene datos. Para que la pipeline corra sola cuando dejes un Excel nuevo en `data/excel/`:
+la imagen no contiene datos. moooney corre con el uid 1000, así que en esas tres carpetas tiene que poder escribir. En Linux, si
+`id -u` dice otro número, lo sencillo es la imagen publicada. Para que la pipeline corra sola cuando dejes un Excel nuevo en `data/excel/`:
 
 ```powershell
 docker compose --profile watch up -d
@@ -315,7 +328,7 @@ banco, «Compartir» el Excel con moooney lo sube y lo importa.
 
 **Carpeta sincronizada:** la vigilancia importa todo lo que aparece en `data/excel`. Si la sincronizas con
 Syncthing (o la compartes por SMB) con la carpeta de descargas del portátil o del móvil, basta con exportar el
-extracto: en unos minutos está importado. Con Docker, monta esa carpeta sincronizada en `./data/excel`.
+extracto: en unos minutos está importado. Con Docker desde un clon, monta esa carpeta sincronizada en `./data/excel`.
 
 **Actual Budget y Firefly III:** en Movimientos, «QIF» y «OFX» exportan el filtro actual para Actual (el OFX lleva
 un identificador por movimiento: reimportarlo no duplica). Para Firefly III, exporta el CSV y carga en su Data
@@ -357,7 +370,8 @@ Son los agregados de la moneda elegida, igual que en la tabla, sin movimientos i
 
 ## Configuración
 
-Desde un clon o con Docker, `config/`, `data/` y `reports/` son las de la carpeta del repositorio. Si moooney está instalado como paquete
+Desde un clon, también con Docker, `config/`, `data/` y `reports/` son las de la carpeta del repositorio. Con la imagen
+publicada de Docker, las tres están dentro del volumen `datos`. Si moooney está instalado como paquete
 (uvx, pipx), las tres están en tu carpeta de usuario; `moooney web` dice cuál al arrancar:
 
 | Sistema | Carpeta |
