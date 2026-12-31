@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-31 02:26+0000\n"
+"POT-Creation-Date: 2026-12-31 02:31+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -1598,13 +1598,17 @@ msgstr "{n} transactions repeated between statements. Add --apply to remove them
 
 #: src/moooney/cli.py
 #, python-brace-format
-msgid "Quitados {n} movimientos repetidos."
-msgstr "Repeated transactions removed: {n}."
+msgid "Quitado {n} movimiento repetido."
+msgid_plural "Quitados {n} movimientos repetidos."
+msgstr[0] "Removed {n} duplicate transaction."
+msgstr[1] "Removed {n} duplicate transactions."
 
 #: src/moooney/cli.py
 #, python-brace-format
-msgid "Recuperados {n} movimientos que faltaban."
-msgstr "Missing transactions recovered: {n}."
+msgid "Recuperado {n} movimiento que faltaba."
+msgid_plural "Recuperados {n} movimientos que faltaban."
+msgstr[0] "Recovered {n} missing transaction."
+msgstr[1] "Recovered {n} missing transactions."
 
 #: src/moooney/cli.py
 msgid "Estado de la base de datos. Solo agregados."
@@ -2518,8 +2522,10 @@ msgstr "Only one category."
 
 #: src/moooney/cli.py
 #, python-brace-format
-msgid "[green]{n} movimientos[/green] exportados a {fichero}"
-msgstr "[green]{n} transactions[/green] exported to {fichero}"
+msgid "[green]{n} movimiento[/green] exportado a {fichero}"
+msgid_plural "[green]{n} movimientos[/green] exportados a {fichero}"
+msgstr[0] "[green]{n} transaction[/green] exported to {fichero}"
+msgstr[1] "[green]{n} transactions[/green] exported to {fichero}"
 
 #: src/moooney/config.py
 #, python-brace-format

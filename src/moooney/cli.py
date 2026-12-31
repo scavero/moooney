@@ -28,7 +28,7 @@ from moooney.dinero import eur as _eur
 from moooney.enrich.providers import build_providers, nominatim_url
 from moooney.enrich.runner import EnrichSummary, run_enrichment, select_candidates
 from moooney.enrich.settings import load_enrichment_settings
-from moooney.idioma import N_, _
+from moooney.idioma import N_, _, ngettext
 from moooney.ingest.leer import leer_extracto
 from moooney.ingest.load import ingest_directory
 from moooney.ingest.parse_santander import ParseError
@@ -305,8 +305,8 @@ def dedupe(
             console.print(_("{n} movimientos repetidos entre extractos. Con --apply se quitan y se recuperan los que falten "
                             "releyendo los Excel.", n=len(ids)))
             return
-        console.print(_("Quitados {n} movimientos repetidos.", n=remove_overlap_duplicates(conn, ids)))
-        console.print(_("Recuperados {n} movimientos que faltaban.", n=recover_missing(conn, settings)))
+        console.print(ngettext("Quitado {n} movimiento repetido.", "Quitados {n} movimientos repetidos.", remove_overlap_duplicates(conn, ids)))
+        console.print(ngettext("Recuperado {n} movimiento que faltaba.", "Recuperados {n} movimientos que faltaban.", recover_missing(conn, settings)))
         backfill_clean_keys(conn)
         repo.mark_card_settlements(conn)
     finally:
@@ -1161,7 +1161,7 @@ def export(
         n = write_csv(conn, out, month=month, category=category and clave_categoria(category))
     finally:
         conn.close()
-    console.print(_("[green]{n} movimientos[/green] exportados a {fichero}", n=n, fichero=out))
+    console.print(ngettext("[green]{n} movimiento[/green] exportado a {fichero}", "[green]{n} movimientos[/green] exportados a {fichero}", n, fichero=out))
 
 
 if __name__ == "__main__":
