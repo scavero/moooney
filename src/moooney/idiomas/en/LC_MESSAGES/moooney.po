@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-31 00:00+0000\n"
+"POT-Creation-Date: 2026-12-31 00:02+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -3119,6 +3119,11 @@ msgstr "{modelo} works, but Ollama only lets it read {hay} tokens and Ask needs 
 #, python-brace-format
 msgid "{modelo} sirve para clasificar y para Pregunta."
 msgstr "{modelo} works for sorting merchants and for Ask."
+
+#: src/moooney/web/service.py
+#, python-brace-format
+msgid "{modelo} no es un modelo de decisión y no clasificaría nada. Deja «Decisión» vacío y lo hará el principal."
+msgstr "{modelo} is not a decision model and would not categorise anything. Leave “Decision” empty and the main one will do it."
 
 #: src/moooney/web/service.py
 msgid "Modo offline: desactívalo en esta página para probar."
@@ -7261,8 +7266,8 @@ msgid "Uno pequeño y rápido: termina tus frases en Pregunta."
 msgstr "A small, fast one: it finishes your sentences in Ask."
 
 #: src/moooney/web/templates/settings.html
-msgid "Solo si tienes uno tipo Clef-Flash. Si no, clasifica el principal."
-msgstr "Only if you have one like Clef-Flash. Otherwise the main one categorises."
+msgid "Solo uno tipo Clef-Flash; uno de chat no vale aquí. Vacío, clasifica el principal."
+msgstr "Only a Clef-Flash type one; a chat model won’t do here. If empty, the main one categorises."
 
 #: src/moooney/web/templates/settings.html
 msgid "Probar conexión"

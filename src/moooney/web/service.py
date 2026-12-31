@@ -46,7 +46,7 @@ from moooney.llm.client import (
     load_llm_settings,
     offline_enabled,
 )
-from moooney.llm.decide import build_decider
+from moooney.llm.decide import FORMATO, ClefChatDecider, build_decider
 from moooney.monedas import actual, umbral
 from moooney.web.jobs import Logger, pausa, report, stage
 
@@ -130,9 +130,25 @@ def _prueba_modelo(client: LLMClient, modelo: str) -> tuple[bool, str]:
     return True, _("{modelo} sirve para clasificar y para Pregunta.", modelo=modelo)
 
 
+def _prueba_decision(client: LLMClient, modelo: str) -> str | None:
+    """Lo que falla en el modelo de decisión, o None. Uno de chat no sabe qué hacer con una pregunta sin instrucciones. Va una inventada."""
+    opciones = {"Compras": "ropa, libros, tecnología", "Otros": "no se sabe"}
+    try:
+        r = ClefChatDecider(client, modelo, "connection_test").decide(
+            "Concepto de un apunte: LIBRERIA INVENTADA. Importe medio: -20 EUR (gasto) en 3 apariciones.",
+            {"category": {"type": "choice", "instructions": "Categoria del movimiento", "criteria": opciones}})
+    except LLMError as e:
+        if str(e) != FORMATO:
+            return _("{modelo} no contesta: {motivo}.", modelo=modelo, motivo=_(str(e)))
+    else:
+        if r["category"].choice in opciones:
+            return None
+    return _("{modelo} no es un modelo de decisión y no clasificaría nada. Deja «Decisión» vacío y lo hará el principal.", modelo=modelo)
+
+
 def test_llm_connection(paths: Paths, *, transport=None, conn: sqlite3.Connection | None = None, escrito: dict | None = None) -> dict:
     """Comprueba dirección y clave con GET /models y, si hay modelo elegido, que sepa hacer lo que se le va a pedir. Nunca registra ni
-    devuelve la clave. `escrito`: lo que hay en el formulario sin guardar (`url`, `redaccion` y `clave`, None si vale la guardada)."""
+    devuelve la clave. `escrito`: lo que hay en el formulario sin guardar (`url`, `redaccion`, `clef` y `clave`, None si vale la guardada)."""
     if offline_enabled():
         return {"ok": False, "message": _("Modo offline: desactívalo en esta página para probar.")}
     try:
@@ -142,7 +158,7 @@ def test_llm_connection(paths: Paths, *, transport=None, conn: sqlite3.Connectio
     clave, encontrado = None, None
     if escrito is not None:
         clave = escrito["clave"]
-        llm = llm.model_copy(update={"base_url": escrito["url"], "models": llm.models | {"redaccion": escrito["redaccion"]}})
+        llm = llm.model_copy(update={"base_url": escrito["url"], "models": llm.models | {p: escrito[p] for p in ("redaccion", "clef")}})
     if not llm.base_url:
         if (llm := _busca_servidor(llm, transport)) is None:
             return {"ok": False, "message": _("No hay ningún servidor de modelos en este equipo. Instala Ollama y descarga uno de los propuestos,"
@@ -174,6 +190,8 @@ def _comprueba(client: LLMClient, llm: LLMSettings) -> dict:
     if faltan:
         return {"ok": False, "models": modelos, "message": hay + " " + _("El servidor no ofrece: {modelos}.", modelos=", ".join(faltan))}
     ok, dice = _prueba_modelo(client, llm.models["redaccion"])
+    if ok and (clef := llm.models.get("clef")) and (falla := _prueba_decision(client, clef)):
+        ok, dice = False, falla
     return {"ok": ok, "models": modelos, "message": dice}
 
 

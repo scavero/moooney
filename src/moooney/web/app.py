@@ -2561,7 +2561,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     @app.post("/settings/test", response_class=HTMLResponse)
     def settings_test(request: Request, conn: DB, url: Annotated[str, Form()] = "", key: Annotated[str, Form()] = "",
-                      redaccion: Annotated[str, Form()] = "", formulario: Annotated[bool, Form()] = False):
+                      redaccion: Annotated[str, Form()] = "", clef: Annotated[str, Form()] = "", formulario: Annotated[bool, Form()] = False):
         """Prueba lo guardado o, con `formulario`, lo que hay escrito sin guardarlo."""
         antes, escrito = llm_actual(), None
         if formulario:
@@ -2571,7 +2571,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                     "ok": False, "message": _("La dirección tiene que ser como http://localhost:11434/v1")}})
             mismo = urlsplit(antes.base_url)[:2] == urlsplit(nueva)[:2]  # la clave guardada no se manda a otro servidor
             escrito = {"url": nueva, "clave": key.strip() or (None if mismo else ""),
-                       "redaccion": antes.models.get("redaccion", "") if desde_entorno(MODEL_ENV["redaccion"]) else redaccion.strip()}
+                       **{p: antes.models.get(p, "") if desde_entorno(MODEL_ENV[p]) else v.strip() for p, v in (("redaccion", redaccion), ("clef", clef))}}
         result = service.test_llm_connection(state.paths, conn=conn, escrito=escrito)
         return templates.TemplateResponse(request, "partials/llm_test.html", {"request": request, "result": result})
 

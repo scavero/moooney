@@ -90,7 +90,7 @@ En «Más modelos» puedes añadir otros tres, todos opcionales:
 |---|---|---|
 | Parecidos (embeddings) | Reconocer variantes del nombre de un comercio | Se pregunta al principal |
 | Sugerencias | Terminar tus frases en *Pregunta*. Mejor uno pequeño y rápido | Salen sugerencias fijas |
-| Decisión | Elegir la categoría con un modelo tipo [Clef-Flash](https://huggingface.co/Cloudflare/clef-flash) | Lo hace el principal |
+| Decisión | Elegir la categoría con un modelo tipo [Clef-Flash](https://huggingface.co/Cloudflare/clef-flash). Uno de chat no vale aquí: *Probar conexión* lo comprueba | Lo hace el principal |
 
 **Sin la web.** Lo mismo se puede poner con variables de entorno, en `data/.env` o en un `.env` copiado de
 [`.env.example`](../.env.example). Manda el entorno, después `data/.env` (donde guarda *Ajustes*), después `.env` y por

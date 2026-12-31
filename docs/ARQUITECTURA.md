@@ -189,7 +189,7 @@ GitHub Actions a partir de la base sintética de `demo.py`, con solo los YAML ve
 ni servidor de modelos en el entorno. Ningún dato de esta máquina entra en ella.
 
 En *Ajustes*, sin dirección escrita, *Probar* busca un servidor en el propio equipo (Ollama, Ollama visto desde Docker o LM Studio; `web/service.py`)
-y comprueba que el modelo elegido sepa usar herramientas y que Ollama le deje leer bastante texto. Las monedas comparten esta configuración.
+y comprueba que el modelo elegido sepa usar herramientas y que Ollama le deje leer bastante texto; si hay uno de decisión, que conteste como tal. Las monedas comparten esta configuración.
 Con el servidor en el propio equipo (`es_local`, en `llm/client.py`) se pregunta de una en una y se espera lo que tarda en cargar el modelo.
 
 ## 4. Idiomas

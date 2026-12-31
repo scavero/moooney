@@ -91,7 +91,7 @@ Under *More models, optional* you can add three more:
 |---|---|---|
 | Similar names (embeddings) | Recognising variants of a merchant's name | The main model is asked |
 | Suggestions | Finishing your sentences in *Ask*. Better a small, fast one | You get fixed suggestions |
-| Decision | Choosing the category with a [Clef-Flash](https://huggingface.co/Cloudflare/clef-flash) type model | The main model does it |
+| Decision | Choosing the category with a [Clef-Flash](https://huggingface.co/Cloudflare/clef-flash) type model. A chat model won't do here: *Test connection* checks it | The main model does it |
 
 **Without the web app.** You can set the same things with environment variables, in `data/.env` or in a `.env` copied from
 [`.env.example`](../.env.example). The environment wins, then `data/.env` (where *Settings* saves), then `.env` and

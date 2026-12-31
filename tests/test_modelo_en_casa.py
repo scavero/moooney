@@ -236,3 +236,20 @@ def test_un_servidor_que_repite_la_peticion_no_la_deja_en_el_registro(monkeypatc
     for dato in ("peña", "pena", "eña", "zutan", "sotil", "1230", "1,230", "230", "inventada", "sk-", "123", "bearer"):
         assert dato not in dicho, dicho
     assert len(dicho) < 230 and "\n" not in dicho.strip()
+
+
+@pytest.mark.parametrize(("contesta", "ok"), [
+    ('{"answers": {"category": {"choice": "Compras", "confidence": 0.9}}}', True),
+    ("Parece una librería, así que lo pondría en Compras.", False),
+    ('{"category": "Libros"}', False),
+])
+def test_probar_conexion_dice_si_el_de_decision_es_de_chat(ajustes, contesta, ok):
+    def responde(cuerpo, _cabeceras):
+        if cuerpo["model"] == "decide":
+            return 200, {"choices": [{"message": {"content": contesta}}]}
+        return 200, {"choices": [{"message": {"content": "", "tool_calls": [{"function": {"name": "hora"}}]}}]}
+    with ServidorFalso(rechaza=responde) as f:
+        ajustes(f)
+        r = service.test_llm_connection(service.Paths(REPO_CONFIG), escrito={"url": f.url, "clave": "", "redaccion": "chat", "clef": "decide"})
+        assert r["ok"] is ok and ("Deja «Decisión» vacío" in r["message"]) is not ok
+        assert service.test_llm_connection(service.Paths(REPO_CONFIG), escrito={"url": f.url, "clave": "", "redaccion": "chat", "clef": ""})["ok"]

@@ -60,7 +60,7 @@
         <div class="campos">
           {{ campo('embeddings', _('Parecidos'), 'MOOONEY_LLM_EMBEDDINGS', llm.models.embeddings, _('Uno de embeddings: reconoce variantes del nombre de un comercio.')) }}
           {{ campo('sugerencias', _('Sugerencias'), 'MOOONEY_LLM_FAST', llm.models.sugerencias, _('Uno pequeño y rápido: termina tus frases en Pregunta.')) }}
-          {{ campo('clef', _('Decisión'), 'MOOONEY_LLM_CLEF', llm.models.clef, _('Solo si tienes uno tipo Clef-Flash. Si no, clasifica el principal.')) }}
+          {{ campo('clef', _('Decisión'), 'MOOONEY_LLM_CLEF', llm.models.clef, _('Solo uno tipo Clef-Flash; uno de chat no vale aquí. Vacío, clasifica el principal.')) }}
         </div>
       </details>
       <datalist id="modelos"></datalist>
