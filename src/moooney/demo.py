@@ -18,7 +18,7 @@ from moooney import pais
 from moooney.analytics.budgets import materialize_month, save_budgets_config
 from moooney.analytics.goals import add_goal
 from moooney.analytics.recurring import detect_recurring, store_recurring
-from moooney.categorize.normalize import clean_concept
+from moooney.categorize.normalize import clean_concept, keys_version
 from moooney.config import config_dir
 from moooney.db import repo
 from moooney.idioma import CASTELLANO, actual
@@ -274,6 +274,7 @@ def _populate(conn: sqlite3.Connection, rows: list[dict]) -> None:
     now, tasca = "2026-10-10T12:00:00", _t("TASCA DEL RIO")
     with conn:
         pais.pon(conn, pais.ESPANA)
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('keys_version', ?)", (keys_version(),))  # sus claves ya son las de hoy
         conn.execute(
             "INSERT INTO imports (sha256, filename, imported_at, rows_total, rows_new, date_min, date_max)"
             " VALUES ('demo', ?, ?, ?, ?, ?, ?)",

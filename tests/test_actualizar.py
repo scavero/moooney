@@ -78,10 +78,11 @@ def test_subir_desde_cada_version(tmp_path, version):
         service.refresh_recurring(conn)
         assert _cifras(conn) == PUBLICADAS[version]["cifras"]
         ahora = _filas(db)
-        assert {t: ahora[t].total() + len(SE_DECIDEN_OTRA_VEZ.get(t, ())) for t in antes if t != "meta"} == {
+        otra_vez = SE_DECIDEN_OTRA_VEZ if version < "2.8" else {}
+        assert {t: ahora[t].total() + len(otra_vez.get(t, ())) for t in antes if t != "meta"} == {
             t: f.total() for t, f in antes.items() if t != "meta"}
-        claves = {t: {k for (k,) in conn.execute(f"SELECT key FROM {t}")} for t in SE_DECIDEN_OTRA_VEZ}
-        assert not any(claves[t] & fuera for t, fuera in SE_DECIDEN_OTRA_VEZ.items())
+        claves = {t: {k for (k,) in conn.execute(f"SELECT key FROM {t}")} for t in otra_vez}
+        assert not any(claves[t] & fuera for t, fuera in otra_vez.items())
         assert conn.execute("SELECT source FROM merchants WHERE key = 'PIZZERIA LUNA'").fetchone()[0] == "user"
     finally:
         conn.close()

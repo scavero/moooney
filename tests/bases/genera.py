@@ -12,7 +12,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-VERSIONES = {"2.0.0": "44d3509", **{v: f"v{v}" for v in ("2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0")}}
+VERSIONES = {"2.0.0": "44d3509", **{v: f"v{v}" for v in ("2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0")}}
 AQUI = Path(__file__).resolve().parent
 
 # Lo ejecuta el código de cada versión: la demo, con un comercio corregido a mano y un movimiento apartado.
@@ -20,6 +20,7 @@ DENTRO = """
 import json, sys
 from pathlib import Path
 from moooney.analytics import forecast, metrics, periods
+from moooney.categorize.normalize import keys_version
 from moooney.categorize.taxonomy import load_taxonomy
 from moooney.db import repo
 from moooney.demo import build_demo
@@ -28,6 +29,8 @@ from moooney.web import service
 demo = Path(sys.argv[1])
 build_demo(demo, source_config=Path("config"))
 conn = repo.connect(demo / "moooney.db")
+with conn:  # como una base de verdad: con la versión de sus claves apuntada
+    conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('keys_version', ?)", (keys_version(),))
 service.set_merchant_category(conn, load_taxonomy(Path("config/categories.yaml")), "PIZZERIA LUNA", "Ocio", None)
 repo.remove_transaction(conn, conn.execute("SELECT MAX(id) FROM transactions WHERE amount = -31").fetchone()[0], "duplicado", now="2026-10-10T12:00:00")
 service.refresh_alerts(conn, service.Paths(demo / "config"))
