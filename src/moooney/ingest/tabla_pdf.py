@@ -525,8 +525,9 @@ def _movimientos(tabla: Tabla, secciones: list[Seccion]) -> list[_Mov]:
             for k, v in m.celdas.items():
                 if k in dineros:
                     sumas[m.seccion, k] += _suma(v)
+                    sumas[-1, k] += _suma(v)  # y la de todas juntas
         contados = cerrados
-        return (any if texto else all)(0 < _suma(v) in (sumas[n, k], sum(s for (_n, c), s in sumas.items() if c == k)) for k, v in dinero.items())
+        return (any if texto else all)(0 < _suma(v) in (sumas[n, k], sumas[-1, k]) for k, v in dinero.items())
 
     def reparte_espera(hasta: Linea | None) -> list[tuple[Linea, dict[int, str], int]]:
         """Lo que espera va con el movimiento de arriba o con el que empieza: se corta por el hueco más grande."""
