@@ -52,7 +52,7 @@ Ambos documentos tienen copia en inglés (ARCHITECTURE.md y DESIGN.md): se cambi
 | `web/` | Páginas, trabajos en segundo plano, acceso y, en `snapshot.py`, la web pública: presentación y demo estática |
 | `idioma.py`, `idiomas/` | En qué idioma se escriben textos, cifras y fechas |
 | `db/` | Esquema, consultas, memoria de cálculos y copias |
-| `config.py`, `defecto/` | Dónde están la configuración y los datos. `defecto/` son enlaces a `config/`, para que el paquete la lleve dentro: un fichero nuevo allí pide su enlace aquí |
+| `config.py`, `defecto/` | Dónde están la configuración y los datos. `defecto/` son copias de los YAML de serie de `config/`, para que el paquete la lleve dentro: al cambiar o añadir uno allí, cópialo aquí |
 
 Lo que se mueve en el README y en la página de presentación se genera: `docs/img/portada.py` (qué es moooney), `cifras.py`, `tiras.py` (separadores con la «o») y `graba.py` (la app en uso, con la demo).
 Si cambia una pantalla que sale en los clips, se vuelve a grabar.

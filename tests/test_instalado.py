@@ -98,10 +98,12 @@ def test_una_version_nueva_renueva_la_configuracion_sin_pisar_lo_cambiado(casa, 
 
 
 def test_el_paquete_lleva_toda_la_configuracion():
-    """`defecto/` son enlaces a `config/`: un fichero nuevo allí necesita el suyo aquí."""
+    """`defecto/` son copias de `config/`, no enlaces: Git para Windows suele dejar un enlace como un texto con la ruta."""
+    como = "ponlos al día copiando en src/moooney/defecto/, como ficheros normales, los YAML de serie de config/"
+    assert not [p.name for p in DE_SERIE.iterdir() if p.is_symlink()], f"hay enlaces simbólicos: {como}"
     propios = {"budgets.yaml", "rules.local.yaml", "rules.web.yaml", "enrichment.local.yaml"}
     de_config = {p.name: p.read_bytes() for p in (REPO_ROOT / "config").glob("*.yaml") if p.name not in propios}
-    assert {p.name: p.read_bytes() for p in DE_SERIE.glob("*.yaml")} == de_config
+    assert {p.name: p.read_bytes() for p in DE_SERIE.glob("*.yaml")} == de_config, como
 
 
 def test_instalado_importa_y_sigue_al_reiniciar(casa, monkeypatch):

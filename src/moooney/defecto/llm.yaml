@@ -1,1 +1,24 @@
-../../../config/llm.yaml
+# Servidor de modelos: cualquiera compatible con la API de OpenAI (Ollama, vLLM, LiteLLM, OpenRouter, OpenAI…).
+# Lo normal es ponerlo en Ajustes, en la propia app: se guarda en data/.env y manda sobre lo de aquí.
+# Sin servidor, moooney funciona igual, sin Pregunta y sin categorizar solo los comercios que no conoce.
+
+base_url: ""                    # p. ej. http://localhost:11434/v1
+api_key_env: LITELLM_API_KEY    # la clave NUNCA va aquí: se lee de esta variable. Sin clave, se llama sin ella
+
+models:
+  redaccion: ""      # el principal: responde en Pregunta y elige la categoría de los comercios nuevos
+  embeddings: ""     # opcional: reconoce variantes del nombre de un mismo comercio
+  sugerencias: ""    # opcional: uno pequeño y rápido que propone cómo seguir en Pregunta
+  clef: ""           # opcional: un modelo de decisión con el formato de Clef-Flash; si está, categoriza él
+
+max_retries: 3
+
+# Segundos que se espera una respuesta y peticiones a la vez. Sin poner nada: 300 y de una en una si el servidor está en este
+# equipo; 30 y 8 si está fuera. Lo que escribas aquí manda (p. ej., si tu servidor atiende varias a la vez, como vLLM).
+# timeout_s: 300
+# max_concurrency: 1
+
+# Parámetros extra para el modelo principal. Los que razonan antes de responder pueden gastar ahí el límite de texto;
+# en vLLM se evita con:
+#   chat_extra: {chat_template_kwargs: {enable_thinking: false}}
+chat_extra: {}
