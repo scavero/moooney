@@ -4,7 +4,13 @@ Del más al menos concreto: gana el primero que aparezca y que contenga lo que d
 el nombre de su columna.
 """
 
+from moooney.idioma import N_
 from moooney.ingest.parse_santander import normalize_name
+
+COLUMNAS = {"fecha": N_("Fecha"), "concepto": N_("Concepto"), "nombre": N_("Comercio o persona"), "tipo": N_("Tipo de movimiento"),
+            "importe": N_("Importe"), "cargo": N_("Cargos (si van aparte)"), "abono": N_("Abonos (si van aparte)"), "saldo": N_("Saldo"),
+            "sentido": N_("Suma o resta"), "comision": N_("Comisión aparte"), "fecha_valor": N_("Fecha valor"), "moneda": N_("Moneda"),
+            "estado": N_("Estado")}
 
 _NOMBRES = {
     "fecha": """

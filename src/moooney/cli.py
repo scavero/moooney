@@ -31,9 +31,13 @@ from moooney.enrich.providers import build_providers, nominatim_url
 from moooney.enrich.runner import EnrichSummary, run_enrichment, select_candidates
 from moooney.enrich.settings import load_enrichment_settings
 from moooney.idioma import N_, _, ngettext
+from moooney.ingest.columnas import COLUMNAS
 from moooney.ingest.leer import leer_extracto
 from moooney.ingest.load import ingest_directory
-from moooney.ingest.parse_santander import ParseError
+from moooney.ingest.parse_santander import HeaderError, ParseError
+from moooney.ingest.perfil import propone
+from moooney.ingest.tablas import lee_tabla
+from moooney.ingest.valores import ORDENES
 from moooney.llm.client import (
     CallRecorder,
     LLMClient,
@@ -139,6 +143,33 @@ def _settings(config: Path | None) -> Settings:
     return settings
 
 
+def _explica_csv(contenido: bytes) -> None:
+    """Solo las posiciones y sus funciones; ni los nombres de las columnas ni las celdas del extracto."""
+    try:
+        formato, filas = lee_tabla(contenido)
+        if formato != "CSV":
+            return
+        perfil, dudas = propone(filas)
+    except ParseError:
+        return  # si tampoco hay una propuesta útil, se conserva el error de lectura
+    if not perfil.columnas:
+        return
+    console.print(_("Columnas detectadas:"))
+    for rol, i in sorted(perfil.columnas.items(), key=lambda par: par[1]):
+        console.print(f"{i + 1}: {_(COLUMNAS[rol])}")
+    pendiente = f" ({_('por confirmar')})"
+    if "fecha" in perfil.columnas:
+        orden = _("Orden de las fechas: {orden}", orden=_(ORDENES[perfil.fecha]))
+        if "fecha" in dudas:
+            orden += pendiente
+        console.print(orden)
+    if perfil.columnas.keys() & {"importe", "cargo", "abono", "saldo", "comision"}:
+        decimal = _("Separador decimal: {separador}", separador=perfil.decimal)
+        if "decimal" in dudas:
+            decimal += pendiente
+        console.print(decimal)
+
+
 @app.command(help=N_("Comprueba si moooney entiende un extracto. No muestra conceptos ni importes."))
 def inspect(
     ruta: Path = typer.Argument(..., metavar=N_("ruta"), help=N_("Extracto a comprobar.")),
@@ -150,6 +181,8 @@ def inspect(
         result = leer_extracto(ruta, settings.profiles, conn)
     except ParseError as e:
         console.print(f"[red]{_('No se ha podido interpretar {fichero}: {motivo}', fichero=ruta.name, motivo=e)}[/red]")
+        if isinstance(e, HeaderError) and ruta.suffix.lower() == ".csv":
+            _explica_csv(ruta.read_bytes())
         raise typer.Exit(code=1) from None
 
     movs = result.movs

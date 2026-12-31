@@ -67,6 +67,7 @@ from moooney.enrich.providers import ProviderError
 from moooney.export import export_filename, transactions_csv
 from moooney.idioma import N_, _, ngettext
 from moooney.ingest import perfil as perfiles
+from moooney.ingest.columnas import COLUMNAS
 from moooney.ingest.formatos import etiqueta
 from moooney.ingest.load import OtraMoneda, balance_gaps, find_overlap_duplicates, moneda_para
 from moooney.ingest.parse_santander import ParseError, normalize_name
@@ -2245,11 +2246,6 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         return state.jobs.start(N_("Importar extractos subidos"), run, stages=stages, seguir=DUDOSOS, de=list(guardados))
 
     # ---------- un banco nuevo ----------
-
-    COLUMNAS = {"fecha": N_("Fecha"), "concepto": N_("Concepto"), "nombre": N_("Comercio o persona"), "tipo": N_("Tipo de movimiento"),
-                "importe": N_("Importe"), "cargo": N_("Cargos (si van aparte)"), "abono": N_("Abonos (si van aparte)"), "saldo": N_("Saldo"),
-                "sentido": N_("Suma o resta"), "comision": N_("Comisión aparte"), "fecha_valor": N_("Fecha valor"), "moneda": N_("Moneda"),
-                "estado": N_("Estado")}
 
     def extracto_nuevo(digest: str, form=None) -> dict:
         """Cómo se leería un extracto que espera confirmación: lo propuesto o lo que diga el formulario."""

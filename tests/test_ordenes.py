@@ -73,6 +73,50 @@ def test_la_ayuda_de_todas_las_ordenes_se_traduce(marcas):
     assert not sueltas
 
 
+@pytest.mark.parametrize(("idioma_salida", "fecha", "concepto", "importe", "orden", "decimal"), [
+    ("es", "Fecha", "Concepto", "Importe", "día/mes/año", "Separador decimal: ,"),
+    ("en", "Date", "Description", "Amount", "day/month/year", "Decimal separator: ,"),
+])
+def test_inspect_explica_csv_desconocido_sin_datos(tmp_path, monkeypatch, idioma_salida, fecha, concepto, importe, orden, decimal):
+    monkeypatch.setenv(idioma.VARIABLE, idioma_salida)
+    ruta = tmp_path / "inventado.CSV"
+    contenido = "Cabecera inventada;Date;Amount\nMuestra reservada;25/08/2024;-321,45\nOtra muestra;26/08/2024;879,23\n"
+    ruta.write_text(contenido, encoding="utf-8")
+    r = CliRunner().invoke(cli.app, ["inspect", str(ruta)])
+    assert r.exit_code == 1  # el formato se propone, no se ha aprendido
+    assert all(f"{i}: {rol}" in r.output for i, rol in enumerate([concepto, fecha, importe], start=1))
+    assert orden in r.output and decimal in r.output
+    assert not any(dato in r.output for dato in ("Cabecera inventada", "Muestra reservada", "Otra muestra", "25/08/2024", "321,45", "879,23"))
+    assert ruta.read_text(encoding="utf-8") == contenido
+    assert not list((tmp_path / "casa").rglob("*.db"))
+
+
+def test_inspect_sin_cabecera_no_muestra_la_primera_fila(tmp_path):
+    ruta = tmp_path / "inventado.csv"
+    ruta.write_text("3/4/24;Muestra oculta;-4,56\n4/5/24;Otra muestra;7,89\n", encoding="utf-8")
+    r = CliRunner().invoke(cli.app, ["inspect", str(ruta)])
+    assert r.exit_code == 1
+    assert "1: Fecha" in r.output and "2: Concepto" in r.output and "3: Importe" in r.output
+    assert "por confirmar" in r.output
+    assert not any(dato in r.output for dato in ("Muestra oculta", "Otra muestra", "3/4/24", "4,56", "7,89"))
+
+
+def test_inspect_csv_enorme_no_se_salta_el_limite(tmp_path, monkeypatch):
+    monkeypatch.setattr("moooney.ingest.leer.MAX_BYTES", 20)
+    ruta = tmp_path / "enorme.csv"
+    ruta.write_text("Cabecera;Date;Amount\nMuestra;25/08/2024;-321,45\n", encoding="utf-8")
+    r = CliRunner().invoke(cli.app, ["inspect", str(ruta)])
+    assert r.exit_code == 1 and "ocupa más de" in r.output and "Columnas detectadas" not in r.output
+
+
+def test_inspect_csv_ilegible_conserva_su_error(tmp_path):
+    ruta = tmp_path / "ilegible.csv"
+    ruta.write_text("nada", encoding="utf-8")
+    r = CliRunner().invoke(cli.app, ["inspect", str(ruta)])
+    assert r.exit_code == 1
+    assert "no encuentro columnas" in r.output and "Separador decimal" not in r.output
+
+
 ESTADO_VACIO = {"transactions": 0, "date_min": None, "date_max": None, "uncategorized": 0,
                 "imports": 0, "last_import_at": None}
 ESTADO_LLENO = {"transactions": 2, "date_min": "2025-02-03", "date_max": "2025-03-04",

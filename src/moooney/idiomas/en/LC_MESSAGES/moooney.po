@@ -1388,6 +1388,18 @@ msgid "Extracto a comprobar."
 msgstr "Statement to check."
 
 #: src/moooney/cli.py
+msgid "Columnas detectadas:"
+msgstr "Detected columns:"
+
+#: src/moooney/cli.py
+msgid "Orden de las fechas: {orden}"
+msgstr "Date order: {orden}"
+
+#: src/moooney/cli.py
+msgid "Separador decimal: {separador}"
+msgstr "Decimal separator: {separador}"
+
+#: src/moooney/cli.py
 #, python-brace-format
 msgid "No se ha podido interpretar {fichero}: {motivo}"
 msgstr "Could not read {fichero}: {motivo}"
