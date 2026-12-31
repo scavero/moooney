@@ -244,13 +244,26 @@ choose. Later statements go to their own by themselves. With one currency you wi
 
 ## Docker
 
+### With the published image
+
+The one in the [README](../README.md#get-started): you save [compose.yml](compose.yml) and run `docker compose up -d`, with
+nothing to clone or build. Then open http://127.0.0.1:8765 and upload your statements on the *Import* page. Your data, settings
+and reports are not in a folder of yours but in a Docker volume (`datos`): `docker compose down` keeps it and
+`docker compose down -v` deletes it. Variables such as `MOOONEY_USER` go under `environment:` in that file. It does not watch
+a folder for new statements.
+
+### From a clone
+
+In the repository folder:
+
 ```powershell
 docker compose up -d
 ```
 
 The first time it builds the image. Then open http://127.0.0.1:8765 and set up models in *Settings*, or
 copy `.env.example` to `.env` before starting. `./data`, `./config` and `./reports` are mounted as volumes:
-the image holds no data. To have the work run by itself when you drop a new statement in `data/excel/`:
+the image holds no data. moooney runs with uid 1000, so those three folders must be writable by it. On Linux, if `id -u` says
+another number, the simplest is the published image. To have the work run by itself when you drop a new statement in `data/excel/`:
 
 ```powershell
 docker compose --profile watch up -d
@@ -322,7 +335,7 @@ app, “Share” the Excel file with moooney to upload and import it.
 
 **Synced folder:** the watcher imports everything that appears in `data/excel`. If you sync it with
 Syncthing (or share it over SMB) with the downloads folder of your laptop or phone, exporting the
-statement is enough: a few minutes later it is imported. With Docker, mount that synced folder on `./data/excel`.
+statement is enough: a few minutes later it is imported. With Docker from a clone, mount that synced folder on `./data/excel`.
 
 **Actual Budget and Firefly III:** on Transactions, «QIF» and «OFX» export the current filter for Actual (the OFX has
 an id per transaction: importing it again does not duplicate). For Firefly III, export the CSV and load into its Data
@@ -361,7 +374,8 @@ some names of commands and options are Spanish words:
 
 ## Settings files
 
-From a clone or with Docker, `config/`, `data/` and `reports/` are those of the repository folder. If moooney is installed as a package
+From a clone, also with Docker, `config/`, `data/` and `reports/` are those of the repository folder. With the published
+Docker image, all three are inside the `datos` volume. If moooney is installed as a package
 (uvx, pipx), all three are in your user folder; `moooney web` says which when it starts:
 
 | System | Folder |
