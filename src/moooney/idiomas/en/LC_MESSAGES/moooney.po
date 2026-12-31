@@ -8010,3 +8010,25 @@ msgstr "Only if you have one like Clef-Flash. Otherwise the main one categorises
 msgid "la versión de pypdf instalada no vale para leer este PDF"
 msgstr "the installed version of pypdf can't read this PDF"
 
+#: src/moooney/web/app.py
+msgid "Falta decir de qué año es"
+msgstr "You need to say which year it is from"
+
+#: src/moooney/web/templates/banco.html
+msgid "Año del último movimiento"
+msgstr "Year of the last transaction"
+
+#: src/moooney/web/templates/partials/banco_vista.html
+#, python-brace-format
+msgid "Este extracto no trae saldo y no puedo comprobarlo por mi cuenta. Leo que <strong>entran {ingresos} y salen {gastos}</strong>: si es al revés, cambia abajo cómo vienen los gastos."
+msgstr "This statement has no balance, so I can't check it on my own. I read <strong>{ingresos} in and {gastos} out</strong>: if it's the other way round, change how spending is written below."
+
+#: src/moooney/web/templates/partials/banco_vista.html
+#, python-brace-format
+msgid "<strong>Mira el año:</strong> el PDF no lo dice. He puesto que el último movimiento es de {anio}; si no, cámbialo abajo."
+msgstr "<strong>Check the year:</strong> the PDF doesn't say it. I've set the last transaction to {anio}; if that's wrong, change it below."
+
+#: src/moooney/web/templates/partials/banco_vista.html
+msgid "<strong>Mira los signos:</strong> en una tarjeta los saldos cuadran igual con los signos al revés. Si es de una tarjeta, dilo abajo."
+msgstr "<strong>Check the signs:</strong> on a card, the balances add up just as well with the signs swapped. If this is a card, say so below."
+

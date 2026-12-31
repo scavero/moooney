@@ -14,6 +14,7 @@
       <label>{{ _('Nombre de la cuenta') }}<input type="text" name="cuenta" maxlength="60" required value="{{ cuenta }}" list="cuentas" autocomplete="off"></label>
       <datalist id="cuentas">{% for c in cuentas %}<option value="{{ c }}">{% endfor %}</datalist>
       {% include "partials/banco_moneda.html" %}
+      {% if anio %}<label>{{ _('Año del último movimiento') }}<input type="number" name="anio" min="1990" max="2100" required value="{{ perfil.anio or anio }}"></label>{% endif %}
       <label>{{ _('Es de') }}<select name="tarjeta"><option value="0">{{ _('una cuenta') }}</option><option value="1" {{ 'selected' if perfil.tarjeta }}>{{ _('una tarjeta de crédito') }}</option></select></label>
     </div>
     <p class="concept">{{ _('Si ya tienes esta cuenta en moooney, elige el mismo nombre: así no se repiten los movimientos.') }}</p>

@@ -193,7 +193,7 @@ def _lineas(pagina: int, trozos: list[Palabra]) -> list[Linea]:
             out.append(Linea(pagina, grupo[0].y, max(p.alto for p in palabras), palabras))
 
     for t in sorted(trozos, key=lambda t: t.y):
-        if grupo and t.y - grupo[0].y > 0.4 * min(t.alto, grupo[0].alto):
+        if grupo and t.y - grupo[0].y > 0.5 * min(t.alto, grupo[0].alto):
             cierra()
             grupo = []
         grupo.append(t)

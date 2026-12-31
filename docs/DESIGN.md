@@ -46,8 +46,10 @@ Words in `code` are the Spanish names used in the source; see the [glossary](ARC
 - **Other PDFs, with no template per bank.** `ingest/letras_pdf.py` gets each word with its place and `ingest/tabla_pdf.py` works out the table: the
   column names in `columnas.py` and where dates and amounts fall. The result is rows like those of an Excel file, which follow the same path. A line can
   get lost without anyone noticing, so the balance is stricter: a single mismatch blocks the import, and the only files that go in without asking are
-  those in a format already confirmed, with their IBAN and every transaction checked. Whatever is left out is counted on the page. Limits on pages,
-  letters, words and time keep a malicious PDF from hanging the app.
+  those in a format already confirmed, with their IBAN and every transaction checked. Whatever is left out is counted on the page. If the
+  year is missing, the most recent one is suggested and nothing goes in until someone confirms it, file by file. What you owe on a card adds up just
+  as well with the signs swapped, so it only counts as checked if the document shows a minimum payment and is read as a card, or never mentions credit cards. Limits on pages, letters,
+  words and time keep a malicious PDF from hanging the app.
 - **Duplicates.** In an account, a transaction is its account, date, amount and resulting balance. The description does not count, because the bank
   writes it differently depending on the report. The date may differ by a few days if amount and balance match. A card has no balance: account, date
   and amount count. The same when the same account arrives in a format with balance and another without. Equal keys are counted: if the file brings

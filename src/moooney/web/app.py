@@ -2241,7 +2241,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                 perfil = perfiles.Perfil(
                     banco=str(form.get("banco", "")).strip(), cabecera=perfil.cabecera, columnas=columnas, fecha=str(form.get("fecha", "dmy")),
                     decimal=str(form.get("decimal", ",")), invertir=form.get("invertir") == "1", tarjeta=form.get("tarjeta") == "1",
-                    moneda=str(form.get("moneda", "")),
+                    moneda=str(form.get("moneda", "")), anio=form.get("anio") or None,
                     cuenta=str(form.get("cuenta", "")).strip())
             except ValueError:
                 raise HTTPException(status_code=400, detail=_("Hay un dato que no vale en el formulario.")) from None
@@ -2277,7 +2277,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             opciones.append((i, f"{titulo or _('columna {n}', n=i + 1)} · {ejemplo[:28]}"))
         ctx = {"digest": digest, "fichero": f.name.split("_", 1)[1], "perfil": perfil, "cuenta": cuenta, "detectada": detectada, "dudas": dudas,
                "cuentas": cuentas, "opciones": opciones, "columnas": COLUMNAS, "ordenes": ORDENES,
-               "monedas": sorted(monedas.MONEDAS.values(), key=lambda m: normalize_name(monedas.nombre(m))), "varias": varias, "moneda_leida": perfil.moneda or suya, "pide_moneda": True, "dicha": dicha, "error": "", "r": None, "filas": [], "vale": False}
+               "monedas": sorted(monedas.MONEDAS.values(), key=lambda m: normalize_name(monedas.nombre(m))), "varias": varias, "moneda_leida": perfil.moneda or suya, "pide_moneda": True, "anio": getattr(filas, "anio", 0), "dicha": dicha, "error": "", "r": None, "filas": [], "vale": False}
         if varias:
             ctx["monedas"] = [m for m in ctx["monedas"] if m.codigo in varias]
         try:
@@ -2331,6 +2331,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                 return {**ctx, "error": ctx["error"] or ("" if ctx["cuenta"] else _("Falta el nombre de la cuenta"))}
             if ctx["pide_moneda"] and ctx["dicha"] != ctx["perfil"].moneda:
                 return {**ctx, "error": _("Falta decir qué moneda es")}
+            if ctx["leido"].falta_anio:
+                return {**ctx, "error": _("Falta decir de qué año es")}
             real = aqui()
             propia = ctx["cuenta"] != ctx["detectada"]
             with closing(repo.connect(real.paths.db_path)) as conn:

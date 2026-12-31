@@ -55,6 +55,8 @@ class InspectResult:
     moneda_escrita: str | None = None  # solo lo que pone el fichero
     otra_moneda: int = 0  # filas en una moneda que no es la elegida: no se cargan
     fuera: int = 0  # en un PDF, movimientos de otras tablas del documento: no se cargan
+    falta_anio: bool = False  # el PDF no dice de qué año es, y el que llevan las fechas nadie lo ha confirmado
+    quiza_tarjeta: bool = False  # el PDF habla de tarjetas de crédito y se ha leído como una cuenta
     extremos: list[tuple[float | None, float | None]] = field(default_factory=list)  # en un PDF, qué saldos inicial y final puede tener
     movs: list[dict] = field(default_factory=list)  # con las claves de TARGET_COLUMNS_FULL; saldo y fecha valor, None si no hay
 

@@ -54,10 +54,10 @@ _NOMBRES = {
         belopp|beløb|beløp|işlem tutarı|tutar|value|gross|brut|brutto""",
     "cargo": """
         cargo|cargos|debe|débito|débitos|gastos|salidas|adeudos|debit|debit amount|paid out|money out|withdrawals|withdrawal|withdrawal amt
-        debits|retiros|payments out|withdrawals/debits|chèques et débits|belastung|belastungen|zu ihren lasten|сума списання|soll|lastschrift|uscite|dare|addebiti|sorties|càrrec|gordailua|obciążenia|obciążenie|na vrub|isplata|duguje|breme|terhelés
+        debits|retiros|payments out|subtractions|chèques et débits|belastung|belastungen|zu ihren lasten|сума списання|soll|lastschrift|uscite|dare|addebiti|sorties|càrrec|gordailua|obciążenia|obciążenie|na vrub|isplata|duguje|breme|terhelés
         дебит|χρέωση|deebet|debets|debetas|uttag|расход|wydatki|ud|ut|ut fra konto|ut av konto|borç""",
     "abono": """
-        abono|abonos|haber|crédito|créditos|ingresos|entradas|credit|credit amount|paid in|money in|deposits|deposit|deposit amt|credits|depósitos|payments in|deposits/credits|dépôts et crédits|gutschriften|zu ihren gunsten|lodgements|сума зарахування|haben
+        abono|abonos|haber|crédito|créditos|ingresos|entradas|credit|credit amount|paid in|money in|deposits|deposit|deposit amt|credits|depósitos|payments in|additions|dépôts et crédits|gutschriften|zu ihren gunsten|lodgements|сума зарахування|haben
         gutschrift|entrate|avere|accrediti|entrées|abonament|aboamento|uznania|uznanie|ve prospěch|uplata|potražuje|dobro|jóváírás
         кредит|πίστωση|kreedit|kredīts|kreditas|insättning|приход|wpływy|ind|inn|inn på konto|alacak""",
     "saldo": """

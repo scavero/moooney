@@ -27,8 +27,8 @@ What you need to use moooney with your own data. To try it with made-up data, th
      import them. The next statement from that bank is recognised.
    - **A PDF from any bank**, if you can select its text. Use it when there is no Excel or CSV: a PDF has no real columns, so moooney works
      them out. You check the first one like any other file; later ones go in on their own only if they show the IBAN and the balances add up to the cent.
-     If they do not add up, it cannot be imported; if there are no balances, moooney says so and you check it. Scanned PDFs, PDFs with a password
-     and PDFs with several accounts are not read.
+     If they do not add up, it cannot be imported; if there are no balances, moooney says so and you check it. If the PDF does not say
+     which year it is from, moooney asks. Scanned PDFs, PDFs with a password and PDFs with several accounts are not read.
    - **Currency**: your first statement sets it. If the bank only writes «$», moooney asks which one it is. A statement in another
      currency, moooney offers to keep it apart: see [Several currencies](#several-currencies).
    - **If you make a mistake**, *Undo* in the *History* on the *Import* page removes that whole statement.

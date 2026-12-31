@@ -1,8 +1,10 @@
 """PDF de cualquier banco: disposiciones de varios países, todas inventadas y dibujadas al vuelo, con lo que tiene que salir escrito a mano."""
 
 import re
+import sys
 import time
 import zlib
+from datetime import date
 
 import pytest
 
@@ -194,7 +196,39 @@ SIN_SIGNO_CON_SALDO = [[(40, 60, "Opening balance"), (200, 60, "100.00"),
                         *tabla(80, [40, 110, -470, -550], [["Date", "Description", "Amount", "Balance"], ["03/01/2026", "Shop of Nothing", "10.00", "90.00"],
                                                          ["19/01/2026", "Salary of Nothing", "40.00", "130.00"], ["20/01/2026", "Rent of Nothing", "30.00", "100.00"]])]]
 
+# el año en la línea de debajo de la fecha, el IBAN de la otra parte en el concepto y el propio en cada página
+_CABEZA = [(40, 60, "Auszug"), (200, 60, "IBAN"), (40, 72, "7"), (200, 72, "DE36 0000 0000 0000 0000 00")]
+_TITULOS = ["Buchung", "Valuta", "Vorgang", "Soll", "Haben"]
+IBAN_AJENO = [[*_CABEZA, (400, 60, "Alter Saldo"), (400, 72, "EUR"), (550, 72, ">+ 500,00"),
+               *tabla(100, [40, 90, 140, -470, -550], [_TITULOS, ["23.05.", "20.05.", "SEPA Gutschrift Niemand", "", "+ 100,00"], ["2026", "2026", "IBAN ES82 0000 0000 0000 0000 0000", "", ""],
+                                                     ["24.05.", "24.05.", "Miete Beispiel", "- 400,00", ""], ["2026", "2026", "IBAN FR12 0000 0000 0000 0000 0000 000", "", ""]], 12)],
+              [*_CABEZA, *tabla(100, [40, 90, 140, -470, -550], [_TITULOS, ["26.05.", "26.05.", "Strom Erfunden", "- 50,00", ""], ["2026", "2026", "Kunde 00", "", ""]], 12),
+               (40, 160, "Kontonummer"), (400, 160, "Neuer Saldo"), (400, 176, "EUR"), (550, 176, ">+ 150,00")]]
+
+TITULOS_PARTIDOS = [[(40, 40, "Statement period 11/01/2026 - 11/30/2026"),
+                     (400, 80, ">Deposits/"), (470, 80, ">Withdrawals/"), (550, 80, ">Ending daily"), (40, 90, "Date"), (100, 90, "Description"), (400, 90, ">Additions"),
+                     (470, 90, ">Subtractions"), (550, 90, ">balance"),
+                     *tabla(104, XS, [["11/2", "Shop of Nothing", "", "10.00", "90.00"], ["11/9", "Salary of Nothing", "40.00", "", "130.00"], ["11/12", "Rent of Nothing", "", "30.00", "100.00"]]),
+                     (40, 160, "Totals"), *tabla(160, XS, [["", "", "$40.00", "$40.00"]])]]
+
+SOLO_EL_SALDO_CON_CENTIMOS = [[(40, 40, "Statement period 1 November 2026 to 30 November 2026"),
+                               *tabla(80, XS, [["Date", "Description", "Debit", "Credit", "Balance"], ["Nov - 01", "Rent of Nothing", "5,000", "", "95,000.00"],
+                                              ["Nov – 03", "Bank fee", "30", "", "94,970.00"], ["Nov – 09", "Sale of Nothing", "", "450", "95,420.00"]])]]
+
+SIN_NINGUN_CENTIMO = [[*tabla(80, XS, [["Date", "Description", "Withdrawals", "Deposits", "Balance"], ["01/05/2026", "Balance Forward", "", "", "$5,000"],
+                                      ["13/05/2026", "ATM of Nothing", "$1,103", "", "$3,897"], ["15/05/2026", "Employer of Nothing", "", "$1,500", "$5,397"]]),
+                       *tabla(150, XS, [["", "", "$1,103", "$1,500"]])]]
+
 CASOS |= {
+    "alemán, el IBAN de la otra parte en el concepto y el año debajo de la fecha": (IBAN_AJENO, {}, [
+        ("2026-05-23", 100, "SEPA Gutschrift Niemand IBAN ES82 0000 0000 0000 0000 0000"), ("2026-05-24", -400, "Miete Beispiel IBAN FR12 0000 0000 0000 0000 0000 000"),
+        ("2026-05-26", -50, "Strom Erfunden Kunde 00")]),
+    "estadounidense, títulos en dos líneas con dos nombres": (TITULOS_PARTIDOS, {}, [
+        ("2026-11-02", -10, "Shop of Nothing"), ("2026-11-09", 40, "Salary of Nothing"), ("2026-11-12", -30, "Rent of Nothing")]),
+    "céntimos solo en el saldo, y un guion entre el mes y el día": (SOLO_EL_SALDO_CON_CENTIMOS, {}, [
+        ("2026-11-01", -5000, "Rent of Nothing"), ("2026-11-03", -30, "Bank fee"), ("2026-11-09", 450, "Sale of Nothing")]),
+    "ningún céntimo, y los totales sin decir que lo son": (SIN_NINGUN_CENTIMO, {}, [
+        ("2026-05-13", -1103, "ATM of Nothing"), ("2026-05-15", 1500, "Employer of Nothing")]),
     "ingresos, gastos y cheques aparte, y una tabla de saldos diarios": (CHEQUES, {}, [
         ("2026-05-01", 700, "PAYROLL MADE UP INC"), ("2026-05-04", -84.17, "PRETEND MARKET"), ("2026-05-09", -165.83, "NOWHERE ATM"), ("2026-05-05", -200, "1021")]),
     "canadiense, sin título en la fecha": (SIN_TITULO_DE_FECHA, {}, [
@@ -264,7 +298,6 @@ def test_otra_tabla_del_documento_se_dice():
 
 @pytest.mark.parametrize("paginas,como,dice", [
     ([[]], {}, "escaneado"), (ESPANOL, {"clave": True}, "contraseña"), ([[(40, 40, "Carta de bienvenida del 03/01/2026")]], {}, "tabla de movimientos"),
-    (_cambia(ESPANOL, "Periodo", None), {}, "año"),
     ([[(40, 40, "Cuenta 000011112222"), *tabla(60, XS[:2] + [-550], [["Fecha", "Concepto", "Importe"], ["03/01/2026", "Uno inventado", "-1,00"]]),
        (40, 200, "Cuenta 000033334444"), *tabla(220, XS[:2] + [-550], [["Fecha", "Concepto", "Importe"], ["04/01/2026", "Dos inventado", "-2,00"]])]], {}, "varias cuentas"),
 ])
@@ -272,6 +305,68 @@ def test_lo_que_no_se_puede_leer_dice_por_que(paginas, como, dice):
     with pytest.raises(ParseError, match=dice) as e:
         lee_tabla(dibuja(paginas, **como))
     assert not re.search(r"inventad|0000|\d,\d\d", str(e.value))
+
+
+def test_sin_anio_se_supone_el_mas_reciente_y_no_se_da_por_bueno_hasta_confirmarlo():
+    filas = lee_tabla(dibuja(_cambia(ESPANOL, "Periodo", None)))[1]
+    p, dudas = perfiles.propone(filas)
+    r = perfiles.aplica(filas, p, "x")
+    c = perfiles.comprueba_pdf(r)
+    este = date.today().year
+    assert filas.anio in (este - 1, este) and [m["date"] for m in r.movs] == [f"{filas.anio - 1}-12-30", f"{filas.anio - 1}-12-31", f"{filas.anio}-01-02"]
+    assert not c["descuadres"] and not c["seguro"] and r.falta_anio and p.anio is None
+    r = perfiles.aplica(filas, p.model_copy(update={"anio": 2019}), "x")
+    assert [m["date"] for m in r.movs] == ["2018-12-30", "2018-12-31", "2019-01-02"] and perfiles.comprueba_pdf(r)["seguro"]
+
+
+def test_la_fecha_de_unas_condiciones_al_pie_no_da_el_anio_por_sabido():
+    pie = [(40, 720, "Condiciones en vigor desde el 15/01/2019.")]
+    filas = lee_tabla(dibuja([_cambia(ESPANOL, "Periodo", None)[0] + pie]))[1]
+    assert filas.anio >= 2026
+
+
+def test_un_29_de_febrero_solo_puede_ser_de_un_anio_bisiesto():
+    paginas = _cambia(_cambia(_cambia(ESPANOL, "Periodo", None), "30/12", "28/02"), "31/12", "29/02")
+    filas = lee_tabla(dibuja(_cambia(paginas, "02/01", "02/03")))[1]
+    p, _dudas = perfiles.propone(filas)
+    assert filas.anio % 4 == 0 and perfiles.aplica(filas, p, "x").movs[1]["date"] == f"{filas.anio}-02-29"
+    with pytest.raises(ParseError):
+        perfiles.aplica(filas, p.model_copy(update={"anio": filas.anio - 1}), "x")
+
+
+def test_un_saldo_que_no_se_entiende_no_impide_leer_pero_queda_sin_comprobar():
+    _p, _d, r, c = _lee(dibuja(_cambia(_cambia(ESPANOL, "SALDO FINAL", None), "2.435,80", "2.43.5,80")))
+    assert [m["amount"] for m in r.movs] == [-4.2, 1500, -60] and c["sin_comprobar"] == 1 and not c["seguro"]
+
+
+COMPRAS = [["Date", "Description", "Amount"], ["20 Feb 2026", "INVENTED BOOKS LONDON", "20.00"], ["", "Foreign fee", "0.00"], ["01 Mar 2026", "PAYMENT THANK YOU", "-250.00"],
+           ["05 Mar 2026", "MADE UP RAIL", "71.49"], ["06 Mar 2026", "NOWHERE CAFE", "3.00"]]
+
+
+@pytest.mark.parametrize("saldos", [True, False])
+def test_en_una_tarjeta_las_compras_van_sin_signo(saldos):
+    resumen = [(40, 40, "Previous balance"), (200, 40, "250.00"), (40, 52, "New balance"), (200, 52, "94.49")] if saldos else []
+    p, dudas, r, c = _lee(dibuja([[*resumen, (40, 70, "Minimum payment due 25.00"), *tabla(100, [40, 110, -550], COMPRAS)]]))
+    assert p.tarjeta and "signo" not in dudas and not r.incompletas
+    assert [(m["amount"], m["escrito"]) for m in r.movs] == [(-20, "INVENTED BOOKS LONDON Foreign fee"), (250, "PAYMENT THANK YOU"), (-71.49, "MADE UP RAIL"), (-3, "NOWHERE CAFE")]
+    assert c["seguro"] is saldos
+
+
+def test_lo_que_se_debe_tambien_cuadra_al_reves_y_no_se_da_por_comprobado():
+    paginas = [[(40, 40, "Previous balance"), (200, 40, "250.00"), (40, 52, "New balance"), (200, 52, "94.49"), *tabla(100, [40, 110, -550], COMPRAS)]]
+    p, dudas, _r, c = _lee(dibuja(paginas))
+    assert not p.tarjeta and not c["seguro"] and "signo" in dudas
+    # con más pagos que compras los signos no llaman la atención: basta con que el papel hable de tarjetas
+    pagos = [[(40, 30, "Your credit card statement"), (40, 40, "Previous balance"), (200, 40, "250.00"), (40, 52, "New balance"), (200, 52, "20.00"),
+              *tabla(100, [40, 110, -550], [COMPRAS[0], ["20 Feb 2026", "INVENTED BOOKS LONDON", "20.00"], ["01 Mar 2026", "PAYMENT THANK YOU", "-250.00"]])]]
+    *_x, c = _lee(dibuja(pagos))
+    assert not c["descuadres"] and not c["seguro"]
+
+
+def test_si_pypdf_cambia_por_dentro_se_dice(monkeypatch):
+    monkeypatch.setitem(sys.modules, "pypdf.generic._font", None)
+    with pytest.raises(ParseError, match="versión de pypdf"):
+        lee_tabla(dibuja(ESPANOL))
 
 
 # ---------- topes: un PDF hecho para colgar la web ----------
@@ -372,7 +467,30 @@ def test_web_si_no_cuadra_no_se_puede_importar_y_sin_saldos_se_avisa(web):  # no
 
     sin_saldos = [[*tabla(80, [40, 110, -550], [["Date", "Description", "Amount"], ["13/01/2026", "Shop of Nothing", "-10.00"], ["19/01/2026", "Bar of Nothing", "-4.00"]])]]
     destino = _sube(c, dibuja(sin_saldos)).headers["HX-Redirect"]
-    assert "no trae saldo" in c.get(destino).text and not _movs(s)
+    pagina = c.get(destino).text
+    assert "no trae saldo" in pagina and "Si es de una tarjeta" not in pagina and re.search(r"<strong>entran 0,00.{1,8} y salen 14,00", pagina) and not _movs(s)
+
+
+def test_web_si_puede_ser_una_tarjeta_pregunta_por_los_signos(web):  # noqa: F811
+    c, _s = web
+    saldos = [(40, 40, "Previous balance"), (200, 40, "250.00"), (40, 52, "New balance"), (200, 52, "94.49")]
+    pagina = c.get(_sube(c, dibuja([[*saldos, *tabla(100, [40, 110, -550], COMPRAS)]])).headers["HX-Redirect"]).text
+    assert "Si es de una tarjeta" in pagina
+
+
+def test_web_sin_anio_lo_pregunta_y_cada_fichero_lleva_el_suyo(web):  # noqa: F811
+    c, s = web
+    sin_anio = _cambia(ESPANOL, "Periodo", None)
+    destino = _sube(c, dibuja(sin_anio)).headers["HX-Redirect"]
+    pagina = c.get(destino).text
+    datos = _formulario(pagina)
+    assert "Mira el año" in pagina and int(datos["anio"]) >= 2026
+    sin_decirlo = c.post(destino, data={k: v for k, v in datos.items() if k != "anio"})
+    assert "Falta decir de qué año es" in sin_decirlo.text and not _movs(s)
+    assert c.post(destino, data={**datos, "anio": "2024"}).status_code == 303
+    _espera(c)
+    assert [d for d, _a in _movs(s)] == ["2023-12-30", "2023-12-31", "2024-01-02"]
+    assert "HX-Redirect" in _sube(c, dibuja(_cambia(sin_anio, "Compra", "Gasto"))).headers  # el año de uno no vale para el siguiente
 
 
 @pytest.mark.parametrize("paginas,como,dice", [([[]], {}, "escaneado"), (ESPANOL, {"clave": True}, "contraseña")])

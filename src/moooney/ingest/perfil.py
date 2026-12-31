@@ -16,7 +16,7 @@ import yaml
 from pydantic import BaseModel, Field
 
 from moooney.idioma import _
-from moooney.ingest.columnas import ALIAS, NETOS, RESTA, SUMA
+from moooney.ingest.columnas import ALIAS, NETOS, RESTA, SUMA, TODOS
 from moooney.ingest.operaciones import forma_interna
 from moooney.ingest.parse_santander import (
     IBAN_RE,
@@ -68,6 +68,7 @@ class Perfil(BaseModel):
     invertir: bool = False  # el banco escribe los gastos en positivo
     tarjeta: bool = False
     moneda: str = Field(default="", pattern=f"^({CODIGOS}|)$")  # la que dijo la persona, si el fichero no lo aclara
+    anio: int | None = Field(default=None, ge=1990, le=2100)  # el del último movimiento, si un PDF no lo dice: vale para ese fichero
     cuenta: str = Field(default="", max_length=60)  # "": la dice el propio fichero (IBAN o número de tarjeta)
 
 
@@ -90,7 +91,11 @@ def _titulo(v: object) -> str:
     n = normalize_name("" if v is None else v).replace("_", " ")
     if re.search("[а-я]", n):  # hay bancos que mezclan letras latinas que se ven igual
         n = n.translate(_LATINAS)
-    return re.sub(rf"\s*(?:\([^)]*\)|\[[^]]*\]|\ben euros?\b|\b(?:{CODIGOS.lower()})\b|€)\s*$", "", n).strip(" :.*") or n
+    n = re.sub(rf"\s*(?:\([^)]*\)|\[[^]]*\]|\ben euros?\b|\b(?:{CODIGOS.lower()})\b|€)\s*$", "", n).strip(" :.*") or n
+    partes = [p.strip() for p in n.split("/")]
+    if n not in TODOS and any(set(partes) <= set(nombres) for nombres in ALIAS.values()):  # «Deposits/Additions»: dos nombres de lo mismo
+        return partes[0]
+    return n
 
 
 def firma(fila: tuple | list) -> list[str]:
@@ -327,7 +332,7 @@ def propone(filas: list[tuple], moneda: str = "") -> tuple[Perfil, list[str]]:
             if "comision" in columnas:  # hay bancos que ya la llevan descontada en el importe
                 otros.append(perfil.model_copy(update={"columnas": {k: i for k, i in columnas.items() if k != "comision"}}))
             for otro in otros if malo else []:
-                if comprueba(aplica(filas, otro, "x").movs)["descuadres"] < malo / 2:
+                if comprueba(aplica(filas, otro, "x").movs)["descuadres"] < (1 if "cargo" in columnas else malo / 2):  # con su columna cada uno, darles la vuelta solo si lo cuadra todo
                     perfil = otro
                     break
         except ParseError:
@@ -336,12 +341,14 @@ def propone(filas: list[tuple], moneda: str = "") -> tuple[Perfil, list[str]]:
         try:
             leido = aplica(filas, perfil, "x")
             gastos = fmean(m["amount"] < 0 for m in leido.movs)
+            # en una tarjeta las compras suben lo que se debe, y suelen ir sin signo
+            otros = [{"tarjeta": True, "invertir": True}] if gastos < 0.5 and getattr(filas, "tarjeta", False) else []
             if leido.extremos and comprueba_pdf(leido)["descuadres"]:
                 # con los saldos de un PDF: si va del final al inicial, o todo son gastos sin signo o es lo que se debe en una tarjeta
-                otro = perfil.model_copy(update={"tarjeta": True} if gastos else {"invertir": True})
-                nuevo = aplica(filas, otro, "x")
-                if not comprueba_pdf(nuevo)["descuadres"]:
-                    return otro, dudas
+                otros.append({"tarjeta": True} if gastos else {"invertir": True})
+            for otro in otros:
+                if not comprueba_pdf(aplica(filas, perfil.model_copy(update=otro), "x"))["descuadres"]:
+                    return perfil.model_copy(update=otro), dudas
             if gastos < 0.5:
                 dudas.append("signo")  # en una cuenta hay más gastos que ingresos, y no hay saldo con que comprobarlo
         except ParseError:
@@ -399,6 +406,13 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
             texto.append(str(f[i]))
         return texto
 
+    supuesto = getattr(filas, "anio", 0)
+
+    def dia_iso(v: object) -> str:
+        """La fecha, en el año que haya dicho la persona si el PDF no lo pone."""
+        d = lee_fecha(v, perfil.fecha)
+        return lee_fecha(f"{int(d[:4]) + perfil.anio - supuesto:04}{d[4:]}", "ymd") if supuesto and perfil.anio else d
+
     for n, f in enumerate(filas[inicio:], start=inicio + 1):
         if not _recorta(f):
             continue
@@ -418,7 +432,7 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
             continue
         try:
             monedas |= {moneda_escrita(celda(f, c)) for c in _DINERO}
-            fecha = lee_fecha(dia, perfil.fecha)
+            fecha = dia_iso(dia)
             if "importe" in col:
                 importe = lee_importe(partes[0], perfil.decimal)
                 if s := celda(f, "sentido"):
@@ -436,7 +450,7 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
             v, s = celda(f, "fecha_valor"), celda(f, "saldo")
             nota = " ".join([str(celda(f, "concepto") or ""), *sigue(n)])
             movs.append({
-                "date": fecha, "value_date": lee_fecha(v, perfil.fecha) if v is not None and es_fecha(v) else None,
+                "date": fecha, "value_date": dia_iso(v) if v is not None and es_fecha(v) else None,
                 "concept": forma_interna(nota, celda(f, "nombre"), celda(f, "tipo"), importe, tarjeta=perfil.tarjeta) or "SIN CONCEPTO",
                 "escrito": " ".join(f"{celda(f, 'nombre') or ''} {nota}".split()),  # como lo pone el banco, para compararlo al revisar
                 "amount": round(importe, 2), "balance": None if s is None else lee_importe(s, perfil.decimal), "account": cuenta})
@@ -452,7 +466,7 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
         extremos += [tuple(None if x is None else -x for x in par) for par in extremos]
     return InspectResult(sheet_name=hoja, header_row=inicio, bank=perfil.banco or "otro banco", account_found=not perfil.cuenta,
                          mapping={k: (perfil.cabecera[i] if i < len(perfil.cabecera) else f"columna {i + 1}") for k, i in col.items()},
-                         incompletas=incompletas, descartadas=descartadas, otra_moneda=otra_moneda, fuera=getattr(filas, "fuera", 0), extremos=extremos, moneda=una_moneda(monedas, perfil.moneda), moneda_escrita=una_moneda(monedas), movs=movs)
+                         incompletas=incompletas, descartadas=descartadas, otra_moneda=otra_moneda, fuera=getattr(filas, "fuera", 0), falta_anio=bool(supuesto and not perfil.anio), quiza_tarjeta=getattr(filas, "quiza_tarjeta", False) and not perfil.tarjeta, extremos=extremos, moneda=una_moneda(monedas, perfil.moneda), moneda_escrita=una_moneda(monedas), movs=movs)
 
 
 def comprueba(movs: list[dict]) -> dict:
@@ -505,7 +519,9 @@ def comprueba_pdf(leido: InspectResult) -> dict:
     if cuadra is not None and not tramos:
         r["con_saldo"] = 2  # el inicial y el final
     sin = 0 if cuadra and abren and cierran else cuantos + (tramos[0][2] - 1 if tramos and not (cuadra and abren) else 0)
-    return r | {"sin_comprobar": sin, "seguro": r["con_saldo"] > 1 and not (r["descuadres"] or sin or leido.incompletas or leido.fuera)}
+    # con solo el inicial y el final, lo que se debe en una tarjeta cuadra igual que lo que hay en una cuenta: que lo diga una persona
+    al_reves = not tramos and "importe" in leido.mapping and (leido.quiza_tarjeta or r["ingresos"] and sum(m["amount"] < 0 for m in movs) * 2 < len(movs))
+    return r | {"sin_comprobar": sin, "al_reves": bool(al_reves), "seguro": r["con_saldo"] > 1 and not (r["descuadres"] or sin or al_reves or leido.incompletas or leido.fuera or leido.falta_anio)}
 
 
 # ---------- lo aprendido ----------
@@ -517,7 +533,7 @@ def guarda(conn: sqlite3.Connection, sha256: str, perfil: Perfil, cuenta: str) -
                  (sha256, perfil.model_copy(update={"cuenta": cuenta}).model_dump_json()))
     if perfil.cabecera:
         conn.execute("INSERT OR REPLACE INTO bank_profiles (header, profile) VALUES (?, ?)",
-                     (json.dumps(perfil.cabecera, ensure_ascii=False), perfil.model_dump_json()))
+                     (json.dumps(perfil.cabecera, ensure_ascii=False), perfil.model_copy(update={"anio": None}).model_dump_json()))
     conn.commit()
 
 
@@ -537,6 +553,6 @@ def conocido(conn: sqlite3.Connection, filas: list[tuple]) -> Perfil | None:
 
 def compartible(perfil: Perfil) -> str:
     """El perfil en YAML para enseñárselo a otros: sin la cuenta y con cualquier número largo de la cabecera tapado."""
-    d = perfil.model_dump(exclude={"cuenta"})
+    d = perfil.model_dump(exclude={"cuenta", "anio"})
     d["cabecera"] = [re.sub(r"\d{3,}", "…", c) for c in d["cabecera"]]
     return yaml.safe_dump(d, allow_unicode=True, sort_keys=False)

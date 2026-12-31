@@ -200,7 +200,7 @@ def es_importe(valor: object) -> bool:
 def decimal_de(valores: list) -> tuple[str, bool]:
     """(separador decimal, seguro). Mira la columna entera: basta un importe claro para saber cómo se leen los dudosos."""
     votos = {",": 0, ".": 0}
-    dudoso = False
+    dudoso = ""
     for v in valores:
         if not isinstance(v, str):
             continue
@@ -216,7 +216,7 @@ def decimal_de(valores: list) -> tuple[str, bool]:
         elif s.startswith("0"):  # 0,125
             votos[seps[-1]] += 1
         else:
-            dudoso = True
+            dudoso = otro  # «1,500»: lo normal es que sean miles
     if votos[","] == votos["."]:
-        return ",", not dudoso and not votos[","]
+        return dudoso or ",", not dudoso and not votos[","]
     return max(votos, key=votos.get), True
