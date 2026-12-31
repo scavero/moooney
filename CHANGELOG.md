@@ -1,6 +1,6 @@
 # Cambios
 
-## Sin publicar
+## 2.10.1 · 2026-12-31
 
 - En los meses antiguos, la línea de la media ya no se sale de la gráfica del Resumen.
 
