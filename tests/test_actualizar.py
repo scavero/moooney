@@ -78,7 +78,7 @@ def test_subir_desde_cada_version(tmp_path, version):
         service.refresh_recurring(conn)
         assert _cifras(conn) == PUBLICADAS[version]["cifras"]
         ahora = _filas(db)
-        otra_vez = SE_DECIDEN_OTRA_VEZ if version < "2.8" else {}
+        otra_vez = SE_DECIDEN_OTRA_VEZ if tuple(map(int, version.split("."))) < (2, 8) else {}
         assert {t: ahora[t].total() + len(otra_vez.get(t, ())) for t in antes if t != "meta"} == {
             t: f.total() for t, f in antes.items() if t != "meta"}
         claves = {t: {k for (k,) in conn.execute(f"SELECT key FROM {t}")} for t in otra_vez}
