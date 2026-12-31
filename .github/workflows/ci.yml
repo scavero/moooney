@@ -1,5 +1,5 @@
 # Integración continua: en cada push y pull request se comprueba que el código pasa
-# ruff y los tests (todos con datos sintéticos; los que tocan red usan transportes simulados) y que
+# ruff y los tests en Linux, Windows y macOS (todos con datos sintéticos; los que tocan red usan transportes simulados) y que
 # la imagen Docker y el paquete se construyen, arrancan y no engordan. release.yml lo llama antes de publicar. Nada de data/ ni reports/ llega aquí: están en .gitignore.
 name: ci
 
@@ -14,7 +14,12 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false  # que un sistema falle no esconde lo que pasa en los otros
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     env:
       # Valor falso: las pruebas usan un transporte simulado y no salen a la red.
       LITELLM_API_KEY: ci-sin-red
@@ -24,6 +29,7 @@ jobs:
         with:
           enable-cache: true
       - name: ningún dato real (IBAN, tarjetas, DNI, correos)
+        if: runner.os == 'Linux'  # mira los ficheros, que son los mismos en todos
         run: python3 .githooks/anonimiza.py --todo
       - run: uv sync --frozen
       - run: uv run ruff check .
