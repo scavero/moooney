@@ -135,8 +135,9 @@ cada comercio y te pregunta solo los que duda. Lo que corriges vale para siempre
 
 ## Empezar
 
-Necesitas [git](https://git-scm.com/) y [uv](https://docs.astral.sh/uv/), que instala Python por su cuenta. Vale
-igual en Windows, Linux y macOS.
+Necesitas [git](https://git-scm.com/) y [uv](https://docs.astral.sh/uv/), que instala Python por su cuenta. Ten uv al día
+(`uv self update`, o tu gestor de paquetes): uno antiguo no sabe descargar el Python que usa moooney. Vale igual en
+Windows, Linux y macOS, salvo en un Mac con Intel: ahí, usa Docker.
 
 ```bash
 git clone https://github.com/scavero/moooney.git
@@ -146,7 +147,8 @@ uv run moooney web
 
 Abre http://127.0.0.1:8765 y sube tu primer extracto, o mira antes la demo. Empieza en el idioma de tu navegador, si moooney lo tiene.
 
-**Con Docker**, en un PC o en una Raspberry Pi de 64 bits, sin clonar:
+**Con Docker**, en un PC o en una Raspberry Pi de 64 bits, sin clonar (una descarga de unos 90 MB). En Windows PowerShell,
+escribe `curl.exe` en lugar de `curl`:
 
 ```bash
 curl -o compose.yml https://raw.githubusercontent.com/scavero/moooney/main/docs/compose.yml

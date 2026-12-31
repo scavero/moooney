@@ -136,8 +136,9 @@ saving anything, sorts each merchant into a category and only asks about the one
 
 ## Get started
 
-You need [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), which installs Python for you. It works the
-same on Windows, Linux and macOS.
+You need [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/), which installs Python for you. Keep uv up to
+date (`uv self update`, or your package manager): an old one cannot download the Python moooney uses. It works the same on
+Windows, Linux and macOS, except on a Mac with an Intel processor: use Docker there.
 
 ```bash
 git clone https://github.com/scavero/moooney.git
@@ -147,7 +148,8 @@ uv run moooney web
 
 Open http://127.0.0.1:8765 and upload your first statement, or look at the demo first. It starts in your browser's language if moooney has it.
 
-**With Docker**, on a PC or a 64-bit Raspberry Pi, without cloning:
+**With Docker**, on a PC or a 64-bit Raspberry Pi, without cloning (a download of about 90 MB). In Windows PowerShell,
+type `curl.exe` instead of `curl`:
 
 ```bash
 curl -o compose.yml https://raw.githubusercontent.com/scavero/moooney/main/docs/compose.yml

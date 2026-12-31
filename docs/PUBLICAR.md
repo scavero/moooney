@@ -44,13 +44,15 @@ La imagen ya está publicada (2.8.0) y en los README: falta solo lo de PyPI.
 ````markdown
 ## Get started
 
-**With [uv](https://docs.astral.sh/uv/)**, on Windows, Linux or macOS. It installs Python for you:
+**With [uv](https://docs.astral.sh/uv/)**, on Windows, Linux or macOS (on a Mac with an Intel processor, use Docker). It installs
+Python for you; keep uv up to date (`uv self update`, or your package manager):
 
 ```bash
 uvx moooney web
 ```
 
-**With Docker**, on a PC or a 64-bit Raspberry Pi:
+**With Docker**, on a PC or a 64-bit Raspberry Pi (a download of about 90 MB). In Windows PowerShell, type `curl.exe` instead
+of `curl`:
 
 ```bash
 curl -o compose.yml https://raw.githubusercontent.com/scavero/moooney/main/docs/compose.yml
@@ -67,13 +69,15 @@ Open http://127.0.0.1:8765. You will see the demo until you import your first st
 ````markdown
 ## Empezar
 
-**Con [uv](https://docs.astral.sh/uv/)**, en Windows, Linux o macOS. Instala Python por su cuenta:
+**Con [uv](https://docs.astral.sh/uv/)**, en Windows, Linux o macOS (en un Mac con Intel, usa Docker). Instala Python por su
+cuenta; ten uv al día (`uv self update`, o tu gestor de paquetes):
 
 ```bash
 uvx moooney web
 ```
 
-**Con Docker**, en un PC o en una Raspberry Pi de 64 bits:
+**Con Docker**, en un PC o en una Raspberry Pi de 64 bits (una descarga de unos 90 MB). En Windows PowerShell, escribe
+`curl.exe` en lugar de `curl`:
 
 ```bash
 curl -o compose.yml https://raw.githubusercontent.com/scavero/moooney/main/docs/compose.yml
