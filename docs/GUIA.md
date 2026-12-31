@@ -119,6 +119,8 @@ sin tilde y se enseñan con ella.
   que une de dónde viene con en qué se va. Al elegir una categoría, las gráficas de la página se quedan con ella.
   Después, una sola lista **«Para mirar»**: avisos sin ver, comercios por revisar y hallazgos serios
   (colchón corto, meses en rojo, una categoría que ya supera un mes normal). Y, plegado, el ritmo del mes.
+  Si más de una cuarta parte del dinero del periodo no tiene categoría, lo avisa bajo la cifra:
+  mientras, cuenta por su signo, y un Bizum o un traspaso recibido puede inflar el ahorro.
 - **Tendencias**: previsión a fin de mes, colchón en meses y qué está cambiando en cada categoría (tendencia,
   cambios de escalón, meses raros y cuánto es gasto de fondo), con sus dos últimos años dibujados, su previsión y su
   rango. También la solvencia estimada, dónde se ha ido el dinero y la tabla mes a mes.

@@ -224,3 +224,31 @@ def test_la_tarjeta_delante_no_se_come_el_comercio(concepto):
     from moooney.categorize.normalize import clean_concept
 
     assert clean_concept(concepto) == "MERCADONA"
+
+
+def test_el_resumen_avisa_si_mucho_dinero_no_tiene_categoria(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from moooney.config import load_settings
+    from moooney.demo import build_demo
+    from moooney.web.app import create_app
+    from tests.test_periods import REPO_CONFIG
+
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    ajustes = build_demo(tmp_path / "demo", source_config=REPO_CONFIG, months=2)
+    c = repo.connect(load_settings(ajustes).paths.db_path)
+    web = TestClient(create_app(ajustes))
+    assert "del dinero de este periodo" not in web.get("/").text  # todo clasificado: nada cambia en pantalla
+    with c:
+        c.execute("DELETE FROM alerts")
+        c.execute("DELETE FROM transactions")
+    for i, importe in enumerate([-700, 240]):  # un Bizum recibido de 240 y 700 de gasto ya clasificado
+        _mete(c, i, importe)
+    repo.propagate_to_transactions(c, key="TIENDA 0", category="Vivienda", subcategory=None, flow_type="expense", confidence=1.0)
+    for pagina in ("/?month=2026-01", "/?period=2026-Q1"):
+        t = web.get(pagina).text.replace("\xa0", " ")
+        assert "El 26 % del dinero de este periodo no tiene categoría" in t and '<a href="/merchants">Ponérsela por comercio</a>' in t
+    _mete(c, 2, -100)
+    repo.propagate_to_transactions(c, key="TIENDA 2", category="Vivienda", subcategory=None, flow_type="expense", confidence=1.0)
+    assert "del dinero de este periodo" not in web.get("/?month=2026-01").text  # 23 %: por debajo del umbral de la solvencia
+    c.close()

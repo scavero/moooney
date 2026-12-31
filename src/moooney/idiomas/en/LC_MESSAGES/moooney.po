@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-30 23:58+0000\n"
+"POT-Creation-Date: 2026-12-31 00:00+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -6098,6 +6098,11 @@ msgstr "Your balance"
 msgid "Saldo de cada día"
 msgstr "Balance each day"
 
+#: src/moooney/web/templates/partials/sin_categoria.html
+#, python-brace-format
+msgid "El {pct} del dinero de este periodo no tiene categoría: el ahorro puede no ser real."
+msgstr "{pct} of the money in this period has no category: your savings may not be accurate."
+
 #: src/moooney/web/templates/partials/solvency.html
 msgid "Solvencia estimada"
 msgstr "Estimated financial health"
@@ -6354,6 +6359,7 @@ msgid_plural "<strong>{n} movimientos</strong> sin categoría."
 msgstr[0] "<strong>{n} transaction</strong> without a category."
 msgstr[1] "<strong>{n} transactions</strong> without a category."
 
+#: src/moooney/web/templates/partials/sin_categoria.html
 #: src/moooney/web/templates/pipeline.html
 msgid "Ponérsela por comercio"
 msgstr "Set it by merchant"

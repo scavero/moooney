@@ -1,0 +1,2 @@
+{# Resumen: aviso de que las cifras aún no son de fiar (analytics/score.py). Recibe `sin_categoria`, de 0 a 1, o None si no toca. #}
+{% if sin_categoria %}<div class="notice warn">{{ _('El {pct} del dinero de este periodo no tiene categoría: el ahorro puede no ser real.', pct=(sin_categoria * 100)|por_ciento) }} <a href="/merchants">{{ _('Ponérsela por comercio') }}</a></div>{% endif %}

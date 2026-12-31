@@ -120,6 +120,8 @@ names and shown in your language.
   which links where money comes from with where it goes. When you choose a category, the charts on the page stick to it.
   Then a single **To check** list: alerts you have not seen, merchants to check and serious findings
   (a small cushion, months in the red, a category already above a normal month). And, folded, *This month’s pace*.
+  If more than a quarter of the money in the period has no category, it says so below the figure:
+  until then it counts by its sign, and a Bizum or a transfer you received can inflate your savings.
 - **Trends**: month-end forecast, cushion in months and *What’s changing* in each category (trend,
   step changes, odd months and how much is regular spending), with the last two years drawn, the forecast and its
   range. Also the estimated financial health, *Where it has gone* and the month-by-month table.

@@ -465,17 +465,22 @@ def _entradas(conn: sqlite3.Connection, as_of: str, first: str | None) -> tuple[
     }
 
 
-def _sin_categoria(conn: sqlite3.Connection, ms: list[MonthSummary]) -> float:
-    """Qué parte del dinero que entra y sale en esos meses no tiene categoría."""
-    return conn.execute(
+def sin_categoria(conn: sqlite3.Connection, desde: str, hasta: str) -> float | None:
+    """Qué parte del dinero que entra y sale entre esas fechas no tiene categoría, o None si es tan poca que las cifras valen."""
+    parte = conn.execute(
         "SELECT COALESCE(SUM(CASE WHEN category IS NULL THEN ABS(amount) END) / SUM(ABS(amount)), 0) FROM transactions"
         " WHERE flow_type != 'transfer_internal' AND date BETWEEN ? AND ?",
-        (periods.month_bounds(ms[0].month)[0], periods.month_bounds(ms[-1].month)[1])).fetchone()[0]
+        (desde, hasta)).fetchone()[0]
+    return parte if parte > UMBRALES["max_sin_categoria"] else None
+
+
+def _sin_categoria(conn: sqlite3.Connection, ms: list[MonthSummary]) -> float | None:
+    return sin_categoria(conn, periods.month_bounds(ms[0].month)[0], periods.month_bounds(ms[-1].month)[1])
 
 
 def _score(conn: sqlite3.Connection, as_of: str, first: str | None) -> Solvencia | None:
     ms, kw = _entradas(conn, as_of, first)
-    return score_from(ms, **kw) if kw and _sin_categoria(conn, ms) <= UMBRALES["max_sin_categoria"] else None
+    return score_from(ms, **kw) if kw and _sin_categoria(conn, ms) is None else None
 
 
 def _fin_mes_anterior(month: str) -> str:
@@ -498,7 +503,7 @@ def faltan(conn: sqlite3.Connection, as_of: str, first: str | None) -> list[str]
     ms, kw = _entradas(conn, as_of, first)
     if not kw:
         return [_("Faltan datos: hacen falta al menos {n} meses completos (hay {hay})", n=UMBRALES["min_meses"], hay=len(ms))]
-    if (parte := _sin_categoria(conn, ms)) > UMBRALES["max_sin_categoria"]:
+    if parte := _sin_categoria(conn, ms):
         return [_("El {pct} del dinero que has movido no tiene categoría: pónsela en Comercios para ver la nota", pct=_pct(parte))]
     factores, _ctx = _factores(ms, kw["balance"], kw["neg_close_months"], kw["penalty_fee_months"],
                             kw["nomina_by_month"], kw["has_balance_accounts"], kw["bizum_by_month"], {}, kw["deuda"])

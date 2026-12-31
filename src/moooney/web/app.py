@@ -1240,7 +1240,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             ps = period_mod.period_summary(conn, p)
             pnav = period_nav(conn, p)
             caro = build_report(conn, ps.costliest.month) if ps and ps.costliest else None  # lo mismo que dice el Resumen de ese mes
-            return render(request, conn, "period.html", p=p, pnav=pnav, ps=ps,
+            return render(request, conn, "period.html", p=p, pnav=pnav, ps=ps, sin_categoria=score_mod.sin_categoria(conn, p.start, p.end),
                           bars=period_bars(conn, p, pnav["as_of"], pnav["first"]) if ps else None,
                           explorer=period_explorer(conn, p, ps) if ps else None,
                           encarece=caro and lo_que_mas_sube(caro, queries.cambio_del_mes(conn, caro)[0]),
@@ -1266,7 +1266,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         cambios, frente_a = queries.cambio_del_mes(conn, report)
         return render(
             request, conn, "dashboard.html",
-            month=m, pnav=period_nav(conn, p),
+            month=m, pnav=period_nav(conn, p), sin_categoria=score_mod.sin_categoria(conn, start, end),
             viene=lo_que_viene(conn, report.as_of, fme_bars, first),
             report=report,
             explorer={**month_explorer(conn, m, report.as_of),
