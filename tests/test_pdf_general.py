@@ -9,7 +9,7 @@ from datetime import date
 import pytest
 
 from moooney.db import repo
-from moooney.ingest import letras_pdf
+from moooney.ingest import letras_pdf, tabla_pdf
 from moooney.ingest import perfil as perfiles
 from moooney.ingest.parse_santander import ParseError
 from moooney.ingest.tablas import lee_tabla
@@ -288,6 +288,29 @@ def test_lo_que_va_detras_del_ultimo_saldo_no_esta_comprobado():
 def test_una_linea_con_fecha_y_un_importe_que_no_se_entiende_se_ve():
     _p, _d, r, _c = _lee(dibuja(_cambia(VARIAS_PAGINAS, "300,00", "3OO,00")))
     assert r.incompletas == 1 and len(r.movs) == 3
+
+
+def test_lo_que_va_detras_del_saldo_final_no_es_un_movimiento():
+    pie = [(100, 184, "Comisiones del periodo"), (470, 184, ">12,00"), (40, 198, "Compruebe la fecha y el importe de cada movimiento de su extracto.")]
+    _p, _d, r, c = _lee(dibuja([ESPANOL[0] + pie]))
+    assert len(r.movs) == 3 and r.incompletas == 1 and not c["descuadres"]
+
+
+@pytest.mark.parametrize("periodo", ["Extracto de enero de 2026", "Fecha de emisión: 03/01/2026", "Del 28 de diciembre de 2025 al 5 de enero de 2026"])
+def test_el_anio_sale_de_lo_que_ponga_encima_de_la_tabla(periodo):
+    _p, _d, r, c = _lee(dibuja(_cambia(ESPANOL, "Periodo del 01/12/2025 al 31/01/2026", periodo)))
+    assert [m["date"] for m in r.movs] == ["2025-12-30", "2025-12-31", "2026-01-02"] and c["seguro"]
+
+
+def test_un_saldo_deudor_sin_signo_y_el_concepto_sin_titulo():
+    paginas = _cambia(_cambia(_cambia(FRANCES, "Libellé", None), "SOLDE CREDITEUR AU 31/12/2025", "SOLDE DEBITEUR AU 31/12/2025"), "2 985,70", "585,70")
+    _p, _d, r, c = _lee(dibuja(paginas))
+    assert [m["amount"] for m in r.movs] == [-4.2, 1850, -60.1] and c["seguro"]
+
+
+def test_un_numero_del_concepto_no_se_pega_al_importe():
+    [t] = tabla_pdf._importes([letras_pdf.Palabra(0, 10, 0, 8, "12"), letras_pdf.Palabra(16, 40, 0, 8, "345,00")])
+    assert t.texto == "345,00"
 
 
 def test_otra_tabla_del_documento_se_dice():

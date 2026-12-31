@@ -57,7 +57,6 @@ _CORTA_MES_DELANTE = re.compile(r"([^\W\d]{3,10})\.?(?: ?[-–] ?| )(\d{1,2})(?:
 _ENTERA = re.compile(r"\d{4}[./\- ]\d{1,2}[./\- ]\d{1,2}\.?|\d{1,2}[./\- ]\d{1,2}[./\- ](?:\d{4}|\d{2})\.?|\d{8}|[^\W\d]{3,10}\.? \d{1,2},? \d{4}|"
                      r"\d{1,2}(?:st|nd|rd|th|\.)?[ ./\-]?(?:de )?[^\W\d]{3,10}\.?,?[ ./\-]?(?:de )?(?:\d{4}|\d{2})")
 _ANIO = re.compile(r"(?:19|20)\d\d")
-_HORA = re.compile(r"\d{1,2}:\d{2}(?::\d{2})?h?")
 
 
 def _mes_o_nada(s: str) -> int:
@@ -168,9 +167,8 @@ def _nombres(ps: list[Palabra]) -> list[Celda]:
             t = _trozo(ps, i, j)
             if (n := _titulo(t.texto)) in TODOS:
                 a = out[-1] if out else None
-                if a and t.x0 - a.x1 < 0.7 * ps[i].alto and a.nombre in _MOVIDO and n in _MOVIDO and (a.nombre in ALIAS["importe"]) != (n in ALIAS["importe"]):
-                    # «Betrag Soll», «Debit amount»: manda la palabra que dice si entra o sale
-                    a.x1, a.texto, a.nombre = t.x1, *((a.texto, a.nombre) if n in ALIAS["importe"] else (t.texto, n))
+                if a and t.x0 - a.x1 < 0.7 * ps[i].alto and a.nombre in ALIAS["importe"] and n in _MOVIDO:
+                    a.x1, a.texto, a.nombre = t.x1, t.texto, n  # «Betrag Soll»: manda la palabra que dice si entra o sale
                     break
                 out.append(Celda(t.x0, t.x1, t.texto, n))
                 break
@@ -214,23 +212,18 @@ def _cabecera(ventana: list[Linea]) -> tuple[int, list[Celda]]:
         celdas = []
         for g in sorted(grupos, key=lambda g: min(p.x0 for p in g)):
             texto = " ".join(p.texto for p in g)
-            una = [c for c in _nombres(g) if c.nombre] if len({p.y for p in g}) == 1 else []
-            if (n := _titulo(texto)) in TODOS or not una:
-                if n not in TODOS:  # «Fecha» encima de «Date»: vale el primero que se conozca
-                    n = next((c.nombre for p in range(len(g)) for q in range(len(g), p, -1)
-                              if (c := Celda(0, 0, "", _titulo(" ".join(w.texto for w in g[p:q])))).nombre in TODOS), "")
-                    texto = f"{n} ({texto})" if n else texto
-                celdas.append(Celda(min(p.x0 for p in g), max(p.x1 for p in g), texto, n))
-            else:
-                celdas += una
+            if (n := _titulo(texto)) not in TODOS:  # «Fecha» encima de «Date»: vale el primero que se conozca
+                n = next((t for p in range(len(g)) for q in range(len(g), p, -1) if (t := _titulo(" ".join(w.texto for w in g[p:q]))) in TODOS), "")
+                texto = f"{n} ({texto})" if n else texto
+            celdas.append(Celda(min(p.x0 for p in g), max(p.x1 for p in g), texto, n))
     conocidas = [c.nombre for c in celdas if c.nombre]
     palabras = sum(len(ln.palabras) for ln in ventana)
-    if len(set(conocidas)) < 2 or not any(c in ALIAS["fecha"] for c in conocidas) or not any(c in _MOVIDO for c in conocidas):
+    if not any(c in ALIAS["fecha"] for c in conocidas) or not any(c in _MOVIDO for c in conocidas):
         return 0, []
     if len(celdas) > 25 or sum(c.nombre in _DE_DINERO for c in celdas) > 8:  # ningún extracto; y casar títulos con importes no acabaría nunca
         return 0, []
     # una frase que habla de «la fecha y el importe» no es una cabecera
-    if sum(len(c.texto.split()) for c in celdas if c.nombre) < 0.5 * palabras or len(set(conocidas)) == 2 and palabras > 7:
+    if sum(len(c.texto.split()) for c in celdas if c.nombre) < 0.5 * palabras:
         return 0, []
     return len(set(conocidas)), celdas
 
@@ -279,7 +272,7 @@ def _secciones(lineas: list[Linea]) -> tuple[list[Linea], list[Seccion]]:
             secciones.append(Seccion(celdas, titulo=titulo))
             i += n
             continue
-        if secciones and not re.search(r"\d", lineas[i].texto) and _de_saldos(lineas[i:i + 1]):
+        if secciones and _de_saldos(lineas[i:i + 1]):
             secciones.append(Seccion([]))
         (secciones[-1].lineas if secciones else antes).append(lineas[i])
         i += 1
@@ -323,8 +316,6 @@ class Tabla:
             if k in self.fechas and k not in out:
                 out[k] = t.texto
                 usadas |= set(range(t.desde, t.hasta))
-                if t.hasta < len(ps) and _HORA.fullmatch(ps[t.hasta].texto):
-                    usadas.add(t.hasta)
         for i, p in enumerate(ps):  # el año, partido en la línea de debajo de su fecha
             if _ANIO.fullmatch(p.texto) and (k := next((k for k in self.fechas if k not in out and abs(p.x0 - self.celdas[k].x0) < p.alto), None)) is not None:
                 out[k] = p.texto
@@ -373,7 +364,6 @@ def _tabla(secciones: list[Seccion]) -> Tabla | None:
     fechas = [k for k, c in enumerate(celdas) if c.nombre in _DE_FECHA]
     primero = min(celdas[k].x0 for k in de_dinero if k not in fechas or celdas[k].nombre not in ("valor", "value"))
     lineas = [[p._replace(x0=p.x0 - s.corre, x1=p.x1 - s.corre) for p in ln.palabras] for s in secciones for ln in s.lineas]
-    con_fecha = [ps for ps in lineas if any(min(_lejos(t, celdas[k]) for k in fechas) < 2 * ps[0].alto for t in _fechas(ps)[:2])]
     for entero in (False, True):  # hay monedas sin céntimos
         trozos = [t for ps in lineas for t in _sueltos(ps, entero) if not entero or t.x1 > primero]
         if any(t.x1 > primero for t in trozos):
@@ -411,10 +401,6 @@ def _tabla(secciones: list[Seccion]) -> Tabla | None:
         if not any(d[0] < celdas[k].x1 and celdas[k].x0 < d[1] for d in dinero):
             dinero.append((celdas[k].x0, celdas[k].x1, k))
     textos = [k for k in range(len(celdas)) if k not in de_dinero and k not in fechas]
-    for i, (x0, x1, veces) in enumerate(datos):  # una columna de importes sin título: el saldo, muchas veces
-        if i not in {d for d, _t in mejor[1]} and veces >= 0.5 * len(con_fecha) and x0 > max(d[1] for d in dinero):
-            celdas.append(Celda(x0, x1, ""))
-            dinero.append((x0, x1, len(celdas) - 1))
     if not textos:  # el concepto va sin título: entre las fechas y los importes
         celdas.append(Celda(max(celdas[k].x1 for k in fechas), min(d[0] for d in dinero), ""))
         textos = [len(celdas) - 1]
@@ -433,20 +419,17 @@ def _sin_cabecera(lineas: list[Linea]) -> tuple[Tabla, Seccion] | None:
     alto = median(ln.alto for ln, _f, _i in buenas)
     margen = Counter(round(f[0].x0 / alto) for _ln, f, _i in buenas).most_common(1)[0][0]
     buenas = [b for b in buenas if abs(b[1][0].x0 / alto - margen) <= 1.5]
-    pilas = [p for p in _pilas([t for _ln, _f, imp in buenas for t in imp]) if len(p) >= 2 or len(buenas) < 4]
-    if len(buenas) < 2 or not pilas:
+    if len(buenas) < 2:
         return None
+    pilas = _pilas([t for _ln, _f, imp in buenas for t in imp])
     celdas = [Celda(min(f[0].x0 for _ln, f, _i in buenas), max(f[0].x1 for _ln, f, _i in buenas), "")]
-    if all(len(f) > 1 and f[1].desde - f[0].hasta <= 0 for _ln, f, _i in buenas):  # operación y valor
-        celdas.append(Celda(min(f[1].x0 for _ln, f, _i in buenas), max(f[1].x1 for _ln, f, _i in buenas), ""))
-    fechas = list(range(len(celdas)))
     celdas.append(Celda(celdas[-1].x1 + 0.1, min(t.x0 for t in pilas[0]), ""))
     dinero = []
     for p in pilas:
         celdas.append(Celda(min(t.x0 for t in p), max(t.x1 for t in p), ""))
         dinero.append((celdas[-1].x0, celdas[-1].x1, len(celdas) - 1))
     primera = lineas.index(buenas[0][0])
-    return Tabla(celdas, dinero, fechas, [len(fechas)]), Seccion(celdas, lineas[primera:], lineas[:primera])
+    return Tabla(celdas, dinero, [0], [1]), Seccion(celdas, lineas[primera:], lineas[:primera])
 
 
 # ---------- los saldos del principio y del final ----------
@@ -490,7 +473,7 @@ def _suma(v: str) -> int:
 
 
 def _mes_exacto(p: str) -> bool:
-    return 3 <= len(p) <= 10 and bool(_mes_o_nada(p)) and p not in _TOTAL and p not in _RELLENO
+    return bool(_mes_o_nada(p)) and p not in _TOTAL
 
 
 @dataclass
@@ -521,11 +504,10 @@ def _movimientos(tabla: Tabla, secciones: list[Seccion]) -> list[_Mov]:
     espera: list[tuple[Linea, dict[int, str], int]] = []  # texto que aún no se sabe si es del de arriba o del de abajo
     anterior: tuple[int, Linea] | None = None  # la última línea de la tabla
     cerrada = -1  # la sección que ya ha puesto su total o su saldo: lo que siga sin fecha no es suyo
-    hereda = False  # este banco pone la fecha solo en el primer movimiento del día
     dentro, vista = True, -1
     rotulo: Linea | None = None  # «Neuer Saldo», con su importe en la línea de debajo
     # ¿el importe va en la primera línea del movimiento o en la última?
-    al_final = sum(bool(a[2].keys() & set(tabla.fechas)) and not a[2].keys() & dineros and bool(b[2].keys() & movidos) and not b[2].keys() & set(tabla.fechas)
+    al_final = sum(bool(a[2].keys() & set(tabla.fechas)) and not a[2].keys() & dineros and bool(b[2].keys() & movidos)
                    for a, b in pairwise(repartidas))
     al_final_gana = al_final * 2 > len(con_todo)
 
@@ -600,10 +582,9 @@ def _movimientos(tabla: Tabla, secciones: list[Seccion]) -> list[_Mov]:
             reparte_espera(None)
             if fechas.get(dia_col):
                 dia = fechas[dia_col]
-            if not fechas and dinero and (es_total(n, texto, dinero) or len(movs) > 2 and not hereda):
+            if not fechas and dinero and (_CIERRA.search(plano) or es_total(n, texto, dinero)):
                 cerrada = n
-            # unas palabras sin importe en otra página no son un «suma y sigue»: es el resumen de arriba
-            abierto, anterior, dentro = None, None, dentro and not lejos and not (cambia and not dinero)
+            abierto = anterior = None
             continue
         solo_total = not fechas and abierto is None and _es_resumen(texto)
         if fechas and dinero.keys() & movidos or not solo_total and dinero.keys() & movidos and (cerrada != n and (dentro and not lejos and not cambia or nueva_seccion) or abierto is not None and not fechas):
@@ -619,7 +600,6 @@ def _movimientos(tabla: Tabla, secciones: list[Seccion]) -> list[_Mov]:
                 abierto = None
             else:
                 previos = reparte_espera(ln)
-                hereda = hereda or not fechas
                 movs.append(nuevo(({dia_col: dia} if dia else {}) | fechas | dinero, ln, previos, n))
                 abierto = None
             anterior, dentro = (n, ln), True
@@ -634,9 +614,6 @@ def _movimientos(tabla: Tabla, secciones: list[Seccion]) -> list[_Mov]:
             reparte_espera(None)
             movs.append(_Mov(dinero, [ln], [(orden, textos)], n))
             abierto, anterior, dentro = None, None, False
-        elif dinero and movs and anterior is not None and not texto:
-            for k, v in dinero.items():  # el saldo, en la línea de debajo
-                movs[-1].celdas.setdefault(k, v)
         elif texto and not dinero:
             sangrado = tabla.borde is None or x is None or abs(x - tabla.borde) <= 3 * ln.alto
             if lejos or cambia and not nueva_seccion or not sangrado:
@@ -755,8 +732,6 @@ def _saldos(lineas: list[Linea]) -> list[tuple[str, str]]:
         marcas = sorted([(m.start(), m.end(), lista) for patron, lista in ((_ABRE, abren), (_CIERRA, cierran)) for m in patron.finditer(texto)], key=lambda m: m[:2])
         if not marcas and (m := _DE_UN_DIA.search(texto)) and (f := _fechas_enteras(ln.texto)):
             marcas = [(m.start(), m.end(), f[-1])]
-        if not marcas:
-            continue
         importes = _importes(ln.palabras)
         for k, (a, b, lista) in enumerate(marcas):
             sigue = marcas[k + 1][0] if k + 1 < len(marcas) else len(texto) + 1
@@ -835,7 +810,7 @@ def _elige_grupos(grupos: list[list[int]], libres: list[bool], extremos: list[tu
 def _signos_del_saldo(filas: list[list[str]], imp: int, sal: int, extremos: list[tuple[str, str]], dec: str) -> None:
     """Importes sin signo con el saldo al lado: suma o resta según suba o baje el saldo. Si falla uno solo, no se toca nada."""
     utiles = [f for f in filas if f[imp]]
-    if len(utiles) < 2 or not all(f[sal] for f in utiles) or any(_con_signo(f[imp]) for f in utiles):
+    if len(utiles) < 2 or not all(f[sal] for f in utiles):
         return
     for orden in (utiles, utiles[::-1]):
         importes, saldos = [_centimos(f[imp], dec) for f in orden], [_centimos(f[sal], dec) for f in orden]
