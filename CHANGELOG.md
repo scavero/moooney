@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- En los meses antiguos, la línea de la media ya no se sale de la gráfica del Resumen.
+
 ## 2.10.0 · 2026-12-31
 
 - **La línea de órdenes, también en inglés**: la ayuda y lo que escribe cada orden van en el idioma de *Ajustes* (o `MOOONEY_IDIOMA=en`). Los nombres de

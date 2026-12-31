@@ -406,18 +406,19 @@ def month_bars(conn: sqlite3.Connection, month: str, report, fme, as_of: str, fi
         cur = next(s for s in series if s.month == fme.month)
         fc = {"inc": max(fme.income - cur.income, 0.0), "exp": max(fme.expenses - cur.expenses, 0.0)}
     con_fc = bool(fc["inc"] or fc["exp"])
+    prev = forecast_mod.full_months_before(conn, month, 6, as_of=as_of, first=first)
+    n = len(prev)
+    avg_inc = sum(s.income for s in prev) / n if n else 0.0
+    avg_exp = sum(s.expenses for s in prev) / n if n else 0.0
+    # la media puede ser de meses que no se ven: cuenta en la escala, o su línea se sale
     # una escala para «Ambos» (ingresos y gastos comparables) y otra por serie para los modos Ingresos y Gastos
-    peak_inc = max([s.income for s in series] + ([fme.income] if con_fc else [])) or 1.0
-    peak_exp = max([s.expenses for s in series] + ([fme.expenses] if con_fc else [])) or 1.0
+    peak_inc = max([s.income for s in series] + [avg_inc] + ([fme.income] if con_fc else [])) or 1.0
+    peak_exp = max([s.expenses for s in series] + [avg_exp] + ([fme.expenses] if con_fc else [])) or 1.0
     peak = max(peak_inc, peak_exp)
 
     def pct(v: float, top: float | None = None) -> float:
         return round(max(v, 0.0) / (top or peak) * 100, 1)
 
-    prev = forecast_mod.full_months_before(conn, month, 6, as_of=as_of, first=first)
-    n = len(prev)
-    avg_inc = sum(s.income for s in prev) / n if n else 0.0
-    avg_exp = sum(s.expenses for s in prev) / n if n else 0.0
     sel = next((s for s in report.series if s.month == month), None)
     # sparklines de los KPI y delta contra el mes anterior (tendencia con signo y palabra, no solo color)
     idx = next((i for i, s in enumerate(series) if s.month == month), None)

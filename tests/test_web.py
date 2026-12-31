@@ -1109,6 +1109,17 @@ def test_trimestre_y_anio_tienen_su_tira_y_se_navega_sin_recargar(client):
     assert 'hx-select="#resumen"' not in client.get("/budgets").text
 
 
+def test_la_linea_de_la_media_cabe_aunque_sus_meses_no_se_vean(tmp_path, monkeypatch):
+    monkeypatch.setenv("MOOONEY_OFFLINE", "1")
+    settings_path = build_demo(tmp_path / "demo", source_config=REPO_CONFIG, months=20)
+    db = sqlite3.connect(tmp_path / "demo" / "moooney.db")
+    db.execute("UPDATE transactions SET amount = amount * 10 WHERE date < '2025-11-01'")
+    db.commit()
+    with TestClient(create_app(settings_path)) as c:
+        tira = c.get("/?month=2025-11").text.partition('class="mbars"')[2].partition("</nav>")[0]
+    assert 'month=2025-10' not in tira and re.findall(r'avg-line \w+" style="--p:([\d.]+)', tira) == ["100.0", "100.0"]
+
+
 def test_solvencia_estimada_en_tendencias(client):
     """La puntuación es una estimación propia, sin imitar escalas oficiales."""
     html = client.get("/trends").text
