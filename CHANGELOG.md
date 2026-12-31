@@ -1,5 +1,16 @@
 # Cambios
 
+## Sin publicar
+
+**Instalar a la primera.**
+
+- `uvx` arranca también si git no crea enlaces simbólicos, lo habitual en Git para Windows: la configuración que lleva el paquete
+  ya son ficheros, no enlaces.
+- Los README dicen lo que faltaba: ten uv al día, en un Mac con Intel usa Docker, en Windows PowerShell es `curl.exe` y la
+  descarga con Docker son unos 90 MB.
+- La guía separa el Docker de la imagen publicada del de un clon, y avisa de los permisos (uid 1000).
+- `reports/` ya viene en el repositorio, así que Docker no la crea como root al usar el compose de un clon.
+
 ## 2.10.2 · 2026-12-31
 
 Versión de seguridad: conviene actualizar, sobre todo si entras desde otros equipos o usas un modelo que no está en el tuyo.
