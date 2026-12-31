@@ -26,9 +26,11 @@ Done when someone who does not read Spanish imports a statement and can explain 
 ## Install in minutes
 
 - [x] Run with `uv` or `docker compose` (the image is built on your machine)
-- [ ] Published images and a PyPI package
+- [x] Published images for PC and ARM
+- [ ] PyPI package
 - [x] Guided first start, and upgrades tested from earlier versions
-- [x] Templates for [CasaOS](catalogos/casaos.yml) and [Unraid](catalogos/unraid.xml), to be tried on the real systems
+- [x] Templates for [CasaOS](catalogos/casaos.yml), [Unraid](catalogos/unraid.xml) and [TrueNAS](catalogos/truenas.yml), to be
+  tried on the real systems
 - [ ] Home server catalogues
 
 Done when five people install it without help in under ten minutes.

@@ -251,7 +251,8 @@ El puerto solo se publica en `127.0.0.1`. Si la sirves a otros equipos, pon ante
 ([Privacidad](#privacidad)): sin ellos, cualquiera que llegue a la web ve tus movimientos.
 
 **En un servidor doméstico.** Hay una ficha para [CasaOS y ZimaOS](catalogos/casaos.yml) (*App Store → Custom install → Import*) y otra
-para [Unraid](catalogos/unraid.xml) (cópiala en `/boot/config/plugins/dockerMan/templates-user/`). Las dos piden contraseña, porque
+para [Unraid](catalogos/unraid.xml) (cópiala en `/boot/config/plugins/dockerMan/templates-user/`), y un YAML para
+[TrueNAS](catalogos/truenas.yml) (*Apps → Discover Apps → ⋮ → Install via YAML*). Las tres piden contraseña, porque
 ahí la página se ve desde toda la red. Usan la imagen publicada. No están en sus tiendas ni probadas en esos
 sistemas: solo con Docker y sus mismas opciones.
 

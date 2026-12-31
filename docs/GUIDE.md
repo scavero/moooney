@@ -255,7 +255,8 @@ The port is only published on `127.0.0.1`. If you serve it to other machines, se
 ([Privacy](#privacy)): without them, anyone who reaches the app can see your transactions.
 
 **On a home server.** There is a template for [CasaOS and ZimaOS](catalogos/casaos.yml) (*App Store → Custom install → Import*) and another
-for [Unraid](catalogos/unraid.xml) (copy it to `/boot/config/plugins/dockerMan/templates-user/`). Both ask for a password, because there the
+for [Unraid](catalogos/unraid.xml) (copy it to `/boot/config/plugins/dockerMan/templates-user/`), and a YAML file for
+[TrueNAS](catalogos/truenas.yml) (*Apps → Discover Apps → ⋮ → Install via YAML*). All three ask for a password, because there the
 page can be seen from the whole network. They use the published image. They are not in those app stores and have not
 been tried on those systems: only with Docker and the same options.
 

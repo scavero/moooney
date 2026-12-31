@@ -4,6 +4,7 @@
 
 - **La línea de órdenes, también en inglés**: la ayuda y lo que escribe cada orden van en el idioma de *Ajustes* (o `MOOONEY_IDIOMA=en`). Los nombres de
   órdenes y opciones no cambian, y `moooney budget set` entiende también «Food».
+- Un YAML para instalarlo en TrueNAS, aún sin probar allí.
 
 ## 2.9.0 · 2026-12-31
 

@@ -1,0 +1,18 @@
+# moooney en TrueNAS: Apps → Discover Apps → ⋮ → Install via YAML → pega este fichero en «Custom Config» y pulsa Save.
+# Antes cambia dos cosas: la contraseña, y /mnt/tank/moooney por una carpeta tuya que ya exista y sea del usuario apps (568).
+services:
+  moooney:
+    image: ghcr.io/scavero/moooney:latest
+    user: "568:568"  # el usuario apps de TrueNAS
+    environment:
+      MOOONEY_HOME: /moooney
+      MOOONEY_USER: moooney
+      MOOONEY_PASSWORD: ${MOOONEY_PASSWORD:?pon una contraseña}  # se ve desde toda tu red: sin ella no arranca
+    ports: ["8765:8765"]
+    volumes: ["/mnt/tank/moooney:/moooney"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    read_only: true
+    tmpfs: [/tmp, /app/data, /app/config, /app/reports]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
