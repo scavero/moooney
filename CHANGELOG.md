@@ -1,6 +1,12 @@
 # Cambios
 
-## Sin publicar
+## 2.10.3 · 2026-12-31
+
+**Las primeras contribuciones de fuera**, las dos de [GodBoii](https://github.com/GodBoii). ¡Gracias!
+
+- `moooney inspect` explica qué ha entendido de un CSV de un banco que no conoce: qué es cada columna, el orden de las fechas y el
+  separador decimal. No enseña nada de lo que pone el extracto (#31).
+- `moooney status --json` da el estado de la base para usarlo desde otros programas: solo recuentos y fechas (#33).
 
 **Instalar a la primera.**
 
@@ -10,6 +16,9 @@
   descarga con Docker son unos 90 MB.
 - La guía separa el Docker de la imagen publicada del de un clon, y avisa de los permisos (uid 1000).
 - `reports/` ya viene en el repositorio, así que Docker no la crea como root al usar el compose de un clon.
+
+**Pruebas.** Una daba por hecho que el año es 2026 y habría fallado desde el 1 de enero. La encontró
+[Saksham576](https://github.com/Saksham576) (#26).
 
 ## 2.10.2 · 2026-12-31
 
