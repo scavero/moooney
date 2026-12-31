@@ -149,6 +149,7 @@ each call in `llm_calls` and adapts to servers that reject `max_tokens`, `respon
 
 When classifying in a batch, a model that fails several times in a row stops being asked (`LLMClient.racha`): once is enough if it rejects the key or if, on
 the same computer, the wait runs out; three times if the server does not respond; eight if its answers are no use. What is classified is kept and the reason is shown on screen.
+What the server says when it rejects a request only goes to the program's log, without anything that looks like what was sent or the key.
 
 There are four roles (`redaccion`, `embeddings`, `sugerencias` and `clef`: writing, embeddings, suggestions, decisions) and only the first is needed.
 They are chosen in *Settings* or in `config/llm.yaml`. If you change the address to another server, the stored key is deleted: that way it is not sent

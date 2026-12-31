@@ -145,6 +145,7 @@ que reintenta, registra cada llamada en `llm_calls` y se adapta a los servidores
 
 Al clasificar en tanda, un modelo que falla varias veces seguidas deja de recibir preguntas (`LLMClient.racha`): una basta si no acepta la clave o
 si, en el propio equipo, agota la espera; tres, si el servidor no atiende; ocho, si lo que contesta no vale. Lo clasificado se guarda y el motivo sale en pantalla.
+Lo que dice el servidor al rechazar una petición va solo al registro del programa, sin nada que se parezca a lo enviado ni a la clave.
 
 Hay cuatro papeles (`redaccion`, `embeddings`, `sugerencias` y `clef`) y solo el primero hace falta. Se eligen en *Ajustes* o en
 `config/llm.yaml`. Si cambias la dirección a otro servidor, la clave guardada se borra: así no se le manda a quien no es suya.

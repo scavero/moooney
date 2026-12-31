@@ -1,5 +1,7 @@
 """Un modelo en el propio equipo tarda en cargar y atiende de una en una. Se prueba contra un servidor de mentira que se porta así."""
 
+import base64
+import json
 import re
 import time
 
@@ -198,3 +200,39 @@ def test_el_aviso_de_la_pausa_sale_en_la_tarjeta_del_trabajo(ajustes, tmp_path):
                 time.sleep(0.05)
                 t = web.get("/pipeline/jobs/" + re.search(r'id="job-(\w+)"', t)[1]).text
     assert '<div class="notice warn">Se ha dejado de preguntar al modelo: el servidor de modelos rechaza' in t
+
+
+def _registro_de(monkeypatch, caplog, dice) -> str:
+    """Lo que queda en el registro cuando el servidor rechaza una pregunta con `dice(cuerpo, cabeceras)`."""
+    monkeypatch.setenv("MOOONEY_OFFLINE", "0")
+    monkeypatch.setenv("LITELLM_API_KEY", "sk-inventada-123")
+    pregunta = {"category": {"type": "choice", "criteria": {"Ocio": "x", "Otros": "y"}}}
+    estado = "Concepto de un apunte: PEÑA ZUTANERIA SOTILLO. Importe medio: -1230 EUR (gasto) en 7 apariciones."
+    with ServidorFalso(rechaza=dice) as f, LLMClient(LLMSettings(base_url=f.url)) as cli, pytest.raises(LLMError):
+        ChatJsonDecider(cli, "chat").decide(estado, pregunta)
+    return caplog.text
+
+
+@pytest.mark.parametrize("dice", [
+    {"error": {"message": "model requires more system memory (5 GiB) than is available"}},
+    {"error": "model requires more system memory (5 GiB) than is available"},  # como lo dice Ollama en su propia API
+])
+def test_el_motivo_del_rechazo_queda_en_el_registro(monkeypatch, caplog, dice):
+    assert "HTTP 400. model requires more system memory (5 GiB) than is available" in _registro_de(monkeypatch, caplog, lambda _c, _h: (400, dice))
+
+
+@pytest.mark.parametrize("repite", [
+    lambda c, h: f"cannot parse request {json.dumps(c, ensure_ascii=False)} {dict(h)}",
+    lambda c, h: f"cannot parse request {json.dumps(c)} {h['Authorization']}",  # con \\u00d1
+    lambda c, h: "cannot parse request " + c["messages"][-1]["content"].lower().replace(" ", "_"),
+    lambda c, h: "cannot parse request peña zutanería SOTIL",  # a medias, con otra acentuación
+    lambda c, h: "cannot parse request ZUTANERIASOTILLO 1,230.00 sk-inve***123 " + base64.b64encode(json.dumps(c).encode()).decode(),
+    lambda c, h: "cannot parse request\nPEÑA\nZUTANERIA\r\nWARNING inventada",
+])
+def test_un_servidor_que_repite_la_peticion_no_la_deja_en_el_registro(monkeypatch, caplog, repite):
+    t = _registro_de(monkeypatch, caplog, lambda c, h: (400, {"error": {"message": repite(c, h)}}))
+    assert "cannot parse request" in t
+    dicho = t.split("HTTP 400.")[1].lower()
+    for dato in ("peña", "pena", "eña", "zutan", "sotil", "1230", "1,230", "230", "inventada", "sk-", "123", "bearer"):
+        assert dato not in dicho, dicho
+    assert len(dicho) < 230 and "\n" not in dicho.strip()

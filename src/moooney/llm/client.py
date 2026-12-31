@@ -13,6 +13,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
@@ -57,6 +58,40 @@ def _fallo(texto: str, detalle: object, *, seguidos: int = LLMError.seguidos) ->
     error = LLMError(texto)
     error.seguidos = seguidos
     return error
+
+
+def _llano(texto: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", texto.casefold()) if not unicodedata.combining(c))
+
+
+def _motivo(resp: httpx.Response, payload: dict, clave: str) -> str:
+    """Lo que dice el servidor al rechazar, para el registro. Puede repetir la petición: se tacha toda palabra que se parezca a algo enviado
+    o a la clave, y todo número que no sea un tamaño («4096 tokens», «5 GiB»)."""
+    try:
+        dice = resp.json()
+        dice = dice.get("error", dice)
+        dice = dice if isinstance(dice, str) else dice.get("message") or dice.get("detail")
+    except (ValueError, AttributeError):
+        return ""
+    if not isinstance(dice, str):
+        return ""
+    datos = [payload.get("input"), *({k: v for k, v in m.items() if k != "role"} for m in payload.get("messages", []))]
+    enviado = _llano(json.dumps(datos, ensure_ascii=False) + " " + clave)
+    palabras = set(re.findall(r"[^\W_]+", enviado))
+    largas = [p for p in palabras if len(p) > 3]
+    del_formato = set(re.findall(r"[^\W_]+", " ".join(payload)))  # model, max, tokens, response, format…
+
+    def tacha(m: re.Match) -> str:
+        p = _llano(m["palabra"])
+        if p in del_formato:
+            return m[0]
+        numero = any(c.isdigit() for c in p) and not m["unidad"]
+        repetida = p in palabras or len(p) > 3 and (p in enviado or any(w in p for w in largas))
+        return "…" + (m["unidad"] or "") if numero or repetida or len(p) > 24 else m[0]
+
+    dice = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), dice[:2000])
+    dice = re.sub(r"(?P<palabra>[^\W_]+)(?P<unidad>\s*(?:tokens?|[GM]i?B)\b)?", tacha, dice)
+    return re.sub(r"…[…\W_]*…", "…", re.sub(r"\s+", " ", dice))[:200]
 
 
 def es_ollama(url: str) -> bool:
@@ -385,6 +420,7 @@ class LLMClient:
         ph = hashlib.sha256(body).hexdigest()
         headers = {**self._auth(), "Content-Type": "application/json; charset=utf-8"}
         last_error: Exception | None = None
+        dice = ""
         for attempt in range(self.settings.max_retries + 1):
             try:
                 resp = self._http().post(path, content=body, headers=headers)
@@ -397,7 +433,7 @@ class LLMClient:
                 self._record(model, purpose, ph, data)
                 return data
             except httpx.HTTPStatusError as exc:
-                status = exc.response.status_code
+                status, dice = exc.response.status_code, _motivo(exc.response, payload, headers.get("Authorization", ""))
                 if status == 400 and (otro := _adapta(payload, exc.response.text)) is not None:
                     return self._post(path, otro, model=model, purpose=purpose)
                 if status not in _RETRYABLE_STATUS:
@@ -405,7 +441,7 @@ class LLMClient:
                     sin_clave = status in (401, 403)
                     texto = (N_("el servidor no acepta la clave. Revísala en Ajustes") if sin_clave
                              else N_("el servidor de modelos rechaza la petición. Prueba la conexión en Ajustes"))
-                    raise _fallo(texto, f"{path}: HTTP {status}", seguidos=1 if sin_clave else 3) from exc
+                    raise _fallo(texto, f"{path}: HTTP {status}. {dice}", seguidos=1 if sin_clave else 3) from exc
                 last_error = exc
             except httpx.TransportError as exc:  # incluye timeouts
                 last_error = exc
@@ -423,7 +459,7 @@ class LLMClient:
             texto = N_("el modelo tarda demasiado en responder. Vuelve a intentarlo en un rato")
         else:
             texto = N_("no se llega al servidor de modelos. Revisa la conexión en Ajustes")
-        raise _fallo(texto, f"{path}, tras {attempt + 1} intentos: {last_error!r}", seguidos=1 if agotado else 3)
+        raise _fallo(texto, f"{path}, tras {attempt + 1} intentos: {last_error!r}. {dice}", seguidos=1 if agotado else 3)
 
     def _record(self, model: str, purpose: str, ph: str, data: dict | None) -> None:
         if self.recorder is None:
