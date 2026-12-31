@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-31 01:35+0000\n"
+"POT-Creation-Date: 2026-12-31 01:44+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -5591,6 +5591,13 @@ msgstr "<strong>Check the year:</strong> the PDF doesn't say it. I've set the la
 #: src/moooney/web/templates/partials/banco_vista.html
 msgid "<strong>Mira las fechas:</strong> con este fichero no se distingue el día del mes."
 msgstr "<strong>Check the dates:</strong> in this file the day can’t be told from the month."
+
+#: src/moooney/web/templates/partials/banco_vista.html
+#, python-brace-format
+msgid "<strong>Mira las fechas:</strong> en {n} movimiento no estoy seguro de cuál es la suya."
+msgid_plural "<strong>Mira las fechas:</strong> en {n} movimientos no estoy seguro de cuál es la suya."
+msgstr[0] "<strong>Check the dates:</strong> I’m not sure which date belongs to {n} transaction."
+msgstr[1] "<strong>Check the dates:</strong> I’m not sure which date belongs to {n} transactions."
 
 #: src/moooney/web/templates/partials/banco_vista.html
 msgid "<strong>Mira los importes:</strong> no se distinguen los miles de los céntimos."

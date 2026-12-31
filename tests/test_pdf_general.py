@@ -392,11 +392,35 @@ DEBAJO = [[(40, "Description"), (430, "Incoming"), (490, "Outgoing"), (530, "Amo
 def test_nadie_toma_la_fecha_del_movimiento_de_al_lado():
     movs, _seguro = _solo(DEBAJO)
     assert [m[0] for m in movs] == ["2026-08-15", "2026-08-14", "2026-08-10", "2026-08-09", "2026-08-08"]
-    with pytest.raises(ParseError):  # al segundo le falta la suya
-        _solo([f for i, f in enumerate(DEBAJO) if i != 5])
+    _movs, seguro = _solo([f for i, f in enumerate(DEBAJO) if i != 5])  # al segundo le falta la suya
+    assert not seguro
+    _movs, seguro = _solo([*DEBAJO[:2], *([(40, t)] for t in ("Card 1234", "London", "Ref 99")), *DEBAJO[2:]])  # y aquí el primero la tiene demasiado lejos
+    assert not seguro
+    movs, _seguro = _solo([*DEBAJO, [(40, "Overdraft limit £500.00")]])
+    assert len(movs) == 5
     movs, _seguro = _solo([[(40, "Lunes, 30 de noviembre de 2026")], [(40, "Pan Falso"), (550, ">-4,20")], [(40, "Viernes, 27 de noviembre de 2026 (2 mov.)")], [(40, "Cine"), (550, ">-9,00")],
                            [(40, "Miércoles, 25 de noviembre de 2026")], [(40, "25/10 Alquiler"), (550, ">-700,00")], [(40, "Martes, 24 de noviembre de 2026")], [(40, "Luz"), (550, ">-7,00")]])
     assert [m[0] for m in movs] == ["2026-11-30", "2026-11-27", "2026-11-25", "2026-11-24"]
+
+
+def test_una_linea_del_concepto_que_empieza_por_una_fecha_no_es_el_titulo_de_otro_dia():
+    movs, seguro = _solo([[(40, "27/11/2026")], [(40, "Nómina"), (500, ">100,00"), (560, ">100,00")], [(40, "28/11/2026")], [(40, "Pan Falso"), (500, ">-5,00"), (560, ">95,00")],
+                          [(40, "01/11/2026 Factura contrato")], [(40, "Cine"), (500, ">-10,00"), (560, ">85,00")]])
+    assert [m[0] for m in movs] == ["2026-11-27", "2026-11-28", "2026-11-28"] and not seguro  # podría serlo: que lo mire una persona
+
+
+def test_las_fechas_pueden_ir_pegadas_a_la_derecha():
+    filas = [DDAB, ["28 September 2026", "Rent", "-500.00", "500.00"], ["2 Oct 2026", "Cafe", "-10.00", "490.00"], ["15 November 2026", "Power", "-20.00", "470.00"]]
+    *_x, leido, _prueba = _lee(dibuja([[(40, 100, "Date"), *tabla(100, [40, 165, -470, -550], [["", *filas[0][1:]]]), *tabla(114, [-125, 165, -470, -550], filas[1:])]]))
+    assert [m["date"] for m in leido.movs] == ["2026-09-28", "2026-10-02", "2026-11-15"]
+    *_x, leido, _prueba = _lee(dibuja([[(40, 60, "Periodo 01/10/2026 - 31/10/2026"), (40, 100, "Date"), *tabla(100, [40, 165, -470, -550], [["", *filas[0][1:]]]),
+                                        *tabla(114, [-125, 165, -470, -550], [["13/10", *filas[1][1:]], ["14/10", *filas[2][1:]]])]]))
+    assert [m["date"] for m in leido.movs] == ["2026-10-13", "2026-10-14"]
+
+
+def test_una_tarjeta_con_tantos_pagos_como_compras_no_se_da_por_comprobada():
+    *_x, prueba = _cuatro([DDAB, ["20 Feb 2026", "INVENTED BOOKS", "20.00", "270.00"], ["01 Mar 2026", "PAYMENT THANK YOU", "-250.00", "20.00"]], "Your credit card statement")
+    assert prueba["al_reves"] and not prueba["seguro"]
 
 
 def test_un_periodo_que_puede_ser_de_enero_o_de_marzo():
@@ -405,6 +429,8 @@ def test_un_periodo_que_puede_ser_de_enero_o_de_marzo():
     assert [m["date"] for m in leido.movs] == ["2026-01-04", "2026-02-03", "2026-02-04"]
     _p, dudas, _leido, _prueba = _cuatro([DDAB, ["02/03", "Shop B", "-20.00", "970.00"], ["02/04", "Shop C", "-30.00", "940.00"]], "Statement period 01/03/2026 - 02/04/2026")
     assert "fecha" in dudas  # y si no, se pregunta
+    *_x, leido, _prueba = _cuatro(filas, "Statement date: 02/05/2026")
+    assert [m["date"] for m in leido.movs] == ["2026-01-04", "2026-02-03", "2026-02-04"]
 
 
 def test_una_fecha_en_el_concepto_no_quita_el_sitio_a_la_de_su_columna():
@@ -448,6 +474,8 @@ def test_numeros_sin_fin_y_miles_de_palabras_o_de_saldos_no_tumban_nada():
     t = time.monotonic()
     linea = [tabla_pdf.Palabra(0, 20, 100, 4, "Fecha"), tabla_pdf.Palabra(30, 50, 100, 4, "Importe"), *(tabla_pdf.Palabra(100 + 2 * i, 101 + 2 * i, 100, 4, "a") for i in range(3000))]
     tabla_pdf._cabecera([tabla_pdf.Linea(1, 100, 4, linea), tabla_pdf.Linea(1, 105, 4, [tabla_pdf.Palabra(100, 102, 105, 4, "x")])])
+    ancha = [tabla_pdf.Palabra(0, 5, 100, 1.2, "Fecha"), tabla_pdf.Palabra(8, 15, 100, 1.2, "Importe"), *(tabla_pdf.Palabra(20 + 2 * i, 20.5 + 2 * i, 100, 1.2, "a") for i in range(10_000))]
+    assert tabla_pdf._cabecera([tabla_pdf.Linea(1, 100, 1.2, ancha)] * 3) == (0, [])
     saldos = [tabla_pdf.Linea(1, 10.0 * i, 8, [tabla_pdf.Palabra(40 + 40 * k, 70 + 40 * k, 10.0 * i, 8, w) for k, w in enumerate((n, "balance", f"{i}.00"))]) for i in range(4000) for n in ("Opening", "Closing")]
     assert len(tabla_pdf._saldos(saldos)) == 200
     assert time.monotonic() - t < 15

@@ -486,7 +486,7 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
         extremos += [tuple(None if x is None else -x for x in par) for par in extremos]
     return InspectResult(sheet_name=hoja, header_row=inicio, bank=perfil.banco or "otro banco", account_found=not perfil.cuenta,
                          mapping={k: (perfil.cabecera[i] if i < len(perfil.cabecera) else f"columna {i + 1}") for k, i in col.items()},
-                         incompletas=incompletas, descartadas=descartadas, otra_moneda=otra_moneda, fuera=getattr(filas, "fuera", 0), falta_anio=bool(supuesto and not perfil.anio), quiza_tarjeta=getattr(filas, "quiza_tarjeta", False) and not perfil.tarjeta, extremos=extremos, moneda=una_moneda(monedas, perfil.moneda), moneda_escrita=una_moneda(monedas), movs=movs)
+                         incompletas=incompletas, descartadas=descartadas, otra_moneda=otra_moneda, fuera=getattr(filas, "fuera", 0), dudosas=getattr(filas, "dudosas", 0), es_tarjeta=getattr(filas, "tarjeta", False) and not perfil.tarjeta, falta_anio=bool(supuesto and not perfil.anio), quiza_tarjeta=getattr(filas, "quiza_tarjeta", False) and not perfil.tarjeta, extremos=extremos, moneda=una_moneda(monedas, perfil.moneda), moneda_escrita=una_moneda(monedas), movs=movs)
 
 
 def comprueba(movs: list[dict]) -> dict:
@@ -541,8 +541,8 @@ def comprueba_pdf(leido: InspectResult) -> dict:
     sin = 0 if cuadra and abren and cierran else cuantos + (tramos[0][2] - 1 if tramos and not (cuadra and abren) else 0)
     # con solo el inicial y el final, lo que se debe en una tarjeta cuadra igual que lo que hay en una cuenta: que lo diga una persona
     pocos_gastos = sum(m["amount"] < 0 for m in movs) * 2 < len(movs)
-    al_reves = "importe" in leido.mapping and (leido.quiza_tarjeta and (pocos_gastos or not tramos) or not tramos and r["ingresos"] and pocos_gastos)
-    return r | {"sin_comprobar": sin, "al_reves": bool(al_reves), "seguro": r["con_saldo"] > 1 and not (r["descuadres"] or sin or al_reves or leido.incompletas or leido.fuera or leido.falta_anio)}
+    al_reves = "importe" in leido.mapping and (leido.es_tarjeta or leido.quiza_tarjeta and (pocos_gastos or not tramos) or not tramos and r["ingresos"] and pocos_gastos)
+    return r | {"sin_comprobar": sin, "al_reves": bool(al_reves), "seguro": r["con_saldo"] > 1 and not (r["descuadres"] or sin or al_reves or leido.incompletas or leido.fuera or leido.dudosas or leido.falta_anio)}
 
 
 # ---------- lo aprendido ----------
