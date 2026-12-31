@@ -8,7 +8,7 @@ comprueba que no falta ni sobra nada, y lo que no se puede comprobar no entra si
 
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from itertools import combinations, islice, pairwise, product
@@ -434,9 +434,14 @@ def _con_su_fecha(lineas: list[Linea]) -> tuple[list[Linea], int]:
 
     fechas = [_fechas(ln.palabras) for ln in lineas]
     con_dinero = [i for i, ln in enumerate(lineas) if _sueltos(ln.palabras, False) and not _es_resumen(ln.texto)]
+    def sin_usar(desde: int, usadas: Collection[int]) -> int:
+        """Líneas que empiezan por otra fecha: pueden ser la buena sin que se haya reconocido, así que lo mira una persona."""
+        return sum(i >= desde and i not in usadas and i not in con_dinero and bool(f) and f[0].desde <= 1 for i, f in enumerate(fechas))
+
     # una fecha que no va delante («Compra 12/03 Cine») es parte del concepto
-    if 2 * sum(not fechas[i] or bool(fechas[i][0].desde) for i in con_dinero) <= len(con_dinero):
-        return lineas, 0
+    sin_fecha = sum(not fechas[i] or bool(fechas[i][0].desde) for i in con_dinero)
+    if 2 * sin_fecha <= len(con_dinero):  # cada uno lleva la suya, y los del mismo día toman la de arriba
+        return lineas, sin_usar(con_dinero[0] - 1, ()) if sin_fecha else 0
     acaban = {i: _sueltos(lineas[i].palabras, False)[-1].x1 for i in con_dinero}
 
     def en_columna(i: int, otros: Iterable[int]) -> bool:
@@ -445,6 +450,7 @@ def _con_su_fecha(lineas: list[Linea]) -> tuple[list[Linea], int]:
     debajo = {i: j for i, sig in pairwise([*con_dinero, len(lineas)]) if (j := next((j for j in range(i + 1, min(i + 4, sig)) if fechas[j] and not fechas[j][0].desde), 0))}
     if len(debajo) > 1 and len(debajo) >= 0.8 * len(con_dinero):
         sin_ella = sum(i not in debajo and (min(debajo) < i < max(debajo) or en_columna(i, debajo)) for i in con_dinero)
+        sin_ella += sin_usar(con_dinero[0] - 1, debajo.values())
         out = list(lineas)
         for i, j in debajo.items():
             n = fechas[j][0].hasta
@@ -460,6 +466,7 @@ def _con_su_fecha(lineas: list[Linea]) -> tuple[list[Linea], int]:
                 and re.fullmatch(r"\(.*\)", " ".join(p.texto for p in lineas[i].palabras[f[0].hasta:]))}
     despues = [i for i in con_dinero if i > min(titulos)]
     sin_ella = sum(i < min(titulos) and en_columna(i, despues) for i in con_dinero)
+    sin_ella += sin_usar(min(titulos), titulos)
     out, dia = [], []
     for i, ln in enumerate(lineas):
         if i in titulos:

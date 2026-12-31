@@ -21,6 +21,7 @@ _MESES = {m: n for n, ms in enumerate((
     "ene jan gen sty oca", "feb fev lut sub", "mar mrz maa", "abr apr avr kwi nis", "may mai mag mei maj", "jun juin giu cze haz",
     "jul juil lug lip tem", "ago aug aou sie agu", "sep set wrz eyl", "oct okt ott out paz eki", "nov lis kas", "dic dec dez des gru ara"),
     start=1) for m in ms.split()}
+_DIAS = {"martes", "mardi", "martedi", "maandag"}  # «Martes 24» no es el 24 de marzo
 _NUM = re.compile(r"(\d{1,4})[./\- ](\d{1,2})[./\- ](\d{2,4})\.?(?:[ T,].*)?")
 _CON_MES = re.compile(r"(\d{1,2})(?:st|nd|rd|th|\.)?[ ./\-]*(?:de )?([^\W\d]{3,})\.?[ ./\-,]*(?:de )?(\d{2,4})(?:[ T,].*)?")
 _MES_DELANTE = re.compile(r"([^\W\d]{3,})\.? (\d{1,2}),? (\d{4})(?:[ T,].*)?")
@@ -28,7 +29,7 @@ _MES_DELANTE = re.compile(r"([^\W\d]{3,})\.? (\d{1,2}),? (\d{4})(?:[ T,].*)?")
 
 def _mes(nombre: str) -> int:
     n = "".join(c for c in unicodedata.normalize("NFD", nombre.lower()) if not unicodedata.combining(c))
-    if m := _MESES.get(n[:4]) or _MESES.get(n[:3]):
+    if n not in _DIAS and (m := _MESES.get(n[:4]) or _MESES.get(n[:3])):
         return m
     raise ParseError(_("fecha con formato no reconocido"))
 

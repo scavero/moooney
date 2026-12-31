@@ -409,6 +409,30 @@ def test_una_linea_del_concepto_que_empieza_por_una_fecha_no_es_el_titulo_de_otr
     assert [m[0] for m in movs] == ["2026-11-27", "2026-11-28", "2026-11-28"] and not seguro  # podría serlo: que lo mire una persona
 
 
+def test_un_titulo_de_dia_que_no_se_reconoce_no_deja_sus_movimientos_en_el_dia_de_antes():
+    _movs, seguro = _solo([[(40, "Lunes 30 de noviembre de 2026")], [(40, "Pan Falso"), (500, ">-4,20"), (560, ">95,80")], [(40, "Viernes 27 de noviembre de 2026 - 2 mov.")],
+                           [(40, "Cine"), (500, ">-10,00"), (560, ">100,00")], [(40, "Martes 24 de noviembre de 2026")], [(40, "Nómina"), (500, ">110,00"), (560, ">110,00")]])
+    assert not seguro
+
+
+def test_martes_no_es_marzo():
+    movs, _seguro = _solo([[(40, "Miércoles 25 de noviembre de 2026")], [(40, "Pan Falso"), (500, ">-4,20"), (560, ">95,80")],
+                           [(40, "Martes 24 de noviembre de 2026")], [(40, "Nómina"), (500, ">100,00"), (560, ">100,00")]])
+    assert [m[0] for m in movs] == ["2026-11-25", "2026-11-24"]
+
+
+def test_un_concepto_que_empieza_por_una_fecha_no_tapa_el_titulo_del_dia():
+    _movs, seguro = _solo([[(40, "Martes, 3 de marzo de 2026")], [(40, "01/11 Factura"), (500, ">899,68"), (560, ">2.607,93")], [(40, "Saldo Tienda"), (500, ">-6,38"), (560, ">2.601,55")],
+                           [(40, "01/11 Factura"), (500, ">-1.718,79"), (560, ">882,76")]])
+    assert not seguro
+
+
+def test_una_fecha_repetida_debajo_de_cada_movimiento_no_gana_al_titulo_del_dia():
+    movs = [[(40, c), (500, f">{i}"), (560, f">{s}")] for c, i, s in (("Pan Falso", "-4,20", "85,80"), ("Cine", "-10,00", "90,00"), ("Nómina", "100,00", "100,00"))]
+    _movs, seguro = _solo([[(40, "Martes, 3 de marzo de 2026")], *(f for m in movs for f in (m, [(40, "01/11/2026 Factura")]))])
+    assert not seguro
+
+
 def test_las_fechas_pueden_ir_pegadas_a_la_derecha():
     filas = [DDAB, ["28 September 2026", "Rent", "-500.00", "500.00"], ["2 Oct 2026", "Cafe", "-10.00", "490.00"], ["15 November 2026", "Power", "-20.00", "470.00"]]
     *_x, leido, _prueba = _lee(dibuja([[(40, 100, "Date"), *tabla(100, [40, 165, -470, -550], [["", *filas[0][1:]]]), *tabla(114, [-125, 165, -470, -550], filas[1:])]]))
@@ -419,8 +443,10 @@ def test_las_fechas_pueden_ir_pegadas_a_la_derecha():
 
 
 def test_una_tarjeta_con_tantos_pagos_como_compras_no_se_da_por_comprobada():
-    *_x, prueba = _cuatro([DDAB, ["20 Feb 2026", "INVENTED BOOKS", "20.00", "270.00"], ["01 Mar 2026", "PAYMENT THANK YOU", "-250.00", "20.00"]], "Your credit card statement")
-    assert prueba["al_reves"] and not prueba["seguro"]
+    filas = [DDAB, ["20 Feb 2026", "INVENTED BOOKS", "20.00", "270.00"], ["01 Mar 2026", "PAYMENT THANK YOU", "-250.00", "20.00"]]
+    for titulo in ("Your credit card statement", "Credit card"):
+        *_x, prueba = _cuatro(filas, titulo)
+        assert prueba["al_reves"] and not prueba["seguro"]
 
 
 def test_un_periodo_que_puede_ser_de_enero_o_de_marzo():

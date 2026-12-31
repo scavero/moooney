@@ -540,8 +540,9 @@ def comprueba_pdf(leido: InspectResult) -> dict:
         r["con_saldo"] = 2  # el inicial y el final
     sin = 0 if cuadra and abren and cierran else cuantos + (tramos[0][2] - 1 if tramos and not (cuadra and abren) else 0)
     # con solo el inicial y el final, lo que se debe en una tarjeta cuadra igual que lo que hay en una cuenta: que lo diga una persona
-    pocos_gastos = sum(m["amount"] < 0 for m in movs) * 2 < len(movs)
-    al_reves = "importe" in leido.mapping and (leido.es_tarjeta or leido.quiza_tarjeta and (pocos_gastos or not tramos) or not tramos and r["ingresos"] and pocos_gastos)
+    gastos = sum(m["amount"] < 0 for m in movs) * 2
+    pocos_gastos = gastos < len(movs)
+    al_reves = "importe" in leido.mapping and (leido.es_tarjeta or leido.quiza_tarjeta and (gastos <= len(movs) or not tramos) or not tramos and r["ingresos"] and pocos_gastos)
     return r | {"sin_comprobar": sin, "al_reves": bool(al_reves), "seguro": r["con_saldo"] > 1 and not (r["descuadres"] or sin or al_reves or leido.incompletas or leido.fuera or leido.dudosas or leido.falta_anio)}
 
 
