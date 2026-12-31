@@ -179,10 +179,11 @@ flowchart LR
     style local fill:#e3f2fd,stroke:#1565c0
 ```
 
-Lo que **nunca** cruza ninguna frontera: el IBAN, los saldos, las fechas de movimientos sueltos, los conceptos
-originales y los nombres de persona que la app reconoce. El importe exacto de un cargo solo va al modelo al revisar posibles
-repetidos. `MOOONEY_OFFLINE=1` bloquea
-las dos fronteras a la vez, pero no los avisos al móvil (`MOOONEY_NTFY_URL`): déjalo vacío si no los quieres.
+Lo que **nunca** cruza ninguna frontera: el IBAN, los saldos, las fechas de movimientos sueltos y los conceptos
+originales. Los nombres que pueden ser de una persona se tapan (`llm/tapados.py`): en recibos, transferencias y Bizum, todo el que no parezca una empresa; si el
+banco no dice qué operación es, los que llevan un nombre de pila conocido. El importe exacto de un cargo va al modelo al revisar posibles repetidos y, en
+*Pregunta*, cuando es el único de un comercio en el mes: el total es ese importe. De menos de 28 días no recibe comercios, y de menos de 7, nada.
+`MOOONEY_OFFLINE=1` bloquea las dos fronteras a la vez, y los avisos al móvil.
 
 La demo pública de GitHub Pages no cruza ninguna de estas fronteras: la genera `moooney snapshot` en
 GitHub Actions a partir de la base sintética de `demo.py`, con solo los YAML versionados y sin claves

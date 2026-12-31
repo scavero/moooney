@@ -209,27 +209,31 @@ siguientes extractos van solos a la suya. Con una sola moneda no verás nada de 
 
 - `data/`, `reports/`, `config/budgets.yaml` y `.env` están ignorados por git y fuera de la imagen Docker.
   La clave guardada desde *Ajustes* vive en `data/.env`, con permisos solo del usuario en Linux.
-- A los modelos van claves de comercio limpias (sin IBAN, saldos, nombres de personas ni referencias) con su importe
+- A los modelos van claves de comercio limpias (sin IBAN, saldos ni referencias) con su importe
   medio redondeado, los cargos que puedan estar repetidos y, en *Pregunta*, lo que escribes y totales. Una barrera (`llm/anonymize.py`) rechaza cualquier texto con forma de IBAN, tarjeta o
   referencia larga antes de enviarlo. El saldo de las cuentas y del ahorro aparte, lo que valen y han ganado tus
   inversiones y las proyecciones que salen de ahí los pone la app en la respuesta de Pregunta: el modelo solo ve un hueco.
   Lo que aportas cada mes a inversión, y si vas ganando o perdiendo, sí le llega. Todo queda en `llm_calls` y `web_calls`, a la vista en *Ajustes*.
+- En recibos, transferencias y Bizum, todo nombre que no parezca una empresa va al modelo como «NOMBRE OCULTO ABCD», y la app lo vuelve a poner en la
+  respuesta. Si tu banco no dice qué operación es, solo se tapan los que llevan un nombre de pila conocido.
 - Para comparar tus inversiones con el IPC se consultan Financial Times, quefondos.com y la oficina de estadística que toque (INE,
   Eurostat, ONS o BLS): solo salen el nombre del fondo o su código, cuando tú pulsas «Buscar» o lo has confirmado, y tu país. Nunca importes ni fechas.
 - Lo que escribe un modelo se enseña sin enlaces, imágenes ni HTML, y el navegador solo deja que las páginas carguen
   y envíen datos a tu moooney.
 - La web solo escucha en `127.0.0.1` por defecto. Si la expones en tu red (`--host 0.0.0.0`, Docker, un proxy),
   pon `MOOONEY_USER` y `MOOONEY_PASSWORD` en el entorno o en `data/.env` y reinicia: toda la web pedirá usuario
-  y contraseña (sesión de 30 días; cambiar la contraseña las cierra todas). Sin esas dos variables no pide nada.
+  y contraseña (sesión de 30 días; cambiar la contraseña o el segundo factor las cierra todas). Sin esas dos variables no pide nada. Si el acceso queda a medias (solo una de las dos, por
+  ejemplo), moooney no arranca y dice qué falta. `moooney web --host 0.0.0.0` sin contraseña tampoco, salvo que añadas `--sin-clave`.
   `/health` responde sin sesión, para vigilar que está viva. Es un único usuario, no un sistema de cuentas;
   si un agente o un script tiene que entrar, dale su propia cuenta con `MOOONEY_AGENT_USER` y `MOOONEY_AGENT_PASSWORD`
   (puede hacer lo mismo que tú; se retira quitando esas dos variables y reiniciando).
   Sin usuario y contraseña la web solo responde por IP o `localhost`; para entrar por un nombre de dominio
   añádelo a `MOOONEY_ALLOWED_HOSTS` (separados por comas) o, mejor, pon usuario y contraseña.
-  Tras 5 intentos fallidos en 15 minutos desde una IP hay que esperar. Con un proxy delante, que solo él llegue al puerto de moooney:
-  quien llega directo puede inventarse su IP (`X-Forwarded-For`) y saltarse la espera. «Salir» cierra solo ese navegador. Para cerrar todas las sesiones, borra la
+  Tras 5 intentos fallidos en 15 minutos desde una IP (en IPv6, desde la misma red) hay que esperar. Con un proxy delante, pon su dirección en
+  `MOOONEY_TRUSTED_PROXIES`: sin ella, moooney ve a todos con la del proxy, y los fallos de uno hacen esperar a los demás. No hace falta si el proxy está en el
+  mismo equipo, fuera de Docker. «Salir» cierra esa sesión, también si alguien copió la cookie. Para cerrar todas, borra la
   línea `MOOONEY_SESSION_SECRET` de `data/.env` y reinicia.
-- `MOOONEY_OFFLINE=1` bloquea toda llamada a modelos y a Internet, menos los avisos al móvil si los has puesto (`MOOONEY_NTFY_URL`).
+- `MOOONEY_OFFLINE=1` (o `true`) bloquea toda llamada a modelos y a Internet, también los avisos al móvil.
 - Las librerías y las fuentes de la web (htmx, Chart.js, Fraunces, Work Sans y los símbolos de DejaVu Sans) se sirven desde el propio repo:
   la web no hace ninguna petición externa.
 
@@ -290,7 +294,8 @@ Todo viene apagado. Se activa con variables en el entorno o en `data/.env` y rei
 | `MOOONEY_AUTO_RETRY=1` | Una vez al día, la vigilancia vuelve a categorizar los comercios pendientes. |
 | `MOOONEY_OFFSITE_DIR` + `MOOONEY_BACKUP_KEY` | La copia diaria se guarda también cifrada (AES, clave derivada de tu frase) en esa carpeta: un disco USB o una carpeta de red montada. Se comprueba descifrándola. Para volver: `moooney backup --decrypt fichero.enc` y después `--restore`. |
 | `MOOONEY_TOTP_SECRET` | Segundo factor en la entrada. Genera el secreto con `moooney totp-secret` y añádelo a Aegis o Google Authenticator. |
-| `MOOONEY_AUTH_HEADER` + `MOOONEY_TRUSTED_PROXIES` | Inicio de sesión delegado en Authelia o Authentik: la web acepta el usuario de esa cabecera (p. ej. `Remote-User`) solo si la petición viene de esas IP o redes (la del proxy). |
+| `MOOONEY_AUTH_HEADER` + `MOOONEY_TRUSTED_PROXIES` | Inicio de sesión delegado en Authelia o Authentik: la web acepta el usuario de esa cabecera (p. ej. `Remote-User`) solo si la petición viene de esas IP o redes (la del proxy). Con `MOOONEY_USER` puesto entra únicamente ese usuario; sin él, cualquiera que el proxy deje pasar. |
+| `MOOONEY_TRUSTED_PROXIES` | Dirección o red del proxy, separadas por comas. También sola: es de quien se cree la IP del visitante (`X-Forwarded-For`) al contar los intentos fallidos. |
 | `MOOONEY_API_TOKEN` | `GET /api/summary` con `Authorization: Bearer …` da los totales del mes (sin movimientos, comercios ni saldo), para Home Assistant u otro panel. |
 
 Sensor de Home Assistant (`configuration.yaml`):

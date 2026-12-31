@@ -1,7 +1,29 @@
 # Cambios
 
-## Sin publicar
+## 2.10.2 · 2026-12-31
 
+Versión de seguridad: conviene actualizar, sobre todo si entras desde otros equipos o usas un modelo que no está en el tuyo.
+
+**Antes de actualizar, mira si te toca:**
+
+- Si tienes un proxy delante, pon su dirección en `MOOONEY_TRUSTED_PROXIES`. Sin ella todo funciona, pero cinco contraseñas mal puestas por
+  uno hacen esperar a todos.
+- moooney ya no arranca con el acceso a medias (usuario sin contraseña, por ejemplo): dice qué falta. Tampoco con `--host 0.0.0.0` y sin contraseña,
+  salvo que añadas `--sin-clave`. En Docker sí arranca, y lo avisa en todas las páginas.
+- Con Authelia o Authentik y `MOOONEY_USER` puesto, solo entra ese usuario.
+
+**Qué se ha corregido:**
+
+- **Nombres de personas**: en recibos, transferencias y Bizum, el modelo recibe «NOMBRE OCULTO» en lugar de cualquier nombre que no parezca una empresa. Tú
+  sigues viendo el nombre. Puede que algún comercio poco claro lo tengas que categorizar tú.
+- **Pregunta** ya no puede sacar un movimiento suelto pidiendo un solo día: el mínimo es una semana, y los comercios, desde 28 días.
+- **Entrar y salir**: «Salir» anula también una copia de la sesión, y poner el segundo factor cierra las que había. Un código no vale dos veces, y probar códigos
+  desde muchas direcciones ya no se salta la espera.
+- **Ficheros**: un Excel o un concepto preparados para ello ya no pueden parar moooney, ni desde la carpeta vigilada.
+- **Copias y disco**: la copia cifrada no pasa en claro por la carpeta de destino, restaurar una ajena no trae sus automatismos, y la base y las copias solo las lee
+  tu usuario.
+- `MOOONEY_OFFLINE` funciona también con `true` o `yes`, y corta los avisos al móvil.
+- Más formatos de IBAN, teléfono y documentos de otros países no salen hacia el modelo.
 - La página de moooney y la demo están ahora en [moooney.app](https://moooney.app/). Las direcciones antiguas llevan a la nueva.
 
 ## 2.10.1 · 2026-12-31

@@ -213,11 +213,13 @@ choose. Later statements go to their own by themselves. With one currency you wi
 
 - `data/`, `reports/`, `config/budgets.yaml` and `.env` are ignored by git and left out of the Docker image.
   A key saved from *Settings* lives in `data/.env`, readable only by your user on Linux.
-- Models receive clean merchant names (no IBANs, balances, people's names or references) with their rounded
+- Models receive clean merchant names (no IBANs, balances or references) with their rounded
   average amount, charges that may be repeated and, in *Ask*, what you type and totals. A barrier (`llm/anonymize.py`) rejects any text that looks like an IBAN, a card or
   a long reference before it is sent. The balance of your accounts and separate savings, what your investments
   are worth and have earned, and the projections that come from them are filled into the answer by the app: the model only sees a gap.
   What you put into investments each month, and whether you are up or down, does reach it. Everything is logged in `llm_calls` and `web_calls`, visible in *Settings*.
+- In direct debits, transfers and Bizum, any name that does not look like a company goes as “NOMBRE OCULTO ABCD” (hidden name), and the app
+  puts it back in the answer. If your bank does not say what kind of payment it is, only names with a known first name are hidden.
 - To compare your investments with inflation, moooney asks Financial Times, quefondos.com and the statistics office that applies (INE in
   Spain, Eurostat, ONS in the UK or BLS in the US): only the fund name or code is sent, when you press “Find out what the investments are” or have
   confirmed them, and your country. Never amounts or dates.
@@ -225,15 +227,18 @@ choose. Later statements go to their own by themselves. With one currency you wi
   from and send data to your moooney.
 - The web app only listens on `127.0.0.1` by default. If you open it to your network (`--host 0.0.0.0`, Docker, a proxy),
   set `MOOONEY_USER` and `MOOONEY_PASSWORD` in the environment or in `data/.env` and restart: the whole app will ask for a username
-  and password (sessions last 30 days; changing the password ends them all). Without those two variables it asks for nothing.
+  and password (sessions last 30 days; changing the password or the second factor ends them all). Without those two variables it asks for nothing. If the login is only half set up
+  (just one of the two, for instance), moooney does not start and says what is missing. Neither does `moooney web --host 0.0.0.0` without a password, unless you add `--sin-clave`.
   `/health` answers without a session, so you can check that it is alive. It is a single user, not an account system;
   if an agent or a script has to get in, give it its own login with `MOOONEY_AGENT_USER` and `MOOONEY_AGENT_PASSWORD`
   (it can do all you can; remove it by deleting those two variables and restarting).
   Without a username and password the app only answers to an IP address or `localhost`; to reach it by a domain name,
   add it to `MOOONEY_ALLOWED_HOSTS` (comma separated) or, better, set a username and password.
-  After 5 failed logins in 15 minutes from one IP you have to wait. To end all sessions, delete the
+  After 5 failed logins in 15 minutes from one IP (one network, with IPv6) you have to wait. With a proxy in front, put its address in
+  `MOOONEY_TRUSTED_PROXIES`: without it moooney sees everyone at the proxy's address, and one person's failures make the rest wait. You do not need it if
+  the proxy is on the same computer, outside Docker. Signing out ends that session, even if someone copied the cookie. To end them all, delete the
   `MOOONEY_SESSION_SECRET` line from `data/.env` and restart.
-- `MOOONEY_OFFLINE=1` blocks every call to models and the internet; everything else keeps working.
+- `MOOONEY_OFFLINE=1` (or `true`) blocks every call to models and the internet, phone alerts included; everything else keeps working.
 - The web libraries and fonts (htmx, Chart.js, Fraunces, Work Sans and the DejaVu Sans symbols) are served from the repository itself:
   the web app makes no outside requests.
 
@@ -295,7 +300,8 @@ Everything is off by default. Turn it on with variables in the environment or in
 | `MOOONEY_AUTO_RETRY=1` | Once a day, the watcher categorises the pending merchants again. |
 | `MOOONEY_OFFSITE_DIR` + `MOOONEY_BACKUP_KEY` | The daily backup is also saved encrypted (AES, key derived from your passphrase) in that folder: a USB disk or a mounted network folder. It is checked by decrypting it. To go back: `moooney backup --decrypt file.enc` and then `--restore`. |
 | `MOOONEY_TOTP_SECRET` | Second factor at login. Make the secret with `moooney totp-secret` and add it to Aegis or Google Authenticator. |
-| `MOOONEY_AUTH_HEADER` + `MOOONEY_TRUSTED_PROXIES` | Login handled by Authelia or Authentik: the app accepts the user in that header (e.g. `Remote-User`) only if the request comes from those IPs or networks (the proxy's). |
+| `MOOONEY_AUTH_HEADER` + `MOOONEY_TRUSTED_PROXIES` | Login handled by Authelia or Authentik: the app accepts the user in that header (e.g. `Remote-User`) only if the request comes from those IPs or networks (the proxy's). With `MOOONEY_USER` set, only that user gets in; without it, anyone the proxy lets through. |
+| `MOOONEY_TRUSTED_PROXIES` | Address or network of the proxy, comma separated. On its own too: it is who moooney believes about the visitor's IP (`X-Forwarded-For`) when it counts failed logins. |
 | `MOOONEY_API_TOKEN` | `GET /api/summary` with `Authorization: Bearer …` gives the month's totals (no transactions, merchants or balance), for Home Assistant or another dashboard. |
 
 Home Assistant sensor (`configuration.yaml`). The field names in the answer are in Spanish (`gastos` is spending,

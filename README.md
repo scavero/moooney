@@ -104,7 +104,7 @@ Without a model you miss *Ask*, and the merchants and repeated charges moooney i
 
 | What it is for | What it receives | What it never receives |
 |---|---|---|
-| Suggesting a category for a merchant moooney does not know | The clean merchant name, the kind of payment, its average amount, how often it appears and, if you turn on lookups, what was found about it online | The bank’s original description, or the names of people moooney recognises |
+| Suggesting a category for a merchant moooney does not know | The clean merchant name, the kind of payment, its average amount, how often it appears and, if you turn on lookups, what was found about it online | The bank’s original description, or a name that may be a person’s: it goes hidden |
 | Telling whether a repeated charge is normal | The same, with the exact amount and the days in between | Your account number |
 | Answering your questions | Your question, and totals by month, category or merchant | Your balance or what your investments are worth: it leaves a gap and the app fills it in |
 
@@ -213,7 +213,7 @@ The diagrams are in [ARCHITECTURE.md](docs/ARCHITECTURE.md) and the reason for e
   goes out is logged where you can see it, in *Settings*.
 - Internet lookups are optional: what an unclear merchant is, the price of your funds, and inflation. Only that name or
   code is sent.
-- `MOOONEY_OFFLINE=1` cuts off all outgoing traffic, except phone alerts if you set them up.
+- `MOOONEY_OFFLINE=1` cuts off all outgoing traffic.
 
 More in the [guide](docs/GUIDE.md#privacy).
 

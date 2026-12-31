@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-31 02:31+0000\n"
+"POT-Creation-Date: 2026-12-31 16:58+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -2452,6 +2452,20 @@ msgid "Fuerza los datos de demostración aunque haya datos reales."
 msgstr "Use the demo data even if there is real data."
 
 #: src/moooney/cli.py
+msgid "Permite --host en la red sin usuario ni contraseña: cualquiera que llegue podrá verlo todo."
+msgstr "Allows --host on the network without a username and password: anyone who can reach it will see everything."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "con --host {host} entraría cualquiera de tu red. Pon MOOONEY_USER y MOOONEY_PASSWORD, o añade --sin-clave si es lo que quieres"
+msgstr "with --host {host} anyone on your network could get in. Set MOOONEY_USER and MOOONEY_PASSWORD, or add --sin-clave if that is what you want"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "No arranco: {motivo}"
+msgstr "Not starting: {motivo}"
+
+#: src/moooney/cli.py
 #, python-brace-format
 msgid "[bold]moooney[/bold] en {url}  (Ctrl+C para parar)"
 msgstr "[bold]moooney[/bold] at {url}  (Ctrl+C to stop)"
@@ -2673,6 +2687,15 @@ msgstr "it’s from an investment account: moooney reads transactions from bank 
 msgid "no trae ningún movimiento"
 msgstr "it has no transactions"
 
+#: src/moooney/ingest/leer.py src/moooney/ingest/upload.py
+#, python-brace-format
+msgid "ocupa más de {n} MB"
+msgstr "it’s larger than {n} MB"
+
+#: src/moooney/ingest/leer.py src/moooney/ingest/parse_santander.py
+msgid "la hoja es demasiado grande para ser un extracto"
+msgstr "the sheet is too large to be a statement"
+
 #: src/moooney/ingest/leer.py
 msgid "no es de un banco que conozca; súbelo en «Importar» para enseñárselo"
 msgstr "it isn’t from a bank I know; upload it in “Import” to teach me"
@@ -2808,10 +2831,6 @@ msgid "hoja no encontrada: {hoja}"
 msgstr "sheet not found: {hoja}"
 
 #: src/moooney/ingest/parse_santander.py
-msgid "la hoja es demasiado grande para ser un extracto"
-msgstr "the sheet is too large to be a statement"
-
-#: src/moooney/ingest/parse_santander.py
 #, python-brace-format
 msgid "{motivo} en la fila {n} de la hoja «{hoja}»; descarga otra vez el extracto del banco"
 msgstr "{motivo} in row {n} of sheet “{hoja}”; download the statement from your bank again"
@@ -2881,11 +2900,6 @@ msgstr "it isn’t an Excel, a CSV, a PDF or a Norma 43, OFX, QIF, MT940 or CAMT
 #: src/moooney/ingest/upload.py
 msgid "está vacío"
 msgstr "it’s empty"
-
-#: src/moooney/ingest/upload.py
-#, python-brace-format
-msgid "ocupa más de {n} MB"
-msgstr "it’s larger than {n} MB"
 
 #: src/moooney/ingest/upload.py
 msgid "el contenido no es lo que dice su extensión"
@@ -3044,6 +3058,10 @@ msgstr "something that looks like a Spanish ID number (DNI)"
 #: src/moooney/llm/anonymize.py
 msgid "algo con forma de telefono"
 msgstr "something that looks like a phone number"
+
+#: src/moooney/llm/anonymize.py
+msgid "algo con forma de número de la seguridad social"
+msgstr "something that looks like a social security number"
 
 #: src/moooney/llm/anonymize.py
 msgid "algo con forma de correo"
@@ -3906,6 +3924,20 @@ msgid "Deshacer"
 msgstr "Undo"
 
 #: src/moooney/web/app.py
+#, python-brace-format
+msgid "El acceso está a medias y cualquiera podría entrar: {motivo}. Corrígelo en {fichero} o en el entorno."
+msgstr "The login is only half set up and anyone could get in: {motivo}. Fix it in {fichero} or in the environment."
+
+#: src/moooney/web/app.py
+msgid "Es demasiado grande"
+msgstr "It is too big"
+
+#: src/moooney/web/app.py
+#, python-brace-format
+msgid "Entre todos los ficheros pasan de {n} MB: súbelos por partes."
+msgstr "The files add up to more than {n} MB: upload them in parts."
+
+#: src/moooney/web/app.py
 msgid "Esas cuentas no están"
 msgstr "Those accounts are not here"
 
@@ -4411,6 +4443,30 @@ msgstr "The limit has to be a number above zero"
 #: src/moooney/web/app.py
 msgid "Deuda y tarjeta guardadas"
 msgstr "Debt and card saved"
+
+#: src/moooney/web/auth.py
+msgid "MOOONEY_AUTH_HEADER necesita MOOONEY_TRUSTED_PROXIES, la dirección del proxy"
+msgstr "MOOONEY_AUTH_HEADER needs MOOONEY_TRUSTED_PROXIES, the address of the proxy"
+
+#: src/moooney/web/auth.py
+msgid "MOOONEY_TRUSTED_PROXIES no es una lista de direcciones o redes"
+msgstr "MOOONEY_TRUSTED_PROXIES is not a list of addresses or networks"
+
+#: src/moooney/web/auth.py
+msgid "MOOONEY_USER y MOOONEY_PASSWORD van juntas: falta una"
+msgstr "MOOONEY_USER and MOOONEY_PASSWORD go together: one is missing"
+
+#: src/moooney/web/auth.py
+msgid "MOOONEY_AGENT_USER y MOOONEY_AGENT_PASSWORD van juntas: falta una"
+msgstr "MOOONEY_AGENT_USER and MOOONEY_AGENT_PASSWORD go together: one is missing"
+
+#: src/moooney/web/auth.py
+msgid "MOOONEY_TOTP_SECRET y la cuenta del agente necesitan MOOONEY_USER y MOOONEY_PASSWORD"
+msgstr "MOOONEY_TOTP_SECRET and the agent account need MOOONEY_USER and MOOONEY_PASSWORD"
+
+#: src/moooney/web/auth.py
+msgid "MOOONEY_TOTP_SECRET no es válido: genera uno con «moooney totp-secret»"
+msgstr "MOOONEY_TOTP_SECRET is not valid: make one with “moooney totp-secret”"
 
 #: src/moooney/web/graficos.py
 #, python-brace-format
@@ -5462,6 +5518,11 @@ msgid "Importar mis movimientos"
 msgstr "Import my transactions"
 
 #: src/moooney/web/templates/base.html
+#, python-brace-format
+msgid "<strong>Se puede entrar desde tu red y sin contraseña.</strong> Pon <code>MOOONEY_USER</code> y <code>MOOONEY_PASSWORD</code> en <code>{fichero}</code> y reinicia moooney."
+msgstr "<strong>Anyone on your network can get in without a password.</strong> Set <code>MOOONEY_USER</code> and <code>MOOONEY_PASSWORD</code> in <code>{fichero}</code> and restart moooney."
+
+#: src/moooney/web/templates/base.html
 msgid "Hay un trabajo en marcha; espera a que termine"
 msgstr "A job is running; wait for it to finish"
 
@@ -5493,11 +5554,6 @@ msgstr "Get started"
 #: src/moooney/web/templates/bienvenida.html
 msgid "Empieza con un extracto"
 msgstr "Start with a bank statement"
-
-#: src/moooney/web/templates/bienvenida.html
-#, python-brace-format
-msgid "<strong>Se puede entrar desde tu red y sin contraseña.</strong> Antes de subir nada, pon <code>MOOONEY_USER</code> y <code>MOOONEY_PASSWORD</code> en <code>{fichero}</code> y reinicia moooney."
-msgstr "<strong>Anyone on your network can open this, with no password.</strong> Before you upload anything, set <code>MOOONEY_USER</code> and <code>MOOONEY_PASSWORD</code> in <code>{fichero}</code> and restart moooney."
 
 #: src/moooney/web/templates/bienvenida.html
 msgid "Descarga tus movimientos en la web de tu banco y súbelos tal cual."

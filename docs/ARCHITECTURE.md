@@ -181,8 +181,10 @@ flowchart LR
     style local fill:#e3f2fd,stroke:#1565c0
 ```
 
-What **never** crosses any boundary: the IBAN, balances, dates of single transactions, the original descriptions and the names of people the app
-recognises. The exact amount of a charge only goes to the model when reviewing possible duplicates. `MOOONEY_OFFLINE=1` blocks both boundaries at once, but not the notices to your phone (`MOOONEY_NTFY_URL`): leave that empty if you do not want them.
+What **never** crosses any boundary: the IBAN, balances, dates of single transactions, and the original descriptions. Names that may be a person's are hidden
+(`llm/tapados.py`): in direct debits, transfers and Bizum, any that does not look like a company; if the bank gives no kind of payment, those with a known first name.
+The exact amount of a charge goes to the model when reviewing possible duplicates and, in *Ask*, when it is a merchant's only charge in the month: the total is that
+amount. For less than 28 days it gets no merchants, and for less than 7, nothing. `MOOONEY_OFFLINE=1` blocks both boundaries at once, and the notices to your phone.
 
 The public demo on GitHub Pages crosses none of these boundaries: `moooney snapshot` builds it in GitHub Actions from the made-up database of
 `demo.py`, with only the versioned YAML files and no keys or model server in the environment. No data from this machine goes into it.

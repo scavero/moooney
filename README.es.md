@@ -103,7 +103,7 @@ te quedas sin *Pregunta*, y los comercios y cargos repetidos de los que moooney 
 
 | Para qué sirve | Qué recibe | Qué no recibe nunca |
 |---|---|---|
-| Proponer la categoría de un comercio que moooney no conoce | El nombre limpio del comercio, el tipo de operación, su importe medio, cuánto aparece y, si activas las consultas, lo que se haya encontrado de él en Internet | El concepto original del banco ni los nombres de persona que moooney reconoce |
+| Proponer la categoría de un comercio que moooney no conoce | El nombre limpio del comercio, el tipo de operación, su importe medio, cuánto aparece y, si activas las consultas, lo que se haya encontrado de él en Internet | El concepto original del banco ni un nombre que pueda ser de una persona: va tapado |
 | Decir si un cargo repetido es normal | Lo mismo, con el importe exacto y los días de separación | Tu número de cuenta |
 | Responder a tus preguntas | Tu pregunta y totales por mes, categoría o comercio | Tu saldo ni lo que valen tus inversiones: deja un hueco y lo rellena la app |
 
@@ -212,7 +212,7 @@ Los diagramas están en [ARQUITECTURA.md](docs/ARQUITECTURA.md) y el motivo de c
   que sale queda apuntado y a la vista en *Ajustes*.
 - Las consultas a Internet son opcionales: qué es un comercio dudoso, el precio de tus fondos y el IPC. Sale solo ese
   nombre o ese código.
-- `MOOONEY_OFFLINE=1` corta toda salida, menos los avisos al móvil si los pones.
+- `MOOONEY_OFFLINE=1` corta toda salida.
 
 El detalle, en la [guía](docs/GUIA.md#privacidad).
 
