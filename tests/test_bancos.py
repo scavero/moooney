@@ -338,6 +338,38 @@ def _formulario(texto: str) -> dict:
     return datos
 
 
+def test_el_manifiesto_acepta_todos_los_extractos():
+    import json
+
+    from moooney.ingest.detect import EXCEL_SUFFIXES
+    from tests.conftest import REPO_ROOT
+
+    manifiesto = json.loads((REPO_ROOT / "src/moooney/web/static/manifest.webmanifest").read_text(encoding="utf-8"))
+    aceptados = manifiesto["share_target"]["params"]["files"][0]["accept"]
+    assert EXCEL_SUFFIXES <= set(aceptados)
+
+
+def test_web_compartir_csv_desde_el_movil(web):
+    import hashlib
+
+    c, s = web
+    r = c.post("/share", files=[("files", ("compartido.csv", IRLANDES, "text/csv"))])
+    assert r.status_code == 303 and r.headers["location"] == "/pipeline"
+    destino = "/pipeline/banco/" + hashlib.sha256(IRLANDES).hexdigest()
+    pagina = c.get(r.headers["location"])
+    assert pagina.status_code == 200 and destino in pagina.text
+    vista = c.get(destino)
+    assert vista.status_code == 200 and "Los saldos cuadran" in vista.text
+    assert not list(s.paths.excel_dir.glob("*.csv"))
+    datos = _formulario(vista.text)
+    assert c.post(destino, data={**datos, "banco": "Banco Inventado", "cuenta": "Irlanda"}).status_code == 303
+    _espera(c)
+    with repo.connect(s.paths.db_path) as conn:
+        assert _n(conn) == 3
+        assert sorted(a for (a,) in conn.execute("SELECT amount FROM transactions")) == [-45.0, -12.5, 1050.0]
+        assert {a for (a,) in conn.execute("SELECT account FROM transactions")} == {"Irlanda"}
+
+
 def test_web_nada_entra_hasta_confirmar_y_despues_se_puede_deshacer(web):
     c, s = web
     r = c.post("/pipeline/upload", files=[("files", ("feb.csv", IRLANDES, "text/csv"))])
