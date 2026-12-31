@@ -8006,3 +8006,7 @@ msgstr "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 or PDF with text you can
 msgid "Solo si tienes uno tipo Clef-Flash. Si no, clasifica el principal."
 msgstr "Only if you have one like Clef-Flash. Otherwise the main one categorises."
 
+#: src/moooney/ingest/letras_pdf.py
+msgid "la versión de pypdf instalada no vale para leer este PDF"
+msgstr "the installed version of pypdf can't read this PDF"
+

@@ -122,16 +122,18 @@ class _Pluma:
                     self._escribe(x, m)
 
     def _fuente(self, nombre):
-        # aquí: es interno de pypdf y, si un día cambia de sitio, no debe tumbar la aplicación entera
-        from pypdf.generic._font import Font
-
         todas = (self.recursos[-1] or {}).get("/Font")
         f = todas.get_object().get(nombre) if todas else None
         f = f.get_object() if f is not None else None
         if f is None:
             return None
         if id(f) not in self.fuentes:
-            self.fuentes[id(f)] = (Font.from_font_resource(f), {}, f)  # la `f`, para que su id no se reutilice
+            try:  # aquí: es interno de pypdf y, si un día cambia de sitio, no debe tumbar la aplicación entera
+                from pypdf.generic._font import Font
+                leida = Font.from_font_resource
+            except (ImportError, AttributeError):
+                raise ParseError(_("la versión de pypdf instalada no vale para leer este PDF")) from None
+            self.fuentes[id(f)] = (leida(f), {}, f)  # la `f`, para que su id no se reutilice
         return self.fuentes[id(f)]
 
     def _escribe(self, cadena, m: list[float]) -> None:
