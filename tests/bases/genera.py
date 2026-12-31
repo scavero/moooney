@@ -12,7 +12,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-VERSIONES = {"2.0.0": "44d3509", **{v: f"v{v}" for v in ("2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.10.1", "2.10.2")}}
+VERSIONES = {"2.0.0": "44d3509", **{v: f"v{v}" for v in ("2.1.0", "2.2.0", "2.3.0", "2.4.0", "2.5.0", "2.6.0", "2.7.0", "2.8.0", "2.9.0", "2.10.0", "2.10.1", "2.10.2", "2.10.3")}}
 AQUI = Path(__file__).resolve().parent
 
 # Lo ejecuta el código de cada versión: la demo, con un comercio corregido a mano y un movimiento apartado.
