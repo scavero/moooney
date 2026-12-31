@@ -47,7 +47,7 @@ try { Set-ExecutionPolicy Restricted -Scope LocalMachine -Force } catch { "aviso
 
 # Fuera las variables de GitHub Actions (el instalador de uv escribe en GITHUB_PATH) y las que desvían a uv.
 Get-ChildItem env: | Where-Object { $_.Name -match '^(GITHUB_|RUNNER_|ACTIONS_|UV_|XDG_|PYTHON|pythonLocation|PSExecutionPolicyPreference|CI$)' } |
-  ForEach-Object { Remove-Item "env:$($_.Name)" }
+  ForEach-Object { Remove-Item "env:$($_.Name)" -ErrorAction SilentlyContinue }
 $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
 
 # Una terminal: un powershell.exe nuevo al que le llega por la entrada lo que escribiría la persona.
@@ -86,7 +86,7 @@ function Arrancar($nombre) {
   try {
     while ($true) {
       try {
-        $en = (Invoke-WebRequest http://127.0.0.1:8765 -UseBasicParsing -TimeoutSec 10).Content
+        $en = (Invoke-WebRequest http://127.0.0.1:8765 -UseBasicParsing -Headers @{ 'Accept-Language' = 'en' } -TimeoutSec 10).Content
         break
       } catch {
         if ($p.HasExited) { throw "${nombre}: la orden ha terminado sin servir nada" }

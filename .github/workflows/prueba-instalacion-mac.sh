@@ -70,7 +70,7 @@ arrancar() {  # deja los segundos en $segundos
   inicio=$(ahora)
   terminal "$(cat "$ordenes/paso4")" > "$logs/$1" 2>&1 &
   pid=$!
-  until en=$(curl -fsS --max-time 10 http://127.0.0.1:8765 2>/dev/null); do
+  until en=$(curl -fsS --max-time 10 -H 'Accept-Language: en' http://127.0.0.1:8765 2>/dev/null); do
     kill -0 "$pid" 2>/dev/null || { cat "$logs/$1"; echo "$1: la orden ha terminado sin servir nada"; exit 1; }
     [ "$(resta "$(ahora)" "$inicio" | cut -d. -f1)" -lt 600 ] || { cat "$logs/$1"; echo "$1: sin respuesta en 10 minutos"; exit 1; }
     sleep 0.5
