@@ -1,5 +1,6 @@
 """El veredicto del resumen (una frase determinista) y la lista «Para mirar»."""
 
+from datetime import date
 from types import SimpleNamespace
 
 from moooney.analytics.insights import Insight
@@ -42,8 +43,9 @@ def test_veredicto_con_prevision_habla_de_como_acaba_el_mes():
 
 
 def test_para_mirar_funde_alertas_y_hallazgos_sin_repetir():
-    pending = [{"severity": "info", "type": "bank_fee", "date": "2026-10-02", "message": "comisión de 8 €"},
-               {"severity": "critical", "type": "budget_100", "date": "2026-10-01", "message": "Ocio: presupuesto superado (90 € de 60 €)"}]
+    este = date.today().year  # los avisos de otro año llevan el año detrás
+    pending = [{"severity": "info", "type": "bank_fee", "date": f"{este}-10-02", "message": "comisión de 8 €"},
+               {"severity": "critical", "type": "budget_100", "date": f"{este}-10-01", "message": "Ocio: presupuesto superado (90 € de 60 €)"}]
     insights = [Insight(kind="month_end", severity="bad", title="Previsión a fin de mes", detail="x"),  # ya es la cifra de cabecera
                 Insight(kind="category_up", severity="warn", title="Ocio ya supera un mes normal", detail="x", impact=30.0),  # ya hay alerta
                 Insight(kind="fees", severity="warn", title="El banco te ha cobrado 96 €", detail="x", impact=8.0),  # ídem
