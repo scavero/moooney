@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -34,6 +35,12 @@ class BackupInfo:
     created: datetime
     reason: str
     size: int
+
+
+def fichero_real(db_path: Path) -> Path:
+    """Si la base es un enlace, el fichero al que apunta: es lo que se le pasa a SQLite. En Windows no lo resuelve y pondría el -wal
+    junto al enlace, con lo que quien abre por un nombre no ve lo escrito por el otro."""
+    return Path(os.path.realpath(db_path)) if os.path.islink(db_path) else Path(db_path)
 
 
 def _parse(path: Path) -> BackupInfo | None:
@@ -61,7 +68,7 @@ def make_backup(db_path: Path, dest_dir: Path, *, reason: str = "", keep: int = 
     while (target := dest_dir / f"{PREFIX}{now:%Y%m%d-%H%M%S}{'-' + reason if reason else ''}.db").exists():
         now += timedelta(seconds=1)  # dos en el mismo segundo: la segunda no pisa la primera
     tmp = target.with_suffix(".part")
-    src = sqlite3.connect(db_path)
+    src = sqlite3.connect(fichero_real(db_path))
     try:
         dst = sqlite3.connect(tmp)
         try:
@@ -109,6 +116,7 @@ def restore_backup(backup: Path, db_path: Path, dest_dir: Path) -> Path:
     fichero está dañado o no es de moooney: en ese caso no se toca nada."""
     from moooney.db import repo
 
+    db_path = fichero_real(db_path)
     if not backup.exists():
         raise FileNotFoundError(backup)
     check = sqlite3.connect(backup)
@@ -174,8 +182,6 @@ def _fernet(passphrase: str, salt: bytes):
 def encrypt_backup(backup: Path, dest_dir: Path, passphrase: str, *, keep: int = KEEP) -> Path:
     """Copia cifrada (AES con Fernet, clave derivada de `passphrase`) de una copia de la base en `dest_dir`
     (un disco o carpeta de red). Se comprueba descifrándola y abriéndola antes de darla por buena."""
-    import os
-
     salt = os.urandom(16)
     data = MAGIC + salt + _fernet(passphrase, salt).encrypt(backup.read_bytes())
     dest_dir.mkdir(parents=True, exist_ok=True)

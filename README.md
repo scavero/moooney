@@ -167,7 +167,7 @@ On a Mac with an Intel processor, do step 1 only and go on to **With Docker**, b
 4. **Start moooney.** The first time takes a while. Leave the terminal open while you use it.
 
    ```bash
-   uvx --from https://github.com/scavero/moooney/archive/refs/heads/main.zip moooney web
+   uvx --managed-python --from https://github.com/scavero/moooney/archive/refs/heads/main.zip moooney web
    ```
 
    Your browser opens; if it does not, go to http://127.0.0.1:8765. Upload your first statement, or look at the demo

@@ -165,7 +165,7 @@ En un Mac con Intel, haz solo el paso 1 y sigue en **Con Docker**, más abajo. L
 4. **Arranca moooney.** La primera vez tarda un poco. Deja la terminal abierta mientras lo usas.
 
    ```bash
-   uvx --from https://github.com/scavero/moooney/archive/refs/heads/main.zip moooney web
+   uvx --managed-python --from https://github.com/scavero/moooney/archive/refs/heads/main.zip moooney web
    ```
 
    Se abre el navegador; si no, entra en http://127.0.0.1:8765. Sube tu primer extracto o mira antes la demo. Empieza

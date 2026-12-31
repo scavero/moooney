@@ -56,9 +56,10 @@ def test_no_toca_lo_inventado(linea):
 def test_el_commit_se_para_y_el_fichero_queda_limpio(tmp_path):
     def git(*a):
         return subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x@ejemplo.es", *a], cwd=tmp_path,
-                              env=env, capture_output=True, text=True)
+                              env=env, capture_output=True, encoding="utf-8")
 
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_CONFIG_GLOBAL": os.devnull}
+    env["PYTHONIOENCODING"] = "cp1252"  # como Python en Windows al escribir en una tubería
     env["PATH"] = f"{Path(sys.executable).parent}{os.pathsep}{env['PATH']}"
     git("init", "-q")
     git("config", "core.hooksPath", str(GANCHOS))
@@ -67,7 +68,15 @@ def test_el_commit_se_para_y_el_fichero_queda_limpio(tmp_path):
     git("add", "nota.md")
     r = git("commit", "-m", "primero")
     assert r.returncode == 1 and "nota.md:2: tarjeta" in r.stderr and TARJETA not in r.stderr
+    assert "había datos reales" in r.stderr
     assert f.read_text(encoding="utf-8") == "uno\n0000 0000 0000 0000\ntres\n"
     git("add", "nota.md")
     assert git("commit", "-m", f"con {TARJETA}").returncode == 0
     assert git("log", "-1", "--format=%s").stdout.strip() == "con 0000 0000 0000 0000"
+
+
+def test_los_ganchos_bajan_con_finales_de_linea_de_linux():
+    """Con `core.autocrlf`, lo habitual en Git para Windows, un `#!/bin/sh` acabado en CRLF no arranca."""
+    ficheros = sorted(f".githooks/{p.name}" for p in GANCHOS.iterdir() if p.is_file())
+    r = subprocess.run(["git", "check-attr", "eol", "--", *ficheros], cwd=GANCHOS.parent, capture_output=True, encoding="utf-8", check=True)
+    assert r.stdout.splitlines() == [f"{f}: eol: lf" for f in ficheros]
