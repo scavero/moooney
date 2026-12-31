@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-31 00:02+0000\n"
+"POT-Creation-Date: 2026-12-31 01:10+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -1371,6 +1371,30 @@ msgstr "it’s from an investment account: moooney reads transactions from bank 
 msgid "no trae ningún movimiento"
 msgstr "it has no transactions"
 
+#: src/moooney/ingest/leer.py
+msgid "es un PDF que hay que mirar antes de cargarlo; súbelo en «Importar»"
+msgstr "this PDF needs to be checked before it is loaded; upload it in “Import”"
+
+#: src/moooney/ingest/letras_pdf.py src/moooney/ingest/parse_pdf.py
+msgid "el PDF es demasiado grande para ser un extracto"
+msgstr "the PDF is too big to be a bank statement"
+
+#: src/moooney/ingest/letras_pdf.py
+msgid "la versión de pypdf instalada no vale para leer este PDF"
+msgstr "the installed version of pypdf can't read this PDF"
+
+#: src/moooney/ingest/letras_pdf.py
+msgid "el PDF tiene contraseña"
+msgstr "the PDF has a password"
+
+#: src/moooney/ingest/letras_pdf.py src/moooney/ingest/parse_pdf.py
+msgid "el PDF está dañado; descárgalo otra vez del banco"
+msgstr "the PDF is damaged; download it from the bank again"
+
+#: src/moooney/ingest/letras_pdf.py
+msgid "el PDF no tiene texto que se pueda seleccionar: parece escaneado"
+msgstr "the PDF has no selectable text: it looks scanned"
+
 #: src/moooney/ingest/load.py
 #, python-brace-format
 msgid "está en {moneda} y estas cuentas, en {tuya}: no se mezclan. Súbelo en «Importar» para llevarlas aparte"
@@ -1393,18 +1417,6 @@ msgstr "it is in {moneda}: moved to the folder for that currency"
 #: src/moooney/ingest/load.py
 msgid "esa importación ya no está"
 msgstr "that import is no longer there"
-
-#: src/moooney/ingest/parse_pdf.py
-msgid "el PDF tiene contraseña"
-msgstr "the PDF has a password"
-
-#: src/moooney/ingest/parse_pdf.py
-msgid "el PDF está dañado; descárgalo otra vez del banco"
-msgstr "the PDF is damaged; download it from the bank again"
-
-#: src/moooney/ingest/parse_pdf.py
-msgid "el PDF no tiene texto que se pueda seleccionar: parece escaneado"
-msgstr "the PDF has no selectable text: it looks scanned"
 
 #: src/moooney/ingest/parse_pdf.py
 msgid "el PDF no es un «Extracto de cuentas personales» del Santander"
@@ -1464,7 +1476,8 @@ msgstr "I can’t read the amount"
 msgid "fecha no válida"
 msgstr "invalid date"
 
-#: src/moooney/ingest/parse_santander.py src/moooney/ingest/valores.py
+#: src/moooney/ingest/parse_santander.py src/moooney/ingest/tabla_pdf.py
+#: src/moooney/ingest/valores.py
 msgid "fecha con formato no reconocido"
 msgstr "date in an unknown format"
 
@@ -1515,6 +1528,14 @@ msgstr "{motivo} (row {n})"
 #: src/moooney/ingest/reset.py
 msgid "BORRAR"
 msgstr "DELETE"
+
+#: src/moooney/ingest/tabla_pdf.py
+msgid "no encuentro en el PDF una tabla de movimientos con fechas e importes"
+msgstr "I cannot find a table of transactions with dates and amounts in the PDF"
+
+#: src/moooney/ingest/tabla_pdf.py
+msgid "el PDF trae varias cuentas: descarga un extracto por cuenta"
+msgstr "the PDF has several accounts: download one statement per account"
 
 #: src/moooney/ingest/tablas.py
 msgid "el fichero no es de texto o está dañado"
@@ -2948,6 +2969,10 @@ msgid "Falta decir qué moneda es"
 msgstr "The currency is missing"
 
 #: src/moooney/web/app.py
+msgid "Falta decir de qué año es"
+msgstr "You need to say which year it is from"
+
+#: src/moooney/web/app.py
 msgid "La demo no tiene importaciones que deshacer."
 msgstr "The demo has no imports to undo."
 
@@ -3956,6 +3981,10 @@ msgstr "Bank"
 #: src/moooney/web/templates/banco.html
 msgid "Nombre de la cuenta"
 msgstr "Account name"
+
+#: src/moooney/web/templates/banco.html
+msgid "Año del último movimiento"
+msgstr "Year of the last transaction"
 
 #: src/moooney/web/templates/banco.html
 msgid "Es de"
@@ -5543,8 +5572,21 @@ msgstr[0] "<strong>The balances don’t match in {n} place</strong> out of {tota
 msgstr[1] "<strong>The balances don’t match in {n} places</strong> out of {total}. The file may be missing a transaction."
 
 #: src/moooney/web/templates/partials/banco_vista.html
-msgid "Este extracto no trae saldo, así que no puedo comprobarlo por mi cuenta: mira que las fechas y los signos estén bien."
-msgstr "This statement has no balance, so I can’t check it on my own: make sure the dates and signs are right."
+#, python-brace-format
+msgid "Este extracto no trae saldo y no puedo comprobarlo por mi cuenta. Leo que <strong>entran {ingresos} y salen {gastos}</strong>: si es al revés, cambia abajo cómo vienen los gastos."
+msgstr "This statement has no balance, so I can't check it on my own. I read <strong>{ingresos} in and {gastos} out</strong>: if it's the other way round, change how spending is written below."
+
+#: src/moooney/web/templates/partials/banco_vista.html
+#, python-brace-format
+msgid "{n} movimiento no lleva un saldo con el que comprobarlo: míralo."
+msgid_plural "{n} movimientos no llevan un saldo con el que comprobarlos: míralos."
+msgstr[0] "{n} transaction has no balance to check it against: take a look."
+msgstr[1] "{n} transactions have no balance to check them against: take a look."
+
+#: src/moooney/web/templates/partials/banco_vista.html
+#, python-brace-format
+msgid "<strong>Mira el año:</strong> el PDF no lo dice. He puesto que el último movimiento es de {anio}; si no, cámbialo abajo."
+msgstr "<strong>Check the year:</strong> the PDF doesn't say it. I've set the last transaction to {anio}; if that's wrong, change it below."
 
 #: src/moooney/web/templates/partials/banco_vista.html
 msgid "<strong>Mira las fechas:</strong> con este fichero no se distingue el día del mes."
@@ -5553,6 +5595,10 @@ msgstr "<strong>Check the dates:</strong> in this file the day can’t be told f
 #: src/moooney/web/templates/partials/banco_vista.html
 msgid "<strong>Mira los importes:</strong> no se distinguen los miles de los céntimos."
 msgstr "<strong>Check the amounts:</strong> thousands can’t be told from decimals."
+
+#: src/moooney/web/templates/partials/banco_vista.html
+msgid "<strong>Mira los signos:</strong> si es de una tarjeta, los saldos cuadran igual con los signos al revés. En ese caso, elige abajo «una tarjeta de crédito» y que los gastos vienen «en positivo»."
+msgstr "<strong>Check the signs:</strong> if this is a card, the balances add up just as well with the signs swapped. In that case, choose “a credit card” below and say that spending comes “as positives”."
 
 #: src/moooney/web/templates/partials/banco_vista.html
 msgid "<strong>Mira los signos:</strong> salen más ingresos que gastos. Si es al revés, elige abajo que los gastos vienen «en positivo»."
@@ -5585,6 +5631,13 @@ msgid "{n} fila sin fecha o sin importe que no se carga."
 msgid_plural "{n} filas sin fecha o sin importe que no se cargan."
 msgstr[0] "{n} row with no date or amount won’t be loaded."
 msgstr[1] "{n} rows with no date or amount won’t be loaded."
+
+#: src/moooney/web/templates/partials/banco_vista.html
+#, python-brace-format
+msgid "{n} movimiento de otra tabla del PDF que no se carga."
+msgid_plural "{n} movimientos de otras tablas del PDF que no se cargan."
+msgstr[0] "{n} transaction from another table in the PDF will not be loaded."
+msgstr[1] "{n} transactions from other tables in the PDF will not be loaded."
 
 #: src/moooney/web/templates/partials/banco_vista.html
 #, python-brace-format
@@ -6235,8 +6288,8 @@ msgid "Elige tus extractos"
 msgstr "Choose your statements"
 
 #: src/moooney/web/templates/partials/subir.html
-msgid "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF del Santander, hasta 20 MB."
-msgstr "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 or Santander PDF, up to 20 MB."
+msgid "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF con texto que se pueda seleccionar, hasta 20 MB."
+msgstr "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 or PDF with text you can select, up to 20 MB."
 
 #: src/moooney/web/templates/partials/subir.html
 #, python-brace-format
@@ -7963,76 +8016,4 @@ msgstr "likely range"
 #: src/moooney/web/templates/trends.html
 msgid "Ahorro"
 msgstr "Savings"
-
-#: src/moooney/ingest/leer.py
-msgid "es un PDF que hay que mirar antes de cargarlo; súbelo en «Importar»"
-msgstr "this PDF needs to be checked before it is loaded; upload it in “Import”"
-
-#: src/moooney/ingest/letras_pdf.py src/moooney/ingest/parse_pdf.py
-msgid "el PDF es demasiado grande para ser un extracto"
-msgstr "the PDF is too big to be a bank statement"
-
-#: src/moooney/ingest/tabla_pdf.py
-msgid "las fechas no llevan el año y no encuentro en el PDF de qué periodo es"
-msgstr "the dates have no year and I cannot find which period the PDF covers"
-
-#: src/moooney/ingest/tabla_pdf.py
-msgid "no encuentro en el PDF una tabla de movimientos con fechas e importes"
-msgstr "I cannot find a table of transactions with dates and amounts in the PDF"
-
-#: src/moooney/ingest/tabla_pdf.py
-msgid "el PDF trae varias cuentas: descarga un extracto por cuenta"
-msgstr "the PDF has several accounts: download one statement per account"
-
-#: src/moooney/web/templates/partials/banco_vista.html
-#, python-brace-format
-msgid "{n} movimiento no lleva un saldo con el que comprobarlo: míralo."
-msgid_plural "{n} movimientos no llevan un saldo con el que comprobarlos: míralos."
-msgstr[0] "{n} transaction has no balance to check it against: take a look."
-msgstr[1] "{n} transactions have no balance to check them against: take a look."
-
-#: src/moooney/web/templates/partials/banco_vista.html
-#, python-brace-format
-msgid "{n} movimiento de otra tabla del PDF que no se carga."
-msgid_plural "{n} movimientos de otras tablas del PDF que no se cargan."
-msgstr[0] "{n} transaction from another table in the PDF will not be loaded."
-msgstr[1] "{n} transactions from other tables in the PDF will not be loaded."
-
-#: src/moooney/web/templates/partials/subir.html
-msgid "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 o PDF con texto que se pueda seleccionar, hasta 20 MB."
-msgstr "Excel, CSV, Norma 43, OFX, QIF, CAMT.053, MT940 or PDF with text you can select, up to 20 MB."
-
-#: src/moooney/web/templates/settings.html
-msgid "Solo si tienes uno tipo Clef-Flash. Si no, clasifica el principal."
-msgstr "Only if you have one like Clef-Flash. Otherwise the main one categorises."
-
-#: src/moooney/ingest/letras_pdf.py
-msgid "la versión de pypdf instalada no vale para leer este PDF"
-msgstr "the installed version of pypdf can't read this PDF"
-
-#: src/moooney/web/app.py
-msgid "Falta decir de qué año es"
-msgstr "You need to say which year it is from"
-
-#: src/moooney/web/templates/banco.html
-msgid "Año del último movimiento"
-msgstr "Year of the last transaction"
-
-#: src/moooney/web/templates/partials/banco_vista.html
-#, python-brace-format
-msgid "Este extracto no trae saldo y no puedo comprobarlo por mi cuenta. Leo que <strong>entran {ingresos} y salen {gastos}</strong>: si es al revés, cambia abajo cómo vienen los gastos."
-msgstr "This statement has no balance, so I can't check it on my own. I read <strong>{ingresos} in and {gastos} out</strong>: if it's the other way round, change how spending is written below."
-
-#: src/moooney/web/templates/partials/banco_vista.html
-#, python-brace-format
-msgid "<strong>Mira el año:</strong> el PDF no lo dice. He puesto que el último movimiento es de {anio}; si no, cámbialo abajo."
-msgstr "<strong>Check the year:</strong> the PDF doesn't say it. I've set the last transaction to {anio}; if that's wrong, change it below."
-
-#: src/moooney/web/templates/partials/banco_vista.html
-msgid "<strong>Mira los signos:</strong> en una tarjeta los saldos cuadran igual con los signos al revés. Si es de una tarjeta, dilo abajo."
-msgstr "<strong>Check the signs:</strong> on a card, the balances add up just as well with the signs swapped. If this is a card, say so below."
-
-#: src/moooney/web/templates/partials/banco_vista.html
-msgid "<strong>Mira los signos:</strong> si es de una tarjeta, los saldos cuadran igual con los signos al revés. En ese caso, elige abajo «una tarjeta de crédito» y que los gastos vienen «en positivo»."
-msgstr "<strong>Check the signs:</strong> if this is a card, the balances add up just as well with the signs swapped. In that case, choose “a credit card” below and say that spending comes “as positives”."
 

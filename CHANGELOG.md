@@ -1,5 +1,14 @@
 # Cambios
 
+## 2.9.0 · 2026-12-31
+
+- **Importa PDF de cualquier banco**, si el texto se puede seleccionar. Comprueba los saldos al céntimo: si no cuadran, no deja importar; si no los hay,
+  te pide que lo mires. Si el PDF no dice de qué año es, te lo pregunta antes de guardar nada. No lee PDF escaneados ni con contraseña.
+- **Con un modelo en tu equipo** (Ollama, LM Studio), moooney pregunta de una en una y espera a que cargue. Si el modelo falla varias veces seguidas, para,
+  dice por qué y luego sigue por donde iba.
+- El Resumen avisa si más de una cuarta parte del dinero no tiene categoría, y *Probar conexión* comprueba también el modelo de decisión.
+- Las guías explican cómo instalar con la imagen ya publicada, sin descargar el código.
+
 ## 2.8.0 · 2026-12-30
 
 **Seguridad: conviene actualizar.** Con las versiones anteriores, abrir un enlace a *Movimientos* o *Comercios* preparado por otra persona podía ejecutar
