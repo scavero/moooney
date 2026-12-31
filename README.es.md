@@ -135,28 +135,58 @@ cada comercio y te pregunta solo los que duda. Lo que corriges vale para siempre
 
 ## Empezar
 
-Necesitas [git](https://git-scm.com/) y [uv](https://docs.astral.sh/uv/), que instala Python por su cuenta. Ten uv al día
-(`uv self update`, o tu gestor de paquetes): uno antiguo no sabe descargar el Python que usa moooney. Vale igual en
-Windows, Linux y macOS, salvo en un Mac con Intel: ahí, usa Docker.
+En un Mac con Intel, haz solo el paso 1 y sigue en **Con Docker**, más abajo. Lo es si en el menú Apple → *Acerca de este Mac* pone «Intel».
 
-```bash
-git clone https://github.com/scavero/moooney.git
-cd moooney
-uv run moooney web
-```
+1. **Abre la terminal.** Windows: pulsa la tecla Windows, escribe `PowerShell` y pulsa Intro. Mac: Cmd+espacio, escribe
+   `Terminal` y pulsa Intro. Linux: Ctrl+Alt+T.
+2. **Instala [uv](https://docs.astral.sh/uv/)**, que pone Python él solo. Si ya lo tienes, ponlo al día (`uv self update`,
+   o tu gestor de paquetes) y ve al paso 4. Si no, copia la línea de tu sistema, pégala y pulsa Intro (en Linux se pega
+   con Ctrl+Mayús+V).
 
-Abre http://127.0.0.1:8765 y sube tu primer extracto, o mira antes la demo. Empieza en el idioma de tu navegador, si moooney lo tiene.
+   Windows:
 
-**Con Docker**, en un PC o en una Raspberry Pi de 64 bits, sin clonar (una descarga de unos 90 MB). En Windows PowerShell,
-escribe `curl.exe` en lugar de `curl`:
+   ```powershell
+   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+   ```
+
+   Mac:
+
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+
+   Linux:
+
+   ```bash
+   wget -qO- https://astral.sh/uv/install.sh | sh
+   ```
+
+3. **Cierra la terminal y abre otra.**
+4. **Arranca moooney.** La primera vez tarda un poco. Deja la terminal abierta mientras lo usas.
+
+   ```bash
+   uvx --managed-python --from https://github.com/scavero/moooney/archive/refs/heads/main.zip moooney web
+   ```
+
+   Se abre el navegador; si no, entra en http://127.0.0.1:8765. Sube tu primer extracto o mira antes la demo. Empieza
+   en el idioma de tu navegador, si moooney lo tiene.
+
+**Para parar**, pulsa Ctrl+C en la terminal. **Para volver otro día**, abre la terminal y pega la orden del paso 4: tus
+datos siguen ahí y, si hay versión nueva, la baja sola. Necesita Internet ([cómo arrancarlo sin conexión](docs/GUIA.md#actualizar)).
+
+**Con Docker** ([cómo instalarlo](https://docs.docker.com/get-started/get-docker/)), en un PC o en una Raspberry Pi de
+64 bits, sin clonar (una descarga de unos 90 MB). En Windows y Mac instala **Docker Desktop** y ábrelo antes de seguir;
+en Linux, Docker Engine. En Windows PowerShell, escribe `curl.exe` en lugar de `curl`:
 
 ```bash
 curl -o compose.yml https://raw.githubusercontent.com/scavero/moooney/main/docs/compose.yml
 docker compose up -d
 ```
 
-Para usarlo sin clonar: `uvx --from git+https://github.com/scavero/moooney moooney web`. Tus datos van a tu carpeta de
-usuario, y al arrancar te dice dónde.
+Luego entra en http://127.0.0.1:8765. Para parar, `docker compose stop`; para volver, `docker compose up -d`.
+
+**Para ver o cambiar el código:** `git clone https://github.com/scavero/moooney.git` y, dentro de la carpeta,
+`uv run moooney web`.
 
 La **[guía de uso](docs/GUIA.md)** explica cómo descargar el extracto de cada banco, conectar un modelo, recibir
 avisos en el móvil y el resto de opciones.

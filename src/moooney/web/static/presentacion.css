@@ -63,7 +63,7 @@ section.verde { margin-top: var(--aire); padding-block: var(--aire); }
 .nota { font-size: 15px; }
 .instala { grid-template-columns: minmax(0, 1fr); padding-bottom: var(--aire); justify-items: start; }
 .orden { display: flex; align-items: center; gap: 16px; width: 100%; max-width: 860px; padding: 12px 12px 12px 24px; border-radius: 14px; background: var(--verde); color: #fff; }
-.orden code { flex: 1; overflow-x: auto; white-space: nowrap; padding-block: 12px; font: 16px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.orden code { flex: 1; overflow-x: auto; overflow-wrap: anywhere; padding-block: 12px; font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .orden button { flex: none; min-width: 96px; min-height: 44px; padding-inline: 18px; border: 0; border-radius: 22px; background: var(--menta); color: #06241b; font: 600 16px "Work Sans", system-ui, sans-serif; cursor: pointer; }
 .orden button:hover { background: #a9e2ca; }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 32px; padding-block: 32px; }
@@ -83,5 +83,5 @@ footer p:last-child { margin-inline: -12px; }
   .hero p { font-size: 18px; }
   .par > picture { justify-self: center; max-width: 340px; border-radius: 24px; }
   .orden { flex-direction: column; align-items: stretch; padding: 12px 16px 16px; gap: 4px; }
-  .orden code { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+  .orden code { font-size: 13px; }
 }
