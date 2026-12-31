@@ -183,4 +183,5 @@ def main(modo: str, *resto: str) -> int:
 
 
 if __name__ == "__main__":
+    sys.stderr.reconfigure(encoding="utf-8")  # git lo lee como UTF-8; en Windows, Python escribe en cp1252 por una tubería
     sys.exit(main(*sys.argv[1:]))
