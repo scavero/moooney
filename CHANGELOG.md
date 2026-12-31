@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- En Windows, con la base puesta como enlace simbólico, la web podía enseñar cifras viejas: ahora se abre el fichero de verdad.
+
 ## 2.10.3 · 2026-12-31
 
 **Las primeras contribuciones de fuera**, las dos de [GodBoii](https://github.com/GodBoii). ¡Gracias!

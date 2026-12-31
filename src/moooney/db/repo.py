@@ -9,7 +9,7 @@ from itertools import accumulate, product
 from pathlib import Path
 
 from moooney import monedas
-from moooney.db.backup import antes_de_actualizar
+from moooney.db.backup import antes_de_actualizar, fichero_real
 from moooney.db.lock import pipeline_lock
 from moooney.idioma import _
 
@@ -30,7 +30,7 @@ def connect(db_path: Path, *, check_same_thread: bool = True, factory: type[sqli
     """Abre (o crea) la base de datos y aplica el esquema si no existe."""
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path, check_same_thread=check_same_thread, timeout=30, factory=factory)
+    conn = sqlite3.connect(fichero_real(db_path), check_same_thread=check_same_thread, timeout=30, factory=factory)
     try:
         _prepara(conn, db_path)
     except BaseException:
