@@ -358,6 +358,101 @@ def test_un_titulo_con_barra_es_una_sola_columna_y_el_ancho_puede_cambiar_de_pag
     assert [m["escrito"] for m in leido.movs] == ["Pago con tarjeta Pan Falso"] * 6
 
 
+def _cuatro(filas: list[list[str]], *encima: str, xs: tuple = (40, 110, -470, -550)):
+    """Una tabla de Date, Description, Amount y Balance."""
+    paginas = [[*((40, 40 + 12 * i, t) for i, t in enumerate(("Made Up Bank", *encima))), *tabla(100, list(xs), filas)]]
+    return _lee(dibuja(paginas))
+
+
+DDAB = ["Date", "Description", "Amount", "Balance"]
+
+
+def test_si_falta_un_trozo_que_cuadra_por_su_cuenta_se_ve():
+    filas = [DDAB, ["13/03/2026", "Pan Falso", "-5.00", "495.00"], ["14/03/2026", "Cafe", "-5.00", "490.00"], ["20/03/2026", "Cargo", "-10.00", "990.00"], ["21/03/2026", "Devolucion", "10.00", "1,000.00"]]
+    *_x, prueba = _cuatro(filas)
+    assert prueba["descuadres"] and not prueba["seguro"]
+    # el mismo dinero yendo y viniendo, pero enganchado al resto, sí vale
+    *_x, prueba = _cuatro([DDAB, ["13/03/2026", "A", "-5.00", "495.00"], ["14/03/2026", "B", "5.00", "500.00"], ["20/03/2026", "C", "-5.00", "495.00"], ["21/03/2026", "D", "-10.00", "485.00"]])
+    assert prueba["seguro"]
+
+
+def test_una_tarjeta_con_lo_que_se_debe_en_cada_fila():
+    filas = [DDAB, ["20 Feb 2026", "INVENTED BOOKS", "20.00", "270.00"], ["01 Mar 2026", "PAYMENT THANK YOU", "-250.00", "20.00"], ["05 Mar 2026", "MADE UP RAIL", "71.49", "91.49"]]
+    p, _d, leido, prueba = _cuatro(filas, "Minimum payment due 25.00")
+    assert p.tarjeta and [m["amount"] for m in leido.movs] == [-20.0, 250.0, -71.49] and prueba["seguro"]
+    p, _d, leido, prueba = _cuatro(filas, "Credit card")  # solo lo parece: que lo diga una persona
+    assert not p.tarjeta and prueba["al_reves"] and not prueba["seguro"]
+
+
+DEBAJO = [[(40, "Description"), (430, "Incoming"), (490, "Outgoing"), (530, "Amount")], [(40, "Paid Nowhere"), (510, ">-5.00"), (560, ">1,095.00")], [(40, "15 August 2026 - Card")],
+          [(40, "Invented Salary"), (460, ">1,000.00"), (560, ">1,100.00")], [(40, "Ref 12345")], [(40, "14 August 2026 - Transfer")], [(40, "Fake Energy"), (510, ">-20.00"), (560, ">100.00")],
+          [(40, "10 August 2026 - Card")], [(40, "Grocer"), (510, ">-10.00"), (560, ">120.00")], [(40, "9 August 2026 - Card")], [(40, "Shop"), (510, ">-15.00"), (560, ">130.00")], [(40, "8 August 2026 - Card")]]
+
+
+def test_nadie_toma_la_fecha_del_movimiento_de_al_lado():
+    movs, _seguro = _solo(DEBAJO)
+    assert [m[0] for m in movs] == ["2026-08-15", "2026-08-14", "2026-08-10", "2026-08-09", "2026-08-08"]
+    with pytest.raises(ParseError):  # al segundo le falta la suya
+        _solo([f for i, f in enumerate(DEBAJO) if i != 5])
+    movs, _seguro = _solo([[(40, "Lunes, 30 de noviembre de 2026")], [(40, "Pan Falso"), (550, ">-4,20")], [(40, "Viernes, 27 de noviembre de 2026 (2 mov.)")], [(40, "Cine"), (550, ">-9,00")],
+                           [(40, "Miércoles, 25 de noviembre de 2026")], [(40, "25/10 Alquiler"), (550, ">-700,00")], [(40, "Martes, 24 de noviembre de 2026")], [(40, "Luz"), (550, ">-7,00")]])
+    assert [m[0] for m in movs] == ["2026-11-30", "2026-11-27", "2026-11-25", "2026-11-24"]
+
+
+def test_un_periodo_que_puede_ser_de_enero_o_de_marzo():
+    filas = [DDAB, ["01/04", "Shop A", "-10.00", "990.00"], ["02/03", "Shop B", "-20.00", "970.00"], ["02/04", "Shop C", "-30.00", "940.00"]]
+    *_x, leido, _prueba = _cuatro(filas, "Statement period 01/03/2026 - 02/04/2026")  # el orden de las filas lo aclara
+    assert [m["date"] for m in leido.movs] == ["2026-01-04", "2026-02-03", "2026-02-04"]
+    _p, dudas, _leido, _prueba = _cuatro([DDAB, ["02/03", "Shop B", "-20.00", "970.00"], ["02/04", "Shop C", "-30.00", "940.00"]], "Statement period 01/03/2026 - 02/04/2026")
+    assert "fecha" in dudas  # y si no, se pregunta
+
+
+def test_una_fecha_en_el_concepto_no_quita_el_sitio_a_la_de_su_columna():
+    filas = [["Description", "Date", "Amount", "Balance"], ["CARD PAYMENT REF", "13/03/2026", "-10.00", "990.00"], ["SUPERMARKET", "14/03/2026", "-20.00", "970.00"]]
+    *_x, leido, _prueba = _lee(dibuja([[*tabla(100, [40, 300, -470, -550], filas), (200, 114, "01/02/2026")]]))
+    assert [m["date"] for m in leido.movs] == ["2026-03-13", "2026-03-14"]
+
+
+def test_un_codigo_alineado_no_es_la_fecha_valor():
+    movs, _seguro = _solo([[(40, "Zut"), (300, "Periodo: 01/03/2026 - 31/03/2026")], *([(40, f"0{5 + i}/03"), (100, t), (380, f"03-{15 + i}"), (500, f">{a}"), (560, f">{b}")]
+                           for i, (t, a, b) in enumerate([("Pan Falso", "-5,00", "95,00"), ("Cine Nada", "-10,00", "85,00"), ("Bizum", "15,00", "100,00")]))])
+    assert [m[0] for m in movs] == ["2026-03-05", "2026-03-06", "2026-03-07"]
+
+
+def test_un_saldo_nuevo_sin_importe_que_se_entienda_se_ve():
+    filas = [DDAB, ["13/03/2026", "Shop A", "-10.00", "990.00"], ["14/03/2026", "Shop B", "-20.00", "970.00"]]
+    *_x, leido, prueba = _cuatro([*filas, ["", "Shop C", "3OO.00", "940.00"]])
+    assert leido.incompletas and not prueba["seguro"]
+    *_x, prueba = _cuatro([*filas, ["", "Carried over", "", "970.00"]])
+    assert prueba["seguro"]
+
+
+@pytest.mark.parametrize("como", ["-{} DR", "({}) DR"])
+def test_decir_dos_veces_que_es_un_gasto_no_lo_vuelve_ingreso(como):
+    *_x, leido, _prueba = _cuatro([DDAB, *([f"{13 + i}/03/2026", "Shop", como.format(a), como.format(b)] for i, (a, b) in enumerate([("10.00", "110.00"), ("20.00", "130.00"), ("30.00", "160.00")]))])
+    assert [(m["amount"], m["balance"]) for m in leido.movs] == [(-10.0, -110.0), (-20.0, -130.0), (-30.0, -160.0)]
+
+
+def test_una_columna_de_importes_que_se_llama_valor():
+    *_x, leido, _prueba = _lee(dibuja([tabla(100, [40, 110, -500], [["Fecha", "Concepto", "Valor"], ["13/03/2026", "Pan Falso", "-4,20"], ["14/03/2026", "Luz", "-60,00"]])]))
+    assert [m["amount"] for m in leido.movs] == [-4.2, -60.0]
+
+
+def test_numeros_sin_fin_y_miles_de_palabras_o_de_saldos_no_tumban_nada():
+    largos = [["13/03/2026", "Test", "1.00", "9" * 310 + ".00"], ["", "Test", "1" * 4301 + ".00", ""]]
+    for f in largos:
+        try:
+            _cuatro([DDAB, ["12/03/2026", "Test", "10.00", "10.00"], f])
+        except ParseError:
+            pass
+    t = time.monotonic()
+    linea = [tabla_pdf.Palabra(0, 20, 100, 4, "Fecha"), tabla_pdf.Palabra(30, 50, 100, 4, "Importe"), *(tabla_pdf.Palabra(100 + 2 * i, 101 + 2 * i, 100, 4, "a") for i in range(3000))]
+    tabla_pdf._cabecera([tabla_pdf.Linea(1, 100, 4, linea), tabla_pdf.Linea(1, 105, 4, [tabla_pdf.Palabra(100, 102, 105, 4, "x")])])
+    saldos = [tabla_pdf.Linea(1, 10.0 * i, 8, [tabla_pdf.Palabra(40 + 40 * k, 70 + 40 * k, 10.0 * i, 8, w) for k, w in enumerate((n, "balance", f"{i}.00"))]) for i in range(4000) for n in ("Opening", "Closing")]
+    assert len(tabla_pdf._saldos(saldos)) == 200
+    assert time.monotonic() - t < 15
+
+
 def test_un_numero_del_concepto_no_se_pega_al_importe():
     [t] = tabla_pdf._importes([letras_pdf.Palabra(0, 10, 0, 8, "12"), letras_pdf.Palabra(16, 40, 0, 8, "345,00")])
     assert t.texto == "345,00"

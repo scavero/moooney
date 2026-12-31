@@ -11,7 +11,7 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from itertools import combinations, pairwise, product
+from itertools import combinations, islice, pairwise, product
 from statistics import median
 from typing import NamedTuple
 
@@ -45,7 +45,7 @@ class Filas(list):
 
 _MON = rf"(?:[€£$¥₽₺₴₹₩₪₱₦₫฿₲]|(?:R|US|MX|CA?|AU?|NZ|HK|S)\$|(?:{CODIGOS}|EUROS?|Kč|zł|Ft|kr\.?|лв\.?|руб\.?))"
 _MARCA = r"(?:CR|DR|DB|[DHCS]|[-+\u2212\u2013])"
-_CIFRA = r"(?:\d{1,3}(?:[.,'’]\d{3})+(?![.,]?\d)|(?:\d{1,3}(?:[ .,'’]\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)?[.,]\d{2})"
+_CIFRA = r"(?:\d{1,3}(?:[.,'’]\d{3})+(?![.,]?\d)|(?:\d{1,3}(?:[ .,'’]\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d{1,12})?[.,]\d{2})"
 _ENTERO = r"(?:\d{1,3}(?:[ .,'’]\d{3})+|\d{1,9})"
 _IMPORTE, _IMPORTE_ENTERO = (re.compile(rf"(?i)[-+\u2212\u2013(]?\s?(?:{_MON}\s?)?[-+\u2212\u2013(]?\s?{c}\s?\)?\s?(?:{_MON}\s?)?(?:{_MARCA}\.?)?(?:\s?{_MON})?")
                              for c in (_CIFRA, _ENTERO))
@@ -216,7 +216,7 @@ def _cabecera(ventana: list[Linea]) -> tuple[int, list[Celda]]:
         for g in sorted(grupos, key=lambda g: min(p.x0 for p in g)):
             texto = " ".join(p.texto for p in g)
             if (n := _titulo(texto)) not in TODOS:  # «Fecha» encima de «Date»: vale el primero que se conozca
-                n = next((t for p in range(len(g)) for q in range(len(g), p, -1) if (t := _titulo(" ".join(w.texto for w in g[p:q]))) in TODOS), "")
+                n = next((t for p in range(len(g)) for q in range(min(len(g), p + 5), p, -1) if (t := _titulo(" ".join(w.texto for w in g[p:q]))) in TODOS), "")
                 texto = f"{n} ({texto})" if n else texto
             celdas.append(Celda(min(p.x0 for p in g), max(p.x1 for p in g), texto, n))
     conocidas = [c.nombre for c in celdas if c.nombre]
@@ -314,11 +314,11 @@ class Tabla:
                 if t and min(abs(t.x0 - x0), abs(t.x1 - x1)) < p.alto and (not i or p.x0 - ps[i - 1].x1 > p.alto):
                     out[k] = t.texto
                     usadas |= set(range(t.desde, t.hasta))
-        for t in _fechas(ps) if self.fechas else []:
+        sitios = [min((_lejos(t, c), abs(t.x0 - c.x0), k) for k, c in enumerate(self.celdas)) + (t,) for t in _fechas(ps)] if self.fechas else []
+        for lejos, _d, k, t in sorted(sitios):  # primero la que esté bajo su título: puede haber otra en el concepto
             if usadas & set(range(t.desde, t.hasta)):
                 continue
-            k = min(range(len(self.celdas)), key=lambda k: (_lejos(t, self.celdas[k]), abs(t.x0 - self.celdas[k].x0)))
-            if k in self.fechas and k not in out:
+            if k in self.fechas and k not in out and lejos <= 3 * ln.alto:
                 out[k] = t.texto
                 usadas |= set(range(t.desde, t.hasta))
         for i, p in enumerate(ps):  # el año, partido en la línea de debajo de su fecha
@@ -367,7 +367,7 @@ def _tabla(secciones: list[Seccion]) -> Tabla | None:
     celdas = [Celda(c.x0, c.x1, c.texto, c.nombre) for c in secciones[0].celdas]
     de_dinero = [k for k, c in enumerate(celdas) if c.nombre in _DE_DINERO]
     fechas = [k for k, c in enumerate(celdas) if c.nombre in _DE_FECHA]
-    primero = min(celdas[k].x0 for k in de_dinero if k not in fechas or celdas[k].nombre not in ("valor", "value"))
+    primero = min((celdas[k].x0 for k in de_dinero if k not in fechas), default=min(celdas[k].x0 for k in de_dinero))  # «Valor» puede ser la fecha
     lineas = [[p._replace(x0=p.x0 - s.corre, x1=p.x1 - s.corre) for p in ln.palabras] for s in secciones for ln in s.lineas]
     for entero in (False, True):  # hay monedas sin céntimos
         trozos = [t for ps in lineas for t in _sueltos(ps, entero) if not entero or t.x1 > primero]
@@ -412,6 +412,11 @@ def _tabla(secciones: list[Seccion]) -> Tabla | None:
     return Tabla(celdas, dinero, fechas, textos, entero)
 
 
+def _forma(t: Trozo) -> str:
+    """«12/03/2026» y «1/4/2026» son «0/0/0»."""
+    return re.sub(r"\d+", "0", re.sub(r"[^\W\d]+", "a", t.texto))
+
+
 def _con_su_fecha(lineas: list[Linea]) -> list[Linea]:
     """La fecha escrita como título de los movimientos de ese día, o en la línea de debajo de cada uno, pasa a la línea del importe:
     a su izquierda, fuera del papel y todas en el mismo sitio, para que no pise el concepto."""
@@ -421,27 +426,30 @@ def _con_su_fecha(lineas: list[Linea]) -> list[Linea]:
     fechas = [_fechas(ln.palabras) for ln in lineas]
     con_dinero = [i for i, ln in enumerate(lineas) if _sueltos(ln.palabras, False) and not _es_resumen(ln.texto)]
     # una fecha que no va delante («Compra 12/03 Cine») es parte del concepto
-    pagos = [i for i in con_dinero if not fechas[i] or fechas[i][0].desde]
-    if 2 * len(pagos) <= len(con_dinero):
+    if 2 * sum(not fechas[i] or bool(fechas[i][0].desde) for i in con_dinero) <= len(con_dinero):
         return lineas
-    debajo = [i for i in pagos if i + 1 < len(lineas) and lineas[i + 1].pagina == lineas[i].pagina and fechas[i + 1] and not fechas[i + 1][0].desde
-              and not _sueltos(lineas[i + 1].palabras, False)]
-    if len(debajo) > 1 and len(debajo) >= 0.8 * len(pagos):
+    debajo = {i: j for i, sig in pairwise([*con_dinero, len(lineas)]) if (j := next((j for j in range(i + 1, min(i + 4, sig)) if fechas[j] and not fechas[j][0].desde), 0))}
+    if len(debajo) > 1 and len(debajo) >= 0.8 * len(con_dinero):
+        if any(i > min(debajo) and i not in debajo for i in con_dinero):  # tomaría la fecha de otro
+            return lineas
         out = list(lineas)
-        for i in debajo:
-            n = fechas[i + 1][0].hasta
-            out[i], out[i + 1] = con_fecha(lineas[i], lineas[i + 1].palabras[:n]), lineas[i + 1]._replace(palabras=lineas[i + 1].palabras[n:])
+        for i, j in debajo.items():
+            n = fechas[j][0].hasta
+            out[i], out[j] = con_fecha(lineas[i], lineas[j].palabras[:n]), lineas[j]._replace(palabras=lineas[j].palabras[n:])
         return [ln for ln in out if ln.palabras]
     # «Sábado, 28 de noviembre de 2026»: la fecha y, como mucho, el día de la semana
     titulos = {i for i, f in enumerate(fechas) if len(f) == 1 and f[0].desde <= 1 and f[0].hasta == len(lineas[i].palabras)}
     if len(titulos) < 2:
         return lineas
+    # y los que llevan algo detrás: «Viernes, 27 de noviembre de 2026 (2 movimientos)»
+    como = {(_forma(fechas[i][0]), round(lineas[i].palabras[0].x0)) for i in titulos}
+    titulos |= {i for i, f in enumerate(fechas) if f and f[0].desde <= 1 and i not in con_dinero and (_forma(f[0]), round(lineas[i].palabras[0].x0)) in como}
     out, dia = [], []
     for i, ln in enumerate(lineas):
         if i in titulos:
-            dia = ln.palabras[fechas[i][0].desde:]
+            dia = ln.palabras[fechas[i][0].desde:fechas[i][0].hasta]
         else:
-            out.append(con_fecha(ln, dia) if dia and i in pagos else ln)
+            out.append(con_fecha(ln, dia) if dia and i in con_dinero else ln)
     return out
 
 
@@ -499,7 +507,7 @@ def _sin_cabecera(lineas: list[Linea]) -> tuple[Tabla, Seccion] | None:
         celdas.append(Celda(min(t.x0 for t in p), max(t.x1 for t in p), ""))
         dinero.append((celdas[-1].x0, celdas[-1].x1, len(celdas) - 1))
     fechas = [0]
-    for p in _pilas([t for _ln, f, _i in buenas for t in f[1:]]):  # la fecha valor: otra columna de fechas, alineada
+    for p in _pilas([t for _ln, f, _i in buenas for t in f[1:] if _forma(t) == _forma(f[0])]):  # la fecha valor: otra columna de fechas, alineada y escrita igual
         if len(p) >= 0.9 * len(buenas) and max(t.x0 for t in p) - min(t.x0 for t in p) < alto:
             celdas.append(Celda(min(t.x0 for t in p), max(t.x1 for t in p), ""))
             fechas.append(len(celdas) - 1)
@@ -544,7 +552,7 @@ def _es_resumen(texto: str, clave: set[str] | None = _TOTAL) -> bool:
 
 
 def _suma(v: str) -> int:
-    return int(re.sub(r"\D", "", v) or 0)
+    return int(re.sub(r"\D", "", v)[:18] or 0)
 
 
 def _mes_exacto(p: str) -> bool:
@@ -690,6 +698,11 @@ def _movimientos(tabla: Tabla, secciones: list[Seccion]) -> list[_Mov]:
             reparte_espera(None)
             movs.append(_Mov(dinero, [ln], [(orden, textos)], n))
             abierto, anterior, dentro = None, None, False
+        elif (dinero and texto and dia and dentro and not lejos and cerrada != n and plano.split(" ")[0] not in _SALDO
+              and not any(_suma(v) == _suma(movs[-1].celdas.get(k, "")) for k, v in dinero.items() if movs)):
+            # otro saldo y ningún importe que se entienda: que se vea como fila incompleta. Si es el mismo, es un «suma y sigue»
+            movs.append(nuevo({dia_col: dia} | dinero, ln, reparte_espera(ln), n))
+            abierto, anterior = None, (n, ln)
         elif texto and not dinero:
             sangrado = tabla.borde is None or x is None or abs(x - tabla.borde) <= 3 * ln.alto
             if lejos or cambia and not nueva_seccion or not sangrado:
@@ -716,10 +729,10 @@ _CON_ANIO = re.compile(r"\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}[./-]\d{1,2}[./-](
 _MES_Y_ANIO = re.compile(r"([^\W\d]{3,10})\.?(?: del?| of)?[ ,/-]{1,2}(20\d\d)\b")
 
 
-def _fechas_enteras(texto: str) -> list[date]:
+def _fechas_enteras(texto: str, ordenes: tuple[str, ...] = ("dmy", "mdy")) -> list[date]:
     """Las fechas con año de una línea, todas en el mismo orden: «05/01/2026 - 05/31/2026» es mayo."""
     mejor: list[date] = []
-    for orden in ("dmy", "mdy"):
+    for orden in ordenes:
         out = []
         for m in _CON_ANIO.finditer(texto):
             try:
@@ -730,17 +743,22 @@ def _fechas_enteras(texto: str) -> list[date]:
     return mejor
 
 
-def _periodo(lineas: list[Linea]) -> list[tuple[date, date]]:
-    """De cuándo a cuándo puede ir el extracto, de lo más claro a lo menos: dos fechas en una línea, un mes con su año o la última fecha escrita."""
+def _periodo(lineas: list[Linea]) -> list[tuple[tuple[date, date], tuple[date, date]]]:
+    """De cuándo a cuándo puede ir el extracto, de lo más claro a lo menos: dos fechas en una línea, un mes con su año o la última fecha escrita.
+    Cada periodo, leído con el día delante y con el mes delante: «01/03/2026 - 02/04/2026» puede ser marzo o enero."""
     textos = [ln.texto for ln in lineas]
     fechas = [_fechas_enteras(t) for t in textos]
-    out = [(f[0], f[1]) for f in fechas if len(f) == 2 and 1 <= (f[1] - f[0]).days <= 400]
+    dobles = []
+    for t, f in zip(textos, fechas, strict=True):
+        if len(f) == 2 and (valen := [(g[0], g[1]) if len(g) == 2 and 1 <= (g[1] - g[0]).days <= 400 else None for g in (_fechas_enteras(t, ("dmy",)), _fechas_enteras(t, ("mdy",)))]) != [None, None]:
+            dobles.append((valen[0] or valen[1], valen[1] or valen[0]))
+    out = []
     for t in textos:
         if (m := _MES_Y_ANIO.search(t)) and (mes := _mes_o_nada(m[1])):
             out.append((date(int(m[2]), mes, 1), date(int(m[2]) + mes // 12, mes % 12 + 1, 1) - timedelta(days=1)))
     if pasadas := [d for f in fechas for d in f if d <= date.today() + timedelta(days=7)]:
         out.append((max(pasadas) - timedelta(days=60), max(pasadas)))
-    return out
+    return dobles + [(p, p) for p in out]
 
 
 def _supuesto(dias: list[tuple[str, str]]) -> tuple[date, date]:
@@ -784,16 +802,17 @@ def _pon_anio(filas: list[list[str]], columnas: list[int], antes: list[Linea]) -
             out.append(mejor[1:])
         return lejos, out
 
-    supuestos = [_supuesto([d for _f, _k, d in cortas])]
+    supuesto = _supuesto([d for _f, _k, d in cortas])
+    supuestos = [(supuesto, supuesto)]
     for periodos in (_periodo(antes), supuestos):
-        for desde, hasta in periodos:
-            dmy, mdy = completa("dmy", desde, hasta), completa("mdy", desde, hasta)
+        for con_dia, con_mes in periodos:
+            dmy, mdy = completa("dmy", *con_dia), completa("mdy", *con_mes)
             lejos, puestas = min(dmy, mdy, key=lambda c: c[0])
             if lejos <= 45 * len(cortas):
                 dudosa = dmy[0] == mdy[0] and dmy[1] != mdy[1]
                 for (f, k, _d), nueva in zip(cortas, puestas, strict=True):
                     f[k] = nueva[dudosa]
-                return hasta.year if periodos is supuestos else 0
+                return supuesto[1].year if periodos is supuestos else 0
     raise ParseError(_("fecha con formato no reconocido"))
 
 
@@ -821,7 +840,7 @@ def _saldos(lineas: list[Linea]) -> list[tuple[str, str]]:
             if not suyos:
                 continue
             v = suyos[-1].texto  # con cargos y abonos en la misma línea, el saldo es el último
-            if re.search(r"debiteur|deudor|debit\b|soll", texto[a:sigue]) and not re.search(r"-|\u2212|D", v):
+            if re.search(r"debiteur|deudor|debit\b|soll", texto[a:sigue]) and not _con_signo(v):
                 v = f"-{v}"
             if isinstance(lista, date):
                 dias.append((lista, v))
@@ -833,7 +852,7 @@ def _saldos(lineas: list[Linea]) -> list[tuple[str, str]]:
         cierran = cierran or [v for d, v in dias if d == ultimo]
     if not abren and not cierran:
         return []
-    return list(product(dict.fromkeys(abren or [""]), dict.fromkeys(cierran or [""])))[:200]
+    return list(islice(product(dict.fromkeys(abren or [""]), dict.fromkeys(cierran or [""])), 200))
 
 
 # ---------- todo junto ----------

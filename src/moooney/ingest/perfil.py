@@ -251,15 +251,26 @@ def descuadres(movs: list[tuple[float, float | None]]) -> int:
 
     Si todos los movimientos (importe, saldo) llevan el suyo no depende del orden de las filas: cada banco las pone a su manera. Hay
     bancos que solo lo dan al acabar el día: entonces se suma lo que hay de uno al siguiente, y el orden es el del fichero o su contrario.
+    De un saldo se tiene que poder llegar a todos los demás: unos que solo casan entre ellos («1000 a 990» y «990 a 1000») son otro trozo.
     """
     def mal(filas: list[tuple[float, float | None]]) -> int:
         tramos, suma = [], 0
         for i, s in filas:
             suma += round(i * 100)
             if s is not None:
-                tramos.append((suma, round(s * 100)))
+                tramos.append((round(s * 100) - suma, round(s * 100)))
                 suma = 0
-        return max(0, sum((Counter(s - i for i, s in tramos) - Counter(s for _, s in tramos)).values()) - 1)
+        trozo: dict[int, int] = {}  # cada saldo, con otro de su mismo trozo
+
+        def raiz(x: int) -> int:
+            while trozo.setdefault(x, x) != x:
+                trozo[x] = x = trozo[trozo[x]]
+            return x
+
+        for a, b in tramos:
+            trozo[raiz(a)] = raiz(b)
+        empiezan = Counter(raiz(s) for s in (Counter(a for a, _ in tramos) - Counter(b for _, b in tramos)).elements())
+        return max(0, sum(max(1, empiezan[r]) for r in {raiz(a) for a, _ in tramos}) - 1)
 
     return min(mal(movs), mal(movs[::-1])) if any(s is None for _, s in movs) else mal(movs)
 
@@ -327,7 +338,12 @@ def propone(filas: list[tuple], moneda: str = "") -> tuple[Perfil, list[str]]:
         return perfil, dudas
     if "saldo" in columnas:
         try:
-            malo = comprueba(aplica(filas, perfil, "x").movs)["descuadres"]
+            leido = aplica(filas, perfil, "x")
+            malo = comprueba(leido.movs)["descuadres"]
+            if not malo and getattr(filas, "tarjeta", False) and "importe" in columnas and "sentido" not in columnas and fmean(m["amount"] < 0 for m in leido.movs) < 0.5:
+                de_tarjeta = perfil.model_copy(update={"tarjeta": True, "invertir": True})  # su saldo es lo que se debe: comprar lo sube
+                if not comprueba(aplica(filas, de_tarjeta, "x").movs)["descuadres"]:
+                    return de_tarjeta, dudas
             otros = [perfil.model_copy(update={"invertir": True})] if "sentido" not in columnas else []
             if "comision" in columnas:  # hay bancos que ya la llevan descontada en el importe
                 otros.append(perfil.model_copy(update={"columnas": {k: i for k, i in columnas.items() if k != "comision"}}))
@@ -463,6 +479,10 @@ def aplica(filas: list[tuple], perfil: Perfil, cuenta: str = "", hoja: str = "")
     except ParseError:
         extremos = []  # sin ellos no se da por comprobado
     if perfil.tarjeta:  # lo que se debe: comprar lo sube
+        pares = [(m["amount"], m["balance"]) for m in movs]
+        if descuadres(pares) and not descuadres([(i, None if s is None else -s) for i, s in pares]):
+            for m in movs:
+                m["balance"] = None if m["balance"] is None else -m["balance"]
         extremos += [tuple(None if x is None else -x for x in par) for par in extremos]
     return InspectResult(sheet_name=hoja, header_row=inicio, bank=perfil.banco or "otro banco", account_found=not perfil.cuenta,
                          mapping={k: (perfil.cabecera[i] if i < len(perfil.cabecera) else f"columna {i + 1}") for k, i in col.items()},
@@ -520,7 +540,8 @@ def comprueba_pdf(leido: InspectResult) -> dict:
         r["con_saldo"] = 2  # el inicial y el final
     sin = 0 if cuadra and abren and cierran else cuantos + (tramos[0][2] - 1 if tramos and not (cuadra and abren) else 0)
     # con solo el inicial y el final, lo que se debe en una tarjeta cuadra igual que lo que hay en una cuenta: que lo diga una persona
-    al_reves = not tramos and "importe" in leido.mapping and (leido.quiza_tarjeta or r["ingresos"] and sum(m["amount"] < 0 for m in movs) * 2 < len(movs))
+    pocos_gastos = sum(m["amount"] < 0 for m in movs) * 2 < len(movs)
+    al_reves = "importe" in leido.mapping and (leido.quiza_tarjeta and (pocos_gastos or not tramos) or not tramos and r["ingresos"] and pocos_gastos)
     return r | {"sin_comprobar": sin, "al_reves": bool(al_reves), "seguro": r["con_saldo"] > 1 and not (r["descuadres"] or sin or al_reves or leido.incompletas or leido.fuera or leido.falta_anio)}
 
 

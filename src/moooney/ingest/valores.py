@@ -144,7 +144,7 @@ def una_moneda(escritas: set[str | None], elegida: str = "") -> str | None:
     return next(iter(posibles), None)
 
 
-_NEGATIVO = re.compile(r"(?i)(?<=\d)(?:DR|DB|D|S)\.?$")  # debe, debit, Soll
+_NEGATIVO = re.compile(r"(?i)(?<=[\d)])(?:DR|DB|D|S)\.?$")  # debe, debit, Soll
 _POSITIVO = re.compile(r"(?i)(?<=\d)(?:CR|C|H)\.?$")  # haber, credit, Haben
 
 
@@ -159,10 +159,10 @@ def _limpio(valor: object) -> tuple[str, int]:
     elif m := _POSITIVO.search(s):
         s = s[:m.start()]
     if re.fullmatch(r"\(.+\)", s):
-        s, signo = s[1:-1], -signo
+        s, signo = s[1:-1], -1  # «(10,00) DR» lo dice dos veces: no se anulan
     if s[:1] in "+-" or s[-1:] in "+-":
         if "-" in (s[:1], s[-1:]):
-            signo = -signo
+            signo = -1
         s = s.strip("+-")
     return re.sub(r"['’]", "", s), signo
 
@@ -182,7 +182,10 @@ def lee_importe(valor: object, decimal: str) -> float:
     india = r"|\d{1,2}(?:,\d{2})+,\d{3}" if miles == "," else ""
     if not re.fullmatch(rf"(?:\d+|\d{{1,3}}(?:{re.escape(miles)}\d{{3}})+{india})?(?:{re.escape(decimal)}\d*)?", s) or not re.search(r"\d", s):
         raise ParseError(_("no entiendo el importe"))
-    return round(signo * float(s.replace(miles, "").replace(decimal, ".")), 2)
+    n = float(s.replace(miles, "").replace(decimal, "."))
+    if n > 1e12:
+        raise ParseError(_("importe no válido"))
+    return round(signo * n, 2)
 
 
 def es_importe(valor: object) -> bool:
