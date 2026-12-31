@@ -21,7 +21,7 @@ TARGET_COLUMNS = ["date", "value_date", "concept", "amount", "balance"]
 OPTIONAL_COLUMNS = ["operation", "currency"]  # currency: solo para reconocer la cabecera
 
 
-DE_SERIE = Path(__file__).resolve().parent / "defecto"  # enlaces a config/, que en el paquete son copias
+DE_SERIE = Path(__file__).resolve().parent / "defecto"  # copias de config/ (una prueba avisa si se separan)
 COPIADO = ".de-serie.json"  # huella de cada fichero tal como se copió
 
 

@@ -15,8 +15,6 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE ./
 RUN uv sync --frozen --no-install-project --no-dev
 
-# config/ también: el paquete lleva dentro la configuración de serie (src/moooney/defecto).
-COPY config ./config
 COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
