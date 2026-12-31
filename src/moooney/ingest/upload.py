@@ -20,9 +20,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from moooney.idioma import _
-from moooney.ingest.detect import EXCEL_SUFFIXES, list_excel_files, sha256_file
+from moooney.ingest.detect import (
+    EXCEL_SUFFIXES,
+    MAX_BYTES,
+    MAX_UNZIPPED,
+    list_excel_files,
+    sha256_file,
+)
 
-MAX_BYTES = 20 * 1024 * 1024  # un extracto de varios años ocupa bastante menos
 # Firmas de los formatos: .xlsx es un zip, .xls un documento OLE.
 MAGIC = {".xlsx": (b"PK\x03\x04",), ".xls": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", b"PK\x03\x04"), ".pdf": (b"%PDF-",)}
 BINARIOS = (b"PK\x03\x04", b"\xd0\xcf\x11\xe0", b"%PDF-")
@@ -51,9 +56,6 @@ def safe_name(filename: str) -> str:
     stem, suffix = (stem, dot + ext.lower()) if dot else (name, "")
     stem = UNSAFE.sub("_", stem).strip(" ._") or "extracto"
     return stem[:100] + suffix
-
-
-MAX_UNZIPPED = 200 * 1024 * 1024  # un extracto real descomprimido no llega ni a unos pocos MB
 
 
 def _xlsx_sano(content: bytes) -> bool:

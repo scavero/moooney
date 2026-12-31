@@ -36,8 +36,9 @@ def app_con_clave(tmp_path, monkeypatch):
     return create_app(build_demo(tmp_path / "demo", source_config=REPO_CONFIG, months=3))
 
 
-def test_login_se_bloquea_tras_cinco_fallos(app_con_clave):
-    with TestClient(app_con_clave, follow_redirects=False) as c:
+def test_login_se_bloquea_tras_cinco_fallos(app_con_clave, monkeypatch):
+    monkeypatch.setenv("MOOONEY_TRUSTED_PROXIES", "10.0.0.1")
+    with TestClient(app_con_clave, follow_redirects=False, client=("10.0.0.1", 5)) as c:
         for _ in range(5):
             assert c.post("/login", data={"user": "ana", "password": "mal"}).status_code == 401
         r = c.post("/login", data={"user": "ana", "password": "clave-de-prueba"})
@@ -77,7 +78,8 @@ def test_cuenta_aparte_para_un_agente(tmp_path, monkeypatch):
         assert c.post("/login", data={"user": "agente", "password": "clave-del-agente"}).status_code == 303
         assert c.get("/transactions").status_code == 200
         cookie = c.cookies[auth.COOKIE]
-    monkeypatch.delenv("MOOONEY_AGENT_USER")  # al retirarla, su sesión deja de valer
+    monkeypatch.delenv("MOOONEY_AGENT_USER")
+    monkeypatch.delenv("MOOONEY_AGENT_PASSWORD")  # al retirarla, su sesión deja de valer
     with TestClient(create_app(settings), follow_redirects=False, cookies={auth.COOKIE: cookie}) as c:
         assert c.get("/transactions").status_code == 303
 

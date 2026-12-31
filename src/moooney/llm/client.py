@@ -175,7 +175,8 @@ def load_llm_settings(path: Path | None = None) -> LLMSettings:
 
 
 def offline_enabled() -> bool:
-    return os.environ.get(OFFLINE_ENV) == "1"
+    """Puesto a lo que sea menos a «no»: con «true» no cortaba nada, y sin avisar."""
+    return os.environ.get(OFFLINE_ENV, "").strip().lower() not in ("", "0", "false", "no", "off")
 
 
 class CallRecorder:

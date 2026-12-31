@@ -101,8 +101,11 @@ def operation_type(concept: str) -> str | None:
     return None
 
 
+MAX_CONCEPTO = 500  # ningún banco escribe tanto; con 100.000 caracteres, las expresiones de aquí tardaban minutos y paraban la web
+
+
 def _upper_sin_acentos(texto: str) -> str:
-    nfkd = unicodedata.normalize("NFKD", texto.upper())
+    nfkd = unicodedata.normalize("NFKD", texto[:MAX_CONCEPTO].upper())
     return "".join(c for c in nfkd if not unicodedata.combining(c))
 
 

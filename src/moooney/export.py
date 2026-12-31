@@ -6,7 +6,9 @@ UTF-8 con BOM. Misma selección de filtros que la página de movimientos.
 
 import csv
 import io
+import re
 import sqlite3
+import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -59,7 +61,8 @@ def export_filename(*, month: str | None = None, category: str | None = None, mo
     if month:
         partes.append(month)
     if category:
-        partes.append(category.lower().replace(" ", "-"))
+        # va en una cabecera, que solo admite latin-1 y ni un salto de línea
+        partes.append(re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", category.lower()).encode("ascii", "ignore").decode()).strip("-") or "categoria")
     return "-".join(partes) + ".csv"
 
 

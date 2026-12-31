@@ -154,6 +154,9 @@
     {% elif demo_mode %}
     <div class="demo-bar"><span>{{ _('<strong>Datos de demostración.</strong> Dos años de movimientos inventados; nada sale de tu equipo.') }}</span><span class="demo-enlaces">{% include "partials/otro_idioma.html" %}<a href="/pipeline">{{ _('Importar mis movimientos') }}</a></span></div>
     {% endif %}
+    {% if sin_clave(request) %}
+    <div class="notice warn">{{ _('<strong>Se puede entrar desde tu red y sin contraseña.</strong> Pon <code>MOOONEY_USER</code> y <code>MOOONEY_PASSWORD</code> en <code>{fichero}</code> y reinicia moooney.', fichero=fichero_env) }}</div>
+    {% endif %}
     <div class="page">
     {% if section_tabs %}
     <nav class="section-tabs" id="section-tabs" aria-label="{{ rotula(section) }}">

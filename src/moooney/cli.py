@@ -1,5 +1,6 @@
 """CLI de moooney: ingesta, categorización, enriquecimiento y revisión."""
 
+import contextlib
 import os
 from pathlib import Path
 
@@ -108,7 +109,18 @@ def _pct(valor: float, decimales: int = 0) -> str:
     return f"{valor:.{decimales}f} %" if idioma.actual() == idioma.CASTELLANO else idioma.por_ciento(valor, decimales)
 
 
+def _solo_para_ti(settings: Settings) -> None:
+    """La base y las copias, solo para el usuario que ejecuta moooney; lo nuevo ya lo hace `umask`. En Windows no cambia nada."""
+    for s in espacios.todos(settings).values():
+        db = s.paths.db_path
+        for path, modo in ((db, 0o600), (db.with_name(db.name + "-wal"), 0o600), (db.with_name(db.name + "-shm"), 0o600),
+                           (s.paths.backups_dir, 0o700), (s.paths.clean_dir, 0o700)):
+            with contextlib.suppress(OSError):  # no existe, o es de otro usuario o de un disco sin permisos
+                path.chmod(modo)
+
+
 def _settings(config: Path | None) -> Settings:
+    os.umask(0o077)  # aquí, y no al arrancar: la web pública que genera `snapshot` sí tiene que poder leerse
     try:
         settings = load_settings(config)
     except FileNotFoundError as e:
@@ -116,6 +128,7 @@ def _settings(config: Path | None) -> Settings:
         raise typer.Exit(code=1) from None
     # Claves: variable de entorno > data/.env (guardado desde la web) > ./.env
     envfile.load_env_files(settings.paths.db_path.parent)
+    _solo_para_ti(settings)
     if _moneda:
         abiertas = espacios.todos(settings)
         if (clave := espacios.busca(settings, _moneda)) is None:
@@ -1083,6 +1096,7 @@ def web(
     open_browser: bool = typer.Option(True, "--open/--no-open", help=N_("Abre el navegador al arrancar.")),
     reload: bool = typer.Option(False, "--reload", help=N_("Recarga automática (desarrollo).")),
     demo: bool = typer.Option(False, "--demo", help=N_("Fuerza los datos de demostración aunque haya datos reales.")),
+    sin_clave: bool = typer.Option(False, "--sin-clave", help=N_("Permite --host en la red sin usuario ni contraseña: cualquiera que llegue podrá verlo todo.")),
     config: Path = CONFIG_OPTION,
 ) -> None:
     import threading
@@ -1090,8 +1104,17 @@ def web(
 
     import uvicorn
 
+    from moooney.web import auth
     from moooney.web.app import create_app
 
+    _settings(config)
+    # en un contenedor se escucha en todas y quien abre el puerto es Docker: ahí no se sabe, y lo avisa la propia página
+    en_red = host not in ("127.0.0.1", "localhost", "::1") and not Path("/.dockerenv").exists()
+    falta = auth.incompleto()
+    if falta or en_red and not sin_clave and not auth.accounts() and not auth.proxy_auth_on():
+        motivo = falta or _("con --host {host} entraría cualquiera de tu red. Pon MOOONEY_USER y MOOONEY_PASSWORD, o añade --sin-clave si es lo que quieres", host=host)
+        console.print(f"[red]{_('No arranco: {motivo}', motivo=motivo)}[/red]")
+        raise typer.Exit(code=1)
     if config is not None:
         os.environ["MOOONEY_CONFIG"] = str(config)
     url = f"http://{host}:{port}/"
@@ -1109,8 +1132,7 @@ def web(
         uvicorn.run("moooney.web.app:app_from_env", host=host, port=port, reload=True, factory=True, proxy_headers=False)
     else:
         web_app = create_app(config, force_demo=demo)
-        # en un contenedor se escucha en todas y quien abre el puerto es Docker: ahí no se sabe
-        web_app.state.moooney.en_red = host not in ("127.0.0.1", "localhost", "::1") and not Path("/.dockerenv").exists()
+        web_app.state.moooney.en_red = en_red
         uvicorn.run(web_app, host=host, port=port, proxy_headers=False)
 
 
@@ -1142,7 +1164,7 @@ def demo(
     console.print(_("[green]demo generada[/green] en {carpeta} · config: {fichero}", carpeta=target, fichero=settings_path))
     console.print(f"{_('pruébala con:')} [bold]{'uv run ' if raiz() == Path() else ''}moooney web --config {settings_path}[/bold]")
     if serve:
-        web(host="127.0.0.1", port=port, open_browser=open_browser, reload=False, config=settings_path)
+        web(host="127.0.0.1", port=port, open_browser=open_browser, reload=False, demo=True, sin_clave=False, config=settings_path)
 
 
 @app.command(help=N_("Exporta los movimientos categorizados a CSV (separador ;, UTF-8 con BOM, para Excel)."))

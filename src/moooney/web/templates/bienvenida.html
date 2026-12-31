@@ -4,9 +4,6 @@
 {% block content %}
 <div class="bienvenida">
   <div class="topbar"><h1>{{ _('Empieza con un extracto') }}</h1><div class="idiomas">{% include "partials/otro_idioma.html" %}</div></div>
-  {% if sin_clave %}
-  <div class="notice warn">{{ _('<strong>Se puede entrar desde tu red y sin contraseña.</strong> Antes de subir nada, pon <code>MOOONEY_USER</code> y <code>MOOONEY_PASSWORD</code> en <code>{fichero}</code> y reinicia moooney.', fichero=env_path) }}</div>
-  {% endif %}
   <p>{{ _('Descarga tus movimientos en la web de tu banco y súbelos tal cual.') }}</p>
   {% include "partials/subir.html" %}
   <div id="job-panel"></div>

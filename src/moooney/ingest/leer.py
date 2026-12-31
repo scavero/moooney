@@ -9,19 +9,40 @@ Si no, HeaderError: hay que enseñárselo a moooney en «Importar».
 """
 
 import hashlib
+import io
 import sqlite3
+import zipfile
 from pathlib import Path
 
 from moooney.config import ParserSettings
 from moooney.idioma import _
 from moooney.ingest import perfil as perfiles
+from moooney.ingest.detect import MAX_BYTES, MAX_UNZIPPED
 from moooney.ingest.formatos import lee_formato
 from moooney.ingest.parse_santander import HeaderError, InspectResult, ParseError, inspect_file
-from moooney.ingest.tablas import EXCEL_MAGIC, PDF_MAGIC, lee_tabla
+from moooney.ingest.tablas import EXCEL_MAGIC, PDF_MAGIC, ZIP_MAGIC, lee_tabla
+
+
+def _lee(path: Path) -> bytes:
+    with path.open("rb") as f:
+        content = f.read(MAX_BYTES + 1)
+    if len(content) > MAX_BYTES:
+        raise ParseError(_("ocupa más de {n} MB", n=MAX_BYTES // (1024 * 1024)))
+    return content
+
+
+def _descomprimido(content: bytes) -> int:
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as z:
+            return sum(i.file_size for i in z.infolist())
+    except zipfile.BadZipFile:
+        return 0  # que está dañado lo dice quien lo lee
 
 
 def leer_extracto(origen: Path | bytes, bancos: list[ParserSettings], conn: sqlite3.Connection | None) -> InspectResult:
-    content = origen if isinstance(origen, bytes) else origen.read_bytes()
+    content = origen if isinstance(origen, bytes) else _lee(origen)
+    if content.startswith(ZIP_MAGIC) and _descomprimido(content) > MAX_UNZIPPED:
+        raise ParseError(_("la hoja es demasiado grande para ser un extracto"))
     if conn is not None and (p := perfiles.del_fichero(conn, hashlib.sha256(content).hexdigest())):
         hoja, filas = lee_tabla(content)
         return perfiles.aplica(filas, p, hoja=hoja)

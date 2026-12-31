@@ -725,13 +725,11 @@ VE_DEMO = "moooney_demo"  # cookie: quien aún no tiene datos ha pedido ver la d
 LOGIN_MAX_FAILS = 5  # intentos fallidos por IP ...
 LOGIN_MAX_BYTES = 16 * 1024  # usuario, contraseña, código y a dónde volver
 LOGIN_WINDOW = 15 * 60  # ... en esta ventana (segundos); después, a esperar
+MAX_PETICION = 5 * MAX_BYTES  # todos los extractos de una subida; más grande se rechaza antes de leerla, que ya ocuparía disco
 
 
 def _client_ip(request: Request) -> str:
-    # la última dirección es la que añade el proxy; las anteriores las escribe quien llama, que con la primera se saltaría el límite
-    # shortcut: si el puerto de la web queda abierto sin proxy, se puede falsear entera (cerrar el puerto directo lo evita)
-    fwd = request.headers.get("x-forwarded-for", "")
-    return fwd.split(",")[-1].strip() or (request.client.host if request.client else "?")
+    return auth.origen(request.client.host if request.client else "?", request.headers.get("x-forwarded-for", ""))
 
 
 def _host_allowed(host: str) -> bool:
@@ -800,7 +798,7 @@ def _undo_toast(key: str, n: int) -> str:
     """El toast de una corrección con su botón «Deshacer»: vuelve a la página de movimientos de la
     clave con `undo=1`, que deshace la corrección y avisa. HTML escapado (el toast se pinta como HTML)."""
     hecho = ngettext("{comercio} corregido para {n} movimiento.", "{comercio} corregido para {n} movimientos.", n, comercio=html.escape(key))
-    return f'{hecho} <a href="/transactions?key={quote(key)}&amp;undo=1">{_("Deshacer")}</a>'
+    return cabecera(f'{hecho} <a href="/transactions?key={quote(key)}&amp;undo=1">{_("Deshacer")}</a>')
 
 
 def create_app(config_path: Path | None = None, *, force_demo: bool = False, snapshot: bool = False) -> FastAPI:
@@ -810,6 +808,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     # Claves: variable de entorno > data/.env (lo que se guarda en Ajustes) > ./.env
     env_path = envfile.data_env_path(settings.paths.db_path.parent)
     env_sources = envfile.load_env_files(settings.paths.db_path.parent)
+    if not snapshot and (falta := auth.incompleto()):
+        raise auth.AccesoIncompleto(_("El acceso está a medias y cualquiera podría entrar: {motivo}. Corrígelo en {fichero} o en el entorno.", motivo=falta, fichero=env_path.resolve()))
     state = AppState(settings=settings, paths=Paths(carpeta_config), jobs=JobRegistry(settings.paths.db_path), force_demo=force_demo,
                      env_sources=env_sources)
 
@@ -875,6 +875,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         # menos Sec-Fetch-Site) en los POST; sin ninguno es un cliente que no es un navegador.
         if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
             return Response("Petición de otro sitio rechazada", status_code=403, media_type="text/plain")
+        largo = request.headers.get("content-length", "0")
+        if "transfer-encoding" in request.headers or not largo.isdecimal() or int(largo) > MAX_PETICION:
+            return pagina_error(request, 413, _("Es demasiado grande"), _("Entre todos los ficheros pasan de {n} MB: súbelos por partes.", n=MAX_PETICION // 2**20), "demasiado grande")
         if not creds and not snapshot and not _host_allowed(request.headers.get("host", "")):
             # sin contraseña, un nombre de dominio ajeno apuntando a 127.0.0.1 (DNS rebinding) leería todo
             return Response("Host no permitido: pon MOOONEY_ALLOWED_HOSTS o usuario y contraseña",
@@ -884,15 +887,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             if not elige_moneda(request):
                 return pagina_error(request, 404, _("Esas cuentas no están"), _("No hay ninguna en esa moneda. Vuelve al Resumen."), "moneda")
             monedas.usa_la_de(active().settings.paths.db_path)  # aquí y no en `get_db`: lo que pone una dependencia no llega a la página
-        resp = await call_next(request)
-        resp.headers.setdefault("Content-Security-Policy", CSP)
-        resp.headers.setdefault("X-Frame-Options", "DENY")
-        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
-        resp.headers.setdefault("Referrer-Policy", "same-origin")
-        resp.headers["X-Moooney-Version"] = APP_VERSION  # la app abierta en el móvil se recarga sola tras un despliegue
-        if not request.url.path.startswith("/static/"):
-            resp.headers.setdefault("Cache-Control", "no-store")  # tras «Salir», el botón atrás enseñaba la última página
-        return resp
+        return await call_next(request)
 
     def pagina_error(request: Request, status: int, titulo: str, mensaje: str, detail, headers=None) -> Response:
         """El mismo fallo según quién pregunta: aviso emergente (HTMX), página con salida (navegador) o JSON (/api/ y programas)."""
@@ -914,6 +909,13 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     async def error_datos(request: Request, e: RequestValidationError) -> Response:
         return pagina_error(request, 422, _("Algo no es válido"), _("Falta algún dato o no tiene el formato que toca."), jsonable_encoder(e.errors()))
 
+    @app.exception_handler(OverflowError)
+    async def error_numero(request: Request, e: OverflowError) -> Response:
+        """Un identificador que no cabe en la base (más de 64 bits) no es de nada que exista."""
+        if "SQLite" not in str(e):
+            raise e
+        return await error_http(request, StarletteHTTPException(404))
+
     @app.exception_handler(Exception)
     async def error_interno(request: Request, e: Exception) -> Response:  # la traza va al registro igual que antes
         return pagina_error(request, 500, _("Algo ha fallado"), _("Es un error de moooney, no tuyo: el detalle está en el registro."), "Internal Server Error")
@@ -921,6 +923,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     if creds or proxy_auth:
         fallos: dict[str, list[float]] = {}
         fallos_lock = threading.Lock()
+        cerradas = auth.Cerradas(settings.paths.db_path.parent / auth.CERRADAS)
+        usados: dict[str, int] = {}  # {usuario: paso del último código aceptado}
 
         def bloqueado(ip: str, now: float) -> bool:
             with fallos_lock:
@@ -932,7 +936,8 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                 return len(recientes) >= LOGIN_MAX_FAILS
 
         def con_sesion(request: Request) -> bool:
-            return any(auth.valid_token(c, request.cookies.get(auth.COOKIE)) for c in creds)
+            token = request.cookies.get(auth.COOKIE)
+            return token not in cerradas and any(auth.valid_token(c, token) for c in creds)
 
         @app.middleware("http")
         async def require_login(request: Request, call_next):
@@ -971,18 +976,27 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                   next: Annotated[str, Form()] = "/", code: Annotated[str, Form()] = "") -> Response:
             totp = auth.totp_secret()
             ip, now = _client_ip(request), time.monotonic()
-            if bloqueado(ip, now):
+            cuenta = [c for c in creds if auth.check(c, user, password)]  # se prueban todas: no se filtra cuál existe
+            # quien ya sabe la contraseña no puede ir probando códigos desde muchas direcciones: esos fallos cuentan por cuenta
+            suya = f"código de {cuenta[0][0]}" if cuenta and totp else ip
+            if bloqueado(ip, now) or bloqueado(suya, now):
                 return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next),
                                                   "error": _("Demasiados intentos. Espera 15 minutos."), "user": user,
                                                   "totp": totp is not None}, status_code=429)
-            cuenta = [c for c in creds if auth.check(c, user, password)]  # se prueban todas: no se filtra cuál existe
-            if not cuenta or (totp and not auth.totp_ok(totp, code)):
-                with fallos_lock:
-                    fallos.setdefault(ip, []).append(now)
+            paso = auth.totp_ok(totp, code) if totp else None
+            with fallos_lock:
+                vale = bool(cuenta) and (not totp or paso is not None and paso > usados.get(cuenta[0][0], 0))
+                if vale and totp:
+                    usados[cuenta[0][0]] = paso
+                elif not vale:
+                    for quien in {ip, suya}:
+                        fallos.setdefault(quien, []).append(now)
+            if not vale:
                 return templates.TemplateResponse(request, "login.html", {"next": auth.safe_next(next), "error": True, "user": user,
                                                                           "totp": totp is not None}, status_code=401)
             with fallos_lock:
                 fallos.pop(ip, None)
+                fallos.pop(suya, None)
             resp = RedirectResponse(auth.safe_next(next), status_code=303)
             resp.set_cookie(auth.COOKIE, auth.make_token(cuenta[0]), max_age=auth.DAYS * 86400, httponly=True,
                             samesite="lax",
@@ -990,10 +1004,25 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
             return resp
 
         @app.post("/logout")
-        def logout() -> Response:
+        def logout(request: Request) -> Response:
+            if con_sesion(request):
+                cerradas.cierra(request.cookies[auth.COOKIE])
             resp = RedirectResponse("/login", status_code=303)
             resp.delete_cookie(auth.COOKIE)
             return resp
+
+    @app.middleware("http")
+    async def cabeceras(request: Request, call_next):
+        """La última que se añade es la de más afuera: también las lleva lo que contestan las otras sin llegar a la página."""
+        resp = await call_next(request)
+        resp.headers.setdefault("Content-Security-Policy", CSP)
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        resp.headers["X-Moooney-Version"] = APP_VERSION  # la app abierta en el móvil se recarga sola tras un despliegue
+        if not request.url.path.startswith("/static/"):
+            resp.headers.setdefault("Cache-Control", "no-store")  # tras «Salir», el botón atrás enseñaba la última página
+        return resp
 
     _demo_cache: dict[str, Active] = {}
     _vacias: dict[Path, tuple[float, bool]] = {}  # {base: (hasta cuándo vale, resultado)}
@@ -1053,7 +1082,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
 
     def sin_clave(request: Request) -> bool:
         """Se llega desde otros equipos y no pide contraseña. Por la dirección pedida, porque un contenedor siempre escucha en todas."""
-        if creds or proxy_auth:
+        if creds or proxy_auth or snapshot:
             return False
         nombre = (urlsplit(f"//{request.headers.get('host', '')}").hostname or "").lower()
         try:
@@ -1061,6 +1090,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
         except ValueError:
             local = nombre == "localhost" or nombre.endswith(".localhost")
         return state.en_red or not local
+
+    templates.env.globals["sin_clave"] = sin_clave
+    templates.env.globals["fichero_env"] = env_path.resolve()
 
     def deshacer(conn: sqlite3.Connection, key: str) -> None:
         a = active()
@@ -1228,7 +1260,7 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
     def dashboard(request: Request, conn: DB, month: str | None = None, period: str | None = None,
                   start: str | None = None, end: str | None = None, demo: int = 0):
         if active().demo and not state.force_demo and not (demo or request.query_params or request.cookies.get(VE_DEMO)):
-            return render(request, conn, "bienvenida.html", sin_clave=sin_clave(request), env_path=env_path.resolve(), carpeta=env_path.parent.resolve(),
+            return render(request, conn, "bienvenida.html", carpeta=env_path.parent.resolve(),
                           section_tabs=[], **sin_demo())
         if demo:
             resp = RedirectResponse("/", status_code=303)
@@ -1813,9 +1845,9 @@ def create_app(config_path: Path | None = None, *, force_demo: bool = False, sna
                 next_cache[key] = got
         return next_cache.get(key) or chat_next(conn)
 
-    @app.get("/chat/next", response_class=HTMLResponse)
+    @app.post("/chat/next", response_class=HTMLResponse)
     def chat_next_model(request: Request, conn: DB):
-        """Las sugerencias del modelo ligero; si no responde, se quedan las deterministas."""
+        """Las sugerencias del modelo ligero; si no responde, se quedan las deterministas. POST: otra web podía gastar el modelo con un enlace."""
         return templates.TemplateResponse(request, "partials/chat_next.html", {
             "followups": chat_next_for(conn, ask=True), **chat_ctx()})
 

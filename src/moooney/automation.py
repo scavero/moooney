@@ -31,8 +31,10 @@ def notify(que_pasa: str, texto: str = "", *, prioridad: str = "normal",
            transport: httpx.BaseTransport | None = None) -> bool:
     """Aviso a MOOONEY_NTFY_URL (tema de ntfy, o URL de Gotify con ?token=). False si no hay o falla.
     Título «MOOONEY_EQUIPO · Finanzas: que_pasa» (equipo por defecto «moooney»)."""
+    from moooney.llm.client import offline_enabled
+
     url = os.environ.get("MOOONEY_NTFY_URL", "").strip()
-    if not url:
+    if not url or offline_enabled():
         return False
     titulo = f"{os.environ.get('MOOONEY_EQUIPO', '').strip() or 'moooney'} · {_('Finanzas')}: {que_pasa}"
     nivel, emoji = PRIORIDADES[prioridad]

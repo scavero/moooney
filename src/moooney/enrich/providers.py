@@ -221,7 +221,7 @@ class GooglePlacesProvider(_HttpProvider):
         try:
             resp = self._http().post(
                 self.BASE, json={"textQuery": query, "languageCode": "es", "maxResultCount": 3},
-                headers=headers,
+                headers=headers, follow_redirects=False,  # la clave solo va a Google
             )
             resp.raise_for_status()
             data = resp.json()

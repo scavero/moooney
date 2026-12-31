@@ -140,6 +140,13 @@ def restore_backup(backup: Path, db_path: Path, dest_dir: Path) -> Path:
         dst = sqlite3.connect(db_path)
         try:
             src.backup(dst)
+            # sus disparadores y vistas no: en una copia de otra persona pueden cambiar los datos. Los de moooney se vuelven a poner
+            for tipo, nombre in dst.execute("SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view')").fetchall():
+                dst.execute(f'DROP {tipo} "{nombre.replace(chr(34), chr(34) * 2)}"')
+            dst.commit()
+            if repo.version(dst) == repo.ESQUEMA:  # de una anterior, lo hace `connect` al actualizarla
+                dst.row_factory = sqlite3.Row
+                repo._aplica_esquema(dst)
             if fijo:
                 dst.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
                 dst.executemany("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", fijo.items())
@@ -175,7 +182,7 @@ def encrypt_backup(backup: Path, dest_dir: Path, passphrase: str, *, keep: int =
     target = dest_dir / (backup.name + ".enc")
     tmp = target.with_suffix(".part")
     tmp.write_bytes(data)
-    check = tmp.with_suffix(".check")
+    check = backup.with_suffix(".check")  # descifrada, junto a la original: en `dest_dir`, que puede ser una nube, ni un momento
     try:
         decrypt_backup(tmp, check, passphrase)
         conn = sqlite3.connect(check)

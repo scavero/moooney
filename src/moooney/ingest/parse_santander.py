@@ -245,12 +245,18 @@ MAX_CELDAS = 20_000_000  # todas las filas de Excel con unas 20 columnas
 
 def _read_rows_xls(content: bytes, parser: ParserSettings) -> tuple[str, list[tuple]]:
     """Filas de un .xls antiguo con xlrd. Las celdas de fecha pasan a datetime, como en openpyxl."""
+    try:
+        return _filas_xls(content, parser)
+    except ParseError:
+        raise
+    except Exception as e:  # uno roto falla de muchas formas (XLRDError, struct.error, IndexError, AssertionError…)
+        raise ParseError(_("el .xls no se puede leer: {motivo}", motivo=e or type(e).__name__)) from None
+
+
+def _filas_xls(content: bytes, parser: ParserSettings) -> tuple[str, list[tuple]]:
     import xlrd
 
-    try:
-        wb = xlrd.open_workbook(file_contents=content, on_demand=True)
-    except xlrd.XLRDError as e:
-        raise ParseError(_("el .xls no se puede leer: {motivo}", motivo=e)) from None
+    wb = xlrd.open_workbook(file_contents=content, on_demand=True)
     try:
         names = wb.sheet_names()
         if parser.sheet and parser.sheet not in names:
@@ -294,7 +300,7 @@ def _read_rows(path: Path | bytes, parser: ParserSettings) -> tuple[str, list[tu
         ws = wb[sheet_name]
         rows, celdas = [], 0
         for row in ws.iter_rows(values_only=True):
-            celdas += len(row)  # openpyxl rellena los huecos: con una celda en la última columna de cada fila, 100 KB ocupan varios GB
+            celdas += len(row) or 20  # las filas que se salta el fichero llegan vacías: «r=2000000000» también llenaba la memoria. openpyxl rellena los huecos: con una celda en la última columna de cada fila, 100 KB ocupan varios GB
             if celdas > MAX_CELDAS:
                 raise ParseError(_("la hoja es demasiado grande para ser un extracto"))
             rows.append(row)

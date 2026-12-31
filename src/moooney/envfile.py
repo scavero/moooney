@@ -103,14 +103,22 @@ def _ensure_secret(path: Path, name: str) -> str:
         if actual:
             return actual
         value = secrets.token_hex(32)
-        save_env_value(path, name, value)
+        _guarda(path, name, value)
         return value
 
 
 def save_env_value(path: Path, name: str, value: str) -> None:
-    """Escribe o sustituye `name=value` en el fichero, conservando el resto de líneas."""
-    if any(c in value for c in "\r\n\0") or any(c in name for c in "\r\n\0="):
-        raise ValueError("el valor no puede llevar saltos de línea")  # colaría otra variable en el fichero
+    """Escribe o sustituye `name=value` en el fichero, conservando el resto de líneas. Con cerrojo: dos a la vez se pisaban el temporal."""
+    from moooney.db.lock import pipeline_lock
+
+    with pipeline_lock(path, poll=0.02):
+        _guarda(path, name, value)
+
+
+def _guarda(path: Path, name: str, value: str) -> None:
+    # colaría otra variable en el fichero. Con splitlines, que es como se lee: también parte por «\u2028» y otros raros
+    if any(len((x + ".").splitlines()) > 1 or "\0" in x for x in (name, value)) or "=" in name:
+        raise ValueError("el valor no puede llevar saltos de línea")
     lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else [CABECERA]
     nueva = f"{name}={value}"
     hecho = False
@@ -134,14 +142,17 @@ def _write_atomic(path: Path, lines: list[str]) -> None:
 
 def remove_env_value(path: Path, name: str) -> bool:
     """Quita la línea de `name`. Devuelve True si había algo que quitar."""
+    from moooney.db.lock import pipeline_lock
+
     if not path.is_file():
         return False
-    lines = path.read_text(encoding="utf-8").splitlines()
-    nuevas = [line for line in lines if not line.strip().startswith(f"{name}=")]
-    if len(nuevas) == len(lines):
-        return False
-    _write_atomic(path, nuevas)
-    return True
+    with pipeline_lock(path, poll=0.02):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        nuevas = [line for line in lines if not line.strip().startswith(f"{name}=")]
+        if len(nuevas) == len(lines):
+            return False
+        _write_atomic(path, nuevas)
+        return True
 
 
 def hint(value: str | None) -> str:
