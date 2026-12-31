@@ -308,6 +308,56 @@ def test_un_saldo_deudor_sin_signo_y_el_concepto_sin_titulo():
     assert [m["amount"] for m in r.movs] == [-4.2, 1850, -60.1] and c["seguro"]
 
 
+def _solo(filas: list[list[tuple]]) -> tuple[list[tuple], bool]:
+    _p, _d, leido, prueba = _lee(dibuja([[(40, 40, "Banco Inventado"), *((x, 80 + 14 * i, t) for i, f in enumerate(filas) for x, t in f)]]))
+    return [(m["date"], m["amount"], m["balance"], m["escrito"]) for m in leido.movs], prueba["seguro"]
+
+
+def test_el_saldo_y_la_fecha_valor_escritos_bajo_cada_movimiento_no_son_movimientos():
+    fichas = [("12 nov 2026", "Pan Falso", "-4,20", "Saldo: 995,80"), ("10 nov 2026", "Bizum Nadie", "50,00", "Saldo: 1.000,00"), ("09 nov 2026", "Luz Imaginaria", "-60,00", "Saldo: 950,00")]
+    movs, seguro = _solo([f for d, c, i, s in fichas for f in ([(40, d), (110, c), (550, f">{i}")], [(110, "Mandato XY12"), (550, f">{s}")], [(110, f"Fecha valor: {d}")])])
+    assert movs == [("2026-11-12", -4.2, 995.8, "Pan Falso Mandato XY12"), ("2026-11-10", 50.0, 1000.0, "Bizum Nadie Mandato XY12"),
+                    ("2026-11-09", -60.0, 950.0, "Luz Imaginaria Mandato XY12")]
+    assert seguro
+
+
+def test_la_fecha_puede_ser_el_titulo_de_los_movimientos_de_ese_dia():
+    movs, seguro = _solo([[(40, "Sábado, 28 de noviembre de 2026")], [(40, "Pan Falso"), (550, ">-4,20")], [(40, "Tarjeta 1234")], [(40, "Cine Nada"), (550, ">-9,00")],
+                          [(40, "Viernes, 27 de noviembre de 2026")], [(40, "Nómina Ficticia"), (550, ">1.500,00")]])
+    assert movs == [("2026-11-28", -4.2, None, "Pan Falso Tarjeta 1234"), ("2026-11-28", -9.0, None, "Cine Nada"), ("2026-11-27", 1500.0, None, "Nómina Ficticia")]
+    assert not seguro
+
+
+def test_la_fecha_puede_ir_en_la_linea_de_debajo():
+    movs, seguro = _solo([[(40, "Description"), (430, "Incoming"), (490, "Outgoing"), (530, "Amount")],
+                          [(40, "Paid Nowhere Cafe"), (510, ">-5.00"), (560, ">1,095.00")], [(40, "15 August 2026 - Card")],
+                          [(40, "Invented Salary"), (460, ">1,000.00"), (560, ">1,100.00")], [(40, "14 August 2026 - Transfer")],
+                          [(40, "Fake Energy"), (510, ">-20.00"), (560, ">100.00")], [(40, "3 August 2026 - Transfer")]])
+    assert [m[:3] for m in movs] == [("2026-08-15", -5.0, 1095.0), ("2026-08-14", 1000.0, 1100.0), ("2026-08-03", -20.0, 100.0)]
+    assert seguro
+
+
+def test_la_segunda_fecha_no_entra_en_el_concepto_aunque_no_se_conozca_su_titulo():
+    movs, seguro = _solo([[(40, "Zut"), (100, "Zat"), (380, "Zit"), (470, "Zot"), (530, "Saldo")], [(40, "02/07/2026"), (100, "Pan Falso"), (380, "04/07/2026"), (500, ">-5,00"), (560, ">95,00")],
+                          [(40, "03/07/2026"), (100, "Cine Nada"), (380, "03/07/2026"), (500, ">-10,00"), (560, ">85,00")], [(40, "05/07/2026"), (100, "Bizum"), (380, "05/07/2026"), (500, ">15,00"), (560, ">100,00")]])
+    assert movs == [("2026-07-02", -5.0, 95.0, "Pan Falso"), ("2026-07-03", -10.0, 85.0, "Cine Nada"), ("2026-07-05", 15.0, 100.0, "Bizum")]
+    assert seguro
+
+
+def test_en_una_tarjeta_vale_la_fecha_de_la_compra_y_no_la_de_apunte():
+    movs, _seguro = _solo([[(40, "Date of transaction"), (160, "Date posted"), (240, "Description"), (550, ">Amount")],
+                           [(40, "18 Oct 2026"), (160, "20 Oct 2026"), (240, "Fake Shop"), (550, ">-5.00")], [(40, "19 Oct 2026"), (160, "19 Oct 2026"), (240, "No Cafe"), (550, ">-6.00")]])
+    assert [m[0] for m in movs] == ["2026-10-18", "2026-10-19"]
+
+
+def test_un_titulo_con_barra_es_una_sola_columna_y_el_ancho_puede_cambiar_de_pagina():
+    def hoja(x: float, d: str) -> list[tuple]:
+        titulo = [(40, 80, "Fecha"), (x, 80, "Establecimiento / Concepto"), (x + 280, 80, "Referencia"), (550, 80, ">Importe")]
+        return [*titulo, *((a, 94 + 14 * i, t) for i in range(3) for a, t in ((40, f"0{i + 1}/{d}/2026"), (x, "Pago con tarjeta Pan Falso"), (x + 280, "7294919105"), (550, f">-{i + 1},00")))]
+    _p, _d, leido, _prueba = _lee(dibuja([hoja(110, "03"), hoja(95, "04")]))
+    assert [m["escrito"] for m in leido.movs] == ["Pago con tarjeta Pan Falso"] * 6
+
+
 def test_un_numero_del_concepto_no_se_pega_al_importe():
     [t] = tabla_pdf._importes([letras_pdf.Palabra(0, 10, 0, 8, "12"), letras_pdf.Palabra(16, 40, 0, 8, "345,00")])
     assert t.texto == "345,00"

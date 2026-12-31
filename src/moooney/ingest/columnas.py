@@ -8,9 +8,9 @@ from moooney.ingest.parse_santander import normalize_name
 
 _NOMBRES = {
     "fecha": """
-        fecha operación|fecha de operación|f.operación|f. operación|fecha contable|fecha movimiento|fecha oper.|f. oper.|fecha mov.|fecha|completed date|booking date
-        transaction date|trans date|tran date|posting date|posted date|date posted|date processed|run date|posted|book date|entry date|date|datetime|date operation|date de l'operation
-        date de comptabilisation|date comptable|date d'opération|buchungstag|buchungsdatum|buchung|belegdatum|datum
+        fecha operación|fecha de operación|fecha de transacción|fecha transacción|f.operación|f. operativa|f.oper|f.oper.|f.op.|f. op.|fecha op.|oper|oper.|f. operación|fecha contable|fecha movimiento|fecha oper.|f. oper.|fecha mov.|fecha|completed date|booking date
+        transaction date|date of transaction|trans date|tran date|posting date|posted date|date posted|date processed|run date|posted|book date|entry date|date|datetime|date operation|date de l'operation
+        date de comptabilisation|date comptable|date d'opération|buchungstag|bu-tag|buchungsdatum|buchung|belegdatum|datum
         data operazione|data contabile|data movimento|data mov.|data lançamento|data do movimento|data operació|eragiketa data|data
         boekdatum|transactiedatum|datum verrichting|uitvoeringsdatum
         data księgowania|data operacji|data transakcji|datum zaúčtování|datum provedení|datum transakce|dátum zaúčtovania|dátum transakcie
@@ -21,7 +21,7 @@ _NOMBRES = {
         bokföringsdag|bokföringsdatum|bokförd|bokförd dag|transaktionsdag|transaktionsdatum|bogføringsdato|bogført dato|bokføringsdato
         bokført dato|utført dato|dato|дата і час операції|дата і час|дата операції|işlem tarihi|tarih|started date|initial date|created""",
     "fecha_valor": """
-        fecha valor|f.valor|f. valor|value date|date valeur|date de valeur|valutadatum|wertstellung|data valuta|data valor|rentedatum
+        fecha valor|f.valor|f.val|f. val.|liq|liq.|f. valor|value date|date valeur|date de valeur|valutadatum|wertstellung|wert|data valuta|data valor|rentedatum
         data waluty|datum valuty|dátum valuty|datum valute|értéknap|data valutei|вальор|дата на вальор|valeur|ημερομηνία αξίας|arvopäivä
         maksupäivä|valutadag|valørdato|rentedato|balio data|valör|valuta""",
     "concepto": """
