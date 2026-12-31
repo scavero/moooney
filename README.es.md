@@ -135,14 +135,13 @@ cada comercio y te pregunta solo los que duda. Lo que corriges vale para siempre
 
 ## Empezar
 
-En un Mac con Intel, no sigas estos pasos: usa Docker, más abajo. Lo es si en el menú Apple → *Acerca de este Mac* pone «Intel».
-
-Si ya tienes [uv](https://docs.astral.sh/uv/), ponlo al día (`uv self update`, o tu gestor de paquetes) y ve al paso 4.
+En un Mac con Intel, haz solo el paso 1 y sigue en **Con Docker**, más abajo. Lo es si en el menú Apple → *Acerca de este Mac* pone «Intel».
 
 1. **Abre la terminal.** Windows: pulsa la tecla Windows, escribe `PowerShell` y pulsa Intro. Mac: Cmd+espacio, escribe
    `Terminal` y pulsa Intro. Linux: Ctrl+Alt+T.
-2. **Instala uv**, que pone Python él solo. Copia la línea de tu sistema, pégala y pulsa Intro (en Linux se pega con
-   Ctrl+Mayús+V).
+2. **Instala [uv](https://docs.astral.sh/uv/)**, que pone Python él solo. Si ya lo tienes, ponlo al día (`uv self update`,
+   o tu gestor de paquetes) y ve al paso 4. Si no, copia la línea de tu sistema, pégala y pulsa Intro (en Linux se pega
+   con Ctrl+Mayús+V).
 
    Windows:
 
@@ -163,7 +162,7 @@ Si ya tienes [uv](https://docs.astral.sh/uv/), ponlo al día (`uv self update`, 
    ```
 
 3. **Cierra la terminal y abre otra.**
-4. **Arranca moooney.** La primera vez tarda un poco.
+4. **Arranca moooney.** La primera vez tarda un poco. Deja la terminal abierta mientras lo usas.
 
    ```bash
    uvx --from https://github.com/scavero/moooney/archive/refs/heads/main.zip moooney web
@@ -176,14 +175,15 @@ Si ya tienes [uv](https://docs.astral.sh/uv/), ponlo al día (`uv self update`, 
 datos siguen ahí y, si hay versión nueva, la baja sola. Necesita Internet ([cómo arrancarlo sin conexión](docs/GUIA.md#actualizar)).
 
 **Con Docker** ([cómo instalarlo](https://docs.docker.com/get-started/get-docker/)), en un PC o en una Raspberry Pi de
-64 bits, sin clonar (una descarga de unos 90 MB). En Windows PowerShell, escribe `curl.exe` en lugar de `curl`:
+64 bits, sin clonar (una descarga de unos 90 MB). En Windows y Mac instala **Docker Desktop** y ábrelo antes de seguir;
+en Linux, Docker Engine. En Windows PowerShell, escribe `curl.exe` en lugar de `curl`:
 
 ```bash
 curl -o compose.yml https://raw.githubusercontent.com/scavero/moooney/main/docs/compose.yml
 docker compose up -d
 ```
 
-Luego entra en http://127.0.0.1:8765.
+Luego entra en http://127.0.0.1:8765. Para parar, `docker compose stop`; para volver, `docker compose up -d`.
 
 **Para ver o cambiar el código:** `git clone https://github.com/scavero/moooney.git` y, dentro de la carpeta,
 `uv run moooney web`.

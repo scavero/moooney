@@ -136,16 +136,14 @@ saving anything, sorts each merchant into a category and only asks about the one
 
 ## Get started
 
-On a Mac with an Intel processor, skip these steps: use Docker, below. It is one if the Apple menu → *About This Mac* says
+On a Mac with an Intel processor, do step 1 only and go on to **With Docker**, below. It is one if the Apple menu → *About This Mac* says
 “Intel”.
-
-If you already have [uv](https://docs.astral.sh/uv/), update it (`uv self update`, or your package manager) and go to
-step 4.
 
 1. **Open the terminal.** Windows: press the Windows key, type `PowerShell` and press Enter. Mac: Cmd+Space, type
    `Terminal` and press Enter. Linux: Ctrl+Alt+T.
-2. **Install uv**, which brings Python with it. Copy the line for your system, paste it and press Enter (on Linux, paste
-   with Ctrl+Shift+V).
+2. **Install [uv](https://docs.astral.sh/uv/)**, which brings Python with it. If you already have it, update it
+   (`uv self update`, or your package manager) and go to step 4. If not, copy the line for your system, paste it and
+   press Enter (on Linux, paste with Ctrl+Shift+V).
 
    Windows:
 
@@ -166,7 +164,7 @@ step 4.
    ```
 
 3. **Close the terminal and open a new one.**
-4. **Start moooney.** The first time takes a while.
+4. **Start moooney.** The first time takes a while. Leave the terminal open while you use it.
 
    ```bash
    uvx --from https://github.com/scavero/moooney/archive/refs/heads/main.zip moooney web
@@ -180,14 +178,15 @@ step 4: your data is still there and, if there is a new version, it downloads it
 ([how to start it offline](docs/GUIDE.md#updating)).
 
 **With Docker** ([how to install it](https://docs.docker.com/get-started/get-docker/)), on a PC or a 64-bit Raspberry Pi,
-without cloning (a download of about 90 MB). In Windows PowerShell, type `curl.exe` instead of `curl`:
+without cloning (a download of about 90 MB). On Windows and Mac, install **Docker Desktop** and open it before going on;
+on Linux, Docker Engine. In Windows PowerShell, type `curl.exe` instead of `curl`:
 
 ```bash
 curl -o compose.yml https://raw.githubusercontent.com/scavero/moooney/main/docs/compose.yml
 docker compose up -d
 ```
 
-Then go to http://127.0.0.1:8765.
+Then go to http://127.0.0.1:8765. To stop it, `docker compose stop`; to come back, `docker compose up -d`.
 
 **To read or change the code:** `git clone https://github.com/scavero/moooney.git` and, inside the folder,
 `uv run moooney web`.
