@@ -251,14 +251,14 @@ The port is only published on `127.0.0.1`. If you serve it to other machines, se
 
 **On a home server.** There is a template for [CasaOS and ZimaOS](catalogos/casaos.yml) (*App Store → Custom install → Import*) and another
 for [Unraid](catalogos/unraid.xml) (copy it to `/boot/config/plugins/dockerMan/templates-user/`). Both ask for a password, because there the
-page can be seen from the whole network. They use the published image, which is not available yet. They are not in those app stores and have not
+page can be seen from the whole network. They use the published image. They are not in those app stores and have not
 been tried on those systems: only with Docker and the same options.
 
 ## Updating
 
 From a clone, `git pull` (and `docker compose up -d --build` if you use Docker). With uv without cloning,
 `uvx --refresh --from git+https://github.com/scavero/moooney moooney web`. With the published image ([compose.yml](compose.yml)),
-`docker compose pull` and `docker compose up -d`; the image and the PyPI package are not published yet. Your database is brought up to date when
+`docker compose pull` and `docker compose up -d`. Your database is brought up to date when
 moooney starts. A backup is saved in `data/backups/` before anything is changed, and the exact place is shown in the log and in
 *Import → Advanced → Backups*. To go back to it, `moooney backup --restore <file>`. A database already opened by a newer version does not open
 with an older one: it says so and touches nothing (from the first version after 2.7.0; earlier ones do not check).

@@ -146,7 +146,13 @@ uv run moooney web
 ```
 
 Open http://127.0.0.1:8765 and upload your first statement, or look at the demo first. It starts in your browser's language if moooney has it.
-With Docker, `docker compose up -d` in the same folder.
+
+**With Docker**, on a PC or a 64-bit Raspberry Pi, without cloning:
+
+```bash
+curl -o compose.yml https://raw.githubusercontent.com/scavero/moooney/main/docs/compose.yml
+docker compose up -d
+```
 
 To run it without cloning: `uvx --from git+https://github.com/scavero/moooney moooney web`. Your data goes in your user
 folder, and it tells you where when it starts.

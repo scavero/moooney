@@ -248,14 +248,14 @@ El puerto solo se publica en `127.0.0.1`. Si la sirves a otros equipos, pon ante
 
 **En un servidor doméstico.** Hay una ficha para [CasaOS y ZimaOS](catalogos/casaos.yml) (*App Store → Custom install → Import*) y otra
 para [Unraid](catalogos/unraid.xml) (cópiala en `/boot/config/plugins/dockerMan/templates-user/`). Las dos piden contraseña, porque
-ahí la página se ve desde toda la red. Usan la imagen publicada, que aún no está disponible. No están en sus tiendas ni probadas en esos
+ahí la página se ve desde toda la red. Usan la imagen publicada. No están en sus tiendas ni probadas en esos
 sistemas: solo con Docker y sus mismas opciones.
 
 ## Actualizar
 
 Desde un clon, `git pull` (y `docker compose up -d --build` si usas Docker). Con uv sin clonar,
 `uvx --refresh --from git+https://github.com/scavero/moooney moooney web`. Con la imagen publicada ([compose.yml](compose.yml)),
-`docker compose pull` y `docker compose up -d`; la imagen y el paquete de PyPI aún no están publicados. Tu base se pone al día sola al arrancar. Antes de cambiarle nada se guarda una copia en `data/backups/`, y el sitio exacto sale en el
+`docker compose pull` y `docker compose up -d`. Tu base se pone al día sola al arrancar. Antes de cambiarle nada se guarda una copia en `data/backups/`, y el sitio exacto sale en el
 registro y en *Importar → Avanzado → Copias de seguridad*. Para volver a ella, `moooney backup --restore <fichero>`. Una base que ya haya abierto una
 versión más nueva no se abre con una anterior: lo dice y no toca nada (desde la primera versión posterior a la 2.7.0; las de antes no lo miran).
 

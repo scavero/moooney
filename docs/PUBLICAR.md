@@ -3,7 +3,7 @@
 `release.yml` hace el trabajo al empujar una etiqueta: pasa las pruebas, sube la imagen a ghcr y, si está activado, el paquete a PyPI.
 
 > [!WARNING]
-> La imagen se sube con **la primera etiqueta `v*`** que se empuje, sin más permisos. Solo PyPI espera a la variable del paso 3.
+> La imagen se sube con **cada etiqueta `v*`** que se empuje, sin más permisos. Solo PyPI espera a la variable del paso 3.
 
 ## Una sola vez
 
@@ -23,8 +23,7 @@
    en PyPI te pedirá el visto bueno.
 3. **GitHub, el interruptor.** *Settings → Secrets and variables → Actions → Variables → New repository variable*: `PUBLICAR_EN_PYPI`, con
    valor `si`. Sin ella, los trabajos de PyPI salen en gris (omitidos), no en rojo.
-4. **ghcr, tras la primera imagen.** Nace privada. En tu perfil, *Packages → moooney → Package settings → Change visibility → Public*.
-   No tiene vuelta atrás.
+4. **ghcr.** Hecho: la imagen es pública desde la 2.8.0.
 
 ## Cada versión
 
@@ -38,7 +37,7 @@ En PyPI una versión publicada no se puede cambiar: si sale mal, se retira (*yan
 ## Textos para los README
 
 Pégalos cuando funcionen los dos primeros comandos; hasta entonces, no. Sustituyen al apartado entero, hasta la frase de la guía.
-Ese mismo día, en `docs/GUIA.md` y `docs/GUIDE.md`, quita que la imagen y el paquete aún no están publicados («Actualizar» y las fichas).
+La imagen ya está publicada (2.8.0) y en los README: falta solo lo de PyPI.
 
 ### README.md
 
