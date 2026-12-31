@@ -69,7 +69,7 @@ def test_la_ayuda_de_todas_las_ordenes_se_traduce(marcas):
     ordenes = list(_ordenes())
     nombres = {p for ruta in ordenes for nombre in ruta for p in nombre.split("-")}
     assert len(ordenes) > 25
-    sueltas = {ruta: s for ruta in ordenes if (s := _fuera(_corre(*ruta, "--help")) - DE_TYPER - nombres - {"question"})}
+    sueltas = {ruta: s for ruta in ordenes if (s := _fuera(_corre(*ruta, "--help")) - DE_TYPER - nombres - {"question", "csv", "qif", "ofx"})}
     assert not sueltas
 
 
@@ -297,3 +297,25 @@ def test_ninguna_orden_escribe_texto_sin_traducir():
                 if _fuera(re.sub(r"\[[^\]]*\]", " ", t.value)) - FIJO - {"uvicorn", "moneda"}:
                     sueltas.append((t.lineno, t.value))
     assert not sueltas
+
+
+def test_exporta_demo_en_tres_formatos(tmp_path):
+    from moooney.export import transactions_csv, transactions_ofx, transactions_qif
+
+    demo = tmp_path / "demo"
+    cfg = build_demo(demo, source_config=REPO_ROOT / "config", months=2)
+    runner = CliRunner()
+    with closing(repo.connect(demo / "moooney.db")) as conn:
+        for formato, exportar in (("csv", transactions_csv), ("qif", transactions_qif), ("ofx", transactions_ofx)):
+            ruta = tmp_path / "salida" / f"prueba.{formato}"
+            args = ["export", "--config", str(cfg), "--out", str(ruta), "--category", "Alimentacion"]
+            resultado = runner.invoke(cli.app, [*args, "--format", formato])
+            assert resultado.exit_code == 0, resultado.output
+            texto, n = exportar(conn, category="Alimentacion")
+            assert n > 0
+            assert ruta.read_bytes() == texto.encode("utf-8-sig" if formato == "csv" else "utf-8")
+            if formato == "csv":
+                ruta.unlink()
+                assert runner.invoke(cli.app, args).exit_code == 0
+                assert ruta.read_bytes() == texto.encode("utf-8-sig")
+    assert runner.invoke(cli.app, ["export", "--format", "pdf", "--config", str(cfg)]).exit_code == 2

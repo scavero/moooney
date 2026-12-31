@@ -2531,12 +2531,12 @@ msgid "pruébala con:"
 msgstr "try it with:"
 
 #: src/moooney/cli.py
-msgid "Exporta los movimientos categorizados a CSV (separador ;, UTF-8 con BOM, para Excel)."
-msgstr "Export categorised transactions to CSV (separator ;, UTF-8 with BOM, for Excel)."
+msgid "Exporta los movimientos categorizados a CSV, QIF u OFX."
+msgstr "Export categorised transactions to CSV, QIF or OFX."
 
 #: src/moooney/cli.py
-msgid "Fichero CSV de salida (por defecto, data/clean/movimientos.csv)."
-msgstr "Output CSV file (by default, data/clean/movimientos.csv)."
+msgid "Fichero de salida (por defecto, data/clean/movimientos con la extensión del formato)."
+msgstr "Output file (by default, data/clean/movimientos with the chosen extension)."
 
 #: src/moooney/cli.py
 msgid "Solo un mes (YYYY-MM)."
