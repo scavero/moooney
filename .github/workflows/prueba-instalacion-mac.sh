@@ -37,15 +37,20 @@ for f in /usr/local/bin/{git,git-*,python*,pip*,uv,uvx}; do
   [ -e "$f" ] || [ -L "$f" ] || continue
   sudo mv "$f" "$apartado/" && echo "apartado $f"
 done
-printf '#!/bin/sh\necho "git $*" >> "%s"\necho "git no está instalado" >&2\nexit 127\n' "$marca" > "$falso/git"
-chmod +x "$falso/git"
+for n in git python python3; do
+  printf '#!/bin/sh\necho "%s $*" >> "%s"\necho "%s no está instalado" >&2\nexit 127\n' "$n" "$marca" "$n" > "$falso/$n"
+  chmod +x "$falso/$n"
+done
 printf '%s\n' "$falso" /usr/local/bin /System/Cryptexes/App/usr/bin /usr/bin /bin /usr/sbin /sbin | sudo tee /etc/paths >/dev/null
 
-# El git falso es el que sale al escribir «git»: se prueba una vez y se borra la marca.
-[ "$(terminal 'command -v git' | tail -1)" = "$falso/git" ] || { echo 'git no está tapado'; exit 1; }
-terminal 'git --version' && { echo 'el git falso no falla'; exit 1; }
-[ -s "$marca" ] || { echo 'el git falso no deja marca'; exit 1; }
-rm "$marca"
+# Los falsos son los que salen al escribir «git», «python» y «python3»: se prueba cada uno una vez y se borra la marca.
+for n in git python python3; do
+  [ "$(terminal "command -v $n" | tail -1)" = "$falso/$n" ] || { echo "$n no está tapado"; exit 1; }
+  terminal "$n --version" && { echo "el $n falso no falla"; exit 1; }
+  [ -s "$marca" ] || { echo "el $n falso no deja marca"; exit 1; }
+  echo "$n: sale el falso, falla y deja la marca «$(cat "$marca")»"
+  rm "$marca"
+done
 
 titulo 'PASO 2, en zsh'
 paso2=$(cat "$ordenes/paso2-mac")
@@ -94,8 +99,9 @@ titulo 'PASO 4 otra vez (volver otro día)'
 arrancar paso4-otra-vez; t2=$segundos
 
 titulo 'git, Python y tamaños'
-if [ -e "$marca" ]; then echo 'ALGUIEN LLAMÓ A git:'; cat "$marca"; exit 1; fi
-echo 'nadie llamó a git'
+if [ -e "$marca" ]; then echo 'ALGUIEN LLAMÓ A git o a python:'; cat "$marca"; exit 1; fi
+echo 'nadie llamó a git, python ni python3'
+rm "$falso/python" "$falso/python3"  # lo de abajo solo informa y sí mira los Python del sistema
 terminal 'uv python find; uv python list --only-installed'
 mb() { du -sm "$@" 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'; }
 mb_uv=$(mb "$HOME/.local/bin/uv" "$HOME/.local/bin/uvx")
