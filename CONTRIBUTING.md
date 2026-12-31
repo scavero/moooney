@@ -42,7 +42,7 @@ The full list is [AGENTS.md](AGENTS.md) (in Spanish). In short:
 
 ## Review
 
-Every pull request runs ruff, the tests, a check for real data and the Docker image build. The project owner reviews and
+Every pull request runs ruff and the tests on Linux, Windows and macOS, a check for real data and the Docker image build. The project owner reviews and
 decides what is merged. A small change is easier to review; for a big one, open an issue first.
 
 Security problems go in private: see [SECURITY.md](SECURITY.md). Everyone here follows the

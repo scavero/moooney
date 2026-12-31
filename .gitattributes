@@ -1,2 +1,4 @@
 # Se ejecuta dentro de Linux: con finales de línea de Windows no arranca.
 docker/uv text eol=lf
+# Los ganchos de git, igual: con CRLF, `#!/bin/sh` no se encuentra.
+.githooks/* text eol=lf

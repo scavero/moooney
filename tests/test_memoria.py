@@ -1,9 +1,10 @@
 """La memoria de la web: rápida, pero nunca una cifra vieja."""
 
 import os
+import sqlite3
 import time
 
-from moooney.db import memoria, repo
+from moooney.db import backup, memoria, repo
 
 
 @memoria.recuerda
@@ -114,6 +115,22 @@ def test_base_por_enlace(tmp_path):
     _escribe(db)
     assert _pide(enlace) == [1]
     viva.close()
+
+
+def test_por_un_enlace_sqlite_recibe_el_fichero_de_verdad(tmp_path, monkeypatch):
+    """En Linux SQLite resuelve el enlace por su cuenta y en Windows no: se mira qué ruta se le da."""
+    db, enlace = tmp_path / "a.db", tmp_path / "enlace.db"
+    repo.connect(db).close()
+    try:
+        enlace.symlink_to(db)
+    except OSError:  # Windows sin permiso para crear enlaces
+        return
+    abiertas, abre = [], sqlite3.connect
+    monkeypatch.setattr(sqlite3, "connect", lambda ruta, *a, **k: abiertas.append(str(ruta)) or abre(ruta, *a, **k))
+    repo.connect(enlace).close()
+    copia = backup.make_backup(enlace, tmp_path / "copias")
+    backup.restore_backup(copia, enlace, tmp_path / "copias")
+    assert str(enlace) not in abiertas and str(db.resolve()) in abiertas
 
 
 def test_volcado_del_wal_entre_las_dos_miradas(tmp_path, monkeypatch):
