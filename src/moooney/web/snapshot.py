@@ -34,7 +34,7 @@ from moooney.envfile import MANAGED
 
 HERE = Path(__file__).resolve().parent
 IMAGENES = HERE.parents[2] / "docs" / "img"  # solo en el repositorio: el paquete instalado no las lleva
-SITIO = "https://scavero.github.io/moooney/"
+SITIO = "https://moooney.app/"
 
 # Solo lo que está en git: nada de rules.local.yaml ni budgets.yaml del usuario.
 CONFIG_FILES = ("settings.yaml", "categories.yaml", "rules.yaml", "llm.yaml", "enrichment.yaml")
@@ -86,7 +86,7 @@ def _crawlable(key: str, months: set[str]) -> bool:
 
 
 def _relative_css(css: Path, static_root: Path) -> None:
-    """url(/static/...) en los CSS, relativo al propio CSS: en GitHub Pages la raíz es /moooney/."""
+    """url(/static/...) en los CSS, relativo al propio CSS: así la web vale en cualquier carpeta."""
     def rel(m: re.Match) -> str:
         target = (static_root / m.group(2)).relative_to(css.parent, walk_up=True)
         return f"url({m.group(1)}{target.as_posix()}{m.group(1)})"

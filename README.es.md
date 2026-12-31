@@ -18,7 +18,7 @@ nada sale de él si tú no lo decides.
 
 <img src="docs/img/portada.svg" width="100%" alt="moooney: tus cuentas, claras, y tus datos en casa. Lee el extracto del banco y dice en qué se va el dinero, prevé cómo acabará el mes y contesta preguntas con una IA que funciona en tu ordenador. Gratis y de código abierto.">
 
-**[Pruébalo en el navegador](https://scavero.github.io/moooney/demo/)**, sin instalar nada. Los vídeos y la demo usan
+**[Pruébalo en el navegador](https://moooney.app/demo/)**, sin instalar nada. Los vídeos y la demo usan
 datos inventados.
 
 <img src="docs/img/tira-saldo.svg" width="100%" alt="">

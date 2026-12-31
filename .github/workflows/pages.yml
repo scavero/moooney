@@ -1,4 +1,4 @@
-# Web pública en GitHub Pages: genera (moooney snapshot) la página de presentación, en inglés en https://scavero.github.io/moooney/ y en
+# Web pública en GitHub Pages: genera (moooney snapshot) la página de presentación, en inglés en https://moooney.app/ y en
 # castellano en /es/, y la demo de solo lectura con datos inventados, en /demo/ y /demo/en/, y las publica. Sin secretos ni red: corre en offline.
 name: pages
 

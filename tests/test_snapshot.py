@@ -57,7 +57,7 @@ def test_snapshot_relativo_y_sin_nada_del_entorno(tmp_path, monkeypatch):
     for f in out.rglob("*.html"):
         text = f.read_text(encoding="utf-8")
         assert "#idioma-" not in text and all((f.parent / x).exists() for x in re.findall(r'<a href="([^"#]*)" lang="', text)), f.name
-        assert not re.search(r'(href|src)="/', text), f.name  # todo relativo: vale en /moooney/
+        assert not re.search(r'(href|src)="/', text), f.name  # todo relativo: vale en cualquier carpeta
         assert "/sw.js" not in text and 'rel="manifest"' not in text, f.name
         assert "secreto" not in text and str(tmp_path) not in text
     ajustes = (out / "settings.html").read_text(encoding="utf-8")
@@ -102,7 +102,7 @@ def _revisa_presentacion(sitio):
     for vieja in ("trends.html", "en/index.html", "en/trends.html"):
         nueva = re.search(r'content="0; url=([^"]+)"', (sitio / vieja).read_text(encoding="utf-8"))[1]
         assert ((sitio / vieja).parent / nueva).resolve() == (sitio / "demo" / vieja).resolve() and (sitio / "demo" / vieja).is_file()
-    assert "/moooney/demo/" in (sitio / "404.html").read_text(encoding="utf-8")
+    assert "location.replace('/demo/'" in (sitio / "404.html").read_text(encoding="utf-8")
 
 
 def test_sin_el_repositorio_lo_dice_y_no_borra_nada(tmp_path, monkeypatch):

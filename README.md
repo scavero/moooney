@@ -18,7 +18,7 @@ computer, and nothing leaves it unless you decide to send it.
 
 <img src="docs/img/portada-en.svg" width="100%" alt="moooney: your money made clear, your bank data at home. It reads your bank statement and tells you where the money goes, forecasts how your month ends and answers questions with an AI that runs on your own computer. Free and open source.">
 
-**[Try it in your browser](https://scavero.github.io/moooney/demo/en/)**, nothing to install. The demo and every clip here use
+**[Try it in your browser](https://moooney.app/demo/en/)**, nothing to install. The demo and every clip here use
 made-up data.
 
 <img src="docs/img/tira-saldo.svg" width="100%" alt="">

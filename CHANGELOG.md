@@ -1,5 +1,9 @@
 # Cambios
 
+## Sin publicar
+
+- La página de moooney y la demo están ahora en [moooney.app](https://moooney.app/). Las direcciones antiguas llevan a la nueva.
+
 ## 2.10.1 · 2026-12-31
 
 - En los meses antiguos, la línea de la media ya no se sale de la gráfica del Resumen.

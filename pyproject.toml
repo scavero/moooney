@@ -45,9 +45,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://scavero.github.io/moooney/"
+Homepage = "https://moooney.app/"
 Repository = "https://github.com/scavero/moooney"
-Demo = "https://scavero.github.io/moooney/demo/en/"
+Demo = "https://moooney.app/demo/en/"
 Changelog = "https://github.com/scavero/moooney/blob/main/CHANGELOG.md"
 Issues = "https://github.com/scavero/moooney/issues"
 

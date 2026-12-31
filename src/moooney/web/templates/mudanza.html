@@ -8,8 +8,8 @@
 {% if nueva %}<link rel="canonical" href="{{ sitio }}{{ nueva }}">
 <meta http-equiv="refresh" content="0; url={{ raiz }}{{ nueva }}">
 {% else %}<script>
-var vieja = location.pathname.match(/^\/moooney\/((en\/)?[^\/]+\.(html|csv))$/);
-if (vieja) location.replace('/moooney/demo/' + vieja[1] + location.hash);
+var vieja = location.pathname.match(/^\/((en\/)?[^\/]+\.(html|csv))$/);
+if (vieja) location.replace('/demo/' + vieja[1] + location.hash);
 </script>
 {% endif %}<style>body { margin: 20vh 24px; font: 18px/1.6 system-ui, sans-serif; color-scheme: light dark; text-align: center }</style>
 </head>
