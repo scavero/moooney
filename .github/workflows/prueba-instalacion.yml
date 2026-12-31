@@ -1,0 +1,48 @@
+# Prueba de «Empezar» del README en máquinas nuevas de Windows y Mac, sin git. Solo vive en la rama prueba-instalacion.
+name: prueba-instalacion
+
+on:
+  push:
+    branches: [prueba-instalacion]
+
+permissions:
+  contents: read
+
+jobs:
+  instalar:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        vez: [1, 2, 3]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: sacar las órdenes del README
+        shell: python
+        run: |
+          import os, re, textwrap
+          from pathlib import Path
+
+          def ordenes(fichero, empieza, acaba):
+              trozo = Path(fichero).read_text(encoding="utf-8").split(empieza, 1)[1].split(acaba, 1)[0]
+              return [textwrap.dedent(b).strip() for b in re.findall(r"^ *```\w*\n(.*?)^ *```", trozo, re.M | re.S)]
+
+          en = ordenes("README.md", "## Get started", "\n**With Docker**")
+          es = ordenes("README.es.md", "## Empezar", "\n**Con Docker**")
+          assert en == es, f"README.md y README.es.md no coinciden: {en} / {es}"
+          win, mac, linux, arrancar = en
+          assert "install.ps1" in win and "install.sh" in mac and arrancar.startswith("uvx "), en
+          destino = Path(os.environ["RUNNER_TEMP"]) / "ordenes"
+          destino.mkdir()
+          for nombre, texto in (("paso2-win", win), ("paso2-mac", mac), ("paso4", arrancar)):
+              (destino / nombre).write_bytes((texto + "\n").encode())
+              print(f"{nombre}: {texto}")
+      - name: probar en Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .github/workflows/prueba-instalacion-windows.ps1
+      - name: probar en Mac
+        if: runner.os == 'macOS'
+        run: bash .github/workflows/prueba-instalacion-mac.sh
