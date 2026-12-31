@@ -414,12 +414,16 @@ def _tabla(secciones: list[Seccion]) -> Tabla | None:
 
 def _con_su_fecha(lineas: list[Linea]) -> list[Linea]:
     """La fecha escrita como título de los movimientos de ese día, o en la línea de debajo de cada uno, pasa a la línea del importe:
-    a su izquierda, fuera del papel, para que no pise el concepto."""
+    a su izquierda, fuera del papel y todas en el mismo sitio, para que no pise el concepto."""
     def con_fecha(ln: Linea, f: list[Palabra]) -> Linea:
-        return ln._replace(palabras=[p._replace(x0=p.x0 - 1000, x1=p.x1 - 1000) for p in f] + ln.palabras)
+        return ln._replace(palabras=[p._replace(x0=p.x0 - f[0].x0 - 1000, x1=p.x1 - f[0].x0 - 1000) for p in f] + ln.palabras)
 
     fechas = [_fechas(ln.palabras) for ln in lineas]
-    pagos = [i for i, ln in enumerate(lineas) if not fechas[i] and _sueltos(ln.palabras, False) and not _es_resumen(ln.texto)]
+    con_dinero = [i for i, ln in enumerate(lineas) if _sueltos(ln.palabras, False) and not _es_resumen(ln.texto)]
+    # una fecha que no va delante («Compra 12/03 Cine») es parte del concepto
+    pagos = [i for i in con_dinero if not fechas[i] or fechas[i][0].desde]
+    if 2 * len(pagos) <= len(con_dinero):
+        return lineas
     debajo = [i for i in pagos if i + 1 < len(lineas) and lineas[i + 1].pagina == lineas[i].pagina and fechas[i + 1] and not fechas[i + 1][0].desde
               and not _sueltos(lineas[i + 1].palabras, False)]
     if len(debajo) > 1 and len(debajo) >= 0.8 * len(pagos):
@@ -951,8 +955,7 @@ def filas_pdf(content: bytes) -> Filas:
     leidas = [x for x in leidas if completos(x)]
     sin = None
     if not leidas:
-        utiles = [ln for ln in lineas if id(ln) not in sobran]
-        sin = _sin_cabecera(utiles) or _sin_cabecera(_con_su_fecha(utiles))
+        sin = _sin_cabecera(_con_su_fecha([ln for ln in lineas if id(ln) not in sobran]))
     if sin:
         tabla, seccion = sin
         antes, secciones = seccion.antes, [seccion]

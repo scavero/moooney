@@ -322,9 +322,9 @@ def test_el_saldo_y_la_fecha_valor_escritos_bajo_cada_movimiento_no_son_movimien
 
 
 def test_la_fecha_puede_ser_el_titulo_de_los_movimientos_de_ese_dia():
-    movs, seguro = _solo([[(40, "Sábado, 28 de noviembre de 2026")], [(40, "Pan Falso"), (550, ">-4,20")], [(40, "Tarjeta 1234")], [(40, "Cine Nada"), (550, ">-9,00")],
-                          [(40, "Viernes, 27 de noviembre de 2026")], [(40, "Nómina Ficticia"), (550, ">1.500,00")]])
-    assert movs == [("2026-11-28", -4.2, None, "Pan Falso Tarjeta 1234"), ("2026-11-28", -9.0, None, "Cine Nada"), ("2026-11-27", 1500.0, None, "Nómina Ficticia")]
+    movs, seguro = _solo([[(40, "Sábado, 28 de noviembre de 2026")], [(40, "Pan Falso"), (550, ">-4,20")], [(40, "Tarjeta 1234")], [(40, "Compra 12/03 Cine"), (550, ">-9,00")],
+                          [(40, "Miércoles, 25 de noviembre de 2026")], [(40, "Bizum 11/03 Nadie"), (550, ">1.500,00")]])
+    assert movs == [("2026-11-28", -4.2, None, "Pan Falso Tarjeta 1234"), ("2026-11-28", -9.0, None, "Compra 12/03 Cine"), ("2026-11-25", 1500.0, None, "Bizum 11/03 Nadie")]
     assert not seguro
 
 
