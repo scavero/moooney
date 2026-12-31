@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from moooney.categorize.taxonomy import Taxonomy
 from moooney.config import config_dir
+from moooney.idioma import _
 from moooney.pais import ESPANA
 
 PAISES = Path(__file__).with_name("paises")
@@ -47,7 +48,7 @@ def _compiled(pattern: str) -> re.Pattern[str]:
         try:
             _COMPILED[pattern] = re.compile(pattern)
         except re.error as exc:
-            raise ValueError(f"regex invalida en rules.yaml: {pattern!r} ({exc})") from exc
+            raise ValueError(_("regex invalida en {fichero}: {regex} ({motivo})", fichero="rules.yaml", regex=repr(pattern), motivo=exc)) from exc
     return _COMPILED[pattern]
 
 
@@ -61,7 +62,7 @@ def load_rules(path: Path | None = None, taxonomy: Taxonomy | None = None, pais:
     if path is None:
         path = config_dir() / "rules.yaml"
     if not path.exists():
-        raise FileNotFoundError(f"no se encuentra la configuracion de reglas: {path}")
+        raise FileNotFoundError(_("no se encuentra la configuracion de reglas: {fichero}", fichero=path))
     if pais == ESPANA:
         rules = _read_rules(path)
         # si la persona escribió en ese fichero su propia regla de Bizum, la suya va antes
@@ -86,14 +87,14 @@ def load_rules(path: Path | None = None, taxonomy: Taxonomy | None = None, pais:
         if taxonomy is None:
             continue
         if rule.category not in taxonomy.categories:
-            raise ValueError(f"categoria desconocida en rules.yaml: {rule.category!r}")
+            raise ValueError(_("categoria desconocida en rules.yaml: {categoría}", categoría=repr(rule.category)))
         spec = taxonomy.categories[rule.category]
         if rule.subcategory not in spec.subcategories:
             raise ValueError(
-                f"subcategoria {rule.subcategory!r} invalida para {rule.category!r} en rules.yaml"
+                _("subcategoria {subcategoría} invalida para {categoría} en rules.yaml", subcategoría=repr(rule.subcategory), categoría=repr(rule.category))
             )
         if rule.flow_type not in taxonomy.flow_types:
-            raise ValueError(f"flow_type desconocido en rules.yaml: {rule.flow_type!r}")
+            raise ValueError(_("flow_type desconocido en rules.yaml: {flujo}", flujo=repr(rule.flow_type)))
     return rules
 
 

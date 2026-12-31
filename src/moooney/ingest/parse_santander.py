@@ -97,8 +97,7 @@ def map_columns(header: tuple, parser: ParserSettings) -> tuple[dict[str, int], 
     missing = [c for c in parser.required_columns if c not in mapping]
     if missing:
         raise HeaderError(
-            f"faltan columnas obligatorias {missing}; columnas encontradas en la cabecera: "
-            f"{list(found_by_index.values())}"
+            _("faltan columnas obligatorias {faltan}; columnas encontradas en la cabecera: {hay}", faltan=missing, hay=list(found_by_index.values()))
         )
     return mapping, found_by_index
 
@@ -118,7 +117,7 @@ def detect_header(
     best_score = -1
     for profile in profiles:
         for i, row in enumerate(rows[:MAX_HEADER_SEARCH]):
-            partial, _ = _match_header(row, profile)
+            partial, _nombres = _match_header(row, profile)
             if len(partial) < 2:
                 continue
             if profile.reject_columns:
@@ -135,8 +134,8 @@ def detect_header(
     if best_error is not None:
         raise best_error
     raise HeaderError(
-        "no se localizó la fila de cabecera (ninguna fila casa con las columnas de los perfiles "
-        f"{[p.name for p in profiles]}); filas leídas: {len(rows)}"
+        _("no se localizó la fila de cabecera (ninguna fila casa con las columnas de los perfiles {perfiles}); filas leídas: {n}",
+          perfiles=[p.name for p in profiles], n=len(rows))
     )
 
 
@@ -373,7 +372,7 @@ def inspect_file(path: Path | bytes, parser: ParserSettings | list[ParserSetting
         except ParseError as e:
             # con los mismos títulos que el Santander pero sin IBAN es de otro banco, que escribe las fechas a su manera
             clase = HeaderError if account == "principal" else ParseError
-            raise clase(f"{e} en la fila {offset} de la hoja «{sheet_name}»; descarga otra vez el extracto del banco") from None
+            raise clase(_("{motivo} en la fila {n} de la hoja «{hoja}»; descarga otra vez el extracto del banco", motivo=e, n=offset, hoja=sheet_name)) from None
         if divisa is not None and divisa < len(row):
             divisas.add(row[divisa])
         records.append(

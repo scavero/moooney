@@ -13,6 +13,8 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, PrivateAttr, field_validator
 
+from moooney.idioma import _
+
 # Columnas destino del parser. 'account' se deriva del IBAN, no de una columna.
 TARGET_COLUMNS = ["date", "value_date", "concept", "amount", "balance"]
 # Columnas opcionales que algunos bancos traen y el constructor de concepto aprovecha.
@@ -52,7 +54,7 @@ def config_dir() -> Path:
             base.mkdir(mode=0o700, parents=True, exist_ok=True)  # movimientos del banco: solo para su dueño
             _copia_la_de_serie(base / "config")
         except PermissionError as e:
-            raise FileNotFoundError(f"no se puede escribir en {e.filename}: elige otra carpeta con MOOONEY_HOME") from e
+            raise FileNotFoundError(_("no se puede escribir en {carpeta}: elige otra carpeta con MOOONEY_HOME", carpeta=e.filename)) from e
     return base / "config"
 
 
@@ -114,10 +116,10 @@ class ParserSettings(BaseModel):
     def _todas_las_destino(cls, v: dict[str, list[str]]) -> dict[str, list[str]]:
         faltan = [c for c in TARGET_COLUMNS if c not in v]
         if faltan:
-            raise ValueError(f"faltan columnas destino en parser.columns: {faltan}")
+            raise ValueError(_("faltan columnas destino en parser.columns: {columnas}", columnas=faltan))
         desconocidas = [c for c in v if c not in TARGET_COLUMNS and c not in OPTIONAL_COLUMNS]
         if desconocidas:
-            raise ValueError(f"columnas destino desconocidas en parser.columns: {desconocidas}")
+            raise ValueError(_("columnas destino desconocidas en parser.columns: {columnas}", columnas=desconocidas))
         return v
 
     @field_validator("required_columns")
@@ -125,7 +127,7 @@ class ParserSettings(BaseModel):
     def _requeridas_validas(cls, v: list[str]) -> list[str]:
         invalidas = [c for c in v if c not in TARGET_COLUMNS and c not in OPTIONAL_COLUMNS]
         if invalidas:
-            raise ValueError(f"required_columns invalidas: {invalidas}")
+            raise ValueError(_("required_columns invalidas: {columnas}", columnas=invalidas))
         return v
 
 
@@ -172,7 +174,7 @@ def load_settings(path: Path | None = None) -> Settings:
     if path is None:
         path = config_dir() / "settings.yaml"
     if not path.exists():
-        raise FileNotFoundError(f"no se encuentra el fichero de configuración: {path}")
+        raise FileNotFoundError(_("no se encuentra el fichero de configuración: {fichero}", fichero=path))
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     settings = Settings.model_validate(data)
     settings.paths = PathsSettings(**{nombre: base / ruta for nombre, ruta in settings.paths})

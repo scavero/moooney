@@ -7,6 +7,7 @@ import yaml
 from pydantic import BaseModel, field_validator
 
 from moooney.config import config_dir
+from moooney.idioma import _
 
 KNOWN_PROVIDERS = ("nominatim", "searxng", "duckduckgo", "google_places")
 
@@ -24,7 +25,7 @@ class TriggerSettings(BaseModel):
             try:
                 re.compile(pattern)
             except re.error as exc:
-                raise ValueError(f"regex invalida en skip_patterns: {pattern!r} ({exc})") from exc
+                raise ValueError(_("regex invalida en {fichero}: {regex} ({motivo})", fichero="skip_patterns", regex=repr(pattern), motivo=exc)) from exc
         return v
 
 
@@ -45,7 +46,7 @@ class EnrichmentSettings(BaseModel):
     def _proveedores_conocidos(cls, v: list[str]) -> list[str]:
         desconocidos = [p for p in v if p not in KNOWN_PROVIDERS]
         if desconocidos:
-            raise ValueError(f"proveedores desconocidos en enrichment.yaml: {desconocidos}")
+            raise ValueError(_("proveedores desconocidos en enrichment.yaml: {proveedores}", proveedores=desconocidos))
         return v
 
 
@@ -53,7 +54,7 @@ def load_enrichment_settings(path: Path | None = None) -> EnrichmentSettings:
     if path is None:
         path = config_dir() / "enrichment.yaml"
     if not path.exists():
-        raise FileNotFoundError(f"no se encuentra la configuracion de enriquecimiento: {path}")
+        raise FileNotFoundError(_("no se encuentra la configuracion de enriquecimiento: {fichero}", fichero=path))
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     local = local_path(path)
     if local.is_file():  # la elección del usuario (interruptor de la web), fuera de git y de la imagen

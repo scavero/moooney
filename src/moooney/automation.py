@@ -82,19 +82,19 @@ def daily(settings, config_dir: Path, log: Logger, *, today: date | None = None,
     dias = stale_days(as_of, today)
     if dias is not None and dias > remind_days() and notify(
             _("hace {n} días sin extracto nuevo", n=dias) + de, _("Exporta el último extracto del banco y súbelo a moooney.")):
-        hecho.append("recordatorio")
+        hecho.append(_("recordatorio"))
     paths = service.Paths(config_dir, settings)
     if os.environ.get("MOOONEY_AUTO_RETRY") == "1" and pendientes:
         service.job_categorize(settings, paths, log)
-        hecho.append("reintento")
+        hecho.append(_("reintento"))
     if not offline_enabled():
         conn = repo.connect(settings.paths.db_path)
         try:
             if conn.execute("SELECT 1 FROM investments WHERE state = 'confirmada' LIMIT 1").fetchone():
                 with markets.Mercados(conn) as web:
                     for fallo in investments.refresca(conn, web, hoy=today):
-                        log(f"inversiones: no se ha podido bajar {fallo}")
-                hecho.append("precios e IPC")
+                        log(_("inversiones: no se ha podido bajar {fallo}", fallo=fallo))
+                hecho.append(_("precios e IPC"))
         finally:
             conn.close()
     return hecho
@@ -108,5 +108,5 @@ def offsite(copia: Path, log: Logger, carpeta: str = "") -> Path | None:
     if not dest or not key:
         return None
     out = encrypt_backup(copia, Path(dest) / carpeta, key)
-    log(f"copia cifrada fuera del servidor: {out.name} (comprobada)")
+    log(_("copia cifrada fuera del servidor: {fichero} (comprobada)", fichero=out.name))
     return out

@@ -200,6 +200,10 @@ own `_()` with the sentences the page passes to it. Whatever a model reads is al
 Every page is available in English. `test_idioma.py` renders them and fails if any text is left untranslated, also text written by the stylesheet
 (`content:`).
 
+**Command line.** The help of each command and option goes in `help=N_("…")`, not in the docstring, which the extractor does not see. `cli.py` translates
+the whole tree at once when Typer builds it (`_traduce_ayuda`), after reading the language from `data/.env` if it is not in the environment.
+`test_ordenes.py` fails if anything is left in Spanish.
+
 **Categories.** A category is a Spanish key (`Alimentacion`) and never changes: it is like that in the database, rules, budgets, forms, URLs, exported
 files and whatever a model reads. `nombre_categoria` (`categorize/taxonomy.py`), the `categoria` filter in templates, translates it where it is painted.
 Words are not replaced in already written HTML: a shop can be called «Ocio». A category added by the user is shown as is. *Ask* gets the list of keys

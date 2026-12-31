@@ -64,10 +64,11 @@ def _vuelta(settings: Settings, config_dir: Path, log: Logger, e: _Estado, once:
     try:  # copia diaria de la base: la vigilancia es lo único que está siempre en marcha
         copia = backup_if_due(settings.paths.db_path, settings.paths.backups_dir)
         if copia is not None:
-            log(f"copia de seguridad: {copia.name}")
+            log(_("copia de seguridad: {fichero}", fichero=copia.name))
             automation.offsite(copia, log, settings.paths.db_path.parent.name if settings.principal else "")
     except Exception as err:
-        log(f"no se ha podido hacer la copia de seguridad ({type(err).__name__}: {err})")
+        motivo = f"{type(err).__name__}: {err}"
+        log(_("no se ha podido hacer la copia de seguridad ({motivo})", motivo=motivo))
         automation.notify(_("falló la copia de seguridad") + de, _("La vigilancia no ha podido copiar la base; mira su registro."),
                           prioridad="alta")
     if e.ultimo_dia != date.today():
@@ -76,24 +77,25 @@ def _vuelta(settings: Settings, config_dir: Path, log: Logger, e: _Estado, once:
             with pipeline_lock(settings.cerrojo, wait=0):
                 hecho = automation.daily(settings, config_dir, log, de=de)
             if hecho:
-                log("tareas del día: " + ", ".join(hecho))
+                log(_("tareas del día: {tareas}", tareas=", ".join(hecho)))
         except Busy:
             e.ultimo_dia = None  # la web estaba trabajando: se intenta en la vuelta siguiente
         except Exception as err:  # noqa: BLE001
-            log(f"tareas del día fallidas ({type(err).__name__}: {err})")
+            motivo = f"{type(err).__name__}: {err}"
+            log(_("tareas del día fallidas ({motivo})", motivo=motivo))
     a_medias = marca.exists()
     try:
         nuevos = {sha256_file(p): p for p in pending_files(settings)}
         nuevos = {h: p for h, p in nuevos.items() if h not in e.ignorados}
         if nuevos or (a_medias and time.time() - marca.stat().st_mtime >= REINTENTO):
-            log(f"{len(nuevos)} fichero(s) nuevo(s): " + ", ".join(p.name for p in nuevos.values()) if nuevos
-                else "la última pasada no terminó: se repite")
+            log(_("{n} fichero(s) nuevo(s): {ficheros}", n=len(nuevos), ficheros=", ".join(p.name for p in nuevos.values())) if nuevos
+                else _("la última pasada no terminó: se repite"))
             with pipeline_lock(settings.cerrojo, wait=0):
                 marca.touch()
                 nuevas = run_pipeline_once(settings, config_dir, log)
                 marca.unlink(missing_ok=True)
             corrio = 1
-            log("pipeline completada")
+            log(_("pipeline completada"))
             if nuevas:
                 automation.notify(ngettext("{n} aviso nuevo", "{n} avisos nuevos", nuevas) + de, _("Míralos en Avisos."))
             # solo se apartan los que estaban al empezar y siguen sin importar: los que han llegado
@@ -102,13 +104,14 @@ def _vuelta(settings: Settings, config_dir: Path, log: Logger, e: _Estado, once:
                 h = sha256_file(p)
                 if h in nuevos:
                     e.ignorados.add(h)
-                    log(f"{p.name}: no se ha podido importar; se ignora hasta que cambie el fichero")
+                    log(_("{fichero}: no se ha podido importar; se ignora hasta que cambie el fichero", fichero=p.name))
         elif once:
-            log("nada nuevo")
+            log(_("nada nuevo"))
     except Busy:
-        log("la web está trabajando con la base; se reintenta en la próxima vuelta")
+        log(_("la web está trabajando con la base; se reintenta en la próxima vuelta"))
     except Exception as err:  # la vigilancia sigue viva pase lo que pase en una vuelta
-        log(f"error en la vigilancia ({type(err).__name__}: {err}); se reintenta sola")
+        motivo = f"{type(err).__name__}: {err}"
+        log(_("error en la vigilancia ({motivo}); se reintenta sola", motivo=motivo))
         if not a_medias:  # un aviso por fallo, no uno por reintento
             automation.notify(_("falló la vigilancia de la carpeta") + de, _("Se reintenta sola; si no se arregla, mira su registro."),
                               prioridad="alta")

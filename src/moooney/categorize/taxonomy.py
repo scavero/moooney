@@ -41,12 +41,12 @@ def load_taxonomy(path: Path | None = None) -> Taxonomy:
     if path is None:
         path = config_dir() / "categories.yaml"
     if not path.exists():
-        raise FileNotFoundError(f"no se encuentra la taxonomía: {path}")
+        raise FileNotFoundError(_("no se encuentra la taxonomía: {fichero}", fichero=path))
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     taxonomy = Taxonomy.model_validate(data)
     invalidos = [f for f in taxonomy.categories.values() if f.flow_type not in taxonomy.flow_types]
     if invalidos:
-        raise ValueError("flow_type desconocido en alguna categoría de categories.yaml")
+        raise ValueError(_("flow_type desconocido en alguna categoría de categories.yaml"))
     return taxonomy
 
 
@@ -93,3 +93,8 @@ def nombre_categoria(clave: str | None) -> str | None:
     """Una categoría o subcategoría en el idioma de la página. Solo para enseñar: en formularios, direcciones, la base y lo que lee un modelo
     va la clave. En castellano es la propia clave (las tildes las pone la página) y una que no trae moooney se enseña tal cual."""
     return _(_NOMBRES[clave]) if actual() != CASTELLANO and clave in _NOMBRES else clave
+
+
+def clave_categoria(nombre: str) -> str:
+    """Al revés: lo que se escribe en la terminal, donde se lee «Food», puede ser ese nombre o la clave."""
+    return next((clave for clave in _NOMBRES if nombre_categoria(clave) == nombre), nombre)

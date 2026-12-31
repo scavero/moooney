@@ -38,7 +38,7 @@ def leer_extracto(origen: Path | bytes, bancos: list[ParserSettings], conn: sqli
         except HeaderError as e:
             error = e
     else:
-        error = HeaderError("no es de un banco que conozca; súbelo en «Importar» para enseñárselo")
+        error = HeaderError(_("no es de un banco que conozca; súbelo en «Importar» para enseñárselo"))
     hoja, filas = lee_tabla(content)
     if conn is not None and (p := perfiles.conocido(conn, filas)):
         return perfiles.aplica(filas, p, hoja=hoja)

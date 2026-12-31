@@ -96,7 +96,7 @@ def _relative_css(css: Path, static_root: Path) -> None:
 def build_snapshot(out: Path, *, repo_config: Path | None = None) -> SnapshotResult:
     """Genera la presentación y la demo, en todos los idiomas, en `out` (se vacía antes)."""
     if not IMAGENES.is_dir():
-        raise FileNotFoundError(f"La web pública se genera desde el repositorio clonado: falta {IMAGENES}")
+        raise FileNotFoundError(idioma._("La web pública se genera desde el repositorio clonado: falta {carpeta}", carpeta=IMAGENES))
     repo_config, out = (repo_config or config_dir()).resolve(), Path(out).resolve()
     result = SnapshotResult()
     sitios = {codigo: _paginas(codigo, repo_config, result) for codigo in idioma.disponibles()}

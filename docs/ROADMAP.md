@@ -17,6 +17,7 @@ leaving home.
 - [x] 67 currencies; a statement in another one gets its own accounts
 - [x] All app pages in English
 - [x] Category names, demo and [user guide](GUIDE.md) in English
+- [x] Command line in English: help and output
 - [x] Shop rules per country, and inflation beyond Spain
 - [x] Accounts in several currencies, never mixed or converted
 

@@ -10,6 +10,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from moooney.idioma import _
+
 
 class Busy(RuntimeError):
     """Otro proceso tiene el cerrojo y no se ha querido esperar."""
@@ -56,7 +58,7 @@ def pipeline_lock(db_path: Path, *, wait: float | None = None, poll: float = 0.5
         start = time.monotonic()
         while not _try_lock(fd):
             if wait is not None and time.monotonic() - start >= wait:
-                raise Busy("otro proceso de moooney está importando o categorizando")
+                raise Busy(_("otro proceso de moooney está importando o categorizando"))
             time.sleep(poll)
         try:
             yield

@@ -1,5 +1,10 @@
 # Cambios
 
+## Sin publicar
+
+- **La línea de órdenes, también en inglés**: la ayuda y lo que escribe cada orden van en el idioma de *Ajustes* (o `MOOONEY_IDIOMA=en`). Los nombres de
+  órdenes y opciones no cambian, y `moooney budget set` entiende también «Food».
+
 ## 2.9.0 · 2026-12-31
 
 - **Importa PDF de cualquier banco**, si el texto se puede seleccionar. Comprueba los saldos al céntimo: si no cuadran, no deja importar; si no los hay,

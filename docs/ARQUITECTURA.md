@@ -202,6 +202,10 @@ El castellano del código es la clave de cada traducción. `idioma.py` elige el 
 Todas las páginas están en inglés. `test_idioma.py` las dibuja y falla si queda texto sin traducir, también si lo escribe la hoja de estilos
 (`content:`).
 
+**Línea de órdenes.** La ayuda de cada orden y de cada opción va en `help=N_("…")`, no en el docstring, que el extractor no ve. `cli.py` traduce el árbol
+entero de una vez cuando Typer lo construye (`_traduce_ayuda`), tras leer el idioma de `data/.env` si no está en el entorno. `test_ordenes.py`
+falla si algo se queda en castellano.
+
 **Categorías.** Una categoría es una clave en castellano (`Alimentacion`) y no cambia nunca: va así en la base, las reglas, los presupuestos, los
 formularios, las direcciones, los ficheros exportados y lo que lee un modelo. `nombre_categoria` (`categorize/taxonomy.py`), que en las plantillas
 es el filtro `categoria`, la traduce allí donde se pinta. No se cambian palabras en el HTML ya escrito: un comercio puede llamarse «Ocio». Una

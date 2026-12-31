@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: moooney VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-12-31 01:57+0000\n"
+"POT-Creation-Date: 2026-12-31 02:26+0000\n"
 "PO-Revision-Date: 2026-12-30 00:00+0000\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language: en\n"
@@ -353,6 +353,10 @@ msgstr "the prices of {fondo}"
 #: src/moooney/analytics/investments.py
 msgid "el IPC"
 msgstr "the CPI"
+
+#: src/moooney/analytics/metrics.py
+msgid "no hay transacciones cargadas"
+msgstr "no transactions loaded"
 
 #: src/moooney/analytics/recurring.py
 msgid "semanal"
@@ -838,6 +842,71 @@ msgstr "no new statement for {n} days"
 msgid "Exporta el último extracto del banco y súbelo a moooney."
 msgstr "Export your latest bank statement and upload it to moooney."
 
+#: src/moooney/automation.py
+msgid "recordatorio"
+msgstr "reminder"
+
+#: src/moooney/automation.py
+msgid "reintento"
+msgstr "retry"
+
+#: src/moooney/automation.py
+#, python-brace-format
+msgid "inversiones: no se ha podido bajar {fallo}"
+msgstr "investments: could not download {fallo}"
+
+#: src/moooney/automation.py
+msgid "precios e IPC"
+msgstr "prices and CPI"
+
+#: src/moooney/automation.py
+#, python-brace-format
+msgid "copia cifrada fuera del servidor: {fichero} (comprobada)"
+msgstr "encrypted off-site backup: {fichero} (checked)"
+
+#: src/moooney/categorize/evaluate.py
+#, python-brace-format
+msgid "no existe el fichero de etiquetas: {fichero}"
+msgstr "label file not found: {fichero}"
+
+#: src/moooney/categorize/evaluate.py
+msgid "el CSV de etiquetas necesita las columnas key,category,flow_type"
+msgstr "the label CSV needs the columns key,category,flow_type"
+
+#: src/moooney/categorize/rules.py src/moooney/enrich/settings.py
+#, python-brace-format
+msgid "regex invalida en {fichero}: {regex} ({motivo})"
+msgstr "invalid regex in {fichero}: {regex} ({motivo})"
+
+#: src/moooney/categorize/rules.py
+#, python-brace-format
+msgid "no se encuentra la configuracion de reglas: {fichero}"
+msgstr "rules file not found: {fichero}"
+
+#: src/moooney/categorize/rules.py
+#, python-brace-format
+msgid "categoria desconocida en rules.yaml: {categoría}"
+msgstr "unknown category in rules.yaml: {categoría}"
+
+#: src/moooney/categorize/rules.py
+#, python-brace-format
+msgid "subcategoria {subcategoría} invalida para {categoría} en rules.yaml"
+msgstr "subcategory {subcategoría} is not valid for {categoría} in rules.yaml"
+
+#: src/moooney/categorize/rules.py
+#, python-brace-format
+msgid "flow_type desconocido en rules.yaml: {flujo}"
+msgstr "unknown flow_type in rules.yaml: {flujo}"
+
+#: src/moooney/categorize/taxonomy.py
+#, python-brace-format
+msgid "no se encuentra la taxonomía: {fichero}"
+msgstr "categories file not found: {fichero}"
+
+#: src/moooney/categorize/taxonomy.py
+msgid "flow_type desconocido en alguna categoría de categories.yaml"
+msgstr "unknown flow_type in a category of categories.yaml"
+
 #: src/moooney/categorize/taxonomy.py
 msgid "nómina"
 msgstr "salary"
@@ -853,12 +922,6 @@ msgstr "refunds"
 #: src/moooney/categorize/taxonomy.py
 msgid "otros ingresos"
 msgstr "other income"
-
-#: src/moooney/categorize/taxonomy.py src/moooney/web/static/summary.js
-#: src/moooney/web/templates/dashboard.html
-#: src/moooney/web/templates/period.html src/moooney/web/templates/trends.html
-msgid "Ingresos"
-msgstr "Income"
 
 #: src/moooney/categorize/taxonomy.py
 msgid "Vivienda"
@@ -1291,6 +1354,1229 @@ msgstr "What would I have to cut to get there sooner?"
 msgid "¿Cuánto debería apartar al mes?"
 msgstr "How much should I set aside a month?"
 
+#: src/moooney/cli.py
+msgid "Ruta a settings.yaml."
+msgstr "Path to settings.yaml."
+
+#: src/moooney/cli.py
+msgid "Pipeline local de finanzas personales."
+msgstr "Your personal finances, on your own computer."
+
+#: src/moooney/cli.py
+msgid "CÓDIGO"
+msgstr "CODE"
+
+#: src/moooney/cli.py
+msgid "Con varias monedas, las cuentas de esa (USD). Sin ella, las de siempre."
+msgstr "With several currencies, use the accounts in this one (USD). Without it, your main ones."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "No hay cuentas en {moneda}. Hay: {monedas}"
+msgstr "No accounts in {moneda}. Available: {monedas}"
+
+#: src/moooney/cli.py
+msgid "Comprueba si moooney entiende un extracto. No muestra conceptos ni importes."
+msgstr "Check whether moooney understands a statement. Shows no descriptions or amounts."
+
+#: src/moooney/cli.py
+msgid "ruta"
+msgstr "file"
+
+#: src/moooney/cli.py
+msgid "Extracto a comprobar."
+msgstr "Statement to check."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "No se ha podido interpretar {fichero}: {motivo}"
+msgstr "Could not read {fichero}: {motivo}"
+
+#: src/moooney/cli.py
+msgid "Banco:"
+msgstr "Bank:"
+
+#: src/moooney/cli.py
+msgid "Hoja:"
+msgstr "Sheet:"
+
+#: src/moooney/cli.py
+msgid "Fila de cabecera:"
+msgstr "Header row:"
+
+#: src/moooney/cli.py
+msgid "Cuenta:"
+msgstr "Account:"
+
+#: src/moooney/cli.py
+msgid "IBAN detectado"
+msgstr "IBAN found"
+
+#: src/moooney/cli.py
+msgid "etiqueta fija"
+msgstr "fixed label"
+
+#: src/moooney/cli.py
+msgid "Mapeo de columnas"
+msgstr "Column mapping"
+
+#: src/moooney/cli.py
+msgid "Columna destino"
+msgstr "Target column"
+
+#: src/moooney/cli.py
+msgid "Cabecera original"
+msgstr "Original header"
+
+#: src/moooney/cli.py
+msgid "Filas de datos:"
+msgstr "Data rows:"
+
+#: src/moooney/cli.py
+msgid "Fecha mínima:"
+msgstr "First date:"
+
+#: src/moooney/cli.py
+msgid "Fecha máxima:"
+msgstr "Last date:"
+
+#: src/moooney/cli.py
+msgid "Suma de control:"
+msgstr "Control total:"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "{n_pos} importes positivos, {n_neg} negativos"
+msgstr "{n_pos} positive amounts, {n_neg} negative"
+
+#: src/moooney/cli.py
+msgid "Importa los Excel nuevos a data/clean y a SQLite. Idempotente."
+msgstr "Import new statements into data/clean and SQLite. Safe to run again."
+
+#: src/moooney/cli.py
+msgid "Directorio con ficheros Excel."
+msgstr "Folder with the statements."
+
+#: src/moooney/cli.py
+msgid "Ingesta"
+msgstr "Import"
+
+#: src/moooney/cli.py src/moooney/web/templates/pipeline.html
+msgid "Fichero"
+msgstr "File"
+
+#: src/moooney/cli.py
+msgid "Filas totales"
+msgstr "Total rows"
+
+#: src/moooney/cli.py
+msgid "Filas nuevas"
+msgstr "New rows"
+
+#: src/moooney/cli.py
+msgid "Rango de fechas"
+msgstr "Date range"
+
+#: src/moooney/cli.py
+msgid "no se pudo leer"
+msgstr "could not be read"
+
+#: src/moooney/cli.py
+msgid "0 (repetido)"
+msgstr "0 (already imported)"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "(+{n} sin fecha o importe, no cargadas)"
+msgstr "(+{n} without date or amount, not loaded)"
+
+#: src/moooney/cli.py
+msgid "Genera un secreto para el segundo factor: ponlo en MOOONEY_TOTP_SECRET y añádelo a tu app."
+msgstr "Create a secret for the second factor: put it in MOOONEY_TOTP_SECRET and add it to your app."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "En la app (Aegis, Google Authenticator…): {enlace}"
+msgstr "In the app (Aegis, Google Authenticator…): {enlace}"
+
+#: src/moooney/cli.py
+msgid ""
+"Empezar de cero: borra movimientos, importaciones y los Excel de la carpeta de entrada.\n"
+"\n"
+"Conserva la memoria de comercios, los presupuestos y la configuración. No se puede deshacer."
+msgstr ""
+"Start from scratch: delete transactions, imports and the statements in the input folder.\n"
+"\n"
+"Keeps the merchant memory, budgets and settings. This cannot be undone."
+
+#: src/moooney/cli.py
+msgid "Borrar de verdad; sin esto solo cuenta."
+msgstr "Really delete; without it, only count."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Se borrarían {movimientos} movimientos de {importaciones} importaciones y {excel} Excel de la carpeta de entrada. Con --yes se borran."
+msgstr "This would delete {movimientos} transactions from {importaciones} imports and {excel} statements in the input folder. Add --yes to delete them."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Borrados {movimientos} movimientos, {importaciones} importaciones, {excel} Excel, {csv} CSV limpios y {informes} informes. La memoria de comercios se conserva."
+msgstr "Deleted {movimientos} transactions, {importaciones} imports, {excel} statements, {csv} clean CSV files and {informes} reports. The merchant memory is kept."
+
+#: src/moooney/cli.py
+msgid ""
+"Copia de seguridad de la base: memoria de comercios, correcciones, presupuestos y movimientos.\n"
+"\n"
+"Sin opciones hace una copia ahora. La vigilancia (`watch`) ya hace una al día y *Empezar de\n"
+"cero* otra antes de borrar. Se guardan las 14 diarias más recientes en\n"
+"`paths.backups_dir`; las que se piden a mano no se borran solas."
+msgstr ""
+"Back up the database: merchant memory, corrections, budgets and transactions.\n"
+"\n"
+"Without options, makes a backup now. The folder watcher (`watch`) already makes one a day, and\n"
+"*Start from scratch* another before deleting. The 14 most recent daily ones are kept in\n"
+"`paths.backups_dir`; the ones you make by hand are never deleted automatically."
+
+#: src/moooney/cli.py
+msgid "Lista las copias guardadas."
+msgstr "List the saved backups."
+
+#: src/moooney/cli.py
+msgid "Vuelve a esta copia (antes guarda la actual)."
+msgstr "Go back to this backup (saves the current database first)."
+
+#: src/moooney/cli.py
+msgid "Descifra una copia .enc (MOOONEY_BACKUP_KEY)."
+msgstr "Decrypt an .enc backup (MOOONEY_BACKUP_KEY)."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Descifrada en {fichero}. Para volver a ella: moooney backup --restore {copia}"
+msgstr "Decrypted to {fichero}. To go back to it: moooney backup --restore {copia}"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "No hay copias en {carpeta}."
+msgstr "No backups in {carpeta}."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "No se ha restaurado nada: {motivo}"
+msgstr "Nothing was restored: {motivo}"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Restaurada {fichero}. La base que había se ha guardado en {previa}. Reinicia la web si está abierta."
+msgstr "Restored {fichero}. The previous database was saved as {previa}. Restart the web app if it is open."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "No hay base en {fichero}: nada que copiar."
+msgstr "No database at {fichero}: nothing to back up."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Copia guardada en {fichero}"
+msgstr "Backup saved to {fichero}"
+
+#: src/moooney/cli.py
+msgid ""
+"Extractos solapados: copias de un mismo movimiento y movimientos perdidos (cargas < 1.5.1).\n"
+"\n"
+"Sin --apply solo cuenta las copias. Con --apply las quita, relee los Excel de la carpeta\n"
+"para recuperar lo que faltase; después conviene `moooney categorize`."
+msgstr ""
+"Overlapping statements: copies of the same transaction and lost transactions (loaded before 1.5.1).\n"
+"\n"
+"Without --apply, only counts the copies. With --apply, removes them and reads the statements in the\n"
+"folder again to recover anything missing; run `moooney categorize` afterwards."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "{n} movimientos repetidos entre extractos. Con --apply se quitan y se recuperan los que falten releyendo los Excel."
+msgstr "{n} transactions repeated between statements. Add --apply to remove them and recover any missing ones by reading the statements again."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Quitados {n} movimientos repetidos."
+msgstr "Repeated transactions removed: {n}."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Recuperados {n} movimientos que faltaban."
+msgstr "Missing transactions recovered: {n}."
+
+#: src/moooney/cli.py
+msgid "Estado de la base de datos. Solo agregados."
+msgstr "State of the database. Totals only."
+
+#: src/moooney/cli.py
+msgid "Métrica"
+msgstr "Metric"
+
+#: src/moooney/cli.py src/moooney/web/templates/investments.html
+msgid "Valor"
+msgstr "Value"
+
+#: src/moooney/cli.py
+msgid "sin datos"
+msgstr "no data"
+
+#: src/moooney/cli.py
+msgid "Transacciones"
+msgstr "Transactions"
+
+#: src/moooney/cli.py src/moooney/web/templates/avisos.html
+#: src/moooney/web/templates/merchants.html
+#: src/moooney/web/templates/partials/merchant_row.html
+msgid "Sin categoría"
+msgstr "No category"
+
+#: src/moooney/cli.py
+msgid "Imports"
+msgstr "Imports"
+
+#: src/moooney/cli.py
+msgid "Último import"
+msgstr "Last import"
+
+#: src/moooney/cli.py src/moooney/web/app.py
+#: src/moooney/web/templates/base.html
+#: src/moooney/web/templates/partials/banco_moneda.html
+msgid "Moneda"
+msgstr "Currency"
+
+#: src/moooney/cli.py
+msgid "Otras (--moneda)"
+msgstr "Others (--moneda)"
+
+#: src/moooney/cli.py
+msgid "Claves de comercio normalizadas: transacciones e importe total por clave."
+msgstr "Merchant keys: transactions and total amount for each one."
+
+#: src/moooney/cli.py
+msgid "Máximo de claves a mostrar."
+msgstr "Maximum number of keys to show."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "concept_clean calculado para {n} filas"
+msgstr "concept_clean computed for {n} rows"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Claves de comercio ({n} distintas)"
+msgstr "Merchant keys ({n} different)"
+
+#: src/moooney/cli.py src/moooney/web/templates/partials/enrich_preview.html
+#: src/moooney/web/templates/settings.html
+msgid "Clave"
+msgstr "Key"
+
+#: src/moooney/cli.py
+msgid "Tx"
+msgstr "Tx"
+
+#: src/moooney/cli.py
+msgid "Importe total"
+msgstr "Total amount"
+
+#: src/moooney/cli.py src/moooney/web/templates/merchants.html
+#: src/moooney/web/templates/partials/budgets.html
+#: src/moooney/web/templates/partials/flujo.html
+#: src/moooney/web/templates/plan.html
+#: src/moooney/web/templates/transactions.html
+#: src/moooney/web/templates/trends.html
+msgid "Categoría"
+msgstr "Category"
+
+#: src/moooney/cli.py src/moooney/web/templates/transactions.html
+msgid "sin categorizar"
+msgstr "not categorised"
+
+#: src/moooney/cli.py
+msgid ""
+"Categoriza las claves nuevas en cascada: reglas -> embeddings -> modelo.\n"
+"\n"
+"Es el mismo trabajo que la web y la vigilancia (`service.job_categorize`); aquí solo se añade el ensayo\n"
+"sin escribir (`--dry-run`)."
+msgstr ""
+"Categorise new merchants in steps: rules -> embeddings -> model.\n"
+"\n"
+"The same work the web app and the folder watcher do (`service.job_categorize`); this only adds a trial run\n"
+"that writes nothing (`--dry-run`)."
+
+#: src/moooney/cli.py
+msgid "Máximo de claves nuevas a procesar (0 = todas)."
+msgstr "Maximum number of new merchants to process (0 = all)."
+
+#: src/moooney/cli.py
+msgid "No escribe en la DB ni llama a modelos."
+msgstr "Write nothing to the database and call no models."
+
+#: src/moooney/cli.py
+msgid "Solo reglas y embeddings; sin modelo."
+msgstr "Rules and embeddings only; no model."
+
+#: src/moooney/cli.py
+msgid "Reaplica rules.yaml a claves ya categorizadas (no user)."
+msgstr "Apply rules.yaml again to merchants already categorised (except those you corrected)."
+
+#: src/moooney/cli.py
+msgid "Tras la cascada, enriquece por web lo que quede dudoso (fase 2.5)."
+msgstr "Afterwards, look up online whatever is still unclear."
+
+#: src/moooney/cli.py
+msgid "Recalcula todas las claves de comercio (tras cambiar la normalización), migrando la memoria."
+msgstr "Recompute all merchant keys (after a change in how names are cleaned), keeping the memory."
+
+#: src/moooney/cli.py
+msgid "Vuelve a preguntar al decider por las dudosas con tipo de operación y resumen web."
+msgstr "Ask the decision model again about unclear merchants, with the type of transaction and the online summary."
+
+#: src/moooney/cli.py
+msgid "Segunda opinión del modelo de texto, por lotes, sobre las dudosas que sigan siéndolo."
+msgstr "Second opinion from the text model, in batches, on merchants that are still unclear."
+
+#: src/moooney/cli.py
+msgid "Pregunta al decider la subcategoría de los comercios ya categorizados que no la tienen."
+msgstr "Ask the decision model for the subcategory of categorised merchants that lack one."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "[bold]{n}[/bold] claves pendientes; reglas: [green]{n_reglas}[/green], {resto} irían a embeddings y decider"
+msgstr "[bold]{n}[/bold] merchants pending; by the rules: [green]{n_reglas}[/green], {resto} would go to embeddings and the decision model"
+
+#: src/moooney/cli.py
+msgid "dry-run: no se ha escrito nada"
+msgstr "dry run: nothing was written"
+
+#: src/moooney/cli.py
+msgid "[yellow]enriquecimiento desactivado[/yellow]; usa 'moooney enrich --dry-run' para ver qué saldría"
+msgstr "[yellow]online lookup is off[/yellow]; use 'moooney enrich --dry-run' to see what would be sent"
+
+#: src/moooney/cli.py
+msgid "Enriquecimiento externo"
+msgstr "Online lookup"
+
+#: src/moooney/cli.py
+msgid "Claves candidatas"
+msgstr "Candidate merchants"
+
+#: src/moooney/cli.py
+msgid "Descartadas (sin consulta válida)"
+msgstr "Skipped (no valid query)"
+
+#: src/moooney/cli.py
+msgid "Consultadas"
+msgstr "Looked up"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "peticiones a {proveedor}"
+msgstr "requests to {proveedor}"
+
+#: src/moooney/cli.py
+msgid "Con resultado"
+msgstr "With a result"
+
+#: src/moooney/cli.py
+msgid "Sin resultado"
+msgstr "No result"
+
+#: src/moooney/cli.py
+msgid "Errores de proveedor/modelo"
+msgstr "Provider/model errors"
+
+#: src/moooney/cli.py
+msgid "Mejoraron la confianza"
+msgstr "Improved confidence"
+
+#: src/moooney/cli.py
+msgid "Cambiaron de categoría"
+msgstr "Changed category"
+
+#: src/moooney/cli.py
+msgid "Siguen dudosas (para review)"
+msgstr "Still unclear (use review)"
+
+#: src/moooney/cli.py
+msgid "Busca en Nominatim/buscadores qué es un comercio dudoso y repregunta al modelo."
+msgstr "Look up unclear merchants in Nominatim and search engines, then ask the model again."
+
+#: src/moooney/cli.py
+msgid "Lista las consultas que se enviarían, sin enviar nada."
+msgstr "List the queries that would be sent, without sending anything."
+
+#: src/moooney/cli.py
+msgid "Máximo de consultas en esta ejecución (0 = config)."
+msgstr "Maximum number of queries in this run (0 = as in the settings file)."
+
+#: src/moooney/cli.py
+msgid "Reconsulta claves ya en caché."
+msgstr "Look up again merchants already in the cache."
+
+#: src/moooney/cli.py
+msgid "Solo esta clave de comercio."
+msgstr "Only this merchant key."
+
+#: src/moooney/cli.py
+msgid "Con --dry-run, escribe la lista a este fichero en vez de a pantalla."
+msgstr "With --dry-run, write the list to this file instead of the screen."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "{n} candidatas, {con_consulta} con consulta, tope {tope} por ejecución"
+msgstr "{n} candidates, {con_consulta} with a query, limit of {tope} per run"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "proveedores en orden: {proveedores}"
+msgstr "providers in order: {proveedores}"
+
+#: src/moooney/cli.py
+msgid "formato: clave | categoría actual (conf) | consulta | URL de ejemplo (Nominatim)"
+msgstr "format: key | current category (conf) | query | example URL (Nominatim)"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "descartadas sin consulta ({n}): {claves}"
+msgstr "skipped, no query ({n}): {claves}"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "[bold]{n}[/bold] consultas listadas en {fichero} ({candidatas} candidatas, {descartadas} descartadas). Nada enviado."
+msgstr "[bold]{n}[/bold] queries listed in {fichero} ({candidatas} candidates, {descartadas} skipped). Nothing was sent."
+
+#: src/moooney/cli.py
+msgid "dry-run: nada enviado"
+msgstr "dry run: nothing was sent"
+
+#: src/moooney/cli.py
+msgid "[red]El enriquecimiento está desactivado.[/red] Revisa primero 'moooney enrich --dry-run' y, si estás de acuerdo con lo que saldría, pon 'enabled: true' en config/enrichment.yaml."
+msgstr "[red]Online lookup is off.[/red] First check 'moooney enrich --dry-run' and, if you are happy with what would be sent, set 'enabled: true' in config/enrichment.yaml."
+
+#: src/moooney/cli.py
+msgid "MOOONEY_OFFLINE=1: enrich necesita red"
+msgstr "MOOONEY_OFFLINE=1: enrich needs the network"
+
+#: src/moooney/cli.py
+msgid "no hay modelo: ponlo en Ajustes"
+msgstr "no model: add one in Settings"
+
+#: src/moooney/cli.py
+msgid "Categorización por source"
+msgstr "Categorisation by source"
+
+#: src/moooney/cli.py
+msgid "Source"
+msgstr "Source"
+
+#: src/moooney/cli.py
+msgid "Claves"
+msgstr "Keys"
+
+#: src/moooney/cli.py
+msgid "Transacciones por categoría"
+msgstr "Transactions by category"
+
+#: src/moooney/cli.py src/moooney/web/templates/period.html
+msgid "Gasto"
+msgstr "Spending"
+
+#: src/moooney/cli.py
+msgid "(sin categorizar)"
+msgstr "(uncategorised)"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "categorizadas: [bold]{categorizadas}[/bold] de las transacciones · gasto en Otros: [bold]{otros}[/bold]"
+msgstr "categorised: [bold]{categorizadas}[/bold] of transactions · spending in Other: [bold]{otros}[/bold]"
+
+#: src/moooney/cli.py
+msgid "Revisa claves con confianza baja o en Otros y las corrige a mano."
+msgstr "Go through merchants with low confidence or in Other and fix them by hand."
+
+#: src/moooney/cli.py
+msgid "Confianza por debajo de la cual revisar."
+msgstr "Review anything below this confidence."
+
+#: src/moooney/cli.py
+msgid "[green]Nada que revisar:[/green] todas las claves superan el umbral."
+msgstr "[green]Nothing to review:[/green] all merchants are above the threshold."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Claves para revisar (umbral {umbral})"
+msgstr "Merchants to review (threshold {umbral})"
+
+#: src/moooney/cli.py src/moooney/web/templates/merchants.html
+#: src/moooney/web/templates/trends.html
+msgid "Total"
+msgstr "Total"
+
+#: src/moooney/cli.py src/moooney/web/templates/merchants.html
+#: src/moooney/web/templates/partials/enrich_preview.html
+msgid "Categoría actual"
+msgstr "Current category"
+
+#: src/moooney/cli.py
+msgid "Conf."
+msgstr "Conf."
+
+#: src/moooney/cli.py
+msgid "flow_type por defecto"
+msgstr "Default flow_type"
+
+#: src/moooney/cli.py
+msgid "nº de clave a corregir (q para salir):"
+msgstr "number of the merchant to fix (q to quit):"
+
+#: src/moooney/cli.py
+msgid "opción fuera de rango"
+msgstr "option out of range"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "(ahora: {categoría} · {flujo})"
+msgstr "(now: {categoría} · {flujo})"
+
+#: src/moooney/cli.py
+msgid "nº de categoría:"
+msgstr "category number:"
+
+#: src/moooney/cli.py
+msgid "opción fuera de rango, no se cambia nada"
+msgstr "option out of range, nothing changed"
+
+#: src/moooney/cli.py src/moooney/ingest/upload.py
+#: src/moooney/web/templates/partials/budget_row.html
+msgid "guardado"
+msgstr "saved"
+
+#: src/moooney/cli.py
+msgid "Mide al decider contra claves etiquetadas a mano. No escribe en merchants."
+msgstr "Measure the decision model against merchants labelled by hand. Does not change your merchants."
+
+#: src/moooney/cli.py
+msgid "CSV con columnas key,category,flow_type (por defecto, data/eval/merchants_labeled.csv)."
+msgstr "CSV with the columns key,category,flow_type (by default, data/eval/merchants_labeled.csv)."
+
+#: src/moooney/cli.py
+msgid "MOOONEY_OFFLINE=1: eval-modelo necesita llamar al modelo"
+msgstr "MOOONEY_OFFLINE=1: eval-modelo needs to call the model"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "[bold]{n}[/bold] claves etiquetadas en {fichero}"
+msgstr "[bold]{n}[/bold] labelled merchants in {fichero}"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "[red]Se ha dejado de preguntar al modelo: {motivo}.[/red] La medida está incompleta."
+msgstr "[red]Stopped asking the model: {motivo}.[/red] The measurement is incomplete."
+
+#: src/moooney/cli.py
+msgid "Calibración del decider"
+msgstr "Decision model calibration"
+
+#: src/moooney/cli.py
+msgid "Confianza"
+msgstr "Confidence"
+
+#: src/moooney/cli.py
+msgid "Aciertos"
+msgstr "Correct"
+
+#: src/moooney/cli.py
+msgid "Precisión"
+msgstr "Accuracy"
+
+#: src/moooney/cli.py
+msgid "Fallos de categoría"
+msgstr "Category misses"
+
+#: src/moooney/cli.py
+msgid "Esperada"
+msgstr "Expected"
+
+#: src/moooney/cli.py
+msgid "Dicha"
+msgstr "Answered"
+
+#: src/moooney/cli.py
+msgid "Fallos de flow_type"
+msgstr "flow_type misses"
+
+#: src/moooney/cli.py
+msgid "Esperado"
+msgstr "Expected"
+
+#: src/moooney/cli.py
+msgid "Dicho"
+msgstr "Answered"
+
+#: src/moooney/cli.py
+msgid "clave no encontrada en la DB:"
+msgstr "key not found in the database:"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "{n} llamadas fallidas (no cuentan)"
+msgstr "{n} failed calls (not counted)"
+
+#: src/moooney/cli.py
+msgid "FALLO"
+msgstr "FAIL"
+
+#: src/moooney/cli.py
+msgid "categoría:"
+msgstr "category:"
+
+#: src/moooney/cli.py
+msgid "evaluadas:"
+msgstr "measured:"
+
+#: src/moooney/cli.py
+msgid "Métricas del mes: ingresos, gastos, ahorro, fijo/variable y gasto por categoría."
+msgstr "The month in figures: income, spending, savings, fixed/variable and spending by category."
+
+#: src/moooney/cli.py
+msgid "Mes YYYY-MM (por defecto, el del último movimiento)."
+msgstr "Month YYYY-MM (by default, that of the last transaction)."
+
+#: src/moooney/cli.py
+msgid "Meses de serie a mostrar."
+msgstr "How many months to show."
+
+#: src/moooney/cli.py
+msgid "(mes incompleto)"
+msgstr "(incomplete month)"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Mes {mes}"
+msgstr "Month {mes}"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "datos hasta {día}"
+msgstr "data up to {día}"
+
+#: src/moooney/cli.py
+msgid "Resumen del mes"
+msgstr "Month summary"
+
+#: src/moooney/categorize/taxonomy.py src/moooney/cli.py
+#: src/moooney/web/static/summary.js src/moooney/web/templates/dashboard.html
+#: src/moooney/web/templates/period.html src/moooney/web/templates/trends.html
+msgid "Ingresos"
+msgstr "Income"
+
+#: src/moooney/cli.py src/moooney/web/static/summary.js
+#: src/moooney/web/templates/dashboard.html
+#: src/moooney/web/templates/period.html src/moooney/web/templates/trends.html
+msgid "Gastos"
+msgstr "Spending"
+
+#: src/moooney/cli.py
+msgid "fijos (recurrentes)"
+msgstr "fixed (recurring)"
+
+#: src/moooney/cli.py
+msgid "variables"
+msgstr "variable"
+
+#: src/moooney/cli.py
+msgid "Ahorro neto (ingresos - gastos)"
+msgstr "Net savings (income - spending)"
+
+#: src/moooney/cli.py
+msgid "Tasa de ahorro"
+msgstr "Savings rate"
+
+#: src/moooney/cli.py
+msgid "Aportado a inversión"
+msgstr "Put into investments"
+
+#: src/moooney/cli.py src/moooney/web/app.py
+#: src/moooney/web/templates/base.html
+#: src/moooney/web/templates/partials/flujo.html
+#: src/moooney/web/templates/transactions.html
+msgid "Movimientos"
+msgstr "Transactions"
+
+#: src/moooney/cli.py src/moooney/web/templates/trends.html
+#, python-brace-format
+msgid "Últimos {n} meses"
+msgstr "Last {n} months"
+
+#: src/moooney/cli.py
+msgid "Fijos"
+msgstr "Fixed"
+
+#: src/moooney/cli.py
+msgid "Tasa"
+msgstr "Rate"
+
+#: src/moooney/cli.py src/moooney/web/app.py
+#: src/moooney/web/templates/investments.html
+#: src/moooney/web/templates/partials/period_nav.html
+#: src/moooney/web/templates/period.html src/moooney/web/templates/plan.html
+#: src/moooney/web/templates/report.html
+msgid "Mes"
+msgstr "Month"
+
+#: src/moooney/cli.py src/moooney/web/templates/investments.html
+msgid "Inversión"
+msgstr "Investment"
+
+#: src/moooney/cli.py src/moooney/web/templates/trends.html
+msgid "Ahorro"
+msgstr "Savings"
+
+#: src/moooney/cli.py
+msgid "mes incompleto en los datos"
+msgstr "incomplete month in the data"
+
+#: src/moooney/cli.py
+msgid "Gasto por categoría"
+msgstr "Spending by category"
+
+#: src/moooney/cli.py
+msgid "vs mes ant."
+msgstr "vs prev. month"
+
+#: src/moooney/cli.py
+msgid "vs media"
+msgstr "vs average"
+
+#: src/moooney/cli.py
+msgid "Fijo"
+msgstr "Fixed"
+
+#: src/moooney/cli.py src/moooney/web/app.py
+#: src/moooney/web/templates/avisos.html
+#: src/moooney/web/templates/partials/banco_vista.html
+#: src/moooney/web/templates/partials/flujo.html
+#: src/moooney/web/templates/transactions.html
+msgid "Importe"
+msgstr "Amount"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "vs media: {n} meses completos anteriores"
+msgstr "vs average: {n} previous full months"
+
+#: src/moooney/cli.py
+msgid "Detecta cargos e ingresos recurrentes (periodo, importe, próxima fecha)."
+msgstr "Find recurring charges and income (period, amount, next date)."
+
+#: src/moooney/cli.py
+msgid "Incluye recurrentes inactivos."
+msgstr "Include inactive ones."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Recurrentes ({n} de {total} detectados)"
+msgstr "Recurring ({n} of {total} found)"
+
+#: src/moooney/cli.py
+msgid "Activo"
+msgstr "Active"
+
+#: src/moooney/cli.py src/moooney/web/templates/avisos.html
+msgid "Último"
+msgstr "Last"
+
+#: src/moooney/cli.py src/moooney/web/templates/avisos.html
+msgid "Próximo"
+msgstr "Next"
+
+#: src/moooney/cli.py src/moooney/web/templates/avisos.html
+#: src/moooney/web/templates/transactions.html
+msgid "Periodo"
+msgstr "Period"
+
+#: src/moooney/cli.py
+msgid "varía"
+msgstr "varies"
+
+#: src/moooney/cli.py
+msgid "sí"
+msgstr "yes"
+
+#: src/moooney/cli.py
+msgid "no"
+msgstr "no"
+
+#: src/moooney/cli.py
+msgid "Presupuestos mensuales por categoría."
+msgstr "Monthly budgets by category."
+
+#: src/moooney/cli.py
+msgid "Propone límites por categoría (mediana del histórico menos un recorte) y los guarda."
+msgstr "Suggest a limit for each category (median of past months minus a cut) and save them."
+
+#: src/moooney/cli.py
+msgid "Meses completos de histórico para la mediana."
+msgstr "Full past months used for the median."
+
+#: src/moooney/cli.py
+msgid "Recorte objetivo en categorías variables (0.10 = 10 %)."
+msgstr "Target cut in variable categories (0.10 = 10%)."
+
+#: src/moooney/cli.py
+msgid "Sobrescribe config/budgets.yaml si existe."
+msgstr "Overwrite config/budgets.yaml if it exists."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "{fichero} ya existe; usa --force para regenerarlo"
+msgstr "{fichero} already exists; use --force to create it again"
+
+#: src/moooney/cli.py
+msgid "no hay meses completos suficientes para proponer presupuestos"
+msgstr "not enough full months to suggest budgets"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Propuesta de presupuesto (mediana de {n} meses completos)"
+msgstr "Suggested budget (median of {n} full months)"
+
+#: src/moooney/cli.py
+msgid "Mediana"
+msgstr "Median"
+
+#: src/moooney/cli.py
+#, python-format
+msgid "% fijo"
+msgstr "% fixed"
+
+#: src/moooney/cli.py src/moooney/web/templates/partials/budgets.html
+msgid "Límite"
+msgstr "Limit"
+
+#: src/moooney/cli.py src/moooney/web/templates/plan.html
+msgid "Recorte"
+msgstr "Cut"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "guardado en {fichero}; ajústalo a mano o con [bold]moooney budget set[/bold]"
+msgstr "saved to {fichero}; adjust it by hand or with [bold]moooney budget set[/bold]"
+
+#: src/moooney/cli.py
+msgid "Fija el límite de una categoría (para el mes actual y los siguientes)."
+msgstr "Set the limit for a category (this month and the following ones)."
+
+#: src/moooney/cli.py
+msgid "categoria"
+msgstr "category"
+
+#: src/moooney/cli.py
+msgid "Categoría tal como aparece en categories.yaml."
+msgstr "Category, as shown by moooney or as written in categories.yaml."
+
+#: src/moooney/cli.py
+msgid "importe"
+msgstr "amount"
+
+#: src/moooney/cli.py
+msgid "Límite mensual; 0 lo quita."
+msgstr "Monthly limit; 0 removes it."
+
+#: src/moooney/cli.py src/moooney/web/service.py
+#, python-brace-format
+msgid "categoría desconocida: {categoría}"
+msgstr "unknown category: {categoría}"
+
+#: src/moooney/cli.py
+msgid "sin presupuesto"
+msgstr "no budget"
+
+#: src/moooney/cli.py src/moooney/web/templates/trends.html
+#, python-brace-format
+msgid "{importe}/mes"
+msgstr "{importe}/mo"
+
+#: src/moooney/cli.py
+msgid "Gastado frente a presupuesto, con proyección a fin de mes."
+msgstr "Spent against budget, with a month-end projection."
+
+#: src/moooney/cli.py
+msgid "Mes YYYY-MM (por defecto, el actual)."
+msgstr "Month YYYY-MM (by default, the current one)."
+
+#: src/moooney/cli.py
+msgid "no hay transacciones"
+msgstr "no transactions"
+
+#: src/moooney/cli.py
+msgid "sin presupuestos: ejecuta `moooney budget init`"
+msgstr "no budgets: run `moooney budget init`"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Presupuesto {mes} (datos hasta {día})"
+msgstr "Budget {mes} (data up to {día})"
+
+#: src/moooney/cli.py
+msgid "Restante"
+msgstr "Left"
+
+#: src/moooney/cli.py src/moooney/web/templates/investments.html
+#: src/moooney/web/templates/partials/budget_row.html
+#: src/moooney/web/templates/partials/budgets.html
+msgid "Proyección"
+msgstr "Projection"
+
+#: src/moooney/cli.py src/moooney/web/templates/partials/budgets.html
+msgid "Gastado"
+msgstr "Spent"
+
+#: src/moooney/cli.py
+msgid "Detecta alertas (presupuesto, anomalías, duplicados, recurrentes, saldo, comisiones)."
+msgstr "Find alerts (budget, unusual amounts, duplicates, recurring, balance, fees)."
+
+#: src/moooney/cli.py
+msgid "Marca como vista la alerta con este id."
+msgstr "Mark the alert with this id as seen."
+
+#: src/moooney/cli.py
+msgid "Marca todas como vistas."
+msgstr "Mark all as seen."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "{n} alerta(s) marcadas como vistas"
+msgstr "{n} alert(s) marked as seen"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "{n} alertas detectadas, [bold]{nuevas}[/bold] nuevas, {pendientes} pendientes de ver (datos hasta {día})"
+msgstr "{n} alerts found, [bold]{nuevas}[/bold] new, {pendientes} not seen yet (data up to {día})"
+
+#: src/moooney/cli.py
+msgid "Alertas pendientes"
+msgstr "Pending alerts"
+
+#: src/moooney/cli.py
+msgid "Tipo"
+msgstr "Type"
+
+#: src/moooney/cli.py
+msgid "Mensaje"
+msgstr "Message"
+
+#: src/moooney/cli.py src/moooney/web/app.py
+#: src/moooney/web/templates/avisos.html
+#: src/moooney/web/templates/partials/banco_vista.html
+#: src/moooney/web/templates/transactions.html
+msgid "Fecha"
+msgstr "Date"
+
+#: src/moooney/cli.py src/moooney/web/templates/avisos.html
+msgid "Nivel"
+msgstr "Level"
+
+#: src/moooney/cli.py
+msgid "Informe mensual con consejos (Markdown en reports/YYYY-MM.md; en la web está siempre al día)."
+msgstr "Monthly report with advice (Markdown in reports/YYYY-MM.md; always up to date in the web app)."
+
+#: src/moooney/cli.py
+msgid "Pregunta al asistente por tus finanzas (consulta agregados y responde con el modelo de texto)."
+msgstr "Ask the assistant about your finances (it looks up totals and answers with the text model)."
+
+#: src/moooney/cli.py
+msgid "La pregunta, entre comillas."
+msgstr "The question, in quotes."
+
+#: src/moooney/cli.py
+msgid "Empieza una conversación nueva (olvida las anteriores)."
+msgstr "Start a new conversation (forgets the previous ones)."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "consultado: {herramientas}"
+msgstr "looked up: {herramientas}"
+
+#: src/moooney/cli.py
+msgid "Vigila data/excel y corre la pipeline entera cuando aparece un Excel nuevo."
+msgstr "Watch data/excel and do all the work when a new statement appears."
+
+#: src/moooney/cli.py
+msgid "Segundos entre comprobaciones."
+msgstr "Seconds between checks."
+
+#: src/moooney/cli.py
+msgid "Comprueba una vez y sale (para tareas programadas)."
+msgstr "Check once and exit (for scheduled tasks)."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "vigilando {carpeta} cada {segundos} s (Ctrl+C para parar)"
+msgstr "watching {carpeta} every {segundos} s (Ctrl+C to stop)"
+
+#: src/moooney/cli.py
+msgid "parado"
+msgstr "stopped"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "pipeline ejecutada {n} vez/veces"
+msgstr "full runs done: {n}"
+
+#: src/moooney/cli.py
+msgid "Interfaz web local. Sin datos, pide el primer extracto o enseña una demo marcada como tal."
+msgstr "Local web app. Without data, asks for your first statement or shows a clearly marked demo."
+
+#: src/moooney/cli.py
+msgid "Solo local por defecto. 0.0.0.0 para exponerlo en la red."
+msgstr "Local only by default. Use 0.0.0.0 to open it to your network."
+
+#: src/moooney/cli.py
+msgid "Abre el navegador al arrancar."
+msgstr "Open the browser on start."
+
+#: src/moooney/cli.py
+msgid "Recarga automática (desarrollo)."
+msgstr "Automatic reload (development)."
+
+#: src/moooney/cli.py
+msgid "Fuerza los datos de demostración aunque haya datos reales."
+msgstr "Use the demo data even if there is real data."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "[bold]moooney[/bold] en {url}  (Ctrl+C para parar)"
+msgstr "[bold]moooney[/bold] at {url}  (Ctrl+C to stop)"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "Tus datos y tu configuración están en {carpeta}"
+msgstr "Your data and settings are in {carpeta}"
+
+#: src/moooney/cli.py
+msgid "La web pública de GitHub Pages: presentación y demo de solo lectura. Nunca usa datos reales."
+msgstr "The public website on GitHub Pages: landing page and read-only demo. Never uses real data."
+
+#: src/moooney/cli.py
+msgid "Carpeta de salida (se vacía antes)."
+msgstr "Output folder (emptied first)."
+
+#: src/moooney/cli.py
+msgid "Configuración a usar (por defecto, la de moooney)."
+msgstr "Settings folder to use (by default, moooney’s own)."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "{páginas} páginas y {ficheros} ficheros estáticos en {carpeta} ({mb} MB)"
+msgstr "{páginas} pages and {ficheros} static files in {carpeta} ({mb} MB)"
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "{n} enlaces sin página: en la demo muestran un aviso"
+msgstr "{n} links without a page: the demo shows a notice for them"
+
+#: src/moooney/cli.py
+msgid "Genera una base sintética (sin datos reales) para probar la web y los comandos."
+msgstr "Create a made-up database (no real data) to try the web app and the commands."
+
+#: src/moooney/cli.py
+msgid "Carpeta de la demo (por defecto, data/demo)."
+msgstr "Demo folder (by default, data/demo)."
+
+#: src/moooney/cli.py
+msgid "Arranca la web sobre la demo tras generarla."
+msgstr "Start the web app with the demo once created."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "[green]demo generada[/green] en {carpeta} · config: {fichero}"
+msgstr "[green]demo created[/green] in {carpeta} · config: {fichero}"
+
+#: src/moooney/cli.py
+msgid "pruébala con:"
+msgstr "try it with:"
+
+#: src/moooney/cli.py
+msgid "Exporta los movimientos categorizados a CSV (separador ;, UTF-8 con BOM, para Excel)."
+msgstr "Export categorised transactions to CSV (separator ;, UTF-8 with BOM, for Excel)."
+
+#: src/moooney/cli.py
+msgid "Fichero CSV de salida (por defecto, data/clean/movimientos.csv)."
+msgstr "Output CSV file (by default, data/clean/movimientos.csv)."
+
+#: src/moooney/cli.py
+msgid "Solo un mes (YYYY-MM)."
+msgstr "Only one month (YYYY-MM)."
+
+#: src/moooney/cli.py
+msgid "Solo una categoría."
+msgstr "Only one category."
+
+#: src/moooney/cli.py
+#, python-brace-format
+msgid "[green]{n} movimientos[/green] exportados a {fichero}"
+msgstr "[green]{n} transactions[/green] exported to {fichero}"
+
+#: src/moooney/config.py
+#, python-brace-format
+msgid "no se puede escribir en {carpeta}: elige otra carpeta con MOOONEY_HOME"
+msgstr "cannot write to {carpeta}: choose another folder with MOOONEY_HOME"
+
+#: src/moooney/config.py
+#, python-brace-format
+msgid "faltan columnas destino en parser.columns: {columnas}"
+msgstr "target columns missing in parser.columns: {columnas}"
+
+#: src/moooney/config.py
+#, python-brace-format
+msgid "columnas destino desconocidas en parser.columns: {columnas}"
+msgstr "unknown target columns in parser.columns: {columnas}"
+
+#: src/moooney/config.py
+#, python-brace-format
+msgid "required_columns invalidas: {columnas}"
+msgstr "invalid required_columns: {columnas}"
+
+#: src/moooney/config.py
+#, python-brace-format
+msgid "no se encuentra el fichero de configuración: {fichero}"
+msgstr "settings file not found: {fichero}"
+
+#: src/moooney/db/backup.py
+#, python-brace-format
+msgid "{fichero} está dañado o no es una copia de moooney"
+msgstr "{fichero} is damaged or is not a moooney backup"
+
+#: src/moooney/db/backup.py
+#, python-brace-format
+msgid "{fichero} es de una versión de moooney más nueva que esta; actualiza moooney para volver a ella"
+msgstr "{fichero} comes from a newer version of moooney; update moooney to go back to it"
+
+#: src/moooney/db/backup.py
+#, python-brace-format
+msgid "{fichero} está en {moneda} y estas cuentas, en {otra}"
+msgstr "{fichero} is in {moneda} and these accounts are in {otra}"
+
+#: src/moooney/db/backup.py
+msgid "la copia cifrada no pasa la comprobación"
+msgstr "the encrypted backup failed its check"
+
+#: src/moooney/db/backup.py
+msgid "no es una copia cifrada de moooney"
+msgstr "it is not an encrypted moooney backup"
+
+#: src/moooney/db/backup.py
+msgid "clave incorrecta o copia dañada"
+msgstr "wrong key or damaged backup"
+
+#: src/moooney/db/lock.py
+msgid "otro proceso de moooney está importando o categorizando"
+msgstr "another moooney process is importing or categorising"
+
 #: src/moooney/db/repo.py
 #, python-brace-format
 msgid "{base} es de una versión de moooney más nueva que esta. Actualiza moooney para abrirla; no se ha tocado nada."
@@ -1300,6 +2586,16 @@ msgstr "{base} belongs to a newer version of moooney than this one. Update mooon
 #, python-brace-format
 msgid "No he podido guardar una copia de {base} antes de actualizarla ({motivo}). No se ha tocado nada."
 msgstr "I could not back up {base} before updating it ({motivo}). Nothing has been touched."
+
+#: src/moooney/enrich/settings.py
+#, python-brace-format
+msgid "proveedores desconocidos en enrichment.yaml: {proveedores}"
+msgstr "unknown providers in enrichment.yaml: {proveedores}"
+
+#: src/moooney/enrich/settings.py
+#, python-brace-format
+msgid "no se encuentra la configuracion de enriquecimiento: {fichero}"
+msgstr "online lookup settings not found: {fichero}"
 
 #: src/moooney/idioma.py
 #, python-brace-format
@@ -1370,6 +2666,10 @@ msgstr "it’s from an investment account: moooney reads transactions from bank 
 #: src/moooney/ingest/formatos.py src/moooney/ingest/perfil.py
 msgid "no trae ningún movimiento"
 msgstr "it has no transactions"
+
+#: src/moooney/ingest/leer.py
+msgid "no es de un banco que conozca; súbelo en «Importar» para enseñárselo"
+msgstr "it isn’t from a bank I know; upload it in “Import” to teach me"
 
 #: src/moooney/ingest/leer.py
 msgid "es un PDF que hay que mirar antes de cargarlo; súbelo en «Importar»"
@@ -1453,6 +2753,16 @@ msgstr[0] "the last transaction has no balance to check it against"
 msgstr[1] "the last {n} transactions have no balance to check them against"
 
 #: src/moooney/ingest/parse_santander.py
+#, python-brace-format
+msgid "faltan columnas obligatorias {faltan}; columnas encontradas en la cabecera: {hay}"
+msgstr "required columns missing {faltan}; columns found in the header: {hay}"
+
+#: src/moooney/ingest/parse_santander.py
+#, python-brace-format
+msgid "no se localizó la fila de cabecera (ninguna fila casa con las columnas de los perfiles {perfiles}); filas leídas: {n}"
+msgstr "header row not found (no row matches the columns of the profiles {perfiles}); rows read: {n}"
+
+#: src/moooney/ingest/parse_santander.py
 msgid "es de una tarjeta de débito: sus compras ya vienen en el extracto de la cuenta"
 msgstr "it’s from a debit card: its purchases already come in the account statement"
 
@@ -1494,6 +2804,11 @@ msgstr "sheet not found: {hoja}"
 #: src/moooney/ingest/parse_santander.py
 msgid "la hoja es demasiado grande para ser un extracto"
 msgstr "the sheet is too large to be a statement"
+
+#: src/moooney/ingest/parse_santander.py
+#, python-brace-format
+msgid "{motivo} en la fila {n} de la hoja «{hoja}»; descarga otra vez el extracto del banco"
+msgstr "{motivo} in row {n} of sheet “{hoja}”; download the statement from your bank again"
 
 #: src/moooney/ingest/perfil.py
 #, python-brace-format
@@ -1596,11 +2911,6 @@ msgstr "from a bank I don’t know yet"
 msgid "ya estaba en la carpeta como {fichero}"
 msgstr "it was already in the folder as {fichero}"
 
-#: src/moooney/ingest/upload.py
-#: src/moooney/web/templates/partials/budget_row.html
-msgid "guardado"
-msgstr "saved"
-
 #: src/moooney/ingest/valores.py
 msgid "día/mes/año"
 msgstr "day/month/year"
@@ -1628,12 +2938,45 @@ msgid "mezcla importes en {monedas}: descarga un extracto por moneda"
 msgstr "it mixes amounts in {monedas}: download one statement per currency"
 
 #: src/moooney/ingest/watch.py
+#, python-brace-format
+msgid "copia de seguridad: {fichero}"
+msgstr "backup: {fichero}"
+
+#: src/moooney/ingest/watch.py
+#, python-brace-format
+msgid "no se ha podido hacer la copia de seguridad ({motivo})"
+msgstr "the backup could not be made ({motivo})"
+
+#: src/moooney/ingest/watch.py
 msgid "falló la copia de seguridad"
 msgstr "the backup failed"
 
 #: src/moooney/ingest/watch.py
 msgid "La vigilancia no ha podido copiar la base; mira su registro."
 msgstr "The folder watcher could not copy the database; check its log."
+
+#: src/moooney/ingest/watch.py
+#, python-brace-format
+msgid "tareas del día: {tareas}"
+msgstr "daily tasks: {tareas}"
+
+#: src/moooney/ingest/watch.py
+#, python-brace-format
+msgid "tareas del día fallidas ({motivo})"
+msgstr "daily tasks failed ({motivo})"
+
+#: src/moooney/ingest/watch.py
+#, python-brace-format
+msgid "{n} fichero(s) nuevo(s): {ficheros}"
+msgstr "{n} new file(s): {ficheros}"
+
+#: src/moooney/ingest/watch.py
+msgid "la última pasada no terminó: se repite"
+msgstr "the last run did not finish: running it again"
+
+#: src/moooney/ingest/watch.py
+msgid "pipeline completada"
+msgstr "all done"
 
 #: src/moooney/ingest/watch.py
 #, python-brace-format
@@ -1645,6 +2988,24 @@ msgstr[1] "{n} new alerts"
 #: src/moooney/ingest/watch.py
 msgid "Míralos en Avisos."
 msgstr "See them in Alerts."
+
+#: src/moooney/ingest/watch.py
+#, python-brace-format
+msgid "{fichero}: no se ha podido importar; se ignora hasta que cambie el fichero"
+msgstr "{fichero}: could not be imported; ignored until the file changes"
+
+#: src/moooney/ingest/watch.py
+msgid "nada nuevo"
+msgstr "nothing new"
+
+#: src/moooney/ingest/watch.py
+msgid "la web está trabajando con la base; se reintenta en la próxima vuelta"
+msgstr "the web app is using the database; will try again next time"
+
+#: src/moooney/ingest/watch.py
+#, python-brace-format
+msgid "error en la vigilancia ({motivo}); se reintenta sola"
+msgstr "error in the folder watcher ({motivo}); it will try again by itself"
 
 #: src/moooney/ingest/watch.py
 msgid "falló la vigilancia de la carpeta"
@@ -1703,6 +3064,11 @@ msgstr "offline mode is on and no model is called. You can turn it off in Settin
 #: src/moooney/llm/client.py
 msgid "el modelo ha respondido algo que no se entiende. Vuelve a intentarlo"
 msgstr "the model’s reply makes no sense. Try again"
+
+#: src/moooney/llm/client.py
+#, python-brace-format
+msgid "no se encuentra la configuracion LLM: {fichero}"
+msgstr "model settings not found: {fichero}"
 
 #: src/moooney/llm/client.py
 msgid "el modelo gasta todo el texto que se le deja sin terminar de responder. Les pasa a los que razonan antes: prueba otro en Ajustes"
@@ -2275,12 +3641,6 @@ msgid "Resumen"
 msgstr "Overview"
 
 #: src/moooney/web/app.py src/moooney/web/templates/base.html
-#: src/moooney/web/templates/partials/flujo.html
-#: src/moooney/web/templates/transactions.html
-msgid "Movimientos"
-msgstr "Transactions"
-
-#: src/moooney/web/app.py src/moooney/web/templates/base.html
 #: src/moooney/web/templates/trends.html
 msgid "Tendencias"
 msgstr "Trends"
@@ -2592,13 +3952,6 @@ msgstr "That statement is no longer there. Upload it again."
 msgid "Extracto guardado, pero {motivo}. Cuando termine, pulsa «Importar»."
 msgstr "Statement saved, but {motivo}. When it finishes, press “Import”."
 
-#: src/moooney/web/app.py src/moooney/web/templates/investments.html
-#: src/moooney/web/templates/partials/period_nav.html
-#: src/moooney/web/templates/period.html src/moooney/web/templates/plan.html
-#: src/moooney/web/templates/report.html
-msgid "Mes"
-msgstr "Month"
-
 #: src/moooney/web/app.py src/moooney/web/templates/partials/period_nav.html
 msgid "Trimestre"
 msgstr "Quarter"
@@ -2892,12 +4245,6 @@ msgstr "Type of transaction"
 #: src/moooney/web/app.py src/moooney/web/templates/avisos.html
 #: src/moooney/web/templates/partials/banco_vista.html
 #: src/moooney/web/templates/transactions.html
-msgid "Fecha"
-msgstr "Date"
-
-#: src/moooney/web/app.py src/moooney/web/templates/avisos.html
-#: src/moooney/web/templates/partials/banco_vista.html
-#: src/moooney/web/templates/transactions.html
 msgid "Concepto"
 msgstr "Description"
 
@@ -2908,13 +4255,6 @@ msgstr "Debits (if separate)"
 #: src/moooney/web/app.py
 msgid "Abonos (si van aparte)"
 msgstr "Credits (if separate)"
-
-#: src/moooney/web/app.py src/moooney/web/templates/avisos.html
-#: src/moooney/web/templates/partials/banco_vista.html
-#: src/moooney/web/templates/partials/flujo.html
-#: src/moooney/web/templates/transactions.html
-msgid "Importe"
-msgstr "Amount"
 
 #: src/moooney/web/app.py src/moooney/web/templates/partials/banco_vista.html
 #: src/moooney/web/templates/transactions.html
@@ -2932,11 +4272,6 @@ msgstr "Separate fee"
 #: src/moooney/web/app.py
 msgid "Fecha valor"
 msgstr "Value date"
-
-#: src/moooney/web/app.py src/moooney/web/templates/base.html
-#: src/moooney/web/templates/partials/banco_moneda.html
-msgid "Moneda"
-msgstr "Currency"
 
 #: src/moooney/web/app.py src/moooney/web/templates/pipeline.html
 #: src/moooney/web/templates/settings.html
@@ -3191,11 +4526,6 @@ msgstr "Choose one under “Main model” and save."
 #, python-brace-format
 msgid "El servidor no ofrece: {modelos}."
 msgstr "The server doesn’t offer: {modelos}."
-
-#: src/moooney/web/service.py
-#, python-brace-format
-msgid "categoría desconocida: {categoría}"
-msgstr "unknown category: {categoría}"
 
 #: src/moooney/web/service.py
 msgid "esa corrección no se puede deshacer: no hay otra clasificación que restaurar"
@@ -3579,6 +4909,11 @@ msgstr "Income"
 msgid "Cargo"
 msgstr "Charge"
 
+#: src/moooney/web/snapshot.py
+#, python-brace-format
+msgid "La web pública se genera desde el repositorio clonado: falta {carpeta}"
+msgstr "The public website is built from the cloned repository: {carpeta} is missing"
+
 #: src/moooney/web/static/goals.js
 #, python-brace-format
 msgid "{mes} más al mes, {año} al año"
@@ -3675,11 +5010,6 @@ msgstr "By day {n}, as far as all your statements reach, you had spent {importe}
 msgid "Día {n}"
 msgstr "Day {n}"
 
-#: src/moooney/web/static/summary.js src/moooney/web/templates/dashboard.html
-#: src/moooney/web/templates/period.html src/moooney/web/templates/trends.html
-msgid "Gastos"
-msgstr "Spending"
-
 #: src/moooney/web/static/summary.js
 msgid "Viendo ingresos"
 msgstr "Showing income"
@@ -3723,10 +5053,6 @@ msgstr "Pending"
 #: src/moooney/web/templates/avisos.html
 msgid "Con los vistos"
 msgstr "Include seen"
-
-#: src/moooney/web/templates/avisos.html
-msgid "Nivel"
-msgstr "Level"
 
 #: src/moooney/web/templates/avisos.html
 msgid "Qué pasa"
@@ -3889,19 +5215,6 @@ msgid "Los marcados en ámbar han subido de precio."
 msgstr "Those marked in amber have gone up in price."
 
 #: src/moooney/web/templates/avisos.html
-msgid "Último"
-msgstr "Last"
-
-#: src/moooney/web/templates/avisos.html
-msgid "Próximo"
-msgstr "Next"
-
-#: src/moooney/web/templates/avisos.html
-#: src/moooney/web/templates/transactions.html
-msgid "Periodo"
-msgstr "Period"
-
-#: src/moooney/web/templates/avisos.html
 msgid "importe fijo"
 msgstr "fixed amount"
 
@@ -3912,12 +5225,6 @@ msgstr "variable amount"
 #: src/moooney/web/templates/avisos.html
 msgid "inactivo"
 msgstr "inactive"
-
-#: src/moooney/web/templates/avisos.html
-#: src/moooney/web/templates/merchants.html
-#: src/moooney/web/templates/partials/merchant_row.html
-msgid "Sin categoría"
-msgstr "No category"
 
 #: src/moooney/web/templates/avisos.html
 #, python-brace-format
@@ -4735,10 +6042,6 @@ msgid "Mes a mes, en una tabla"
 msgstr "Month by month, in a table"
 
 #: src/moooney/web/templates/investments.html
-msgid "Valor"
-msgstr "Value"
-
-#: src/moooney/web/templates/investments.html
 msgid "Diferencia"
 msgstr "Difference"
 
@@ -4758,10 +6061,6 @@ msgstr "not published"
 #: src/moooney/web/templates/investments.html
 msgid "Tu cartera"
 msgstr "Your portfolio"
-
-#: src/moooney/web/templates/investments.html
-msgid "Inversión"
-msgstr "Investment"
 
 #: src/moooney/web/templates/investments.html
 msgid "Has puesto"
@@ -4889,12 +6188,6 @@ msgstr "20 years ahead"
 #: src/moooney/web/templates/investments.html
 msgid "A 30 años"
 msgstr "30 years ahead"
-
-#: src/moooney/web/templates/investments.html
-#: src/moooney/web/templates/partials/budget_row.html
-#: src/moooney/web/templates/partials/budgets.html
-msgid "Proyección"
-msgstr "Projection"
 
 #: src/moooney/web/templates/investments.html
 msgid "Rentabilidad al año (%)"
@@ -5320,11 +6613,6 @@ msgstr[0] "See the transaction · {importe} in total"
 msgstr[1] "See the {n} transactions · {importe} in total"
 
 #: src/moooney/web/templates/merchants.html
-#: src/moooney/web/templates/partials/enrich_preview.html
-msgid "Categoría actual"
-msgstr "Current category"
-
-#: src/moooney/web/templates/merchants.html
 #, python-brace-format
 msgid "Dudoso: {origen}, confianza {n}"
 msgstr "Unclear: {origen}, confidence {n}"
@@ -5421,15 +6709,6 @@ msgid "Todos"
 msgstr "All"
 
 #: src/moooney/web/templates/merchants.html
-#: src/moooney/web/templates/partials/budgets.html
-#: src/moooney/web/templates/partials/flujo.html
-#: src/moooney/web/templates/plan.html
-#: src/moooney/web/templates/transactions.html
-#: src/moooney/web/templates/trends.html
-msgid "Categoría"
-msgstr "Category"
-
-#: src/moooney/web/templates/merchants.html
 #: src/moooney/web/templates/transactions.html
 msgid "Todas las categorías"
 msgstr "All categories"
@@ -5458,11 +6737,6 @@ msgstr "Trans."
 #: src/moooney/web/templates/transactions.html
 msgid "Flujo"
 msgstr "Flow"
-
-#: src/moooney/web/templates/merchants.html
-#: src/moooney/web/templates/trends.html
-msgid "Total"
-msgstr "Total"
 
 #: src/moooney/web/templates/merchants.html
 msgid "Nada con esos filtros. <a href=\"/merchants?mode=all\">Limpiar filtros</a>"
@@ -5776,14 +7050,6 @@ msgstr "There were no limits back then: it’s compared with the current ones."
 #, python-brace-format
 msgid "Los límites se cambian en <a href=\"/budgets\">{mes}</a>."
 msgstr "Limits are changed in <a href=\"/budgets\">{mes}</a>."
-
-#: src/moooney/web/templates/partials/budgets.html
-msgid "Gastado"
-msgstr "Spent"
-
-#: src/moooney/web/templates/partials/budgets.html
-msgid "Límite"
-msgstr "Limit"
 
 #: src/moooney/web/templates/partials/budgets.html
 #, python-brace-format
@@ -6387,10 +7653,6 @@ msgstr "Pick a month, in the chart or the table, to open its overview. Partial m
 msgid "Ingresos y gastos de cada mes del periodo"
 msgstr "Income and spending in each month of the period"
 
-#: src/moooney/web/templates/period.html
-msgid "Gasto"
-msgstr "Spending"
-
 #: src/moooney/web/templates/period.html src/moooney/web/templates/trends.html
 msgid "a medias"
 msgstr "partial"
@@ -6493,10 +7755,6 @@ msgstr "In the demo, what you import goes to <strong>your</strong> database."
 #: src/moooney/web/templates/pipeline.html
 msgid "Extractos"
 msgstr "Statements"
-
-#: src/moooney/web/templates/pipeline.html
-msgid "Fichero"
-msgstr "File"
 
 #: src/moooney/web/templates/pipeline.html
 msgid "importado"
@@ -6964,10 +8222,6 @@ msgstr "The 8 largest of {n} categories."
 msgid "No hay gasto variable con categoría que recortar. Se la pones en <a href=\"/merchants\">Comercios</a>."
 msgstr "There’s no categorised variable spending to cut. Set categories in <a href=\"/merchants\">Merchants</a>."
 
-#: src/moooney/web/templates/plan.html
-msgid "Recorte"
-msgstr "Cut"
-
 #: src/moooney/web/templates/plan.html src/moooney/web/templates/trends.html
 msgid "Al mes"
 msgstr "A month"
@@ -7265,11 +8519,6 @@ msgstr "Server address"
 #: src/moooney/web/templates/settings.html
 msgid "Vacía, moooney busca Ollama o LM Studio en este equipo al probar."
 msgstr "Leave it empty and moooney looks for Ollama or LM Studio on this computer when you test."
-
-#: src/moooney/web/templates/partials/enrich_preview.html
-#: src/moooney/web/templates/settings.html
-msgid "Clave"
-msgstr "Key"
 
 #: src/moooney/web/templates/settings.html
 #, python-brace-format
@@ -7713,10 +8962,6 @@ msgid "confianza {n}"
 msgstr "confidence {n}"
 
 #: src/moooney/web/templates/transactions.html
-msgid "sin categorizar"
-msgstr "not categorised"
-
-#: src/moooney/web/templates/transactions.html
 msgid "Solo este"
 msgstr "Just this one"
 
@@ -7824,11 +9069,6 @@ msgstr "It takes 6 full months to read your trends."
 #: src/moooney/web/templates/trends.html
 msgid "Evolución"
 msgstr "Evolution"
-
-#: src/moooney/web/templates/trends.html
-#, python-brace-format
-msgid "{importe}/mes"
-msgstr "{importe}/mo"
 
 #: src/moooney/web/templates/trends.html
 msgid "hacen falta 6 meses"
@@ -7985,11 +9225,6 @@ msgid "{categorías}: solo desde {mes}. Antes, lo que comprabas con la tarjeta i
 msgstr "{categorías}: only since {mes}. Before that, what you bought with the card was lumped into its monthly payment and can’t be compared."
 
 #: src/moooney/web/templates/trends.html
-#, python-brace-format
-msgid "Últimos {n} meses"
-msgstr "Last {n} months"
-
-#: src/moooney/web/templates/trends.html
 msgid "Tendencia"
 msgstr "Trend"
 
@@ -8024,8 +9259,4 @@ msgstr "low range"
 #: src/moooney/web/templates/trends.html
 msgid "rango probable"
 msgstr "likely range"
-
-#: src/moooney/web/templates/trends.html
-msgid "Ahorro"
-msgstr "Savings"
 

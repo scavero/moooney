@@ -21,6 +21,7 @@ from pathlib import Path
 
 from moooney import monedas
 from moooney.config import carpeta_de_copias
+from moooney.idioma import _
 
 KEEP = 14
 PREFIX = "moooney-"
@@ -122,14 +123,15 @@ def restore_backup(backup: Path, db_path: Path, dest_dir: Path) -> Path:
     finally:
         check.close()
     if not sana:
-        raise ValueError(f"{backup.name} está dañado o no es una copia de moooney")
+        raise ValueError(_("{fichero} está dañado o no es una copia de moooney", fichero=backup.name))
     if nueva:
-        raise ValueError(f"{backup.name} es de una versión de moooney más nueva que esta; actualiza moooney para volver a ella")
+        raise ValueError(_("{fichero} es de una versión de moooney más nueva que esta; actualiza moooney para volver a ella", fichero=backup.name))
     # con varias monedas, cada base sigue con la suya: la copia puede ser de antes de abrir la segunda
     fijo = {}
     if fija := monedas.fijada_en(db_path):
         if suya and suya != fija:
-            raise ValueError(f"{backup.name} está en {monedas.MONEDAS[suya].nombre} y estas cuentas, en {monedas.MONEDAS[fija].nombre}")
+            raise ValueError(_("{fichero} está en {moneda} y estas cuentas, en {otra}", fichero=backup.name, moneda=monedas.nombre(monedas.MONEDAS[suya]),
+                               otra=monedas.nombre(monedas.MONEDAS[fija])))
         with closing(sqlite3.connect(db_path)) as actual:
             fijo = dict(actual.execute("SELECT key, value FROM meta WHERE key IN ('moneda_fija', 'aparte')").fetchall())
     previa = make_backup(db_path, dest_dir, reason="antes-de-restaurar") if db_path.exists() else None
@@ -179,7 +181,7 @@ def encrypt_backup(backup: Path, dest_dir: Path, passphrase: str, *, keep: int =
         conn = sqlite3.connect(check)
         try:
             if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise ValueError("la copia cifrada no pasa la comprobación")
+                raise ValueError(_("la copia cifrada no pasa la comprobación"))
         finally:
             conn.close()
     finally:
@@ -195,14 +197,14 @@ def decrypt_backup(encrypted: Path, out: Path, passphrase: str) -> Path:
     """Descifra una copia hecha con encrypt_backup (para restaurarla con `moooney backup --restore`)."""
     data = encrypted.read_bytes()
     if not data.startswith(MAGIC):
-        raise ValueError("no es una copia cifrada de moooney")
+        raise ValueError(_("no es una copia cifrada de moooney"))
     salt, token = data[len(MAGIC):len(MAGIC) + 16], data[len(MAGIC) + 16:]
     from cryptography.fernet import InvalidToken
 
     try:
         out.write_bytes(_fernet(passphrase, salt).decrypt(token))
     except InvalidToken:
-        raise ValueError("clave incorrecta o copia dañada") from None
+        raise ValueError(_("clave incorrecta o copia dañada")) from None
     return out
 
 

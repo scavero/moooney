@@ -61,6 +61,15 @@ _de_fichero: dict[str, str] = {}  # lo que este proceso ha tomado de los fichero
 
 
 def load_env_files(data_dir: Path) -> dict[str, str]:
+    """`lee_env_files`, y los secretos de la instalación, que se crean si faltan."""
+    sources = lee_env_files(data_dir)
+    for name in (PARTY_SALT, SESSION_SECRET):
+        if not os.environ.get(name):
+            os.environ[name] = _ensure_secret(data_env_path(data_dir), name)
+    return sources
+
+
+def lee_env_files(data_dir: Path, nombres: tuple[str, ...] = MANAGED) -> dict[str, str]:
     """Carga en os.environ las variables gestionadas que no estén ya definidas. Al llamarla otra vez relee los
     ficheros: así la vigilancia ve lo que se cambia en Ajustes sin reiniciarla.
 
@@ -71,18 +80,15 @@ def load_env_files(data_dir: Path) -> dict[str, str]:
         if os.environ.get(name) == value:
             del os.environ[name]
     _de_fichero.clear()
-    sources: dict[str, str] = {name: SOURCE_ENV for name in MANAGED if os.environ.get(name)}
+    sources: dict[str, str] = {name: SOURCE_ENV for name in nombres if os.environ.get(name)}
     for path in env_file_paths(data_dir):
         if not path.is_file():
             continue
         for name, value in parse_env(path.read_text(encoding="utf-8")).items():
-            if name in MANAGED and name not in sources:
+            if name in nombres and name not in sources:
                 if value:
                     os.environ[name] = _de_fichero[name] = value
                 sources[name] = str(path.resolve())  # vacía en data/.env = quitada a propósito: no se rescata la de ./.env
-    for name in (PARTY_SALT, SESSION_SECRET):
-        if not os.environ.get(name):
-            os.environ[name] = _ensure_secret(data_env_path(data_dir), name)
     return sources
 
 

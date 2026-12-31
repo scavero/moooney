@@ -26,7 +26,7 @@ from pydantic import BaseModel
 
 from moooney.config import config_dir
 from moooney.db import repo
-from moooney.idioma import N_
+from moooney.idioma import N_, _
 
 OFFLINE_ENV = "MOOONEY_OFFLINE"
 _RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
@@ -162,7 +162,7 @@ def load_llm_settings(path: Path | None = None) -> LLMSettings:
     if path is None:
         path = config_dir() / "llm.yaml"
     if not path.exists():
-        raise FileNotFoundError(f"no se encuentra la configuracion LLM: {path}")
+        raise FileNotFoundError(_("no se encuentra la configuracion LLM: {fichero}", fichero=path))
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     if data.keys() >= _DE_ANTES.keys():
         data = {k: v for k, v in data.items() if k not in ("timeout_s", "max_concurrency") or v != _DE_ANTES[k]}

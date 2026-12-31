@@ -15,6 +15,7 @@ from pathlib import Path
 
 from moooney.categorize.pipeline import KeyJob, build_state
 from moooney.categorize.taxonomy import Taxonomy
+from moooney.idioma import _
 from moooney.llm.client import LLMError
 from moooney.llm.decide import Answer, Decider
 
@@ -61,12 +62,12 @@ class EvalReport:
 def load_labels(path: Path) -> list[LabeledKey]:
     """Lee el CSV de etiquetas: columnas key,category,flow_type."""
     if not path.exists():
-        raise FileNotFoundError(f"no existe el fichero de etiquetas: {path}")
+        raise FileNotFoundError(_("no existe el fichero de etiquetas: {fichero}", fichero=path))
     with path.open(encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
         needed = {"key", "category", "flow_type"}
         if reader.fieldnames is None or not needed <= set(reader.fieldnames):
-            raise ValueError("el CSV de etiquetas necesita las columnas key,category,flow_type")
+            raise ValueError(_("el CSV de etiquetas necesita las columnas key,category,flow_type"))
         return [
             LabeledKey(
                 key=row["key"].strip(),
@@ -130,7 +131,7 @@ def evaluate(
 
     with ThreadPoolExecutor(max_workers=max(1, min(max_workers, len(pairs) or 1))) as pool:
         futures = [pool.submit(ask, state) for _, state in pairs]
-        for (label, _), future in zip(pairs, futures, strict=True):
+        for (label, _estado), future in zip(pairs, futures, strict=True):
             try:
                 answers = future.result()
             except (LLMError, ValueError):

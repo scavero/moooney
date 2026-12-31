@@ -16,6 +16,7 @@ from moooney.analytics import periods
 from moooney.analytics.recurring import fixed_keys
 from moooney.db.memoria import recuerda
 from moooney.dinero import redondea
+from moooney.idioma import _
 
 EXPENSE_FLOWS = ("expense", "card_settlement")
 # SQL: el comercio de un movimiento; lo devuelto cuenta (y resta) en el comercio que cobró
@@ -215,7 +216,7 @@ def category_breakdown(conn: sqlite3.Connection, month: str, *, compare_months: 
 def build_report(conn: sqlite3.Connection, month: str | None = None, *, n_months: int = 6) -> MetricsReport:
     as_of = periods.as_of_date(conn)
     if as_of is None:
-        raise ValueError("no hay transacciones cargadas")
+        raise ValueError(_("no hay transacciones cargadas"))
     first = periods.first_date(conn)
     month = month or periods.month_of(as_of)
     summary = monthly_summary(conn, month, as_of=as_of, first=first)

@@ -177,7 +177,8 @@ names and shown in your language.
 In *Settings*, *Language*: Spanish or English. A new installation starts in your browser's language, if it is one of the two. Pages, figures,
 dates and category names change, and *Ask* answers in that language. Categories you add yourself are shown as you write them. In the files you
 download (CSV, QIF) categories are always in Spanish, so that other programs still recognise them if you change language. Your choice applies to
-the whole installation; you can also set it with `MOOONEY_IDIOMA=en`. The command line is always in Spanish.
+the whole installation; you can also set it with `MOOONEY_IDIOMA=en`. The command line
+follows the same choice; the names of commands and options do not change.
 
 ## Country
 
@@ -325,7 +326,8 @@ Importer the configuration from `/transactions/firefly-importer.json`, which map
 ## CLI
 
 Almost everything in the web app, from a terminal. `uv run moooney --help` lists the commands. With
-[several currencies](#several-currencies), `--moneda USD` goes before the command. Some option names and all the output are in Spanish:
+[several currencies](#several-currencies), `--moneda USD` goes before the command. Help and output come in your language;
+some names of commands and options are Spanish words:
 
 | Command | What it does |
 |---|---|
