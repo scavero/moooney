@@ -347,6 +347,19 @@ def test_el_manifiesto_acepta_todos_los_extractos():
     manifiesto = json.loads((REPO_ROOT / "src/moooney/web/static/manifest.webmanifest").read_text(encoding="utf-8"))
     aceptados = manifiesto["share_target"]["params"]["files"][0]["accept"]
     assert EXCEL_SUFFIXES <= set(aceptados)
+    tipos_mime = {
+        "text/csv",
+        "text/comma-separated-values",
+        "text/xml",
+        "application/xml",
+        "application/x-ofx",
+        "application/ofx",
+        "application/vnd.intu.qfx",
+        "application/qif",
+        "application/x-qif",
+    }
+    assert tipos_mime <= set(aceptados)
+    assert "text/plain" not in aceptados
 
 
 def test_web_compartir_csv_desde_el_movil(web):

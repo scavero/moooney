@@ -48,6 +48,15 @@
             "application/pdf",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/vnd.ms-excel",
+            "text/csv",
+            "text/comma-separated-values",
+            "text/xml",
+            "application/xml",
+            "application/x-ofx",
+            "application/ofx",
+            "application/vnd.intu.qfx",
+            "application/qif",
+            "application/x-qif",
             "application/octet-stream"
           ]
         }
