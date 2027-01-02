@@ -333,8 +333,9 @@ rest:
       - {name: "moooney alerts", value_template: "{{ value_json.avisos_pendientes }}"}
 ```
 
-**On your phone:** open the app in Chrome or Edge and choose “Install” or “Add to Home screen”. From your bank's
-app, “Share” the Excel file with moooney to upload and import it.
+**On your phone:** open the app in Chrome or Edge and choose “Install” or “Add to Home screen”. On Android, from your
+bank's app, “Share” the statement with moooney to upload and import it, in any of the formats that Import reads.
+This is an Android thing: Safari on iPhone does not let a web app receive files.
 
 **Synced folder:** the watcher imports everything that appears in `data/excel`. If you sync it with
 Syncthing (or share it over SMB) with the downloads folder of your laptop or phone, exporting the
@@ -374,6 +375,7 @@ some names of commands and options are Spanish words:
 | `totp-secret` | Makes the secret for the second factor |
 | `demo` | Made-up database to try it without real data |
 | `snapshot` | The public website on GitHub Pages: the landing page and the read-only demo. Only from the cloned repository |
+| `moooney --version` | Shows the installed version |
 
 With `uv run moooney status --json`, the command writes one JSON object with stable, untranslated keys:
 `transactions`, `uncategorized` and `imports` (integers), and `date_min`, `date_max` and `last_import_at`

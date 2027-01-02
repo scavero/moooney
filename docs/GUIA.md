@@ -326,8 +326,9 @@ rest:
       - {name: "Avisos de moooney", value_template: "{{ value_json.avisos_pendientes }}"}
 ```
 
-**En el móvil:** abre la web en Chrome o Edge y elige «Instalar» o «Añadir a pantalla de inicio». Desde la app del
-banco, «Compartir» el Excel con moooney lo sube y lo importa.
+**En el móvil:** abre la web en Chrome o Edge y elige «Instalar» o «Añadir a pantalla de inicio». En Android, desde la
+app del banco, «Compartir» el extracto con moooney lo sube y lo importa, en cualquiera de los formatos que lee
+Importar. Es cosa de Android: Safari en iPhone no deja que una web reciba ficheros.
 
 **Carpeta sincronizada:** la vigilancia importa todo lo que aparece en `data/excel`. Si la sincronizas con
 Syncthing (o la compartes por SMB) con la carpeta de descargas del portátil o del móvil, basta con exportar el
@@ -365,6 +366,7 @@ Todo lo de la web, desde la terminal. `uv run moooney --help` lista los comandos
 | `totp-secret` | Genera el secreto del segundo factor |
 | `demo` | Base sintética para probar sin datos reales |
 | `snapshot` | La web pública de GitHub Pages: la página de presentación y la demo en solo lectura. Solo desde el repositorio clonado |
+| `moooney --version` | Muestra la versión instalada |
 
 Con `uv run moooney status --json` se escribe un solo objeto JSON con claves sin traducir:
 `transactions`, `uncategorized` e `imports` (enteros), `date_min`, `date_max` y `last_import_at`
