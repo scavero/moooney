@@ -1,6 +1,7 @@
 """CLI de moooney: ingesta, categorización, enriquecimiento y revisión."""
 
 import contextlib
+import importlib.metadata
 import json
 import os
 from pathlib import Path
@@ -96,8 +97,21 @@ CONFIG_OPTION = typer.Option(None, "--config", help=N_("Ruta a settings.yaml."))
 _moneda: str | None = None  # `--moneda`, para toda la orden
 
 
+def _muestra_version(valor: bool) -> None:
+    if valor:
+        try:
+            version = importlib.metadata.version("moooney")
+        except importlib.metadata.PackageNotFoundError:
+            version = "dev"
+        typer.echo(version)
+        raise typer.Exit()
+
+
 @app.callback(help=N_("Pipeline local de finanzas personales."))
-def _comun(moneda: str = typer.Option(None, "--moneda", metavar=N_("CÓDIGO"), help=N_("Con varias monedas, las cuentas de esa (USD). Sin ella, las de siempre."))) -> None:
+def _comun(
+    moneda: str = typer.Option(None, "--moneda", metavar=N_("CÓDIGO"), help=N_("Con varias monedas, las cuentas de esa (USD). Sin ella, las de siempre.")),
+    version: bool = typer.Option(False, "--version", callback=_muestra_version, is_eager=True, help=N_("Muestra la versión de moooney y sale.")),
+) -> None:
     global _moneda
     _moneda = moneda and moneda.upper()
 
