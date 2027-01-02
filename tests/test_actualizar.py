@@ -6,6 +6,7 @@ import lzma
 import shutil
 import sqlite3
 import threading
+import tomllib
 from collections import Counter
 from importlib.resources import files
 from pathlib import Path
@@ -90,6 +91,13 @@ def test_subir_desde_cada_version(tmp_path, version):
     assert _filas(copia.path) == antes
     repo.connect(db).close()
     assert len(list_backups(tmp_path / "backups")) == 1  # ya está al día: no se repite
+
+
+def test_version_sin_suborden():
+    proyecto = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    resultado = CliRunner().invoke(app, ["--version"])
+    assert resultado.exit_code == 0
+    assert resultado.stdout.strip() == proyecto["project"]["version"]
 
 
 def test_estan_todas_las_versiones_publicadas():
