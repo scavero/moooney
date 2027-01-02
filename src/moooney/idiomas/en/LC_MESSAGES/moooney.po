@@ -9339,3 +9339,6 @@ msgstr "likely range"
 #: src/moooney/cli.py
 msgid "Escribe los agregados en JSON, sin la tabla."
 msgstr "Print the aggregate values as JSON instead of the table."
+
+msgid "Muestra la versión de moooney y sale."
+msgstr "Show the moooney version and exit."
