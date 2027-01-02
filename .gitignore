@@ -10,6 +10,8 @@ data/excel/*
 *.xlsm
 *.csv
 *.tsv
+*.qif
+*.ofx
 *.ods
 *.pdf
 *.sqlite

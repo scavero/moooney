@@ -5,6 +5,9 @@
 - Instalar ya no pide git: los README lo explican paso a paso, con `uvx` y el ZIP del código.
 - Con esa orden las versiones nuevas llegan solas; sin Internet hay que añadir `--offline`.
 - En Windows, con la base puesta como enlace simbólico, la web podía enseñar cifras viejas: ahora se abre el fichero de verdad.
+- «Compartir con moooney» desde el móvil admite todos los formatos de extracto, no solo Excel y PDF. Gracias a
+  [Saksham576](https://github.com/Saksham576) (#38).
+- `moooney --version` dice qué versión tienes instalada. Gracias a Imraan (#42).
 
 ## 2.10.3 · 2026-12-31
 
