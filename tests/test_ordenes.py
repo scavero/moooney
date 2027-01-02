@@ -313,9 +313,12 @@ def test_exporta_demo_en_tres_formatos(tmp_path):
             assert resultado.exit_code == 0, resultado.output
             texto, n = exportar(conn, category="Alimentacion")
             assert n > 0
-            assert ruta.read_bytes() == texto.encode("utf-8-sig" if formato == "csv" else "utf-8")
+            escrito = ruta.read_text(encoding="utf-8-sig" if formato == "csv" else "utf-8")
+            hora = re.compile("<DTSERVER>[0-9]+")
+            assert hora.sub("", escrito) == hora.sub("", texto)
             if formato == "csv":
                 ruta.unlink()
                 assert runner.invoke(cli.app, args).exit_code == 0
-                assert ruta.read_bytes() == texto.encode("utf-8-sig")
+                assert ruta.read_bytes().startswith(b"\xef\xbb\xbf")
+                assert ruta.read_text(encoding="utf-8-sig") == texto
     assert runner.invoke(cli.app, ["export", "--format", "pdf", "--config", str(cfg)]).exit_code == 2
