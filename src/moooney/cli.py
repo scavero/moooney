@@ -5,6 +5,7 @@ import importlib.metadata
 import json
 import os
 from pathlib import Path
+from typing import Literal
 
 import typer
 from rich.console import Console
@@ -1222,20 +1223,28 @@ def demo(
         web(host="127.0.0.1", port=port, open_browser=open_browser, reload=False, demo=True, sin_clave=False, config=settings_path)
 
 
-@app.command(help=N_("Exporta los movimientos categorizados a CSV (separador ;, UTF-8 con BOM, para Excel)."))
+@app.command(help=N_("Exporta los movimientos categorizados a CSV, QIF u OFX."))
 def export(
-    out: Path = typer.Option(None, "--out", help=N_("Fichero CSV de salida (por defecto, data/clean/movimientos.csv).")),
+    formato: Literal["csv", "qif", "ofx"] = typer.Option("csv", "--format"),
+    out: Path = typer.Option(None, "--out", help=N_("Fichero de salida (por defecto, data/clean/movimientos con la extensión del formato).")),
     month: str | None = typer.Option(None, "--month", help=N_("Solo un mes (YYYY-MM).")),
     category: str | None = typer.Option(None, "--category", help=N_("Solo una categoría.")),
     config: Path = CONFIG_OPTION,
 ) -> None:
-    from moooney.export import write_csv
+    from moooney.export import transactions_ofx, transactions_qif, write_csv
 
     settings = _settings(config)
-    out = out or (settings.paths.clean_dir if settings.principal else raiz() / "data/clean") / "movimientos.csv"
+    out = out or (settings.paths.clean_dir if settings.principal else raiz() / "data/clean") / f"movimientos.{formato}"
     conn = repo.connect(settings.paths.db_path)
     try:
-        n = write_csv(conn, out, month=month, category=category and clave_categoria(category))
+        filtros = {"month": month, "category": category and clave_categoria(category)}
+        if formato == "csv":
+            n = write_csv(conn, out, **filtros)
+        else:
+            exportar = transactions_qif if formato == "qif" else transactions_ofx
+            texto, n = exportar(conn, **filtros)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(texto, encoding="utf-8")
     finally:
         conn.close()
     console.print(ngettext("[green]{n} movimiento[/green] exportado a {fichero}", "[green]{n} movimientos[/green] exportados a {fichero}", n, fichero=out))
